@@ -52,6 +52,11 @@
 
 #include "engine/level_script.h"
 
+/* scenario 11: mb64 auto-load and geo injection */
+#include "mb64_integration.h"
+#include "mb64_render.h"
+#include "pc/platform.h"
+
 #define MENU_LEVEL_MIN 0
 #define MENU_LEVEL_MAX 17
 
@@ -1861,6 +1866,39 @@ s32 init_level(void) {
         network_player_update_course_level(gNetworkPlayerLocal, gCurrCourseNum, gCurrActStarNum, gCurrLevelNum, gCurrAreaIndex);
     }
     smlua_call_event_hooks(HOOK_ON_LEVEL_INIT, sWarpDest.type, sWarpDest.levelNum, sWarpDest.areaIdx, sWarpDest.nodeId, sWarpDest.arg);
+
+    /* ── Scenario 11: auto-load mb64 level on first level init ─────────── *
+     * Resolve file path in priority order:                                 *
+     *   1. MB64_LEVEL_PATH environment variable                            *
+     *   2. <exe_dir>/mb64/Gargamel's Getaway.mb64                          */
+    {
+        static int sMb64Loaded = 0;
+        if (!sMb64Loaded) {
+            const char *envPath = getenv("MB64_LEVEL_PATH");
+            char defaultPath[512];
+            const char *loadPath = NULL;
+
+            if (envPath && envPath[0] != '\0') {
+                loadPath = envPath;
+            } else {
+                const char *exeDir = sys_exe_path_dir();
+                snprintf(defaultPath, sizeof(defaultPath),
+                         "%s/mb64/Gargamel's Getaway.mb64", exeDir);
+                loadPath = defaultPath;
+            }
+
+            if (mb64_integration_load(loadPath)) {
+                sMb64Loaded = 1;
+            } else {
+                /* Non-fatal: game continues without mb64 geometry. */
+                printf("[MB64_INTEGRATION] WARNING: could not load '%s' "
+                       "(set MB64_LEVEL_PATH to override)\n", loadPath);
+                sMb64Loaded = -1; /* stop retrying */
+            }
+        }
+        /* Signal the renderer to (re-)inject its geo node into this area. */
+        mb64_render_on_level_init();
+    }
 
     // clear texture 1 on level init -- can linger and corrupt textures otherwise
     extern u8 gGfxPcResetTex1;
