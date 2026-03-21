@@ -405,6 +405,18 @@ const char *sys_exe_path(void) {
     return ".";
 }
 
+const char *sys_resource_path(void) {
+    return ".";
+}
+
+const char *sys_exe_path_dir(void) {
+    return ".";
+}
+
+const char *sys_exe_path_file(void) {
+    return ".";
+}
+
 static void sys_fatal_impl(const char *msg) {
     fprintf(stderr, "FATAL ERROR:\n%s\n", msg);
     fflush(stderr);
