@@ -30,6 +30,7 @@
 #include "pc/nametags.h"
 #include "engine/lighting_engine.h"
 #include "debug_hud.h"
+#include "mb64_render.h"
 
 struct SpawnInfo gPlayerSpawnInfos[MAX_PLAYERS];
 struct Area gAreaData[MAX_AREAS];
@@ -447,6 +448,8 @@ void play_transition_after_delay(s16 transType, s16 time, u8 red, u8 green, u8 b
 void render_game(void) {
     dynos_update_gfx();
     if (gCurrentArea != NULL && !gWarpTransition.pauseRendering) {
+        /* Scenario 11: inject mb64 geometry node before scene processing. */
+        mb64_render_inject_geo();
         geo_process_root(gCurrentArea->root, gViewportOverride, gViewportClip, gFBSetColor);
 
         gSPViewport(gDisplayListHead++, VIRTUAL_TO_PHYSICAL(&gViewportFullscreen));
