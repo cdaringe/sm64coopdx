@@ -29,6 +29,7 @@
 #include "pc/djui/djui_panel_pause.h"
 #include "pc/nametags.h"
 #include "engine/lighting_engine.h"
+#include "debug_hud.h"
 
 struct SpawnInfo gPlayerSpawnInfos[MAX_PLAYERS];
 struct Area gAreaData[MAX_AREAS];
@@ -461,6 +462,7 @@ void render_game(void) {
                 nametags_render();
             }
             smlua_call_event_hooks(HOOK_ON_HUD_RENDER_BEHIND, djui_reset_hud_params);
+            render_mb64_debug_hud();
             djui_gfx_displaylist_end();
         }
         render_hud();
