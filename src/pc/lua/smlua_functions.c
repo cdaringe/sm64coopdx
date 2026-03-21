@@ -3,6 +3,7 @@
 
 #include <PR/gbi.h>
 
+#include "game/mb64_integration.h"
 #include "game/level_update.h"
 #include "game/area.h"
 #include "game/mario.h"
@@ -990,6 +991,58 @@ int smlua_func_gfx_set_command(lua_State* L) {
 }
 
   //////////
+ // mb64 //
+//////////
+
+/**
+ * mb64_load_file(path) → bool
+ *
+ * Lua callable: load an .mb64 level file via libmb64.
+ * Returns true on success, false on failure.
+ * The loaded level is accessible as the global gMb64Level from C.
+ */
+int smlua_func_mb64_load_file(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
+    const char* path = smlua_to_string(L, 1);
+    if (!gSmLuaConvertSuccess || path == NULL) {
+        LOG_LUA("mb64_load_file: invalid path argument");
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+    int ok = mb64_integration_load(path);
+    LOG_INFO("MB64 mod: mb64_load_file(\"%s\") -> %s", path, ok ? "ok" : "fail");
+    lua_pushboolean(L, ok);
+    return 1;
+}
+
+/**
+ * mb64_get_loaded_info() → table or nil
+ *
+ * Returns a Lua table with summary fields of the currently loaded level,
+ * or nil if no level is loaded.
+ * Fields: tile_count, object_count, theme, author, version
+ */
+int smlua_func_mb64_get_loaded_info(lua_State* L) {
+    (void)L;
+    if (gMb64Level == NULL) {
+        lua_pushnil(L);
+        return 1;
+    }
+    lua_newtable(L);
+    lua_pushinteger(L, gMb64Level->header.tile_count);
+    lua_setfield(L, -2, "tile_count");
+    lua_pushinteger(L, gMb64Level->header.object_count);
+    lua_setfield(L, -2, "object_count");
+    lua_pushinteger(L, gMb64Level->header.theme);
+    lua_setfield(L, -2, "theme");
+    lua_pushstring(L, gMb64Level->header.author);
+    lua_setfield(L, -2, "author");
+    lua_pushinteger(L, gMb64Level->header.version);
+    lua_setfield(L, -2, "version");
+    return 1;
+}
+
+  //////////
  // bind //
 //////////
 
@@ -1020,4 +1073,8 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "cast_graph_node", smlua_func_cast_graph_node);
     smlua_bind_function(L, "get_uncolored_string", smlua_func_get_uncolored_string);
     smlua_bind_function(L, "gfx_set_command", smlua_func_gfx_set_command);
+
+    // mb64 loader
+    smlua_bind_function(L, "mb64_load_file", smlua_func_mb64_load_file);
+    smlua_bind_function(L, "mb64_get_loaded_info", smlua_func_mb64_get_loaded_info);
 }
