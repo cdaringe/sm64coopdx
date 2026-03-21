@@ -1,0 +1,3 @@
+# libmb64.a is a build artifact staged by scripts/build_sm64coopdx.sh.
+# It is not tracked in git; run scripts/build_libmb64.sh then copy the output here.
+libmb64.a

@@ -1,0 +1,15 @@
+#ifndef MB64_INTEGRATION_H
+#define MB64_INTEGRATION_H
+
+#include "mb64.h"
+
+/* The currently loaded level (NULL until an .mb64 is loaded). */
+extern mb64_level_t *gMb64Level;
+
+/* Load an .mb64 file; returns 1 on success, 0 on failure. */
+int mb64_integration_load(const char *path);
+
+/* Free the currently loaded level. */
+void mb64_integration_free(void);
+
+#endif /* MB64_INTEGRATION_H */
