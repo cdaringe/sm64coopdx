@@ -35,11 +35,58 @@
 # endif
 #endif
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "../platform.h"
 #include "../configfile.h"
 #include "gfx_cc.h"
 #include "gfx_rendering_api.h"
 #include "gfx_pc.h"
+
+/* scenario2_proof: save one BMP screenshot on frame 60 for launch proof */
+static void scenario2_save_screenshot(int w, int h) {
+    unsigned char *rgb = malloc(w * h * 3);
+    if (!rgb) return;
+    glReadPixels(0, 0, w, h, GL_RGB, GL_UNSIGNED_BYTE, rgb);
+
+    char path[256];
+    snprintf(path, sizeof(path), "/tmp/scenario2_proof.bmp");
+
+    int row_bytes = (w * 3 + 3) & ~3;
+    int data_size = row_bytes * h;
+    int file_size = 54 + data_size;
+    FILE *f = fopen(path, "wb");
+    if (!f) { free(rgb); return; }
+
+    unsigned char hdr[54];
+    memset(hdr, 0, sizeof(hdr));
+    hdr[0]='B'; hdr[1]='M';
+    hdr[2]=(unsigned char)file_size; hdr[3]=(unsigned char)(file_size>>8);
+    hdr[4]=(unsigned char)(file_size>>16); hdr[5]=(unsigned char)(file_size>>24);
+    hdr[10]=54;
+    hdr[14]=40;
+    hdr[18]=(unsigned char)w; hdr[19]=(unsigned char)(w>>8);
+    hdr[22]=(unsigned char)h; hdr[23]=(unsigned char)(h>>8);
+    hdr[26]=1; hdr[28]=24;
+    hdr[34]=(unsigned char)data_size; hdr[35]=(unsigned char)(data_size>>8);
+    hdr[36]=(unsigned char)(data_size>>16); hdr[37]=(unsigned char)(data_size>>24);
+    fwrite(hdr, 1, 54, f);
+
+    unsigned char *row = calloc(row_bytes, 1);
+    for (int y = h - 1; y >= 0; y--) {
+        for (int x = 0; x < w; x++) {
+            row[x*3+0] = rgb[(y*w+x)*3+2];
+            row[x*3+1] = rgb[(y*w+x)*3+1];
+            row[x*3+2] = rgb[(y*w+x)*3+0];
+        }
+        fwrite(row, 1, row_bytes, f);
+    }
+    free(row);
+    fclose(f);
+    free(rgb);
+    fprintf(stdout, "[SM64_PROOF] screenshot saved: %s (%dx%d)\n", path, w, h);
+}
 
 #define TEX_CACHE_STEP 512
 
@@ -732,6 +779,11 @@ static void gfx_opengl_start_frame(void) {
 }
 
 static void gfx_opengl_end_frame(void) {
+    if (frame_count == 60) {
+        int vp[4];
+        glGetIntegerv(GL_VIEWPORT, vp);
+        scenario2_save_screenshot(vp[2], vp[3]);
+    }
 }
 
 static void gfx_opengl_finish_render(void) {
