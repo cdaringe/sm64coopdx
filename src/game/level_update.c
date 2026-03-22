@@ -52,9 +52,10 @@
 
 #include "engine/level_script.h"
 
-/* scenario 11: mb64 auto-load and geo injection */
+/* scenario 11-12: mb64 auto-load, geo injection, and collision terrain */
 #include "mb64_integration.h"
 #include "mb64_render.h"
+#include "mb64_collision.h"
 #include "pc/platform.h"
 
 #define MENU_LEVEL_MIN 0
@@ -1898,6 +1899,14 @@ s32 init_level(void) {
         }
         /* Signal the renderer to (re-)inject its geo node into this area. */
         mb64_render_on_level_init();
+
+        /* Scenario 12: re-apply mb64 collision terrain and reset Mario's spawn
+         * every level init — load_area() above resets the surface partition,
+         * so we must rebuild it each time. */
+        if (gMb64Level != NULL && gCurrentArea != NULL) {
+            mb64_collision_load(gMb64Level);
+            mb64_collision_set_spawn(gMb64Level);
+        }
     }
 
     // clear texture 1 on level init -- can linger and corrupt textures otherwise
