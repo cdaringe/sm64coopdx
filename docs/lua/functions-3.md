@@ -2,8 +2,9 @@
 
 ---
 
-[< prev](functions-2.md) | [1](functions.md) | [2](functions-2.md) | 3 | [4](functions-4.md) | [5](functions-5.md) | [6](functions-6.md) | [7](functions-7.md) | [next >](functions-4.md)]
-
+[< prev](functions-2.md) | [1](functions.md) | [2](functions-2.md) | 3 |
+[4](functions-4.md) | [5](functions-5.md) | [6](functions-6.md) |
+[7](functions-7.md) | [next >](functions-4.md)]
 
 ---
 # functions from behavior_script.h
@@ -159,30 +160,34 @@ Gets the draw distance scalar
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from behavior_table.h
 
 <br />
 
-
 ## [get_id_from_behavior](#get_id_from_behavior)
 
 ### Description
+
 Gets a behavior ID from a behavior script
 
 ### Lua Example
+
 `local enumValue = get_id_from_behavior(behavior)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field    | Type                         |
+| -------- | ---------------------------- |
 | behavior | `Pointer` <`BehaviorScript`> |
 
 ### Returns
+
 - [enum BehaviorId](constants.md#enum-BehaviorId)
 
 ### C Prototype
+
 `enum BehaviorId get_id_from_behavior(const BehaviorScript* behavior);`
 
 [:arrow_up_small:](#)
@@ -192,20 +197,25 @@ Gets a behavior ID from a behavior script
 ## [get_id_from_vanilla_behavior](#get_id_from_vanilla_behavior)
 
 ### Description
+
 Gets a behavior ID from only vanilla behavior scripts
 
 ### Lua Example
+
 `local enumValue = get_id_from_vanilla_behavior(behavior)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field    | Type                         |
+| -------- | ---------------------------- |
 | behavior | `Pointer` <`BehaviorScript`> |
 
 ### Returns
+
 - [enum BehaviorId](constants.md#enum-BehaviorId)
 
 ### C Prototype
+
 `enum BehaviorId get_id_from_vanilla_behavior(const BehaviorScript* behavior);`
 
 [:arrow_up_small:](#)
@@ -215,20 +225,25 @@ Gets a behavior ID from only vanilla behavior scripts
 ## [get_behavior_from_id](#get_behavior_from_id)
 
 ### Description
+
 Gets a behavior script from a behavior ID
 
 ### Lua Example
+
 `local pointerValue = get_behavior_from_id(id)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| id | [enum BehaviorId](constants.md#enum-BehaviorId) |
+
+| Field | Type                                            |
+| ----- | ----------------------------------------------- |
+| id    | [enum BehaviorId](constants.md#enum-BehaviorId) |
 
 ### Returns
+
 - `Pointer` <`BehaviorScript`>
 
 ### C Prototype
+
 `const BehaviorScript* get_behavior_from_id(enum BehaviorId id);`
 
 [:arrow_up_small:](#)
@@ -238,20 +253,25 @@ Gets a behavior script from a behavior ID
 ## [get_behavior_name_from_id](#get_behavior_name_from_id)
 
 ### Description
+
 Gets a behavior name from a behavior ID (bhvMyGreatMODCustom004)
 
 ### Lua Example
+
 `local stringValue = get_behavior_name_from_id(id)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| id | [enum BehaviorId](constants.md#enum-BehaviorId) |
+
+| Field | Type                                            |
+| ----- | ----------------------------------------------- |
+| id    | [enum BehaviorId](constants.md#enum-BehaviorId) |
 
 ### Returns
+
 - `string`
 
 ### C Prototype
+
 `const char* get_behavior_name_from_id(enum BehaviorId id);`
 
 [:arrow_up_small:](#)
@@ -261,20 +281,25 @@ Gets a behavior name from a behavior ID (bhvMyGreatMODCustom004)
 ## [get_id_from_behavior_name](#get_id_from_behavior_name)
 
 ### Description
+
 gets a behavior ID from a behavior name
 
 ### Lua Example
+
 `local enumValue = get_id_from_behavior_name(name)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| name | `string` |
+
+| Field | Type     |
+| ----- | -------- |
+| name  | `string` |
 
 ### Returns
+
 - [enum BehaviorId](constants.md#enum-BehaviorId)
 
 ### C Prototype
+
 `enum BehaviorId get_id_from_behavior_name(const char* name);`
 
 [:arrow_up_small:](#)
@@ -2486,30 +2511,34 @@ Centers the ROM hack camera. This function is designed for non-standard level la
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from characters.h
 
 <br />
 
-
 ## [get_character](#get_character)
 
 ### Description
+
 Gets a Character struct from `m`
 
 ### Lua Example
+
 `local characterValue = get_character(m)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
 
 ### Returns
+
 - [Character](structs.md#Character)
 
 ### C Prototype
+
 `struct Character* get_character(struct MarioState* m);`
 
 [:arrow_up_small:](#)
@@ -2519,21 +2548,28 @@ Gets a Character struct from `m`
 ## [play_character_sound](#play_character_sound)
 
 ### Description
-Plays a character-specific sound based on the given `characterSound` value. The sound is tied to Mario's current state (`m`). Useful for triggering sound effects for actions like jumping or interacting with the environment
+
+Plays a character-specific sound based on the given `characterSound` value. The
+sound is tied to Mario's current state (`m`). Useful for triggering sound
+effects for actions like jumping or interacting with the environment
 
 ### Lua Example
+
 `play_character_sound(m, characterSound)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field          | Type                                                    |
+| -------------- | ------------------------------------------------------- |
+| m              | [MarioState](structs.md#MarioState)                     |
 | characterSound | [enum CharacterSound](constants.md#enum-CharacterSound) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void play_character_sound(struct MarioState* m, enum CharacterSound characterSound);`
 
 [:arrow_up_small:](#)
@@ -2543,22 +2579,30 @@ Plays a character-specific sound based on the given `characterSound` value. The 
 ## [play_character_sound_offset](#play_character_sound_offset)
 
 ### Description
-Plays a character-specific sound with an additional `offset`, allowing variations or delays in the sound effect. Uses Mario's current state (`m`). Useful for adding dynamic sound effects or syncing sounds to specific animations or events
+
+Plays a character-specific sound with an additional `offset`, allowing
+variations or delays in the sound effect. Uses Mario's current state (`m`).
+Useful for adding dynamic sound effects or syncing sounds to specific animations
+or events
 
 ### Lua Example
+
 `play_character_sound_offset(m, characterSound, offset)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field          | Type                                                    |
+| -------------- | ------------------------------------------------------- |
+| m              | [MarioState](structs.md#MarioState)                     |
 | characterSound | [enum CharacterSound](constants.md#enum-CharacterSound) |
-| offset | `integer` |
+| offset         | `integer`                                               |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void play_character_sound_offset(struct MarioState* m, enum CharacterSound characterSound, u32 offset);`
 
 [:arrow_up_small:](#)
@@ -2568,22 +2612,30 @@ Plays a character-specific sound with an additional `offset`, allowing variation
 ## [play_character_sound_if_no_flag](#play_character_sound_if_no_flag)
 
 ### Description
-Plays a character-specific sound only if certain flags are not set. This ensures that sounds are not repeated unnecessarily. The sound is based on `characterSound`, and the flags are checked using `flags`. Useful for avoiding duplicate sound effects in rapid succession or conditional actions
+
+Plays a character-specific sound only if certain flags are not set. This ensures
+that sounds are not repeated unnecessarily. The sound is based on
+`characterSound`, and the flags are checked using `flags`. Useful for avoiding
+duplicate sound effects in rapid succession or conditional actions
 
 ### Lua Example
+
 `play_character_sound_if_no_flag(m, characterSound, flags)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field          | Type                                                    |
+| -------------- | ------------------------------------------------------- |
+| m              | [MarioState](structs.md#MarioState)                     |
 | characterSound | [enum CharacterSound](constants.md#enum-CharacterSound) |
-| flags | `integer` |
+| flags          | `integer`                                               |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void play_character_sound_if_no_flag(struct MarioState* m, enum CharacterSound characterSound, u32 flags);`
 
 [:arrow_up_small:](#)
@@ -2593,20 +2645,28 @@ Plays a character-specific sound only if certain flags are not set. This ensures
 ## [get_character_anim_offset](#get_character_anim_offset)
 
 ### Description
-Calculates the animation offset for Mario's current animation. The offset is determined by the type of animation being played (e.g., hand, feet, or torso movement). Useful for smoothly syncing Mario's model height or positional adjustments during animations
+
+Calculates the animation offset for Mario's current animation. The offset is
+determined by the type of animation being played (e.g., hand, feet, or torso
+movement). Useful for smoothly syncing Mario's model height or positional
+adjustments during animations
 
 ### Lua Example
+
 `local numberValue = get_character_anim_offset(m)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 get_character_anim_offset(struct MarioState* m);`
 
 [:arrow_up_small:](#)
@@ -2616,21 +2676,29 @@ Calculates the animation offset for Mario's current animation. The offset is det
 ## [get_character_anim](#get_character_anim)
 
 ### Description
-Gets the animation ID to use for a specific character and animation combination. The ID is based on `characterAnim` and the character currently controlled by Mario (`m`). Useful for determining which animation to play for actions like walking, jumping, or idle states
+
+Gets the animation ID to use for a specific character and animation combination.
+The ID is based on `characterAnim` and the character currently controlled by
+Mario (`m`). Useful for determining which animation to play for actions like
+walking, jumping, or idle states
 
 ### Lua Example
+
 `local integerValue = get_character_anim(m, characterAnim)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field         | Type                                                      |
+| ------------- | --------------------------------------------------------- |
+| m             | [MarioState](structs.md#MarioState)                       |
 | characterAnim | [enum CharacterAnimID](constants.md#enum-CharacterAnimID) |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s32 get_character_anim(struct MarioState* m, enum CharacterAnimID characterAnim);`
 
 [:arrow_up_small:](#)
@@ -2640,20 +2708,28 @@ Gets the animation ID to use for a specific character and animation combination.
 ## [update_character_anim_offset](#update_character_anim_offset)
 
 ### Description
-Updates Mario's current animation offset. This adjusts Mario's position based on the calculated offset to ensure animations appear smooth and natural. Useful for keeping Mario's animations visually aligned, particularly when transitioning between animations
+
+Updates Mario's current animation offset. This adjusts Mario's position based on
+the calculated offset to ensure animations appear smooth and natural. Useful for
+keeping Mario's animations visually aligned, particularly when transitioning
+between animations
 
 ### Lua Example
+
 `update_character_anim_offset(m)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void update_character_anim_offset(struct MarioState* m);`
 
 [:arrow_up_small:](#)
@@ -2688,28 +2764,32 @@ Creates a `message` in the game's chat box
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from djui_console.h
 
 <br />
 
-
 ## [djui_console_toggle](#djui_console_toggle)
 
 ### Description
+
 Toggles the visibility of the DJUI console
 
 ### Lua Example
+
 `djui_console_toggle()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void djui_console_toggle(void);`
 
 [:arrow_up_small:](#)
@@ -3757,31 +3837,35 @@ Opens the DJUI pause menu
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from djui_language.h
 
 <br />
 
-
 ## [djui_language_get](#djui_language_get)
 
 ### Description
+
 Gets a language `key` from a `section`
 
 ### Lua Example
+
 `local stringValue = djui_language_get(section, key)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field   | Type     |
+| ------- | -------- |
 | section | `string` |
-| key | `string` |
+| key     | `string` |
 
 ### Returns
+
 - `string`
 
 ### C Prototype
+
 `char* djui_language_get(const char *section, const char *key);`
 
 [:arrow_up_small:](#)
@@ -3816,31 +3900,35 @@ Gets the header hex color code from a `DJUI_RAINBOW_COLOR_*` constant
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from djui_popup.h
 
 <br />
 
-
 ## [djui_popup_create](#djui_popup_create)
 
 ### Description
+
 Creates a popup that says `message` and has `lines`
 
 ### Lua Example
+
 `djui_popup_create(message, lines)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| message | `string` |
-| lines | `integer` |
+
+| Field   | Type      |
+| ------- | --------- |
+| message | `string`  |
+| lines   | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void djui_popup_create(const char* message, int lines);`
 
 [:arrow_up_small:](#)
@@ -4698,30 +4786,34 @@ Gets a sound level intensity based on `distance`
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from first_person_cam.h
 
 <br />
 
-
 ## [first_person_check_cancels](#first_person_check_cancels)
 
 ### Description
+
 Checks common cancels for first person
 
 ### Lua Example
+
 `local booleanValue = first_person_check_cancels(m)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool first_person_check_cancels(struct MarioState *m);`
 
 [:arrow_up_small:](#)
@@ -4731,18 +4823,23 @@ Checks common cancels for first person
 ## [get_first_person_enabled](#get_first_person_enabled)
 
 ### Description
+
 Checks if first person is enabled
 
 ### Lua Example
+
 `local booleanValue = get_first_person_enabled()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool get_first_person_enabled(void);`
 
 [:arrow_up_small:](#)
@@ -4752,20 +4849,25 @@ Checks if first person is enabled
 ## [set_first_person_enabled](#set_first_person_enabled)
 
 ### Description
+
 Sets if first person is enabled
 
 ### Lua Example
+
 `set_first_person_enabled(enable)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type      |
+| ------ | --------- |
 | enable | `boolean` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_first_person_enabled(bool enable);`
 
 [:arrow_up_small:](#)
@@ -4775,18 +4877,23 @@ Sets if first person is enabled
 ## [first_person_reset](#first_person_reset)
 
 ### Description
+
 Resets first person
 
 ### Lua Example
+
 `first_person_reset()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void first_person_reset(void);`
 
 [:arrow_up_small:](#)
@@ -5100,32 +5207,37 @@ Sets the state for a dialog box (`DIALOG_STATE_*`)
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from interaction.h
 
 <br />
 
-
 ## [interact_coin](#interact_coin)
 
 ### Description
-Handles Mario's interaction with coins. Collecting a coin increases Mario's coin count and heals him slightly. Useful for score, and coin management
+
+Handles Mario's interaction with coins. Collecting a coin increases Mario's coin
+count and heals him slightly. Useful for score, and coin management
 
 ### Lua Example
+
 `local integerValue = interact_coin(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_coin(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5135,22 +5247,28 @@ Handles Mario's interaction with coins. Collecting a coin increases Mario's coin
 ## [interact_water_ring](#interact_water_ring)
 
 ### Description
-Handles interactions with water rings that heal Mario. Passing through water rings increases his health counter. Useful for underwater stages
+
+Handles interactions with water rings that heal Mario. Passing through water
+rings increases his health counter. Useful for underwater stages
 
 ### Lua Example
+
 `local integerValue = interact_water_ring(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_water_ring(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5160,22 +5278,30 @@ Handles interactions with water rings that heal Mario. Passing through water rin
 ## [interact_star_or_key](#interact_star_or_key)
 
 ### Description
-Handles interaction with Stars or Keys. If Mario collects a star or key, it triggers a specific star grab cutscene and progression is updated. Also handles no-exit variants (like the wing cap stage star). Useful for the main progression system of collecting Stars and unlocking new areas
+
+Handles interaction with Stars or Keys. If Mario collects a star or key, it
+triggers a specific star grab cutscene and progression is updated. Also handles
+no-exit variants (like the wing cap stage star). Useful for the main progression
+system of collecting Stars and unlocking new areas
 
 ### Lua Example
+
 `local integerValue = interact_star_or_key(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_star_or_key(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5185,22 +5311,29 @@ Handles interaction with Stars or Keys. If Mario collects a star or key, it trig
 ## [interact_bbh_entrance](#interact_bbh_entrance)
 
 ### Description
-Handles Mario's interaction with the Boo's Big Haunt (BBH) entrance object. When Mario tries to enter the BBH area, this function determines the resulting action (e.g., a jump or spin entrance)
+
+Handles Mario's interaction with the Boo's Big Haunt (BBH) entrance object. When
+Mario tries to enter the BBH area, this function determines the resulting action
+(e.g., a jump or spin entrance)
 
 ### Lua Example
+
 `local integerValue = interact_bbh_entrance(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_bbh_entrance(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5210,22 +5343,30 @@ Handles Mario's interaction with the Boo's Big Haunt (BBH) entrance object. When
 ## [interact_warp](#interact_warp)
 
 ### Description
-Handles interaction with warps, including warp pipes and hole warps. If Mario steps onto a warp, he either transitions into another area or level. Useful for connecting different parts of the game world and controlling transitions between levels as well as custom warp areas
+
+Handles interaction with warps, including warp pipes and hole warps. If Mario
+steps onto a warp, he either transitions into another area or level. Useful for
+connecting different parts of the game world and controlling transitions between
+levels as well as custom warp areas
 
 ### Lua Example
+
 `local integerValue = interact_warp(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_warp(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5235,22 +5376,30 @@ Handles interaction with warps, including warp pipes and hole warps. If Mario st
 ## [interact_warp_door](#interact_warp_door)
 
 ### Description
-Handles interaction with warp doors that lead to other areas or require keys. If Mario can open the door (has enough stars or a key), he proceeds. Otherwise, it may show a dialog. Useful for restricting access to certain areas based on progression
+
+Handles interaction with warp doors that lead to other areas or require keys. If
+Mario can open the door (has enough stars or a key), he proceeds. Otherwise, it
+may show a dialog. Useful for restricting access to certain areas based on
+progression
 
 ### Lua Example
+
 `local integerValue = interact_warp_door(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_warp_door(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5260,22 +5409,30 @@ Handles interaction with warp doors that lead to other areas or require keys. If
 ## [interact_door](#interact_door)
 
 ### Description
-Handles interaction when Mario touches a door. If Mario meets the star requirement or has the key, he can unlock/open the door. Otherwise, it may display dialog indicating the requirement. Useful for controlling access to locked areas and providing progression gating in the game
+
+Handles interaction when Mario touches a door. If Mario meets the star
+requirement or has the key, he can unlock/open the door. Otherwise, it may
+display dialog indicating the requirement. Useful for controlling access to
+locked areas and providing progression gating in the game
 
 ### Lua Example
+
 `local integerValue = interact_door(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_door(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5285,22 +5442,29 @@ Handles interaction when Mario touches a door. If Mario meets the star requireme
 ## [interact_cannon_base](#interact_cannon_base)
 
 ### Description
-Handles interaction when Mario touches a cannon base. If the cannon is ready, Mario enters the cannon, triggering a special action and camera behavior. Useful for transitioning to cannon-aiming mode and enabling cannon travel within levels
+
+Handles interaction when Mario touches a cannon base. If the cannon is ready,
+Mario enters the cannon, triggering a special action and camera behavior. Useful
+for transitioning to cannon-aiming mode and enabling cannon travel within levels
 
 ### Lua Example
+
 `local integerValue = interact_cannon_base(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_cannon_base(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5310,22 +5474,30 @@ Handles interaction when Mario touches a cannon base. If the cannon is ready, Ma
 ## [interact_player](#interact_player)
 
 ### Description
-Handles interaction with another player (in multiplayer scenarios). Checks if Mario and another player collide and resolves any special behavior like bouncing on top. Useful for multiplayer interactions, such as PvP or cooperative gameplay mechanics
+
+Handles interaction with another player (in multiplayer scenarios). Checks if
+Mario and another player collide and resolves any special behavior like bouncing
+on top. Useful for multiplayer interactions, such as PvP or cooperative gameplay
+mechanics
 
 ### Lua Example
+
 `local integerValue = interact_player(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_player(struct MarioState* m, UNUSED u32 interactType, struct Object* o);`
 
 [:arrow_up_small:](#)
@@ -5335,22 +5507,30 @@ Handles interaction with another player (in multiplayer scenarios). Checks if Ma
 ## [interact_igloo_barrier](#interact_igloo_barrier)
 
 ### Description
-Handles interaction with the igloo barrier found in Snowman's Land. If Mario runs into the barrier, this function pushes him away and prevents passage without the vanish cap. Useful for enforcing require-caps to access certain areas
+
+Handles interaction with the igloo barrier found in Snowman's Land. If Mario
+runs into the barrier, this function pushes him away and prevents passage
+without the vanish cap. Useful for enforcing require-caps to access certain
+areas
 
 ### Lua Example
+
 `local integerValue = interact_igloo_barrier(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_igloo_barrier(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5360,22 +5540,29 @@ Handles interaction with the igloo barrier found in Snowman's Land. If Mario run
 ## [interact_tornado](#interact_tornado)
 
 ### Description
-Handles interaction with tornados. If Mario touches a tornado, he enters a spinning twirl action, losing control temporarily. Useful for desert levels or areas where environmental hazards lift Mario into the air
+
+Handles interaction with tornados. If Mario touches a tornado, he enters a
+spinning twirl action, losing control temporarily. Useful for desert levels or
+areas where environmental hazards lift Mario into the air
 
 ### Lua Example
+
 `local integerValue = interact_tornado(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_tornado(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5385,22 +5572,29 @@ Handles interaction with tornados. If Mario touches a tornado, he enters a spinn
 ## [interact_whirlpool](#interact_whirlpool)
 
 ### Description
-Handles interaction with whirlpools. If Mario gets caught in a whirlpool, he's pulled toward it, resulting in a unique "caught" action. Useful for hazards that trap Mario like whirlpools
+
+Handles interaction with whirlpools. If Mario gets caught in a whirlpool, he's
+pulled toward it, resulting in a unique "caught" action. Useful for hazards that
+trap Mario like whirlpools
 
 ### Lua Example
+
 `local integerValue = interact_whirlpool(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_whirlpool(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5410,22 +5604,29 @@ Handles interaction with whirlpools. If Mario gets caught in a whirlpool, he's p
 ## [interact_strong_wind](#interact_strong_wind)
 
 ### Description
-Handles interaction with strong wind gusts. These gusts push Mario back, often knocking him off platforms or sending him flying backwards. Useful for environmental wind hazards
+
+Handles interaction with strong wind gusts. These gusts push Mario back, often
+knocking him off platforms or sending him flying backwards. Useful for
+environmental wind hazards
 
 ### Lua Example
+
 `local integerValue = interact_strong_wind(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_strong_wind(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5435,22 +5636,30 @@ Handles interaction with strong wind gusts. These gusts push Mario back, often k
 ## [interact_flame](#interact_flame)
 
 ### Description
-Handles interaction with flame objects. If Mario touches a flame and is not invulnerable or protected by certain caps, he takes damage and may be set on fire, causing a burning jump. Useful for simulating fire damage and hazards in levels
+
+Handles interaction with flame objects. If Mario touches a flame and is not
+invulnerable or protected by certain caps, he takes damage and may be set on
+fire, causing a burning jump. Useful for simulating fire damage and hazards in
+levels
 
 ### Lua Example
+
 `local integerValue = interact_flame(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_flame(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5460,22 +5669,29 @@ Handles interaction with flame objects. If Mario touches a flame and is not invu
 ## [interact_snufit_bullet](#interact_snufit_bullet)
 
 ### Description
-Handles interaction with Snufit bullets (projectiles fired by certain enemies). If Mario is not protected, he takes damage. Otherwise, the bullet can be destroyed
+
+Handles interaction with Snufit bullets (projectiles fired by certain enemies).
+If Mario is not protected, he takes damage. Otherwise, the bullet can be
+destroyed
 
 ### Lua Example
+
 `local integerValue = interact_snufit_bullet(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_snufit_bullet(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5485,22 +5701,29 @@ Handles interaction with Snufit bullets (projectiles fired by certain enemies). 
 ## [interact_clam_or_bubba](#interact_clam_or_bubba)
 
 ### Description
-Handles interactions with objects like Clams or Bubbas, which can damage Mario or, in Bubba's case, eat Mario. If Bubba eats Mario, it triggers a unique "caught" action. Otherwise, it deals damage and knockback if hit by a Clam
+
+Handles interactions with objects like Clams or Bubbas, which can damage Mario
+or, in Bubba's case, eat Mario. If Bubba eats Mario, it triggers a unique
+"caught" action. Otherwise, it deals damage and knockback if hit by a Clam
 
 ### Lua Example
+
 `local integerValue = interact_clam_or_bubba(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_clam_or_bubba(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5510,22 +5733,30 @@ Handles interactions with objects like Clams or Bubbas, which can damage Mario o
 ## [interact_bully](#interact_bully)
 
 ### Description
-Handles interaction with Bully enemies. Determines if Mario attacks the Bully or gets knocked back. Updates Mario's velocity and state accordingly, and can defeat the Bully if attacked successfully. Useful for enemy encounters that involve pushing and shoving mechanics rather than just stomping like the bullies
+
+Handles interaction with Bully enemies. Determines if Mario attacks the Bully or
+gets knocked back. Updates Mario's velocity and state accordingly, and can
+defeat the Bully if attacked successfully. Useful for enemy encounters that
+involve pushing and shoving mechanics rather than just stomping like the bullies
 
 ### Lua Example
+
 `local integerValue = interact_bully(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_bully(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5535,22 +5766,29 @@ Handles interaction with Bully enemies. Determines if Mario attacks the Bully or
 ## [interact_shock](#interact_shock)
 
 ### Description
-Handles interaction with shocking objects. If Mario touches an electrified enemy or hazard, he takes damage and may be stunned or shocked. Useful for electric-themed enemies and obstacles
+
+Handles interaction with shocking objects. If Mario touches an electrified enemy
+or hazard, he takes damage and may be stunned or shocked. Useful for
+electric-themed enemies and obstacles
 
 ### Lua Example
+
 `local integerValue = interact_shock(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_shock(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5560,22 +5798,29 @@ Handles interaction with shocking objects. If Mario touches an electrified enemy
 ## [interact_mr_blizzard](#interact_mr_blizzard)
 
 ### Description
-Handles interaction with Mr. Blizzard (the snowman enemy) or similar objects. If Mario is attacked or collides with Mr. Blizzard, it applies damage and knockback if not protected or attacking
+
+Handles interaction with Mr. Blizzard (the snowman enemy) or similar objects. If
+Mario is attacked or collides with Mr. Blizzard, it applies damage and knockback
+if not protected or attacking
 
 ### Lua Example
+
 `local integerValue = interact_mr_blizzard(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_mr_blizzard(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5585,22 +5830,30 @@ Handles interaction with Mr. Blizzard (the snowman enemy) or similar objects. If
 ## [interact_hit_from_below](#interact_hit_from_below)
 
 ### Description
-Handles interactions where Mario hits an object from below (e.g., hitting a block from underneath). Determines if Mario damages/destroys the object, or if it damages Mario. Useful for handling upward attacks, hitting coin blocks, or interacting with certain NPCs from below
+
+Handles interactions where Mario hits an object from below (e.g., hitting a
+block from underneath). Determines if Mario damages/destroys the object, or if
+it damages Mario. Useful for handling upward attacks, hitting coin blocks, or
+interacting with certain NPCs from below
 
 ### Lua Example
+
 `local integerValue = interact_hit_from_below(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_hit_from_below(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5610,22 +5863,30 @@ Handles interactions where Mario hits an object from below (e.g., hitting a bloc
 ## [interact_bounce_top](#interact_bounce_top)
 
 ### Description
-Handles interactions where Mario bounces off the top of an object (e.g., Goombas, Koopas). Checks if Mario attacks the object from above and applies the appropriate knockback, sound effects, and object state changes. Useful for enemy defeat mechanics and platform bouncing
+
+Handles interactions where Mario bounces off the top of an object (e.g.,
+Goombas, Koopas). Checks if Mario attacks the object from above and applies the
+appropriate knockback, sound effects, and object state changes. Useful for enemy
+defeat mechanics and platform bouncing
 
 ### Lua Example
+
 `local integerValue = interact_bounce_top(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_bounce_top(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5635,22 +5896,30 @@ Handles interactions where Mario bounces off the top of an object (e.g., Goombas
 ## [interact_spiny_walking](#interact_spiny_walking)
 
 ### Description
-Handles interaction with Spiny-walking enemies. If Mario attacks it (e.g., by punching), the enemy is hurt. If he fails to attack properly (say bouncing on top), Mario takes damage and knockback. Useful for enemies that cannot be stomped from above and require direct attacks
+
+Handles interaction with Spiny-walking enemies. If Mario attacks it (e.g., by
+punching), the enemy is hurt. If he fails to attack properly (say bouncing on
+top), Mario takes damage and knockback. Useful for enemies that cannot be
+stomped from above and require direct attacks
 
 ### Lua Example
+
 `local integerValue = interact_spiny_walking(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_spiny_walking(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5660,22 +5929,29 @@ Handles interaction with Spiny-walking enemies. If Mario attacks it (e.g., by pu
 ## [interact_damage](#interact_damage)
 
 ### Description
-Handles damaging interactions from various objects (e.g., enemies, hazards). If Mario takes damage, it applies knockback and reduces health. Useful for enemy attacks, environmental hazards, and managing damage related behaviors
+
+Handles damaging interactions from various objects (e.g., enemies, hazards). If
+Mario takes damage, it applies knockback and reduces health. Useful for enemy
+attacks, environmental hazards, and managing damage related behaviors
 
 ### Lua Example
+
 `local integerValue = interact_damage(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_damage(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5685,22 +5961,30 @@ Handles damaging interactions from various objects (e.g., enemies, hazards). If 
 ## [interact_breakable](#interact_breakable)
 
 ### Description
-Handles interactions with breakable objects (e.g., breakable boxes or bob-ombs). If Mario hits the object with a valid attack (like a punch or kick), the object is destroyed or changes state. Useful for managing collectible items hidden in breakable objects and level progression through destructible blocks or walls
+
+Handles interactions with breakable objects (e.g., breakable boxes or bob-ombs).
+If Mario hits the object with a valid attack (like a punch or kick), the object
+is destroyed or changes state. Useful for managing collectible items hidden in
+breakable objects and level progression through destructible blocks or walls
 
 ### Lua Example
+
 `local integerValue = interact_breakable(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_breakable(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5710,22 +5994,29 @@ Handles interactions with breakable objects (e.g., breakable boxes or bob-ombs).
 ## [interact_koopa_shell](#interact_koopa_shell)
 
 ### Description
-Handles interaction when Mario touches a Koopa Shell. If conditions are met, Mario can hop onto the shell and start riding it, changing his movement mechanics. Useful for implementing Koopa Shell behavior
+
+Handles interaction when Mario touches a Koopa Shell. If conditions are met,
+Mario can hop onto the shell and start riding it, changing his movement
+mechanics. Useful for implementing Koopa Shell behavior
 
 ### Lua Example
+
 `local integerValue = interact_koopa_shell(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_koopa_shell(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5735,22 +6026,29 @@ Handles interaction when Mario touches a Koopa Shell. If conditions are met, Mar
 ## [interact_pole](#interact_pole)
 
 ### Description
-Handles interaction with poles (e.g., climbing poles). If Mario runs into a vertical pole, he can grab it and start climbing. Useful for platforming mechanics
+
+Handles interaction with poles (e.g., climbing poles). If Mario runs into a
+vertical pole, he can grab it and start climbing. Useful for platforming
+mechanics
 
 ### Lua Example
+
 `local integerValue = interact_pole(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_pole(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5760,22 +6058,29 @@ Handles interaction with poles (e.g., climbing poles). If Mario runs into a vert
 ## [interact_hoot](#interact_hoot)
 
 ### Description
-Handles interaction with Hoot, the owl. If Mario can grab onto Hoot, this sets Mario onto a riding action, allowing him to fly around the level. Useful for special traversal mechanics and shortcuts within a course
+
+Handles interaction with Hoot, the owl. If Mario can grab onto Hoot, this sets
+Mario onto a riding action, allowing him to fly around the level. Useful for
+special traversal mechanics and shortcuts within a course
 
 ### Lua Example
+
 `local integerValue = interact_hoot(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_hoot(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5785,22 +6090,30 @@ Handles interaction with Hoot, the owl. If Mario can grab onto Hoot, this sets M
 ## [interact_cap](#interact_cap)
 
 ### Description
-Handles interaction when Mario picks up a cap object. This includes normal caps, wing caps, vanish caps, and metal caps. Updates Mario's state (e.g., cap timers, sound effects) and may initiate putting on the cap animation. Useful for managing cap statuses
+
+Handles interaction when Mario picks up a cap object. This includes normal caps,
+wing caps, vanish caps, and metal caps. Updates Mario's state (e.g., cap timers,
+sound effects) and may initiate putting on the cap animation. Useful for
+managing cap statuses
 
 ### Lua Example
+
 `local integerValue = interact_cap(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_cap(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5810,22 +6123,29 @@ Handles interaction when Mario picks up a cap object. This includes normal caps,
 ## [interact_grabbable](#interact_grabbable)
 
 ### Description
-Handles interaction with grabbable objects (e.g., crates, small enemies, or Bowser). Checks if Mario can pick up the object and initiates the grab action if possible. Useful for course mechanics, throwing items, and Bowser
+
+Handles interaction with grabbable objects (e.g., crates, small enemies, or
+Bowser). Checks if Mario can pick up the object and initiates the grab action if
+possible. Useful for course mechanics, throwing items, and Bowser
 
 ### Lua Example
+
 `local integerValue = interact_grabbable(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_grabbable(struct MarioState *m, u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5835,22 +6155,30 @@ Handles interaction with grabbable objects (e.g., crates, small enemies, or Bows
 ## [interact_text](#interact_text)
 
 ### Description
-Handles interaction with signs, NPCs, and other text-bearing objects. If Mario presses the interact button facing them, he enters a dialog reading state. Useful for managing hints, story elements, or gameplay instructions through in-game dialogue
+
+Handles interaction with signs, NPCs, and other text-bearing objects. If Mario
+presses the interact button facing them, he enters a dialog reading state.
+Useful for managing hints, story elements, or gameplay instructions through
+in-game dialogue
 
 ### Lua Example
+
 `local integerValue = interact_text(m, interactType, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
-| o | [Object](structs.md#Object) |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
+| o            | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 interact_text(struct MarioState *m, UNUSED u32 interactType, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5860,21 +6188,28 @@ Handles interaction with signs, NPCs, and other text-bearing objects. If Mario p
 ## [mario_obj_angle_to_object](#mario_obj_angle_to_object)
 
 ### Description
-Calculates the angle between Mario and a specified object. Used for determining Mario's orientation relative to the object. Useful for deciding directions between Mario and NPCs
+
+Calculates the angle between Mario and a specified object. Used for determining
+Mario's orientation relative to the object. Useful for deciding directions
+between Mario and NPCs
 
 ### Lua Example
+
 `local integerValue = mario_obj_angle_to_object(m, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
+| o     | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s16 mario_obj_angle_to_object(struct MarioState *m, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -5884,20 +6219,27 @@ Calculates the angle between Mario and a specified object. Used for determining 
 ## [mario_stop_riding_object](#mario_stop_riding_object)
 
 ### Description
-Stops Mario from riding any currently ridden object (e.g., a Koopa shell or Hoot), updating the object's interaction status and Mario's state. Useful for cleanly dismounting ridden objects
+
+Stops Mario from riding any currently ridden object (e.g., a Koopa shell or
+Hoot), updating the object's interaction status and Mario's state. Useful for
+cleanly dismounting ridden objects
 
 ### Lua Example
+
 `mario_stop_riding_object(m)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void mario_stop_riding_object(struct MarioState *m);`
 
 [:arrow_up_small:](#)
@@ -5907,20 +6249,27 @@ Stops Mario from riding any currently ridden object (e.g., a Koopa shell or Hoot
 ## [mario_grab_used_object](#mario_grab_used_object)
 
 ### Description
-Grabs the object currently referenced by Mario's `usedObj` if it's not already being held. Changes the object's state to indicate it is now held by Mario. Useful for handling the moment Mario successfully picks up an object
+
+Grabs the object currently referenced by Mario's `usedObj` if it's not already
+being held. Changes the object's state to indicate it is now held by Mario.
+Useful for handling the moment Mario successfully picks up an object
 
 ### Lua Example
+
 `mario_grab_used_object(m)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void mario_grab_used_object(struct MarioState *m);`
 
 [:arrow_up_small:](#)
@@ -5930,20 +6279,27 @@ Grabs the object currently referenced by Mario's `usedObj` if it's not already b
 ## [mario_drop_held_object](#mario_drop_held_object)
 
 ### Description
-Causes Mario to drop the object he is currently holding. Sets the held object's state accordingly and places it in front of Mario. Useful for releasing carried objects, such as throwing Bob-ombs or setting down crates
+
+Causes Mario to drop the object he is currently holding. Sets the held object's
+state accordingly and places it in front of Mario. Useful for releasing carried
+objects, such as throwing Bob-ombs or setting down crates
 
 ### Lua Example
+
 `mario_drop_held_object(m)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void mario_drop_held_object(struct MarioState *m);`
 
 [:arrow_up_small:](#)
@@ -5953,20 +6309,28 @@ Causes Mario to drop the object he is currently holding. Sets the held object's 
 ## [mario_throw_held_object](#mario_throw_held_object)
 
 ### Description
-Throws the object Mario is currently holding. The object is placed in front of Mario and given a forward velocity. Useful for attacking enemies with thrown objects, solving puzzles by throwing crates, or interacting with environment items
+
+Throws the object Mario is currently holding. The object is placed in front of
+Mario and given a forward velocity. Useful for attacking enemies with thrown
+objects, solving puzzles by throwing crates, or interacting with environment
+items
 
 ### Lua Example
+
 `mario_throw_held_object(m)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void mario_throw_held_object(struct MarioState *m);`
 
 [:arrow_up_small:](#)
@@ -5976,20 +6340,28 @@ Throws the object Mario is currently holding. The object is placed in front of M
 ## [mario_stop_riding_and_holding](#mario_stop_riding_and_holding)
 
 ### Description
-Causes Mario to stop riding any object (like a shell or Hoot) and also drop any held object. Resets related states to ensure Mario is no longer attached to or holding anything. Useful when changing Mario's state after certain actions, transitions, or to prevent exploits
+
+Causes Mario to stop riding any object (like a shell or Hoot) and also drop any
+held object. Resets related states to ensure Mario is no longer attached to or
+holding anything. Useful when changing Mario's state after certain actions,
+transitions, or to prevent exploits
 
 ### Lua Example
+
 `mario_stop_riding_and_holding(m)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void mario_stop_riding_and_holding(struct MarioState *m);`
 
 [:arrow_up_small:](#)
@@ -5999,20 +6371,27 @@ Causes Mario to stop riding any object (like a shell or Hoot) and also drop any 
 ## [does_mario_have_normal_cap_on_head](#does_mario_have_normal_cap_on_head)
 
 ### Description
-Checks if Mario is currently wearing his normal cap on his head. Returns true if Mario's flag state matches that of having the normal cap equipped on his head, otherwise false. Useful for determining Mario's cap status
+
+Checks if Mario is currently wearing his normal cap on his head. Returns true if
+Mario's flag state matches that of having the normal cap equipped on his head,
+otherwise false. Useful for determining Mario's cap status
 
 ### Lua Example
+
 `local integerValue = does_mario_have_normal_cap_on_head(m)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 does_mario_have_normal_cap_on_head(struct MarioState *m);`
 
 [:arrow_up_small:](#)
@@ -6022,20 +6401,27 @@ Checks if Mario is currently wearing his normal cap on his head. Returns true if
 ## [does_mario_have_blown_cap](#does_mario_have_blown_cap)
 
 ### Description
-Checks if Mario has already had a cap blown off of his head in the current level, Returns true if a blown cap can be found for Mario, false if not. Useful to check if a blown cap exists in the level currently.
+
+Checks if Mario has already had a cap blown off of his head in the current
+level, Returns true if a blown cap can be found for Mario, false if not. Useful
+to check if a blown cap exists in the level currently.
 
 ### Lua Example
+
 `local booleanValue = does_mario_have_blown_cap(m)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool does_mario_have_blown_cap(struct MarioState *m);`
 
 [:arrow_up_small:](#)
@@ -6045,21 +6431,29 @@ Checks if Mario has already had a cap blown off of his head in the current level
 ## [mario_blow_off_cap](#mario_blow_off_cap)
 
 ### Description
-Makes Mario blow off his normal cap at a given speed. Removes the normal cap from Mario's head and spawns it as a collectible object in the game world. Useful for simulating events where Mario loses his cap due to enemy attacks or environmental forces
+
+Makes Mario blow off his normal cap at a given speed. Removes the normal cap
+from Mario's head and spawns it as a collectible object in the game world.
+Useful for simulating events where Mario loses his cap due to enemy attacks or
+environmental forces
 
 ### Lua Example
+
 `mario_blow_off_cap(m, capSpeed)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| capSpeed | `number` |
+
+| Field    | Type                                |
+| -------- | ----------------------------------- |
+| m        | [MarioState](structs.md#MarioState) |
+| capSpeed | `number`                            |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void mario_blow_off_cap(struct MarioState *m, f32 capSpeed);`
 
 [:arrow_up_small:](#)
@@ -6069,21 +6463,29 @@ Makes Mario blow off his normal cap at a given speed. Removes the normal cap fro
 ## [mario_lose_cap_to_enemy](#mario_lose_cap_to_enemy)
 
 ### Description
-Makes Mario lose his normal cap to an enemy, such as Klepto or Ukiki. Updates flags so that the cap is no longer on Mario's head. Returns true if Mario was wearing his normal cap, otherwise false. Useful for scenarios where enemies steal Mario's cap
+
+Makes Mario lose his normal cap to an enemy, such as Klepto or Ukiki. Updates
+flags so that the cap is no longer on Mario's head. Returns true if Mario was
+wearing his normal cap, otherwise false. Useful for scenarios where enemies
+steal Mario's cap
 
 ### Lua Example
+
 `local integerValue = mario_lose_cap_to_enemy(m, arg)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| arg | `integer` |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
+| arg   | `integer`                           |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 mario_lose_cap_to_enemy(struct MarioState* m, u32 arg);`
 
 [:arrow_up_small:](#)
@@ -6093,20 +6495,27 @@ Makes Mario lose his normal cap to an enemy, such as Klepto or Ukiki. Updates fl
 ## [mario_retrieve_cap](#mario_retrieve_cap)
 
 ### Description
-Retrieves Mario's normal cap if it was previously lost. Removes the cap from Mario's hand state and places it on his head. Useful when Mario recovers his normal cap from enemies, finds it in a level, or if it were to disappear
+
+Retrieves Mario's normal cap if it was previously lost. Removes the cap from
+Mario's hand state and places it on his head. Useful when Mario recovers his
+normal cap from enemies, finds it in a level, or if it were to disappear
 
 ### Lua Example
+
 `mario_retrieve_cap(m)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void mario_retrieve_cap(struct MarioState* m);`
 
 [:arrow_up_small:](#)
@@ -6116,21 +6525,28 @@ Retrieves Mario's normal cap if it was previously lost. Removes the cap from Mar
 ## [mario_get_collided_object](#mario_get_collided_object)
 
 ### Description
-Returns a collided object that matches a given interaction type from Mario's current collision data. Useful for determining which object Mario has come into contact with
+
+Returns a collided object that matches a given interaction type from Mario's
+current collision data. Useful for determining which object Mario has come into
+contact with
 
 ### Lua Example
+
 `local objectValue = mario_get_collided_object(m, interactType)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| interactType | `integer` |
+
+| Field        | Type                                |
+| ------------ | ----------------------------------- |
+| m            | [MarioState](structs.md#MarioState) |
+| interactType | `integer`                           |
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *mario_get_collided_object(struct MarioState *m, u32 interactType);`
 
 [:arrow_up_small:](#)
@@ -6140,20 +6556,28 @@ Returns a collided object that matches a given interaction type from Mario's cur
 ## [mario_check_object_grab](#mario_check_object_grab)
 
 ### Description
-Checks if Mario can grab the currently encountered object (usually triggered when Mario punches or dives). If conditions are met, initiates the grabbing process. Useful for picking up objects, throwing enemies, or grabbing special items
+
+Checks if Mario can grab the currently encountered object (usually triggered
+when Mario punches or dives). If conditions are met, initiates the grabbing
+process. Useful for picking up objects, throwing enemies, or grabbing special
+items
 
 ### Lua Example
+
 `local integerValue = mario_check_object_grab(m)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 mario_check_object_grab(struct MarioState *m);`
 
 [:arrow_up_small:](#)
@@ -6163,20 +6587,27 @@ Checks if Mario can grab the currently encountered object (usually triggered whe
 ## [get_door_save_file_flag](#get_door_save_file_flag)
 
 ### Description
-Retrieves the save file flag associated with a door, based on the number of stars required to open it. Used to check if the player has unlocked certain star doors or progressed far enough to access new areas
+
+Retrieves the save file flag associated with a door, based on the number of
+stars required to open it. Used to check if the player has unlocked certain star
+doors or progressed far enough to access new areas
 
 ### Lua Example
+
 `local integerValue = get_door_save_file_flag(door)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| door | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| door  | [Object](structs.md#Object) |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 get_door_save_file_flag(struct Object *door);`
 
 [:arrow_up_small:](#)
@@ -6186,21 +6617,29 @@ Retrieves the save file flag associated with a door, based on the number of star
 ## [passes_pvp_interaction_checks](#passes_pvp_interaction_checks)
 
 ### Description
-Checks if the necessary conditions are met for one player to successfully attack another player in a PvP scenario. Considers factors like invincibility, action states, and whether the attack is valid. Useful for multiplayer where players can harm each other
+
+Checks if the necessary conditions are met for one player to successfully attack
+another player in a PvP scenario. Considers factors like invincibility, action
+states, and whether the attack is valid. Useful for multiplayer where players
+can harm each other
 
 ### Lua Example
+
 `local integerValue = passes_pvp_interaction_checks(attacker, victim)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field    | Type                                |
+| -------- | ----------------------------------- |
 | attacker | [MarioState](structs.md#MarioState) |
-| victim | [MarioState](structs.md#MarioState) |
+| victim   | [MarioState](structs.md#MarioState) |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u8 passes_pvp_interaction_checks(struct MarioState* attacker, struct MarioState* victim);`
 
 [:arrow_up_small:](#)
@@ -6210,21 +6649,28 @@ Checks if the necessary conditions are met for one player to successfully attack
 ## [should_push_or_pull_door](#should_push_or_pull_door)
 
 ### Description
-Determines whether Mario should push or pull a door when he interacts with it, based on his orientation and position. Useful for animating door interactions realistically, depending on which side Mario approaches from
+
+Determines whether Mario should push or pull a door when he interacts with it,
+based on his orientation and position. Useful for animating door interactions
+realistically, depending on which side Mario approaches from
 
 ### Lua Example
+
 `local integerValue = should_push_or_pull_door(m, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
+| o     | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 should_push_or_pull_door(struct MarioState *m, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -6234,21 +6680,29 @@ Determines whether Mario should push or pull a door when he interacts with it, b
 ## [take_damage_and_knock_back](#take_damage_and_knock_back)
 
 ### Description
-Handles the logic of Mario taking damage and being knocked back by a damaging object. Decreases Mario's health, sets his knockback state, and triggers appropriate sound and camera effects. Useful for implementing enemy attacks, hazards, and ensuring Mario receives proper feedback upon taking damage
+
+Handles the logic of Mario taking damage and being knocked back by a damaging
+object. Decreases Mario's health, sets his knockback state, and triggers
+appropriate sound and camera effects. Useful for implementing enemy attacks,
+hazards, and ensuring Mario receives proper feedback upon taking damage
 
 ### Lua Example
+
 `local integerValue = take_damage_and_knock_back(m, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
+| o     | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 take_damage_and_knock_back(struct MarioState *m, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -6258,20 +6712,27 @@ Handles the logic of Mario taking damage and being knocked back by a damaging ob
 ## [get_mario_cap_flag](#get_mario_cap_flag)
 
 ### Description
-Determines the type of cap an object represents. Depending on the object's behavior, it returns a cap type (normal, metal, wing, vanish). Useful for handling the logic of picking up, wearing, or losing different kinds of caps
+
+Determines the type of cap an object represents. Depending on the object's
+behavior, it returns a cap type (normal, metal, wing, vanish). Useful for
+handling the logic of picking up, wearing, or losing different kinds of caps
 
 ### Lua Example
+
 `local integerValue = get_mario_cap_flag(capObject)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field     | Type                        |
+| --------- | --------------------------- |
 | capObject | [Object](structs.md#Object) |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 get_mario_cap_flag(struct Object *capObject);`
 
 [:arrow_up_small:](#)
@@ -6281,21 +6742,30 @@ Determines the type of cap an object represents. Depending on the object's behav
 ## [determine_interaction](#determine_interaction)
 
 ### Description
-Determines how Mario interacts with a given object based on his current action, position, and other state variables. Calculates the appropriate interaction type (e.g., punch, kick, ground pound) that should result from Mario's contact with the specified object (`o`). Useful for handling different types of player-object collisions, attacks, and object behaviors
+
+Determines how Mario interacts with a given object based on his current action,
+position, and other state variables. Calculates the appropriate interaction type
+(e.g., punch, kick, ground pound) that should result from Mario's contact with
+the specified object (`o`). Useful for handling different types of player-object
+collisions, attacks, and object behaviors
 
 ### Lua Example
+
 `local integerValue = determine_interaction(m, o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
+| o     | [Object](structs.md#Object)         |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 determine_interaction(struct MarioState *m, struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -6393,33 +6863,39 @@ Gets the local Mario's state index
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from level_info.h
 
 <br />
 
-
 ## [get_level_name_ascii](#get_level_name_ascii)
 
 ### Description
-Returns the name of the level corresponding to `courseNum`, `levelNum` and `areaIndex` as an ASCII (human readable) string. Set `charCase` to 1 to capitalize or -1 to decapitalize the returned string
+
+Returns the name of the level corresponding to `courseNum`, `levelNum` and
+`areaIndex` as an ASCII (human readable) string. Set `charCase` to 1 to
+capitalize or -1 to decapitalize the returned string
 
 ### Lua Example
+
 `local stringValue = get_level_name_ascii(courseNum, levelNum, areaIndex, charCase)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field     | Type      |
+| --------- | --------- |
 | courseNum | `integer` |
-| levelNum | `integer` |
+| levelNum  | `integer` |
 | areaIndex | `integer` |
-| charCase | `integer` |
+| charCase  | `integer` |
 
 ### Returns
+
 - `string`
 
 ### C Prototype
+
 `const char *get_level_name_ascii(s16 courseNum, s16 levelNum, s16 areaIndex, s16 charCase);`
 
 [:arrow_up_small:](#)
@@ -6429,23 +6905,31 @@ Returns the name of the level corresponding to `courseNum`, `levelNum` and `area
 ## [get_level_name_sm64](#get_level_name_sm64)
 
 ### Description
-Returns the name of the level corresponding to `courseNum`, `levelNum` and `areaIndex` as an SM64 encoded string. This function should not be used in Lua mods. Set `charCase` to 1 to capitalize or -1 to decapitalize the returned string
+
+Returns the name of the level corresponding to `courseNum`, `levelNum` and
+`areaIndex` as an SM64 encoded string. This function should not be used in Lua
+mods. Set `charCase` to 1 to capitalize or -1 to decapitalize the returned
+string
 
 ### Lua Example
+
 `local pointerValue = get_level_name_sm64(courseNum, levelNum, areaIndex, charCase)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field     | Type      |
+| --------- | --------- |
 | courseNum | `integer` |
-| levelNum | `integer` |
+| levelNum  | `integer` |
 | areaIndex | `integer` |
-| charCase | `integer` |
+| charCase  | `integer` |
 
 ### Returns
+
 - `Pointer` <`integer`>
 
 ### C Prototype
+
 `const u8 *get_level_name_sm64(s16 courseNum, s16 levelNum, s16 areaIndex, s16 charCase);`
 
 [:arrow_up_small:](#)
@@ -6455,22 +6939,28 @@ Returns the name of the level corresponding to `courseNum`, `levelNum` and `area
 ## [get_level_name](#get_level_name)
 
 ### Description
-Returns the name of the level corresponding to `courseNum`, `levelNum` and `areaIndex` as a decapitalized ASCII (human readable) string
+
+Returns the name of the level corresponding to `courseNum`, `levelNum` and
+`areaIndex` as a decapitalized ASCII (human readable) string
 
 ### Lua Example
+
 `local stringValue = get_level_name(courseNum, levelNum, areaIndex)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field     | Type      |
+| --------- | --------- |
 | courseNum | `integer` |
-| levelNum | `integer` |
+| levelNum  | `integer` |
 | areaIndex | `integer` |
 
 ### Returns
+
 - `string`
 
 ### C Prototype
+
 `const char *get_level_name(s16 courseNum, s16 levelNum, s16 areaIndex);`
 
 [:arrow_up_small:](#)
@@ -6480,22 +6970,29 @@ Returns the name of the level corresponding to `courseNum`, `levelNum` and `area
 ## [get_star_name_ascii](#get_star_name_ascii)
 
 ### Description
-Returns the name of the star corresponding to `courseNum` and `starNum` as an ASCII (human readable) string. Set `charCase` to 1 to capitalize or -1 to decapitalize the returned string
+
+Returns the name of the star corresponding to `courseNum` and `starNum` as an
+ASCII (human readable) string. Set `charCase` to 1 to capitalize or -1 to
+decapitalize the returned string
 
 ### Lua Example
+
 `local stringValue = get_star_name_ascii(courseNum, starNum, charCase)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field     | Type      |
+| --------- | --------- |
 | courseNum | `integer` |
-| starNum | `integer` |
-| charCase | `integer` |
+| starNum   | `integer` |
+| charCase  | `integer` |
 
 ### Returns
+
 - `string`
 
 ### C Prototype
+
 `const char *get_star_name_ascii(s16 courseNum, s16 starNum, s16 charCase);`
 
 [:arrow_up_small:](#)
@@ -6505,22 +7002,29 @@ Returns the name of the star corresponding to `courseNum` and `starNum` as an AS
 ## [get_star_name_sm64](#get_star_name_sm64)
 
 ### Description
-Returns the name of the star corresponding to `courseNum` and `starNum` as an SM64 encoded string. This function should not be used in Lua mods. Set `charCase` to 1 to capitalize or -1 to decapitalize the returned string
+
+Returns the name of the star corresponding to `courseNum` and `starNum` as an
+SM64 encoded string. This function should not be used in Lua mods. Set
+`charCase` to 1 to capitalize or -1 to decapitalize the returned string
 
 ### Lua Example
+
 `local pointerValue = get_star_name_sm64(courseNum, starNum, charCase)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field     | Type      |
+| --------- | --------- |
 | courseNum | `integer` |
-| starNum | `integer` |
-| charCase | `integer` |
+| starNum   | `integer` |
+| charCase  | `integer` |
 
 ### Returns
+
 - `Pointer` <`integer`>
 
 ### C Prototype
+
 `const u8 *get_star_name_sm64(s16 courseNum, s16 starNum, s16 charCase);`
 
 [:arrow_up_small:](#)
@@ -6530,21 +7034,27 @@ Returns the name of the star corresponding to `courseNum` and `starNum` as an SM
 ## [get_star_name](#get_star_name)
 
 ### Description
-Returns the name of the star corresponding to `courseNum` and `starNum` as a decapitalized ASCII (human readable) string
+
+Returns the name of the star corresponding to `courseNum` and `starNum` as a
+decapitalized ASCII (human readable) string
 
 ### Lua Example
+
 `local stringValue = get_star_name(courseNum, starNum)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field     | Type      |
+| --------- | --------- |
 | courseNum | `integer` |
-| starNum | `integer` |
+| starNum   | `integer` |
 
 ### Returns
+
 - `string`
 
 ### C Prototype
+
 `const char *get_star_name(s16 courseNum, s16 starNum);`
 
 [:arrow_up_small:](#)
@@ -6584,28 +7094,32 @@ Creates a warp node in the current level and area with id `id` that goes to the 
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from level_update.h
 
 <br />
 
-
 ## [level_control_timer_running](#level_control_timer_running)
 
 ### Description
+
 Returns if the level timer is running
 
 ### Lua Example
+
 `local integerValue = level_control_timer_running()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u8 level_control_timer_running(void);`
 
 [:arrow_up_small:](#)
@@ -6615,18 +7129,24 @@ Returns if the level timer is running
 ## [pressed_pause](#pressed_pause)
 
 ### Description
-Checks if the start button has been pressed as well as some other conditions for opening the pause menu depending on if pause anywhere is enabled
+
+Checks if the start button has been pressed as well as some other conditions for
+opening the pause menu depending on if pause anywhere is enabled
 
 ### Lua Example
+
 `local booleanValue = pressed_pause()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool pressed_pause(void);`
 
 [:arrow_up_small:](#)
@@ -6636,21 +7156,26 @@ Checks if the start button has been pressed as well as some other conditions for
 ## [fade_into_special_warp](#fade_into_special_warp)
 
 ### Description
+
 Fades into a special warp with `arg` and using `color`
 
 ### Lua Example
+
 `fade_into_special_warp(arg, color)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| arg | `integer` |
+
+| Field | Type      |
+| ----- | --------- |
+| arg   | `integer` |
 | color | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void fade_into_special_warp(u32 arg, u32 color);`
 
 [:arrow_up_small:](#)
@@ -6660,20 +7185,25 @@ Fades into a special warp with `arg` and using `color`
 ## [get_instant_warp](#get_instant_warp)
 
 ### Description
+
 Gets an instant warp from the current area's instant warp array (0-3)
 
 ### Lua Example
+
 `local instantWarpValue = get_instant_warp(index)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
 
 ### Returns
+
 - [InstantWarp](structs.md#InstantWarp)
 
 ### C Prototype
+
 `struct InstantWarp *get_instant_warp(u8 index);`
 
 [:arrow_up_small:](#)
@@ -6683,18 +7213,23 @@ Gets an instant warp from the current area's instant warp array (0-3)
 ## [get_painting_warp_node](#get_painting_warp_node)
 
 ### Description
+
 Gets a painting warp node from the local mario's floor type
 
 ### Lua Example
+
 `local warpNodeValue = get_painting_warp_node()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [WarpNode](structs.md#WarpNode)
 
 ### C Prototype
+
 `struct WarpNode *get_painting_warp_node(void);`
 
 [:arrow_up_small:](#)
@@ -6704,20 +7239,25 @@ Gets a painting warp node from the local mario's floor type
 ## [initiate_painting_warp](#initiate_painting_warp)
 
 ### Description
+
 Initiates a painting warp of `paintingIndex`
 
 ### Lua Example
+
 `initiate_painting_warp(paintingIndex)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field         | Type      |
+| ------------- | --------- |
 | paintingIndex | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void initiate_painting_warp(s16 paintingIndex);`
 
 [:arrow_up_small:](#)
@@ -6727,21 +7267,26 @@ Initiates a painting warp of `paintingIndex`
 ## [level_trigger_warp](#level_trigger_warp)
 
 ### Description
+
 Triggers a warp (WARP_OP_*) for the level. Pass in `gMarioStates[0]` for `m`
 
 ### Lua Example
+
 `local integerValue = level_trigger_warp(m, warpOp)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| warpOp | `integer` |
+
+| Field  | Type                                |
+| ------ | ----------------------------------- |
+| m      | [MarioState](structs.md#MarioState) |
+| warpOp | `integer`                           |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s16 level_trigger_warp(struct MarioState *m, s32 warpOp);`
 
 [:arrow_up_small:](#)
@@ -6751,20 +7296,25 @@ Triggers a warp (WARP_OP_*) for the level. Pass in `gMarioStates[0]` for `m`
 ## [warp_special](#warp_special)
 
 ### Description
+
 Special warps to arg (`SPECIAL_WARP_*`)
 
 ### Lua Example
+
 `warp_special(arg)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| arg | `integer` |
+
+| Field | Type      |
+| ----- | --------- |
+| arg   | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void warp_special(s32 arg);`
 
 [:arrow_up_small:](#)
@@ -6774,23 +7324,30 @@ Special warps to arg (`SPECIAL_WARP_*`)
 ## [initiate_warp](#initiate_warp)
 
 ### Description
-Initiates a warp to `destLevel` in `destArea` at `destWarpNode` with `arg`. This function is unstable and it's generally recommended to use `warp_to_level` instead
+
+Initiates a warp to `destLevel` in `destArea` at `destWarpNode` with `arg`. This
+function is unstable and it's generally recommended to use `warp_to_level`
+instead
 
 ### Lua Example
+
 `initiate_warp(destLevel, destArea, destWarpNode, arg)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| destLevel | `integer` |
-| destArea | `integer` |
+
+| Field        | Type      |
+| ------------ | --------- |
+| destLevel    | `integer` |
+| destArea     | `integer` |
 | destWarpNode | `integer` |
-| arg | `integer` |
+| arg          | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void initiate_warp(s16 destLevel, s16 destArea, s16 destWarpNode, s32 arg);`
 
 [:arrow_up_small:](#)
@@ -6800,21 +7357,27 @@ Initiates a warp to `destLevel` in `destArea` at `destWarpNode` with `arg`. This
 ## [lvl_set_current_level](#lvl_set_current_level)
 
 ### Description
-Sets the level number and handles the act select screen. `param` is used for overriding the level ID in level scripts, set to 0 in Lua
+
+Sets the level number and handles the act select screen. `param` is used for
+overriding the level ID in level scripts, set to 0 in Lua
 
 ### Lua Example
+
 `local integerValue = lvl_set_current_level(param, levelNum)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| param | `integer` |
+
+| Field    | Type      |
+| -------- | --------- |
+| param    | `integer` |
 | levelNum | `integer` |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s32 lvl_set_current_level(s16 param, s16 levelNum);`
 
 [:arrow_up_small:](#)
@@ -6822,5 +7385,6 @@ Sets the level number and handles the act select screen. `param` is used for ove
 <br />
 ---
 
-[< prev](functions-2.md) | [1](functions.md) | [2](functions-2.md) | 3 | [4](functions-4.md) | [5](functions-5.md) | [6](functions-6.md) | [7](functions-7.md) | [next >](functions-4.md)]
-
+[< prev](functions-2.md) | [1](functions.md) | [2](functions-2.md) | 3 |
+[4](functions-4.md) | [5](functions-5.md) | [6](functions-6.md) |
+[7](functions-7.md) | [next >](functions-4.md)]

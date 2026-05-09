@@ -2,8 +2,9 @@
 
 ---
 
-[< prev](functions-5.md) | [1](functions.md) | [2](functions-2.md) | [3](functions-3.md) | [4](functions-4.md) | [5](functions-5.md) | 6 | [7](functions-7.md) | [next >](functions-7.md)]
-
+[< prev](functions-5.md) | [1](functions.md) | [2](functions-2.md) |
+[3](functions-3.md) | [4](functions-4.md) | [5](functions-5.md) | 6 |
+[7](functions-7.md) | [next >](functions-7.md)]
 
 ---
 # functions from object_helpers.c
@@ -4565,31 +4566,37 @@ Gets a trajectory's length
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from object_list_processor.h
 
 <br />
 
-
 ## [set_object_respawn_info_bits](#set_object_respawn_info_bits)
 
 ### Description
-Runs an OR operator on the `obj`'s respawn info with `bits` << 8. If `bits` is 0xFF, this prevents the object from respawning after leaving and re-entering the area
+
+Runs an OR operator on the `obj`'s respawn info with `bits` << 8. If `bits` is
+0xFF, this prevents the object from respawning after leaving and re-entering the
+area
 
 ### Lua Example
+
 `set_object_respawn_info_bits(obj, bits)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| obj | [Object](structs.md#Object) |
-| bits | `integer` |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| obj   | [Object](structs.md#Object) |
+| bits  | `integer`                   |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_object_respawn_info_bits(struct Object *obj, u8 bits);`
 
 [:arrow_up_small:](#)
@@ -4625,31 +4632,35 @@ Apply one frame of platform rotation to the object using the given platform
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from rumble_init.h
 
 <br />
 
-
 ## [queue_rumble_data](#queue_rumble_data)
 
 ### Description
+
 Queues rumble data
 
 ### Lua Example
+
 `queue_rumble_data(a0, a1)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| a0 | `integer` |
-| a1 | `integer` |
+
+| Field | Type      |
+| ----- | --------- |
+| a0    | `integer` |
+| a1    | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void queue_rumble_data(s16 a0, s16 a1);`
 
 [:arrow_up_small:](#)
@@ -4659,22 +4670,27 @@ Queues rumble data
 ## [queue_rumble_data_object](#queue_rumble_data_object)
 
 ### Description
+
 Queues rumble data for object, factoring in its distance from Mario
 
 ### Lua Example
+
 `queue_rumble_data_object(object, a0, a1)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type                        |
+| ------ | --------------------------- |
 | object | [Object](structs.md#Object) |
-| a0 | `integer` |
-| a1 | `integer` |
+| a0     | `integer`                   |
+| a1     | `integer`                   |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void queue_rumble_data_object(struct Object* object, s16 a0, s16 a1);`
 
 [:arrow_up_small:](#)
@@ -4684,22 +4700,27 @@ Queues rumble data for object, factoring in its distance from Mario
 ## [queue_rumble_data_mario](#queue_rumble_data_mario)
 
 ### Description
+
 Queues rumble data for Mario
 
 ### Lua Example
+
 `queue_rumble_data_mario(m, a0, a1)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| a0 | `integer` |
-| a1 | `integer` |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
+| a0    | `integer`                           |
+| a1    | `integer`                           |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void queue_rumble_data_mario(struct MarioState* m, s16 a0, s16 a1);`
 
 [:arrow_up_small:](#)
@@ -4709,20 +4730,25 @@ Queues rumble data for Mario
 ## [reset_rumble_timers](#reset_rumble_timers)
 
 ### Description
+
 Resets rumble timers
 
 ### Lua Example
+
 `reset_rumble_timers(m)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void reset_rumble_timers(struct MarioState* m);`
 
 [:arrow_up_small:](#)
@@ -4732,21 +4758,26 @@ Resets rumble timers
 ## [reset_rumble_timers_2](#reset_rumble_timers_2)
 
 ### Description
+
 Resets rumble timers and sets a field based on `a0`
 
 ### Lua Example
+
 `reset_rumble_timers_2(m, a0)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| a0 | `integer` |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
+| a0    | `integer`                           |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void reset_rumble_timers_2(struct MarioState* m, s32 a0);`
 
 [:arrow_up_small:](#)
@@ -5270,30 +5301,34 @@ Returns the current sound mode (e.g., stereo, mono) stored in the save file. Use
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from seqplayer.h
 
 <br />
 
-
 ## [sequence_player_get_tempo](#sequence_player_get_tempo)
 
 ### Description
+
 Gets the `tempo` of `player`
 
 ### Lua Example
+
 `local integerValue = sequence_player_get_tempo(player)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type      |
+| ------ | --------- |
 | player | `integer` |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u16 sequence_player_get_tempo(u8 player);`
 
 [:arrow_up_small:](#)
@@ -5303,21 +5338,26 @@ Gets the `tempo` of `player`
 ## [sequence_player_set_tempo](#sequence_player_set_tempo)
 
 ### Description
+
 Sets the `tempo` of `player`. Resets when another sequence is played
 
 ### Lua Example
+
 `sequence_player_set_tempo(player, tempo)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type      |
+| ------ | --------- |
 | player | `integer` |
-| tempo | `integer` |
+| tempo  | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void sequence_player_set_tempo(u8 player, u16 tempo);`
 
 [:arrow_up_small:](#)
@@ -5327,20 +5367,25 @@ Sets the `tempo` of `player`. Resets when another sequence is played
 ## [sequence_player_get_tempo_acc](#sequence_player_get_tempo_acc)
 
 ### Description
+
 Gets the `tempoAcc` (tempo accumulation) of `player`
 
 ### Lua Example
+
 `local integerValue = sequence_player_get_tempo_acc(player)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type      |
+| ------ | --------- |
 | player | `integer` |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u16 sequence_player_get_tempo_acc(u8 player);`
 
 [:arrow_up_small:](#)
@@ -5350,21 +5395,27 @@ Gets the `tempoAcc` (tempo accumulation) of `player`
 ## [sequence_player_set_tempo_acc](#sequence_player_set_tempo_acc)
 
 ### Description
-Sets the `tempoAcc` (tempo accumulation) of `player`. Resets when another sequence is played
+
+Sets the `tempoAcc` (tempo accumulation) of `player`. Resets when another
+sequence is played
 
 ### Lua Example
+
 `sequence_player_set_tempo_acc(player, tempoAcc)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| player | `integer` |
+
+| Field    | Type      |
+| -------- | --------- |
+| player   | `integer` |
 | tempoAcc | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void sequence_player_set_tempo_acc(u8 player, u16 tempoAcc);`
 
 [:arrow_up_small:](#)
@@ -5374,20 +5425,25 @@ Sets the `tempoAcc` (tempo accumulation) of `player`. Resets when another sequen
 ## [sequence_player_get_transposition](#sequence_player_get_transposition)
 
 ### Description
+
 Gets the `transposition` (pitch) of `player`
 
 ### Lua Example
+
 `local integerValue = sequence_player_get_transposition(player)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type      |
+| ------ | --------- |
 | player | `integer` |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u16 sequence_player_get_transposition(u8 player);`
 
 [:arrow_up_small:](#)
@@ -5397,21 +5453,27 @@ Gets the `transposition` (pitch) of `player`
 ## [sequence_player_set_transposition](#sequence_player_set_transposition)
 
 ### Description
-Sets the `transposition` (pitch) of `player`. Resets when another sequence is played
+
+Sets the `transposition` (pitch) of `player`. Resets when another sequence is
+played
 
 ### Lua Example
+
 `sequence_player_set_transposition(player, transposition)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| player | `integer` |
+
+| Field         | Type      |
+| ------------- | --------- |
+| player        | `integer` |
 | transposition | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void sequence_player_set_transposition(u8 player, u16 transposition);`
 
 [:arrow_up_small:](#)
@@ -5421,20 +5483,25 @@ Sets the `transposition` (pitch) of `player`. Resets when another sequence is pl
 ## [sequence_player_get_volume](#sequence_player_get_volume)
 
 ### Description
+
 Gets the volume of `player`
 
 ### Lua Example
+
 `local numberValue = sequence_player_get_volume(player)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type      |
+| ------ | --------- |
 | player | `integer` |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 sequence_player_get_volume(u8 player);`
 
 [:arrow_up_small:](#)
@@ -5444,20 +5511,25 @@ Gets the volume of `player`
 ## [sequence_player_get_fade_volume](#sequence_player_get_fade_volume)
 
 ### Description
+
 Gets the fade volume of `player`
 
 ### Lua Example
+
 `local numberValue = sequence_player_get_fade_volume(player)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type      |
+| ------ | --------- |
 | player | `integer` |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 sequence_player_get_fade_volume(u8 player);`
 
 [:arrow_up_small:](#)
@@ -5467,20 +5539,25 @@ Gets the fade volume of `player`
 ## [sequence_player_get_mute_volume_scale](#sequence_player_get_mute_volume_scale)
 
 ### Description
+
 Gets the mute volume scale of `player`
 
 ### Lua Example
+
 `local numberValue = sequence_player_get_mute_volume_scale(player)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type      |
+| ------ | --------- |
 | player | `integer` |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 sequence_player_get_mute_volume_scale(u8 player);`
 
 [:arrow_up_small:](#)
@@ -5562,28 +5639,32 @@ Gets the name of the current animation playing on `obj`, returns `nil` if there'
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from smlua_audio_utils.h
 
 <br />
 
-
 ## [smlua_audio_utils_reset_all](#smlua_audio_utils_reset_all)
 
 ### Description
+
 Resets all custom sequences back to vanilla
 
 ### Lua Example
+
 `smlua_audio_utils_reset_all()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void smlua_audio_utils_reset_all(void);`
 
 [:arrow_up_small:](#)
@@ -5593,23 +5674,29 @@ Resets all custom sequences back to vanilla
 ## [smlua_audio_utils_replace_sequence](#smlua_audio_utils_replace_sequence)
 
 ### Description
-Replaces the sequence corresponding to `sequenceId` with one called `m64Name`.m64 with `bankId` and `defaultVolume`
+
+Replaces the sequence corresponding to `sequenceId` with one called
+`m64Name`.m64 with `bankId` and `defaultVolume`
 
 ### Lua Example
+
 `smlua_audio_utils_replace_sequence(sequenceId, bankId, defaultVolume, m64Name)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| sequenceId | `integer` |
-| bankId | `integer` |
+
+| Field         | Type      |
+| ------------- | --------- |
+| sequenceId    | `integer` |
+| bankId        | `integer` |
 | defaultVolume | `integer` |
-| m64Name | `string` |
+| m64Name       | `string`  |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void smlua_audio_utils_replace_sequence(u8 sequenceId, u8 bankId, u8 defaultVolume, const char* m64Name);`
 
 [:arrow_up_small:](#)
@@ -5619,20 +5706,25 @@ Replaces the sequence corresponding to `sequenceId` with one called `m64Name`.m6
 ## [audio_stream_load](#audio_stream_load)
 
 ### Description
+
 Loads an `audio` stream by `filename` (with extension)
 
 ### Lua Example
+
 `local modAudioValue = audio_stream_load(filename)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field    | Type     |
+| -------- | -------- |
 | filename | `string` |
 
 ### Returns
+
 - [ModAudio](structs.md#ModAudio)
 
 ### C Prototype
+
 `struct ModAudio* audio_stream_load(const char* filename);`
 
 [:arrow_up_small:](#)
@@ -5642,20 +5734,25 @@ Loads an `audio` stream by `filename` (with extension)
 ## [audio_stream_destroy](#audio_stream_destroy)
 
 ### Description
+
 Destroys an `audio` stream
 
 ### Lua Example
+
 `audio_stream_destroy(audio)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type                            |
+| ----- | ------------------------------- |
 | audio | [ModAudio](structs.md#ModAudio) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void audio_stream_destroy(struct ModAudio* audio);`
 
 [:arrow_up_small:](#)
@@ -5665,22 +5762,28 @@ Destroys an `audio` stream
 ## [audio_stream_play](#audio_stream_play)
 
 ### Description
-Plays an `audio` stream with `volume`. `restart` sets the elapsed time back to 0.
+
+Plays an `audio` stream with `volume`. `restart` sets the elapsed time back
+to 0.
 
 ### Lua Example
+
 `audio_stream_play(audio, restart, volume)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| audio | [ModAudio](structs.md#ModAudio) |
-| restart | `boolean` |
-| volume | `number` |
+
+| Field   | Type                            |
+| ------- | ------------------------------- |
+| audio   | [ModAudio](structs.md#ModAudio) |
+| restart | `boolean`                       |
+| volume  | `number`                        |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void audio_stream_play(struct ModAudio* audio, bool restart, f32 volume);`
 
 [:arrow_up_small:](#)
@@ -5690,20 +5793,25 @@ Plays an `audio` stream with `volume`. `restart` sets the elapsed time back to 0
 ## [audio_stream_pause](#audio_stream_pause)
 
 ### Description
+
 Pauses an `audio` stream
 
 ### Lua Example
+
 `audio_stream_pause(audio)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type                            |
+| ----- | ------------------------------- |
 | audio | [ModAudio](structs.md#ModAudio) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void audio_stream_pause(struct ModAudio* audio);`
 
 [:arrow_up_small:](#)
@@ -5713,20 +5821,25 @@ Pauses an `audio` stream
 ## [audio_stream_stop](#audio_stream_stop)
 
 ### Description
+
 Stops an `audio` stream
 
 ### Lua Example
+
 `audio_stream_stop(audio)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type                            |
+| ----- | ------------------------------- |
 | audio | [ModAudio](structs.md#ModAudio) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void audio_stream_stop(struct ModAudio* audio);`
 
 [:arrow_up_small:](#)
@@ -5736,20 +5849,25 @@ Stops an `audio` stream
 ## [audio_stream_get_position](#audio_stream_get_position)
 
 ### Description
+
 Gets the position of an `audio` stream in seconds
 
 ### Lua Example
+
 `local numberValue = audio_stream_get_position(audio)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type                            |
+| ----- | ------------------------------- |
 | audio | [ModAudio](structs.md#ModAudio) |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 audio_stream_get_position(struct ModAudio* audio);`
 
 [:arrow_up_small:](#)
@@ -5759,21 +5877,26 @@ Gets the position of an `audio` stream in seconds
 ## [audio_stream_set_position](#audio_stream_set_position)
 
 ### Description
+
 Sets the position of an `audio` stream in seconds
 
 ### Lua Example
+
 `audio_stream_set_position(audio, pos)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type                            |
+| ----- | ------------------------------- |
 | audio | [ModAudio](structs.md#ModAudio) |
-| pos | `number` |
+| pos   | `number`                        |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void audio_stream_set_position(struct ModAudio* audio, f32 pos);`
 
 [:arrow_up_small:](#)
@@ -5783,20 +5906,25 @@ Sets the position of an `audio` stream in seconds
 ## [audio_stream_get_looping](#audio_stream_get_looping)
 
 ### Description
+
 Gets if an `audio` stream is looping or not
 
 ### Lua Example
+
 `local booleanValue = audio_stream_get_looping(audio)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type                            |
+| ----- | ------------------------------- |
 | audio | [ModAudio](structs.md#ModAudio) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool audio_stream_get_looping(struct ModAudio* audio);`
 
 [:arrow_up_small:](#)
@@ -5806,21 +5934,26 @@ Gets if an `audio` stream is looping or not
 ## [audio_stream_set_looping](#audio_stream_set_looping)
 
 ### Description
+
 Sets if an `audio` stream is looping or not
 
 ### Lua Example
+
 `audio_stream_set_looping(audio, looping)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| audio | [ModAudio](structs.md#ModAudio) |
-| looping | `boolean` |
+
+| Field   | Type                            |
+| ------- | ------------------------------- |
+| audio   | [ModAudio](structs.md#ModAudio) |
+| looping | `boolean`                       |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void audio_stream_set_looping(struct ModAudio* audio, bool looping);`
 
 [:arrow_up_small:](#)
@@ -5830,22 +5963,27 @@ Sets if an `audio` stream is looping or not
 ## [audio_stream_set_loop_points](#audio_stream_set_loop_points)
 
 ### Description
+
 Sets an `audio` stream's loop points in samples
 
 ### Lua Example
+
 `audio_stream_set_loop_points(audio, loopStart, loopEnd)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| audio | [ModAudio](structs.md#ModAudio) |
-| loopStart | `integer` |
-| loopEnd | `integer` |
+
+| Field     | Type                            |
+| --------- | ------------------------------- |
+| audio     | [ModAudio](structs.md#ModAudio) |
+| loopStart | `integer`                       |
+| loopEnd   | `integer`                       |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void audio_stream_set_loop_points(struct ModAudio* audio, s64 loopStart, s64 loopEnd);`
 
 [:arrow_up_small:](#)
@@ -5855,20 +5993,25 @@ Sets an `audio` stream's loop points in samples
 ## [audio_stream_get_frequency](#audio_stream_get_frequency)
 
 ### Description
+
 Gets the frequency of an `audio` stream
 
 ### Lua Example
+
 `local numberValue = audio_stream_get_frequency(audio)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type                            |
+| ----- | ------------------------------- |
 | audio | [ModAudio](structs.md#ModAudio) |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 audio_stream_get_frequency(struct ModAudio* audio);`
 
 [:arrow_up_small:](#)
@@ -5878,21 +6021,26 @@ Gets the frequency of an `audio` stream
 ## [audio_stream_set_frequency](#audio_stream_set_frequency)
 
 ### Description
+
 Sets the frequency of an `audio` stream
 
 ### Lua Example
+
 `audio_stream_set_frequency(audio, freq)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type                            |
+| ----- | ------------------------------- |
 | audio | [ModAudio](structs.md#ModAudio) |
-| freq | `number` |
+| freq  | `number`                        |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void audio_stream_set_frequency(struct ModAudio* audio, f32 freq);`
 
 [:arrow_up_small:](#)
@@ -5902,20 +6050,25 @@ Sets the frequency of an `audio` stream
 ## [audio_stream_get_volume](#audio_stream_get_volume)
 
 ### Description
+
 Gets the volume of an `audio` stream
 
 ### Lua Example
+
 `local numberValue = audio_stream_get_volume(audio)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type                            |
+| ----- | ------------------------------- |
 | audio | [ModAudio](structs.md#ModAudio) |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 audio_stream_get_volume(struct ModAudio* audio);`
 
 [:arrow_up_small:](#)
@@ -5925,21 +6078,26 @@ Gets the volume of an `audio` stream
 ## [audio_stream_set_volume](#audio_stream_set_volume)
 
 ### Description
+
 Sets the volume of an `audio` stream
 
 ### Lua Example
+
 `audio_stream_set_volume(audio, volume)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| audio | [ModAudio](structs.md#ModAudio) |
-| volume | `number` |
+
+| Field  | Type                            |
+| ------ | ------------------------------- |
+| audio  | [ModAudio](structs.md#ModAudio) |
+| volume | `number`                        |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void audio_stream_set_volume(struct ModAudio* audio, f32 volume);`
 
 [:arrow_up_small:](#)
@@ -5949,20 +6107,25 @@ Sets the volume of an `audio` stream
 ## [audio_sample_load](#audio_sample_load)
 
 ### Description
+
 Loads an `audio` sample
 
 ### Lua Example
+
 `local modAudioValue = audio_sample_load(filename)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field    | Type     |
+| -------- | -------- |
 | filename | `string` |
 
 ### Returns
+
 - [ModAudio](structs.md#ModAudio)
 
 ### C Prototype
+
 `struct ModAudio* audio_sample_load(const char* filename);`
 
 [:arrow_up_small:](#)
@@ -5972,20 +6135,25 @@ Loads an `audio` sample
 ## [audio_sample_destroy](#audio_sample_destroy)
 
 ### Description
+
 Destroys an `audio` sample
 
 ### Lua Example
+
 `audio_sample_destroy(audio)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type                            |
+| ----- | ------------------------------- |
 | audio | [ModAudio](structs.md#ModAudio) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void audio_sample_destroy(struct ModAudio* audio);`
 
 [:arrow_up_small:](#)
@@ -5995,20 +6163,25 @@ Destroys an `audio` sample
 ## [audio_sample_stop](#audio_sample_stop)
 
 ### Description
+
 Stops an `audio` sample
 
 ### Lua Example
+
 `audio_sample_stop(audio)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type                            |
+| ----- | ------------------------------- |
 | audio | [ModAudio](structs.md#ModAudio) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void audio_sample_stop(struct ModAudio* audio);`
 
 [:arrow_up_small:](#)
@@ -6018,22 +6191,27 @@ Stops an `audio` sample
 ## [audio_sample_play](#audio_sample_play)
 
 ### Description
+
 Plays an `audio` sample at `position` with `volume`
 
 ### Lua Example
+
 `audio_sample_play(audio, position, volume)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| audio | [ModAudio](structs.md#ModAudio) |
-| position | [Vec3f](structs.md#Vec3f) |
-| volume | `number` |
+
+| Field    | Type                            |
+| -------- | ------------------------------- |
+| audio    | [ModAudio](structs.md#ModAudio) |
+| position | [Vec3f](structs.md#Vec3f)       |
+| volume   | `number`                        |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void audio_sample_play(struct ModAudio* audio, Vec3f position, f32 volume);`
 
 [:arrow_up_small:](#)
@@ -7164,32 +7342,36 @@ Sets if the camera should account for surfaces
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from smlua_collision_utils.h
 
 <br />
 
-
 ## [collision_find_floor](#collision_find_floor)
 
 ### Description
+
 Finds a potential floor at the given `x`, `y`, and `z` values
 
 ### Lua Example
+
 `local surfaceValue = collision_find_floor(x, y, z)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| x | `number` |
-| y | `number` |
-| z | `number` |
+
+| Field | Type     |
+| ----- | -------- |
+| x     | `number` |
+| y     | `number` |
+| z     | `number` |
 
 ### Returns
+
 - [Surface](structs.md#Surface)
 
 ### C Prototype
+
 `struct Surface* collision_find_floor(f32 x, f32 y, f32 z);`
 
 [:arrow_up_small:](#)
@@ -7199,22 +7381,27 @@ Finds a potential floor at the given `x`, `y`, and `z` values
 ## [collision_find_ceil](#collision_find_ceil)
 
 ### Description
+
 Finds a potential ceiling at the given `x`, `y`, and `z` values
 
 ### Lua Example
+
 `local surfaceValue = collision_find_ceil(x, y, z)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| x | `number` |
-| y | `number` |
-| z | `number` |
+
+| Field | Type     |
+| ----- | -------- |
+| x     | `number` |
+| y     | `number` |
+| z     | `number` |
 
 ### Returns
+
 - [Surface](structs.md#Surface)
 
 ### C Prototype
+
 `struct Surface* collision_find_ceil(f32 x, f32 y, f32 z);`
 
 [:arrow_up_small:](#)
@@ -7224,18 +7411,23 @@ Finds a potential ceiling at the given `x`, `y`, and `z` values
 ## [get_water_surface_pseudo_floor](#get_water_surface_pseudo_floor)
 
 ### Description
+
 Gets the generated water floor surface used when riding a shell
 
 ### Lua Example
+
 `local surfaceValue = get_water_surface_pseudo_floor()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [Surface](structs.md#Surface)
 
 ### C Prototype
+
 `struct Surface* get_water_surface_pseudo_floor(void);`
 
 [:arrow_up_small:](#)
@@ -7245,20 +7437,25 @@ Gets the generated water floor surface used when riding a shell
 ## [smlua_collision_util_get](#smlua_collision_util_get)
 
 ### Description
+
 Gets the `Collision` with `name`
 
 ### Lua Example
+
 `local pointerValue = smlua_collision_util_get(name)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| name | `string` |
+
+| Field | Type     |
+| ----- | -------- |
+| name  | `string` |
 
 ### Returns
+
 - `Pointer` <`Collision`>
 
 ### C Prototype
+
 `Collision* smlua_collision_util_get(const char* name);`
 
 [:arrow_up_small:](#)
@@ -7268,18 +7465,23 @@ Gets the `Collision` with `name`
 ## [collision_get_temp_wall_collision_data](#collision_get_temp_wall_collision_data)
 
 ### Description
+
 Returns a temporary wall collision data pointer
 
 ### Lua Example
+
 `local wallCollisionDataValue = collision_get_temp_wall_collision_data()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [WallCollisionData](structs.md#WallCollisionData)
 
 ### C Prototype
+
 `struct WallCollisionData* collision_get_temp_wall_collision_data(void);`
 
 [:arrow_up_small:](#)
@@ -7289,21 +7491,26 @@ Returns a temporary wall collision data pointer
 ## [get_surface_from_wcd_index](#get_surface_from_wcd_index)
 
 ### Description
+
 Gets the surface corresponding to `index` from `wcd`
 
 ### Lua Example
+
 `local surfaceValue = get_surface_from_wcd_index(wcd, index)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| wcd | [WallCollisionData](structs.md#WallCollisionData) |
-| index | `integer` |
+
+| Field | Type                                              |
+| ----- | ------------------------------------------------- |
+| wcd   | [WallCollisionData](structs.md#WallCollisionData) |
+| index | `integer`                                         |
 
 ### Returns
+
 - [Surface](structs.md#Surface)
 
 ### C Prototype
+
 `struct Surface* get_surface_from_wcd_index(struct WallCollisionData* wcd, s8 index);`
 
 [:arrow_up_small:](#)
@@ -7313,18 +7520,23 @@ Gets the surface corresponding to `index` from `wcd`
 ## [smlua_collision_util_get_current_terrain_collision](#smlua_collision_util_get_current_terrain_collision)
 
 ### Description
+
 Gets the current level terrain collision
 
 ### Lua Example
+
 `local pointerValue = smlua_collision_util_get_current_terrain_collision()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `Pointer` <`Collision`>
 
 ### C Prototype
+
 `Collision* smlua_collision_util_get_current_terrain_collision(void);`
 
 [:arrow_up_small:](#)
@@ -7334,21 +7546,26 @@ Gets the current level terrain collision
 ## [smlua_collision_util_get_level_collision](#smlua_collision_util_get_level_collision)
 
 ### Description
+
 Gets the `level` terrain collision from `area`
 
 ### Lua Example
+
 `local pointerValue = smlua_collision_util_get_level_collision(level, area)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | level | `integer` |
-| area | `integer` |
+| area  | `integer` |
 
 ### Returns
+
 - `Pointer` <`Collision`>
 
 ### C Prototype
+
 `Collision *smlua_collision_util_get_level_collision(u32 level, u16 area);`
 
 [:arrow_up_small:](#)
@@ -7358,20 +7575,25 @@ Gets the `level` terrain collision from `area`
 ## [smlua_collision_util_find_surface_types](#smlua_collision_util_find_surface_types)
 
 ### Description
+
 Gets a table of the surface types from `data`
 
 ### Lua Example
+
 `smlua_collision_util_find_surface_types(data)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| data | `Pointer` <`Collision`> |
+
+| Field | Type                    |
+| ----- | ----------------------- |
+| data  | `Pointer` <`Collision`> |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void smlua_collision_util_find_surface_types(Collision* data);`
 
 [:arrow_up_small:](#)
@@ -7381,20 +7603,25 @@ Gets a table of the surface types from `data`
 ## [surface_is_quicksand](#surface_is_quicksand)
 
 ### Description
+
 Checks if the surface is quicksand
 
 ### Lua Example
+
 `local booleanValue = surface_is_quicksand(surf)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| surf | [Surface](structs.md#Surface) |
+
+| Field | Type                          |
+| ----- | ----------------------------- |
+| surf  | [Surface](structs.md#Surface) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool surface_is_quicksand(struct Surface* surf);`
 
 [:arrow_up_small:](#)
@@ -7404,20 +7631,25 @@ Checks if the surface is quicksand
 ## [surface_is_not_hard](#surface_is_not_hard)
 
 ### Description
+
 Checks if the surface is not a hard surface
 
 ### Lua Example
+
 `local booleanValue = surface_is_not_hard(surf)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| surf | [Surface](structs.md#Surface) |
+
+| Field | Type                          |
+| ----- | ----------------------------- |
+| surf  | [Surface](structs.md#Surface) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool surface_is_not_hard(struct Surface* surf);`
 
 [:arrow_up_small:](#)
@@ -7427,20 +7659,25 @@ Checks if the surface is not a hard surface
 ## [surface_is_painting_warp](#surface_is_painting_warp)
 
 ### Description
+
 Checks if the surface is a painting warp
 
 ### Lua Example
+
 `local booleanValue = surface_is_painting_warp(surf)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| surf | [Surface](structs.md#Surface) |
+
+| Field | Type                          |
+| ----- | ----------------------------- |
+| surf  | [Surface](structs.md#Surface) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool surface_is_painting_warp(struct Surface* surf);`
 
 [:arrow_up_small:](#)
@@ -7451,31 +7688,34 @@ Checks if the surface is a painting warp
 # functions from smlua_deprecated.h
 
 <br />
-
-
 ---
+
 # functions from smlua_gfx_utils.h
 
 <br />
 
-
 ## [set_override_fov](#set_override_fov)
 
 ### Description
+
 Sets the override FOV
 
 ### Lua Example
+
 `set_override_fov(fov)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| fov | `number` |
+
+| Field | Type     |
+| ----- | -------- |
+| fov   | `number` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_override_fov(f32 fov);`
 
 [:arrow_up_small:](#)
@@ -7485,20 +7725,25 @@ Sets the override FOV
 ## [set_override_near](#set_override_near)
 
 ### Description
+
 Sets the override near plane
 
 ### Lua Example
+
 `set_override_near(near)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| near | `number` |
+
+| Field | Type     |
+| ----- | -------- |
+| near  | `number` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_override_near(f32 near);`
 
 [:arrow_up_small:](#)
@@ -7508,20 +7753,25 @@ Sets the override near plane
 ## [set_override_far](#set_override_far)
 
 ### Description
+
 Sets the override far plane
 
 ### Lua Example
+
 `set_override_far(far)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| far | `number` |
+
+| Field | Type     |
+| ----- | -------- |
+| far   | `number` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_override_far(f32 far);`
 
 [:arrow_up_small:](#)
@@ -7531,20 +7781,25 @@ Sets the override far plane
 ## [get_lighting_dir](#get_lighting_dir)
 
 ### Description
+
 Gets a value of the global lighting direction
 
 ### Lua Example
+
 `local numberValue = get_lighting_dir(index)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 get_lighting_dir(u8 index);`
 
 [:arrow_up_small:](#)
@@ -7554,21 +7809,26 @@ Gets a value of the global lighting direction
 ## [set_lighting_dir](#set_lighting_dir)
 
 ### Description
+
 Sets a value of the global lighting direction
 
 ### Lua Example
+
 `set_lighting_dir(index, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
-| value | `number` |
+| value | `number`  |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_lighting_dir(u8 index, f32 value);`
 
 [:arrow_up_small:](#)
@@ -7578,20 +7838,25 @@ Sets a value of the global lighting direction
 ## [get_lighting_color](#get_lighting_color)
 
 ### Description
+
 Gets a value of the global lighting color
 
 ### Lua Example
+
 `local integerValue = get_lighting_color(index)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u8 get_lighting_color(u8 index);`
 
 [:arrow_up_small:](#)
@@ -7601,20 +7866,25 @@ Gets a value of the global lighting color
 ## [get_lighting_color_ambient](#get_lighting_color_ambient)
 
 ### Description
+
 Gets a value of the global ambient lighting color
 
 ### Lua Example
+
 `local integerValue = get_lighting_color_ambient(index)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u8 get_lighting_color_ambient(u8 index);`
 
 [:arrow_up_small:](#)
@@ -7624,21 +7894,26 @@ Gets a value of the global ambient lighting color
 ## [set_lighting_color](#set_lighting_color)
 
 ### Description
+
 Sets a value of the global lighting color
 
 ### Lua Example
+
 `set_lighting_color(index, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
 | value | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_lighting_color(u8 index, u8 value);`
 
 [:arrow_up_small:](#)
@@ -7648,21 +7923,27 @@ Sets a value of the global lighting color
 ## [set_lighting_color_ambient](#set_lighting_color_ambient)
 
 ### Description
-Sets a value of the global lighting color (run this after `set_lighting_color` for the ambient color to not be overriden)
+
+Sets a value of the global lighting color (run this after `set_lighting_color`
+for the ambient color to not be overriden)
 
 ### Lua Example
+
 `set_lighting_color_ambient(index, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
 | value | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_lighting_color_ambient(u8 index, u8 value);`
 
 [:arrow_up_small:](#)
@@ -7672,20 +7953,25 @@ Sets a value of the global lighting color (run this after `set_lighting_color` f
 ## [get_vertex_color](#get_vertex_color)
 
 ### Description
+
 Gets a value of the global vertex shading color
 
 ### Lua Example
+
 `local integerValue = get_vertex_color(index)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u8 get_vertex_color(u8 index);`
 
 [:arrow_up_small:](#)
@@ -7695,21 +7981,26 @@ Gets a value of the global vertex shading color
 ## [set_vertex_color](#set_vertex_color)
 
 ### Description
+
 Sets a value of the global vertex shading color
 
 ### Lua Example
+
 `set_vertex_color(index, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
 | value | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_vertex_color(u8 index, u8 value);`
 
 [:arrow_up_small:](#)
@@ -7719,20 +8010,25 @@ Sets a value of the global vertex shading color
 ## [get_fog_color](#get_fog_color)
 
 ### Description
+
 Gets a value of the global fog color
 
 ### Lua Example
+
 `local integerValue = get_fog_color(index)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u8 get_fog_color(u8 index);`
 
 [:arrow_up_small:](#)
@@ -7742,21 +8038,26 @@ Gets a value of the global fog color
 ## [set_fog_color](#set_fog_color)
 
 ### Description
+
 Sets a value of the global fog color
 
 ### Lua Example
+
 `set_fog_color(index, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
 | value | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_fog_color(u8 index, u8 value);`
 
 [:arrow_up_small:](#)
@@ -7766,18 +8067,23 @@ Sets a value of the global fog color
 ## [get_fog_intensity](#get_fog_intensity)
 
 ### Description
+
 Gets the intensity of the fog
 
 ### Lua Example
+
 `local numberValue = get_fog_intensity()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 get_fog_intensity(void);`
 
 [:arrow_up_small:](#)
@@ -7787,20 +8093,26 @@ Gets the intensity of the fog
 ## [set_fog_intensity](#set_fog_intensity)
 
 ### Description
-Sets the intensity of the fog (this value scales very quickly, 1.0 to 1.1 is a desirable range)
+
+Sets the intensity of the fog (this value scales very quickly, 1.0 to 1.1 is a
+desirable range)
 
 ### Lua Example
+
 `set_fog_intensity(intensity)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field     | Type     |
+| --------- | -------- |
 | intensity | `number` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_fog_intensity(f32 intensity);`
 
 [:arrow_up_small:](#)
@@ -7810,18 +8122,23 @@ Sets the intensity of the fog (this value scales very quickly, 1.0 to 1.1 is a d
 ## [get_skybox](#get_skybox)
 
 ### Description
+
 Gets the current skybox
 
 ### Lua Example
+
 `local integerValue = get_skybox()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s8 get_skybox(void);`
 
 [:arrow_up_small:](#)
@@ -7831,20 +8148,25 @@ Gets the current skybox
 ## [set_override_skybox](#set_override_skybox)
 
 ### Description
+
 Sets the override skybox
 
 ### Lua Example
+
 `set_override_skybox(background)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field      | Type      |
+| ---------- | --------- |
 | background | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_override_skybox(s8 background);`
 
 [:arrow_up_small:](#)
@@ -7854,20 +8176,25 @@ Sets the override skybox
 ## [get_skybox_color](#get_skybox_color)
 
 ### Description
+
 Gets a value of the global skybox color
 
 ### Lua Example
+
 `local integerValue = get_skybox_color(index)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u8 get_skybox_color(u8 index);`
 
 [:arrow_up_small:](#)
@@ -7877,21 +8204,26 @@ Gets a value of the global skybox color
 ## [set_skybox_color](#set_skybox_color)
 
 ### Description
+
 Sets a value of the global skybox color
 
 ### Lua Example
+
 `set_skybox_color(index, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
 | value | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_skybox_color(u8 index, u8 value);`
 
 [:arrow_up_small:](#)
@@ -7901,21 +8233,28 @@ Sets a value of the global skybox color
 ## [gfx_parse](#gfx_parse)
 
 ### Description
-Traverses a display list. Takes a Lua function as a parameter, which is called back for each command in the display list with the parameters `cmd` (display list pointer), and `op`
+
+Traverses a display list. Takes a Lua function as a parameter, which is called
+back for each command in the display list with the parameters `cmd` (display
+list pointer), and `op`
 
 ### Lua Example
+
 `gfx_parse(cmd, func)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| cmd | `Pointer` <`Gfx`> |
-| func | `Lua Function` () |
+
+| Field | Type              |
+| ----- | ----------------- |
+| cmd   | `Pointer` <`Gfx`> |
+| func  | `Lua Function` () |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void gfx_parse(Gfx *cmd, LuaFunction func);`
 
 [:arrow_up_small:](#)
@@ -7925,20 +8264,25 @@ Traverses a display list. Takes a Lua function as a parameter, which is called b
 ## [gfx_get_op](#gfx_get_op)
 
 ### Description
+
 Gets the op of the display list command
 
 ### Lua Example
+
 `local integerValue = gfx_get_op(cmd)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| cmd | `Pointer` <`Gfx`> |
+
+| Field | Type              |
+| ----- | ----------------- |
+| cmd   | `Pointer` <`Gfx`> |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 gfx_get_op(Gfx *cmd);`
 
 [:arrow_up_small:](#)
@@ -7948,20 +8292,25 @@ Gets the op of the display list command
 ## [gfx_get_display_list](#gfx_get_display_list)
 
 ### Description
+
 Gets the display list from a display list command if it has the op `G_DL`
 
 ### Lua Example
+
 `local pointerValue = gfx_get_display_list(cmd)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| cmd | `Pointer` <`Gfx`> |
+
+| Field | Type              |
+| ----- | ----------------- |
+| cmd   | `Pointer` <`Gfx`> |
 
 ### Returns
+
 - `Pointer` <`Gfx`>
 
 ### C Prototype
+
 `Gfx *gfx_get_display_list(Gfx *cmd);`
 
 [:arrow_up_small:](#)
@@ -7971,20 +8320,25 @@ Gets the display list from a display list command if it has the op `G_DL`
 ## [gfx_get_vertex_buffer](#gfx_get_vertex_buffer)
 
 ### Description
+
 Gets the vertex buffer from a display list command if it has the op `G_VTX`
 
 ### Lua Example
+
 `local pointerValue = gfx_get_vertex_buffer(cmd)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| cmd | `Pointer` <`Gfx`> |
+
+| Field | Type              |
+| ----- | ----------------- |
+| cmd   | `Pointer` <`Gfx`> |
 
 ### Returns
+
 - `Pointer` <`Vtx`>
 
 ### C Prototype
+
 `Vtx *gfx_get_vertex_buffer(Gfx *cmd);`
 
 [:arrow_up_small:](#)
@@ -7994,20 +8348,25 @@ Gets the vertex buffer from a display list command if it has the op `G_VTX`
 ## [gfx_get_vertex_count](#gfx_get_vertex_count)
 
 ### Description
+
 Gets the number of vertices from a display list command if it has the op `G_VTX`
 
 ### Lua Example
+
 `local integerValue = gfx_get_vertex_count(cmd)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| cmd | `Pointer` <`Gfx`> |
+
+| Field | Type              |
+| ----- | ----------------- |
+| cmd   | `Pointer` <`Gfx`> |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u16 gfx_get_vertex_count(Gfx *cmd);`
 
 [:arrow_up_small:](#)
@@ -8017,20 +8376,25 @@ Gets the number of vertices from a display list command if it has the op `G_VTX`
 ## [gfx_get_texture](#gfx_get_texture)
 
 ### Description
+
 Gets the texture from a display list command if it has an image related op
 
 ### Lua Example
+
 `local pointerValue = gfx_get_texture(cmd)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| cmd | `Pointer` <`Gfx`> |
+
+| Field | Type              |
+| ----- | ----------------- |
+| cmd   | `Pointer` <`Gfx`> |
 
 ### Returns
+
 - `Pointer` <`Texture`>
 
 ### C Prototype
+
 `Texture *gfx_get_texture(Gfx *cmd);`
 
 [:arrow_up_small:](#)
@@ -8040,21 +8404,27 @@ Gets the texture from a display list command if it has an image related op
 ## [gfx_get_from_name](#gfx_get_from_name)
 
 ### Description
-Gets a display list of the current mod from its name. Returns a pointer to the display list and its length
+
+Gets a display list of the current mod from its name. Returns a pointer to the
+display list and its length
 
 ### Lua Example
+
 `local pointerValue, length = gfx_get_from_name(name)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| name | `string` |
+
+| Field | Type     |
+| ----- | -------- |
+| name  | `string` |
 
 ### Returns
+
 - `Pointer` <`Gfx`>
 - `integer`
 
 ### C Prototype
+
 `Gfx *gfx_get_from_name(const char *name, RET u32 *length);`
 
 [:arrow_up_small:](#)
@@ -8064,20 +8434,25 @@ Gets a display list of the current mod from its name. Returns a pointer to the d
 ## [gfx_get_name](#gfx_get_name)
 
 ### Description
+
 Gets the name of a display list
 
 ### Lua Example
+
 `local stringValue = gfx_get_name(gfx)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| gfx | `Pointer` <`Gfx`> |
+
+| Field | Type              |
+| ----- | ----------------- |
+| gfx   | `Pointer` <`Gfx`> |
 
 ### Returns
+
 - `string`
 
 ### C Prototype
+
 `const char *gfx_get_name(Gfx *gfx);`
 
 [:arrow_up_small:](#)
@@ -8087,20 +8462,25 @@ Gets the name of a display list
 ## [gfx_get_length](#gfx_get_length)
 
 ### Description
+
 Gets the max length of a display list
 
 ### Lua Example
+
 `local integerValue = gfx_get_length(gfx)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| gfx | `Pointer` <`Gfx`> |
+
+| Field | Type              |
+| ----- | ----------------- |
+| gfx   | `Pointer` <`Gfx`> |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 gfx_get_length(Gfx *gfx);`
 
 [:arrow_up_small:](#)
@@ -8110,21 +8490,26 @@ Gets the max length of a display list
 ## [gfx_get_command](#gfx_get_command)
 
 ### Description
+
 Gets a command of a display list at position `offset`
 
 ### Lua Example
+
 `local pointerValue = gfx_get_command(gfx, offset)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| gfx | `Pointer` <`Gfx`> |
-| offset | `integer` |
+
+| Field  | Type              |
+| ------ | ----------------- |
+| gfx    | `Pointer` <`Gfx`> |
+| offset | `integer`         |
 
 ### Returns
+
 - `Pointer` <`Gfx`>
 
 ### C Prototype
+
 `Gfx *gfx_get_command(Gfx *gfx, u32 offset);`
 
 [:arrow_up_small:](#)
@@ -8134,20 +8519,26 @@ Gets a command of a display list at position `offset`
 ## [gfx_get_next_command](#gfx_get_next_command)
 
 ### Description
-Gets the next command of a given display list pointer. Intended to use in a for loop
+
+Gets the next command of a given display list pointer. Intended to use in a for
+loop
 
 ### Lua Example
+
 `local pointerValue = gfx_get_next_command(gfx)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| gfx | `Pointer` <`Gfx`> |
+
+| Field | Type              |
+| ----- | ----------------- |
+| gfx   | `Pointer` <`Gfx`> |
 
 ### Returns
+
 - `Pointer` <`Gfx`>
 
 ### C Prototype
+
 `Gfx *gfx_get_next_command(Gfx *gfx);`
 
 [:arrow_up_small:](#)
@@ -8157,22 +8548,27 @@ Gets the next command of a given display list pointer. Intended to use in a for 
 ## [gfx_copy](#gfx_copy)
 
 ### Description
+
 Copies `length` commands from display list `src` to display list `dest`
 
 ### Lua Example
+
 `gfx_copy(dest, src, length)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| dest | `Pointer` <`Gfx`> |
-| src | `Pointer` <`Gfx`> |
-| length | `integer` |
+
+| Field  | Type              |
+| ------ | ----------------- |
+| dest   | `Pointer` <`Gfx`> |
+| src    | `Pointer` <`Gfx`> |
+| length | `integer`         |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void gfx_copy(Gfx *dest, Gfx *src, u32 length);`
 
 [:arrow_up_small:](#)
@@ -8182,21 +8578,26 @@ Copies `length` commands from display list `src` to display list `dest`
 ## [gfx_create](#gfx_create)
 
 ### Description
+
 Creates a new named display list of `length` commands
 
 ### Lua Example
+
 `local pointerValue = gfx_create(name, length)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| name | `string` |
+
+| Field  | Type      |
+| ------ | --------- |
+| name   | `string`  |
 | length | `integer` |
 
 ### Returns
+
 - `Pointer` <`Gfx`>
 
 ### C Prototype
+
 `Gfx *gfx_create(const char *name, u32 length);`
 
 [:arrow_up_small:](#)
@@ -8206,21 +8607,26 @@ Creates a new named display list of `length` commands
 ## [gfx_resize](#gfx_resize)
 
 ### Description
+
 Resizes a display list created by `gfx_create`
 
 ### Lua Example
+
 `gfx_resize(gfx, newLength)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| gfx | `Pointer` <`Gfx`> |
-| newLength | `integer` |
+
+| Field     | Type              |
+| --------- | ----------------- |
+| gfx       | `Pointer` <`Gfx`> |
+| newLength | `integer`         |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void gfx_resize(Gfx *gfx, u32 newLength);`
 
 [:arrow_up_small:](#)
@@ -8230,20 +8636,25 @@ Resizes a display list created by `gfx_create`
 ## [gfx_delete](#gfx_delete)
 
 ### Description
+
 Deletes a display list created by `gfx_create`
 
 ### Lua Example
+
 `gfx_delete(gfx)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| gfx | `Pointer` <`Gfx`> |
+
+| Field | Type              |
+| ----- | ----------------- |
+| gfx   | `Pointer` <`Gfx`> |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void gfx_delete(Gfx *gfx);`
 
 [:arrow_up_small:](#)
@@ -8253,18 +8664,23 @@ Deletes a display list created by `gfx_create`
 ## [gfx_delete_all](#gfx_delete_all)
 
 ### Description
+
 Deletes all display lists created by `gfx_create`
 
 ### Lua Example
+
 `gfx_delete_all()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void gfx_delete_all();`
 
 [:arrow_up_small:](#)
@@ -8274,21 +8690,27 @@ Deletes all display lists created by `gfx_create`
 ## [vtx_get_from_name](#vtx_get_from_name)
 
 ### Description
-Gets a vertex buffer of the current mod from its name. Returns a pointer to the vertex buffering and its vertex count
+
+Gets a vertex buffer of the current mod from its name. Returns a pointer to the
+vertex buffering and its vertex count
 
 ### Lua Example
+
 `local pointerValue, count = vtx_get_from_name(name)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| name | `string` |
+
+| Field | Type     |
+| ----- | -------- |
+| name  | `string` |
 
 ### Returns
+
 - `Pointer` <`Vtx`>
 - `integer`
 
 ### C Prototype
+
 `Vtx *vtx_get_from_name(const char *name, RET u32 *count);`
 
 [:arrow_up_small:](#)
@@ -8298,20 +8720,25 @@ Gets a vertex buffer of the current mod from its name. Returns a pointer to the 
 ## [vtx_get_name](#vtx_get_name)
 
 ### Description
+
 Gets the name of a vertex buffer
 
 ### Lua Example
+
 `local stringValue = vtx_get_name(vtx)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| vtx | `Pointer` <`Vtx`> |
+
+| Field | Type              |
+| ----- | ----------------- |
+| vtx   | `Pointer` <`Vtx`> |
 
 ### Returns
+
 - `string`
 
 ### C Prototype
+
 `const char *vtx_get_name(Vtx *vtx);`
 
 [:arrow_up_small:](#)
@@ -8321,20 +8748,25 @@ Gets the name of a vertex buffer
 ## [vtx_get_count](#vtx_get_count)
 
 ### Description
+
 Gets the max count of vertices of a vertex buffer
 
 ### Lua Example
+
 `local integerValue = vtx_get_count(vtx)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| vtx | `Pointer` <`Vtx`> |
+
+| Field | Type              |
+| ----- | ----------------- |
+| vtx   | `Pointer` <`Vtx`> |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 vtx_get_count(Vtx *vtx);`
 
 [:arrow_up_small:](#)
@@ -8344,21 +8776,26 @@ Gets the max count of vertices of a vertex buffer
 ## [vtx_get_vertex](#vtx_get_vertex)
 
 ### Description
+
 Gets a vertex of a vertex buffer at position `offset`
 
 ### Lua Example
+
 `local pointerValue = vtx_get_vertex(vtx, offset)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| vtx | `Pointer` <`Vtx`> |
-| offset | `integer` |
+
+| Field  | Type              |
+| ------ | ----------------- |
+| vtx    | `Pointer` <`Vtx`> |
+| offset | `integer`         |
 
 ### Returns
+
 - `Pointer` <`Vtx`>
 
 ### C Prototype
+
 `Vtx *vtx_get_vertex(Vtx *vtx, u32 offset);`
 
 [:arrow_up_small:](#)
@@ -8368,20 +8805,25 @@ Gets a vertex of a vertex buffer at position `offset`
 ## [vtx_get_next_vertex](#vtx_get_next_vertex)
 
 ### Description
+
 Gets the next vertex of a given vertex pointer. Intended to use in a for loop
 
 ### Lua Example
+
 `local pointerValue = vtx_get_next_vertex(vtx)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| vtx | `Pointer` <`Vtx`> |
+
+| Field | Type              |
+| ----- | ----------------- |
+| vtx   | `Pointer` <`Vtx`> |
 
 ### Returns
+
 - `Pointer` <`Vtx`>
 
 ### C Prototype
+
 `Vtx *vtx_get_next_vertex(Vtx *vtx);`
 
 [:arrow_up_small:](#)
@@ -8391,22 +8833,27 @@ Gets the next vertex of a given vertex pointer. Intended to use in a for loop
 ## [vtx_copy](#vtx_copy)
 
 ### Description
+
 Copies `count` vertices from vertex buffer `src` to vertex buffer `dest`
 
 ### Lua Example
+
 `vtx_copy(dest, src, count)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| dest | `Pointer` <`Vtx`> |
-| src | `Pointer` <`Vtx`> |
-| count | `integer` |
+
+| Field | Type              |
+| ----- | ----------------- |
+| dest  | `Pointer` <`Vtx`> |
+| src   | `Pointer` <`Vtx`> |
+| count | `integer`         |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void vtx_copy(Vtx *dest, Vtx *src, u32 count);`
 
 [:arrow_up_small:](#)
@@ -8416,21 +8863,26 @@ Copies `count` vertices from vertex buffer `src` to vertex buffer `dest`
 ## [vtx_create](#vtx_create)
 
 ### Description
+
 Creates a new named vertex buffer of `count` vertices
 
 ### Lua Example
+
 `local pointerValue = vtx_create(name, count)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| name | `string` |
+
+| Field | Type      |
+| ----- | --------- |
+| name  | `string`  |
 | count | `integer` |
 
 ### Returns
+
 - `Pointer` <`Vtx`>
 
 ### C Prototype
+
 `Vtx *vtx_create(const char *name, u32 count);`
 
 [:arrow_up_small:](#)
@@ -8440,21 +8892,26 @@ Creates a new named vertex buffer of `count` vertices
 ## [vtx_resize](#vtx_resize)
 
 ### Description
+
 Resizes a vertex buffer created by `vtx_create`
 
 ### Lua Example
+
 `vtx_resize(vtx, newCount)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| vtx | `Pointer` <`Vtx`> |
-| newCount | `integer` |
+
+| Field    | Type              |
+| -------- | ----------------- |
+| vtx      | `Pointer` <`Vtx`> |
+| newCount | `integer`         |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void vtx_resize(Vtx *vtx, u32 newCount);`
 
 [:arrow_up_small:](#)
@@ -8464,20 +8921,25 @@ Resizes a vertex buffer created by `vtx_create`
 ## [vtx_delete](#vtx_delete)
 
 ### Description
+
 Deletes a vertex buffer created by `vtx_create`
 
 ### Lua Example
+
 `vtx_delete(vtx)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| vtx | `Pointer` <`Vtx`> |
+
+| Field | Type              |
+| ----- | ----------------- |
+| vtx   | `Pointer` <`Vtx`> |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void vtx_delete(Vtx *vtx);`
 
 [:arrow_up_small:](#)
@@ -8487,18 +8949,23 @@ Deletes a vertex buffer created by `vtx_create`
 ## [vtx_delete_all](#vtx_delete_all)
 
 ### Description
+
 Deletes all vertex buffers created by `vtx_create`
 
 ### Lua Example
+
 `vtx_delete_all()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void vtx_delete_all();`
 
 [:arrow_up_small:](#)
@@ -8506,5 +8973,6 @@ Deletes all vertex buffers created by `vtx_create`
 <br />
 ---
 
-[< prev](functions-5.md) | [1](functions.md) | [2](functions-2.md) | [3](functions-3.md) | [4](functions-4.md) | [5](functions-5.md) | 6 | [7](functions-7.md) | [next >](functions-7.md)]
-
+[< prev](functions-5.md) | [1](functions.md) | [2](functions-2.md) |
+[3](functions-3.md) | [4](functions-4.md) | [5](functions-5.md) | 6 |
+[7](functions-7.md) | [next >](functions-7.md)]

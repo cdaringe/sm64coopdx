@@ -7,9 +7,12 @@ Expect many more things to be supported in the future.
 <br />
 
 ## How to install Lua mods
-Lua scripts you make can be placed either the `mods` folder in the base directory, or in `<SAVE FILE LOCATION>/mods`
+
+Lua scripts you make can be placed either the `mods` folder in the base
+directory, or in `<SAVE FILE LOCATION>/mods`
 
 Save file locations:
+
 - Windows: `%appdata%/sm64ex-coop`
 - Linux: `~/.local/share/sm64ex-coop`
 - MacOS: `~/Library/Application Support/sm64ex-coop`
@@ -17,20 +20,29 @@ Save file locations:
 <br />
 
 ## Tips
-- When developing Lua mods, run the game from a console. Lua errors and logs will appear there, but only if the game is launched with the `--console` launch parameter.
-- When a function requests a time parameter, it is almost if not always in frames.
-- You can use the `print()` command when debugging. Your logs will show up in the console.
-- You can create a folder within the mods folder containing multiple lua scripts as long as one script is called `main.lua`. Dynos actors can be placed inside this mod folder under `<your mod folder>/actors/`.
-<br />
+
+- When developing Lua mods, run the game from a console. Lua errors and logs
+  will appear there, but only if the game is launched with the `--console`
+  launch parameter.
+- When a function requests a time parameter, it is almost if not always in
+  frames.
+- You can use the `print()` command when debugging. Your logs will show up in
+  the console.
+- You can create a folder within the mods folder containing multiple lua scripts
+  as long as one script is called `main.lua`. Dynos actors can be placed inside
+  this mod folder under `<your mod folder>/actors/`.
+  <br />
 
 ## Sections
+
 - [Globals](globals.md)
 - [Constants](constants.md)
 - [Functions](functions.md)
 - [Structs](structs.md)
 
 ### Guides
-- [Setting up Visual Studio Code](guides/vs-code-setup.md) 
+
+- [Setting up Visual Studio Code](guides/vs-code-setup.md)
 - [Hooks](guides/hooks.md)
 - [gMarioStates](guides/mario-state.md)
 - [Behavior Object Lists](guides/object-lists.md)
@@ -39,19 +51,27 @@ Save file locations:
 
 ## Important notes on player indices
 
-Something important to realize is that the `localIndex` for each player is different (unfortunately).
+Something important to realize is that the `localIndex` for each player is
+different (unfortunately).
 
-So the order of `gMarioStates[]`, `gNetworkPlayers[]`, and `gPlayerSyncTable[]` is different for each player.
+So the order of `gMarioStates[]`, `gNetworkPlayers[]`, and `gPlayerSyncTable[]`
+is different for each player.
 
-Luckily `gPlayerSyncTable[]` will automatically translate the player indices, so setting `gPlayerSyncTable[0].example = 1` will set it for the correct player for everyone.
+Luckily `gPlayerSyncTable[]` will automatically translate the player indices, so
+setting `gPlayerSyncTable[0].example = 1` will set it for the correct player for
+everyone.
 
-The `globalIndex` of each player is consistent among everyone connected. So if you absolutely need to sort things in order you will have to grab it from `gNetworkPlayers[<LOCAL INDEX HERE>].globalIndex`.
+The `globalIndex` of each player is consistent among everyone connected. So if
+you absolutely need to sort things in order you will have to grab it from
+`gNetworkPlayers[<LOCAL INDEX HERE>].globalIndex`.
 
-All of this is a holdover from when there were only two players. It was a reasonable idea back then.
+All of this is a holdover from when there were only two players. It was a
+reasonable idea back then.
 
 <br />
 
 ## Example Lua mods (small)
+
 - [Low Gravity](examples/low-gravity.lua)
 - [Faster Swimming](../../mods/faster-swimming.lua)
 - [Mario Run](examples/Mario-Run.lua)
@@ -78,4 +98,5 @@ All of this is a holdover from when there were only two players. It was a reason
 - [Lighting Engine Demo](examples/lighting-engine-demo)
 
 ## Example Lua mods (large)
+
 - [Hide and Seek Gamemode](../../mods/hide-and-seek.lua)

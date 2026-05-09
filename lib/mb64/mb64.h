@@ -29,6 +29,9 @@ extern "C" {
 /** Total trajectory waypoints stored per level (20 paths × 50 points). */
 #define MB64_TRAJ_COUNT 1000
 
+/** Pixel count for the level thumbnail texture (64×64 RGB5A1 pixels). */
+#define MB64_PIKTCHER_SIZE 4096
+
 /* ── Trajectory waypoint (comptraj in kaitai) ─────────────────────── */
 typedef struct {
     int8_t  t;   /* waypoint type/direction; ≤0 typically marks unused slot */
@@ -43,11 +46,12 @@ typedef struct {
     uint8_t fence, pole, bars, water;
 } mb64_custom_theme_t;
 
-/* ── Level header (level_save_header in kaitai, piktcher excluded) ── */
+/* ── Level header (level_save_header in kaitai) ──────────────────── */
 typedef struct {
-    char    file_header[11];   /* 10-byte ASCII magic + NUL terminator */
-    uint8_t version;
-    char    author[32];        /* 31-byte ASCII + NUL terminator */
+    char     file_header[11];              /* 10-byte ASCII magic + NUL terminator */
+    uint8_t  version;
+    char     author[32];                   /* 31-byte ASCII + NUL terminator */
+    uint16_t piktcher[MB64_PIKTCHER_SIZE]; /* 64×64 RGB5A1 thumbnail (offset 42, 8192 bytes) */
     uint8_t costume;
     uint8_t seq[5];
     uint8_t envfx;

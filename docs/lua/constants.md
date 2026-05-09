@@ -1,105 +1,107 @@
 ## [:rewind: Lua Reference](lua.md)
 
 # Supported Constants
+
 - [area.h](#areah)
 - [behavior_table.h](#behavior_tableh)
-    - [enum BehaviorId](#enum-BehaviorId)
+  - [enum BehaviorId](#enum-BehaviorId)
 - [camera.h](#camerah)
-    - [enum RomhackCameraOverride](#enum-RomhackCameraOverride)
-    - [enum RomhackCameraEnable](#enum-RomhackCameraEnable)
+  - [enum RomhackCameraOverride](#enum-RomhackCameraOverride)
+  - [enum RomhackCameraEnable](#enum-RomhackCameraEnable)
 - [characters.h](#charactersh)
-    - [enum CharacterType](#enum-CharacterType)
-    - [enum CharacterSound](#enum-CharacterSound)
+  - [enum CharacterType](#enum-CharacterType)
+  - [enum CharacterSound](#enum-CharacterSound)
 - [controller_mouse.h](#controller_mouseh)
 - [dialog_ids.h](#dialog_idsh)
-    - [enum DialogId](#enum-DialogId)
+  - [enum DialogId](#enum-DialogId)
 - [djui_console.h](#djui_consoleh)
-    - [enum ConsoleMessageLevel](#enum-ConsoleMessageLevel)
+  - [enum ConsoleMessageLevel](#enum-ConsoleMessageLevel)
 - [djui_hud_utils.h](#djui_hud_utilsh)
-    - [enum HudUtilsResolution](#enum-HudUtilsResolution)
-    - [enum HudUtilsFilter](#enum-HudUtilsFilter)
-    - [enum DjuiFontType](#enum-DjuiFontType)
+  - [enum HudUtilsResolution](#enum-HudUtilsResolution)
+  - [enum HudUtilsFilter](#enum-HudUtilsFilter)
+  - [enum DjuiFontType](#enum-DjuiFontType)
 - [djui_panel_menu.h](#djui_panel_menuh)
-    - [enum DjuiRainbowColor](#enum-DjuiRainbowColor)
+  - [enum DjuiRainbowColor](#enum-DjuiRainbowColor)
 - [envfx_snow.h](#envfx_snowh)
 - [external.h](#externalh)
-    - [enum DialogSound](#enum-DialogSound)
+  - [enum DialogSound](#enum-DialogSound)
 - [first_person_cam.h](#first_person_camh)
 - [gbi.h](#gbih)
 - [gbi_extension.h](#gbi_extensionh)
 - [geo_commands.h](#geo_commandsh)
-    - [enum SkyBackgroundParams](#enum-SkyBackgroundParams)
+  - [enum SkyBackgroundParams](#enum-SkyBackgroundParams)
 - [graph_node.h](#graph_nodeh)
 - [interaction.c](#interactionc)
 - [interaction.h](#interactionh)
-    - [enum InteractionType](#enum-InteractionType)
-    - [enum InteractionFlag](#enum-InteractionFlag)
+  - [enum InteractionType](#enum-InteractionType)
+  - [enum InteractionFlag](#enum-InteractionFlag)
 - [lag_compensation.h](#lag_compensationh)
 - [level_commands.h](#level_commandsh)
 - [level_defines.h](#level_definesh)
-    - [enum LevelNum](#enum-LevelNum)
+  - [enum LevelNum](#enum-LevelNum)
 - [level_update.h](#level_updateh)
-    - [enum MarioSpawnType](#enum-MarioSpawnType)
-    - [enum HUDDisplayFlag](#enum-HUDDisplayFlag)
+  - [enum MarioSpawnType](#enum-MarioSpawnType)
+  - [enum HUDDisplayFlag](#enum-HUDDisplayFlag)
 - [lighting_engine.h](#lighting_engineh)
-    - [enum LEMode](#enum-LEMode)
-    - [enum LEToneMapping](#enum-LEToneMapping)
+  - [enum LEMode](#enum-LEMode)
+  - [enum LEToneMapping](#enum-LEToneMapping)
 - [mario_animation_ids.h](#mario_animation_idsh)
-    - [enum MarioAnimID](#enum-MarioAnimID)
-    - [enum CharacterAnimID](#enum-CharacterAnimID)
+  - [enum MarioAnimID](#enum-MarioAnimID)
+  - [enum CharacterAnimID](#enum-CharacterAnimID)
 - [mario_geo_switch_case_ids.h](#mario_geo_switch_case_idsh)
-    - [enum MarioEyesGSCId](#enum-MarioEyesGSCId)
-    - [enum MarioHandGSCId](#enum-MarioHandGSCId)
-    - [enum MarioCapGSCId](#enum-MarioCapGSCId)
-    - [enum MarioGrabPosGSCId](#enum-MarioGrabPosGSCId)
+  - [enum MarioEyesGSCId](#enum-MarioEyesGSCId)
+  - [enum MarioHandGSCId](#enum-MarioHandGSCId)
+  - [enum MarioCapGSCId](#enum-MarioCapGSCId)
+  - [enum MarioGrabPosGSCId](#enum-MarioGrabPosGSCId)
 - [mod_fs.h](#mod_fsh)
-    - [enum ModFsFileIntType](#enum-ModFsFileIntType)
-    - [enum ModFsFileFloatType](#enum-ModFsFileFloatType)
-    - [enum ModFsFileSeek](#enum-ModFsFileSeek)
+  - [enum ModFsFileIntType](#enum-ModFsFileIntType)
+  - [enum ModFsFileFloatType](#enum-ModFsFileFloatType)
+  - [enum ModFsFileSeek](#enum-ModFsFileSeek)
 - [mod_storage.h](#mod_storageh)
 - [network.h](#networkh)
-    - [enum NetworkSystemType](#enum-NetworkSystemType)
-    - [enum PlayerInteractions](#enum-PlayerInteractions)
-    - [enum BouncyLevelBounds](#enum-BouncyLevelBounds)
-    - [enum PvpType](#enum-PvpType)
+  - [enum NetworkSystemType](#enum-NetworkSystemType)
+  - [enum PlayerInteractions](#enum-PlayerInteractions)
+  - [enum BouncyLevelBounds](#enum-BouncyLevelBounds)
+  - [enum PvpType](#enum-PvpType)
 - [network_player.h](#network_playerh)
-    - [enum NetworkPlayerType](#enum-NetworkPlayerType)
+  - [enum NetworkPlayerType](#enum-NetworkPlayerType)
 - [obj_behaviors.c](#obj_behaviorsc)
 - [obj_behaviors_2.h](#obj_behaviors_2h)
 - [object_constants.h](#object_constantsh)
 - [object_list_processor.h](#object_list_processorh)
-    - [enum ObjectList](#enum-ObjectList)
+  - [enum ObjectList](#enum-ObjectList)
 - [os_cont.h](#os_conth)
 - [player_palette.h](#player_paletteh)
-    - [enum PlayerPart](#enum-PlayerPart)
+  - [enum PlayerPart](#enum-PlayerPart)
 - [save_file.h](#save_fileh)
-    - [enum SaveFileIndex](#enum-SaveFileIndex)
-    - [enum EuLanguages](#enum-EuLanguages)
+  - [enum SaveFileIndex](#enum-SaveFileIndex)
+  - [enum EuLanguages](#enum-EuLanguages)
 - [seq_ids.h](#seq_idsh)
-    - [enum SeqId](#enum-SeqId)
+  - [enum SeqId](#enum-SeqId)
 - [sm64.h](#sm64h)
 - [smlua_hooks.h](#smlua_hooksh)
-    - [enum LuaHookedEventType](#enum-LuaHookedEventType)
-    - [enum LuaHookedEventReturn](#enum-LuaHookedEventReturn)
-    - [enum LuaActionHookType](#enum-LuaActionHookType)
-    - [enum LuaModMenuElementType](#enum-LuaModMenuElementType)
+  - [enum LuaHookedEventType](#enum-LuaHookedEventType)
+  - [enum LuaHookedEventReturn](#enum-LuaHookedEventReturn)
+  - [enum LuaActionHookType](#enum-LuaActionHookType)
+  - [enum LuaModMenuElementType](#enum-LuaModMenuElementType)
 - [smlua_misc_utils.h](#smlua_misc_utilsh)
-    - [enum HudDisplayValue](#enum-HudDisplayValue)
-    - [enum HudDisplayFlags](#enum-HudDisplayFlags)
-    - [enum ActSelectHudPart](#enum-ActSelectHudPart)
+  - [enum HudDisplayValue](#enum-HudDisplayValue)
+  - [enum HudDisplayFlags](#enum-HudDisplayFlags)
+  - [enum ActSelectHudPart](#enum-ActSelectHudPart)
 - [smlua_model_utils.h](#smlua_model_utilsh)
-    - [enum ModelExtendedId](#enum-ModelExtendedId)
+  - [enum ModelExtendedId](#enum-ModelExtendedId)
 - [sounds.h](#soundsh)
 - [surface_terrains.h](#surface_terrainsh)
 - [types.h](#typesh)
-    - [enum SpTaskState](#enum-SpTaskState)
-    - [enum AreaTimerType](#enum-AreaTimerType)
-    - [enum MarioAnimPart](#enum-MarioAnimPart)
+  - [enum SpTaskState](#enum-SpTaskState)
+  - [enum AreaTimerType](#enum-AreaTimerType)
+  - [enum MarioAnimPart](#enum-MarioAnimPart)
 - [version.h](#versionh)
 
 <br />
 
 ## [area.h](#area.h)
+
 - INSTANT_WARP_INDEX_START
 - INSTANT_WARP_INDEX_STOP
 - MAX_AREAS
@@ -122,550 +124,551 @@
 ## [behavior_table.h](#behavior_table.h)
 
 ### [enum BehaviorId](#BehaviorId)
-| Identifier | Value |
-| :--------- | :---- |
-| id_bhv1Up | 0 |
-| id_bhv1upJumpOnApproach | 1 |
-| id_bhv1upRunningAway | 2 |
-| id_bhv1upSliding | 3 |
-| id_bhv1upWalking | 4 |
-| id_bhvActivatedBackAndForthPlatform | 5 |
-| id_bhvActSelector | 6 |
-| id_bhvActSelectorStarType | 7 |
-| id_bhvAirborneDeathWarp | 8 |
-| id_bhvAirborneStarCollectWarp | 9 |
-| id_bhvAirborneWarp | 10 |
-| id_bhvAlphaBooKey | 11 |
-| id_bhvAmbientSounds | 12 |
-| id_bhvAnimatedTexture | 13 |
-| id_bhvAnimatesOnFloorSwitchPress | 14 |
-| id_bhvAnotherElavator | 15 |
-| id_bhvAnotherTiltingPlatform | 16 |
-| id_bhvArrowLift | 17 |
-| id_bhvBalconyBigBoo | 18 |
-| id_bhvBbhTiltingTrapPlatform | 19 |
-| id_bhvBbhTumblingBridge | 20 |
-| id_bhvBeginningLakitu | 21 |
-| id_bhvBeginningPeach | 22 |
-| id_bhvBetaBooKey | 23 |
-| id_bhvBetaBowserAnchor | 24 |
-| id_bhvBetaChestBottom | 25 |
-| id_bhvBetaChestLid | 26 |
-| id_bhvBetaFishSplashSpawner | 27 |
-| id_bhvBetaHoldableObject | 28 |
-| id_bhvBetaMovingFlames | 29 |
-| id_bhvBetaMovingFlamesSpawn | 30 |
-| id_bhvBetaTrampolineSpring | 31 |
-| id_bhvBetaTrampolineTop | 32 |
-| id_bhvBigBoulder | 33 |
-| id_bhvBigBoulderGenerator | 34 |
-| id_bhvBigBully | 35 |
-| id_bhvBigBullyWithMinions | 36 |
-| id_bhvBigChillBully | 37 |
-| id_bhvBigSnowmanWhole | 38 |
-| id_bhvBird | 39 |
-| id_bhvBirdsSoundLoop | 40 |
-| id_bhvBitfsSinkingCagePlatform | 41 |
-| id_bhvBitfsSinkingPlatforms | 42 |
-| id_bhvBitfsTiltingInvertedPyramid | 43 |
-| id_bhvBlackSmokeBowser | 44 |
-| id_bhvBlackSmokeMario | 45 |
-| id_bhvBlackSmokeUpward | 46 |
-| id_bhvBlueBowserFlame | 47 |
-| id_bhvBlueCoinJumping | 48 |
-| id_bhvBlueCoinSliding | 49 |
-| id_bhvBlueCoinSwitch | 50 |
-| id_bhvBlueFish | 51 |
-| id_bhvBlueFlamesGroup | 52 |
-| id_bhvBobBowlingBallSpawner | 53 |
-| id_bhvBobomb | 54 |
-| id_bhvBobombAnchorMario | 55 |
-| id_bhvBobombBuddy | 56 |
-| id_bhvBobombBuddyOpensCannon | 57 |
-| id_bhvBobombBullyDeathSmoke | 58 |
-| id_bhvBobombExplosionBubble | 59 |
-| id_bhvBobombExplosionBubble3600 | 60 |
-| id_bhvBobombFuseSmoke | 61 |
-| id_bhvBoo | 62 |
-| id_bhvBooBossSpawnedBridge | 63 |
-| id_bhvBooCage | 64 |
-| id_bhvBooInCastle | 65 |
-| id_bhvBookendSpawn | 66 |
-| id_bhvBookSwitch | 67 |
-| id_bhvBooWithCage | 68 |
-| id_bhvBouncingFireball | 69 |
-| id_bhvBouncingFireballFlame | 70 |
-| id_bhvBowlingBall | 71 |
-| id_bhvBowser | 72 |
-| id_bhvBowserBodyAnchor | 73 |
-| id_bhvBowserBomb | 74 |
-| id_bhvBowserBombExplosion | 75 |
-| id_bhvBowserBombSmoke | 76 |
-| id_bhvBowserCourseRedCoinStar | 77 |
-| id_bhvBowserFlameSpawn | 78 |
-| id_bhvBowserKey | 79 |
-| id_bhvBowserKeyCourseExit | 80 |
-| id_bhvBowserKeyUnlockDoor | 81 |
-| id_bhvBowserShockWave | 82 |
-| id_bhvBowsersSub | 83 |
-| id_bhvBowserSubDoor | 84 |
-| id_bhvBowserTailAnchor | 85 |
-| id_bhvBreakableBox | 86 |
-| id_bhvBreakableBoxSmall | 87 |
-| id_bhvBreakBoxTriangle | 88 |
-| id_bhvBreathParticleSpawner | 89 |
-| id_bhvBub | 90 |
-| id_bhvBubba | 91 |
-| id_bhvBubbleMaybe | 92 |
-| id_bhvBubbleParticleSpawner | 93 |
-| id_bhvBubblePlayer | 94 |
-| id_bhvBubbleSplash | 95 |
-| id_bhvBulletBill | 96 |
-| id_bhvBulletBillCannon | 97 |
-| id_bhvButterfly | 98 |
-| id_bhvCameraLakitu | 99 |
-| id_bhvCannon | 100 |
-| id_bhvCannonBarrel | 101 |
-| id_bhvCannonBarrelBubbles | 102 |
-| id_bhvCannonBaseUnused | 103 |
-| id_bhvCannonClosed | 104 |
-| id_bhvCapSwitch | 105 |
-| id_bhvCapSwitchBase | 106 |
-| id_bhvCarrySomething1 | 107 |
-| id_bhvCarrySomething2 | 108 |
-| id_bhvCarrySomething3 | 109 |
-| id_bhvCarrySomething4 | 110 |
-| id_bhvCarrySomething5 | 111 |
-| id_bhvCarrySomething6 | 112 |
-| id_bhvCastleFlagWaving | 113 |
-| id_bhvCastleFloorTrap | 114 |
-| id_bhvCcmTouchedStarSpawn | 115 |
-| id_bhvCelebrationStar | 116 |
-| id_bhvCelebrationStarSparkle | 117 |
-| id_bhvChainChomp | 118 |
-| id_bhvChainChompChainPart | 119 |
-| id_bhvChainChompGate | 120 |
-| id_bhvCheckerboardElevatorGroup | 121 |
-| id_bhvCheckerboardPlatformSub | 122 |
-| id_bhvChirpChirp | 123 |
-| id_bhvChirpChirpUnused | 124 |
-| id_bhvChuckya | 125 |
-| id_bhvChuckyaAnchorMario | 126 |
-| id_bhvCirclingAmp | 127 |
-| id_bhvClamShell | 128 |
-| id_bhvClockHourHand | 129 |
-| id_bhvClockMinuteHand | 130 |
-| id_bhvCloud | 131 |
-| id_bhvCloudPart | 132 |
-| id_bhvCoffin | 133 |
-| id_bhvCoffinSpawner | 134 |
-| id_bhvCoinFormation | 135 |
-| id_bhvCoinFormationSpawn | 136 |
-| id_bhvCoinInsideBoo | 137 |
-| id_bhvCoinSparkles | 138 |
-| id_bhvControllablePlatform | 139 |
-| id_bhvControllablePlatformSub | 140 |
-| id_bhvCourtyardBooTriplet | 141 |
-| id_bhvCutOutObject | 142 |
-| id_bhvDddMovingPole | 143 |
-| id_bhvDDDPole | 144 |
-| id_bhvDddWarp | 145 |
-| id_bhvDeathWarp | 146 |
-| id_bhvDecorativePendulum | 147 |
-| id_bhvDirtParticleSpawner | 148 |
-| id_bhvDonutPlatform | 149 |
-| id_bhvDonutPlatformSpawner | 150 |
-| id_bhvDoor | 151 |
-| id_bhvDoorWarp | 152 |
-| id_bhvDorrie | 153 |
-| id_bhvEndBirds1 | 154 |
-| id_bhvEndBirds2 | 155 |
-| id_bhvEndPeach | 156 |
-| id_bhvEndToad | 157 |
-| id_bhvEnemyLakitu | 158 |
-| id_bhvExclamationBox | 159 |
-| id_bhvExitPodiumWarp | 160 |
-| id_bhvExplosion | 161 |
-| id_bhvEyerokBoss | 162 |
-| id_bhvEyerokHand | 163 |
-| id_bhvFadingWarp | 164 |
-| id_bhvFallingBowserPlatform | 165 |
-| id_bhvFallingPillar | 166 |
-| id_bhvFallingPillarHitbox | 167 |
-| id_bhvFerrisWheelAxle | 168 |
-| id_bhvFerrisWheelPlatform | 169 |
-| id_bhvFewBlueFishSpawner | 170 |
-| id_bhvFireParticleSpawner | 171 |
-| id_bhvFirePiranhaPlant | 172 |
-| id_bhvFireSpitter | 173 |
-| id_bhvFish | 174 |
-| id_bhvFishGroup | 175 |
-| id_bhvFishSpawner | 176 |
-| id_bhvFlame | 177 |
-| id_bhvFlameBouncing | 178 |
-| id_bhvFlameBowser | 179 |
-| id_bhvFlameFloatingLanding | 180 |
-| id_bhvFlameLargeBurningOut | 181 |
-| id_bhvFlameMovingForwardGrowing | 182 |
-| id_bhvFlamethrower | 183 |
-| id_bhvFlamethrowerFlame | 184 |
-| id_bhvFloorSwitchAnimatesObject | 185 |
-| id_bhvFloorSwitchGrills | 186 |
-| id_bhvFloorSwitchHardcodedModel | 187 |
-| id_bhvFloorSwitchHiddenObjects | 188 |
-| id_bhvFloorTrapInCastle | 189 |
-| id_bhvFlyGuy | 190 |
-| id_bhvFlyguyFlame | 191 |
-| id_bhvFlyingBookend | 192 |
-| id_bhvFlyingWarp | 193 |
-| id_bhvFreeBowlingBall | 194 |
-| id_bhvGhostHuntBigBoo | 195 |
-| id_bhvGhostHuntBoo | 196 |
-| id_bhvGiantPole | 197 |
-| id_bhvGoldenCoinSparkles | 198 |
-| id_bhvGoomba | 199 |
-| id_bhvGoombaTripletSpawner | 200 |
-| id_bhvGrandStar | 201 |
-| id_bhvGrindel | 202 |
-| id_bhvHardAirKnockBackWarp | 203 |
-| id_bhvHauntedBookshelf | 204 |
-| id_bhvHauntedBookshelfManager | 205 |
-| id_bhvHauntedChair | 206 |
-| id_bhvHeaveHo | 207 |
-| id_bhvHeaveHoThrowMario | 208 |
-| id_bhvHidden1up | 209 |
-| id_bhvHidden1upInPole | 210 |
-| id_bhvHidden1upInPoleSpawner | 211 |
-| id_bhvHidden1upInPoleTrigger | 212 |
-| id_bhvHidden1upTrigger | 213 |
-| id_bhvHiddenAt120Stars | 214 |
-| id_bhvHiddenBlueCoin | 215 |
-| id_bhvHiddenObject | 216 |
-| id_bhvHiddenRedCoinStar | 217 |
-| id_bhvHiddenStaircaseStep | 218 |
-| id_bhvHiddenStar | 219 |
-| id_bhvHiddenStarTrigger | 220 |
-| id_bhvHmcElevatorPlatform | 221 |
-| id_bhvHomingAmp | 222 |
-| id_bhvHoot | 223 |
-| id_bhvHorizontalGrindel | 224 |
-| id_bhvHorStarParticleSpawner | 225 |
-| id_bhvIdleWaterWave | 226 |
-| id_bhvIgloo | 227 |
-| id_bhvInitializeChangingWaterLevel | 228 |
-| id_bhvInsideCannon | 229 |
-| id_bhvInstantActiveWarp | 230 |
-| id_bhvInSunkenShip | 231 |
-| id_bhvInSunkenShip2 | 232 |
-| id_bhvInSunkenShip3 | 233 |
-| id_bhvIntroScene | 234 |
-| id_bhvInvisibleObjectsUnderBridge | 235 |
-| id_bhvJetStream | 236 |
-| id_bhvJetStreamRingSpawner | 237 |
-| id_bhvJetStreamWaterRing | 238 |
-| id_bhvJrbFloatingBox | 239 |
-| id_bhvJrbFloatingPlatform | 240 |
-| id_bhvJrbSlidingBox | 241 |
-| id_bhvJumpingBox | 242 |
-| id_bhvKickableBoard | 243 |
-| id_bhvKingBobomb | 244 |
-| id_bhvKlepto | 245 |
-| id_bhvKoopa | 246 |
-| id_bhvKoopaFlag | 247 |
-| id_bhvKoopaRaceEndpoint | 248 |
-| id_bhvKoopaShell | 249 |
-| id_bhvKoopaShellFlame | 250 |
-| id_bhvKoopaShellUnderwater | 251 |
-| id_bhvLargeBomp | 252 |
-| id_bhvLaunchDeathWarp | 253 |
-| id_bhvLaunchStarCollectWarp | 254 |
-| id_bhvLeafParticleSpawner | 255 |
-| id_bhvLllBowserPuzzle | 256 |
-| id_bhvLllBowserPuzzlePiece | 257 |
-| id_bhvLllDrawbridge | 258 |
-| id_bhvLllDrawbridgeSpawner | 259 |
-| id_bhvLllFloatingWoodBridge | 260 |
-| id_bhvLllHexagonalMesh | 261 |
-| id_bhvLllMovingOctagonalMeshPlatform | 262 |
-| id_bhvLllRollingLog | 263 |
-| id_bhvLllRotatingBlockWithFireBars | 264 |
-| id_bhvLllRotatingHexagonalPlatform | 265 |
-| id_bhvLllRotatingHexagonalRing | 266 |
-| id_bhvLllRotatingHexFlame | 267 |
-| id_bhvLllSinkingRectangularPlatform | 268 |
-| id_bhvLllSinkingRockBlock | 269 |
-| id_bhvLllSinkingSquarePlatforms | 270 |
-| id_bhvLllTiltingInvertedPyramid | 271 |
-| id_bhvLllTumblingBridge | 272 |
-| id_bhvLllVolcanoFallingTrap | 273 |
-| id_bhvLllWoodPiece | 274 |
-| id_bhvMacroUkiki | 275 |
-| id_bhvMadPiano | 276 |
-| id_bhvMantaRay | 277 |
-| id_bhvMantaRayRingManager | 278 |
-| id_bhvMantaRayWaterRing | 279 |
-| id_bhvManyBlueFishSpawner | 280 |
-| id_bhvMario | 281 |
-| id_bhvMenuButton | 282 |
-| id_bhvMenuButtonManager | 283 |
-| id_bhvMerryGoRound | 284 |
-| id_bhvMerryGoRoundBigBoo | 285 |
-| id_bhvMerryGoRoundBoo | 286 |
-| id_bhvMerryGoRoundBooManager | 287 |
-| id_bhvMeshElevator | 288 |
-| id_bhvMessagePanel | 289 |
-| id_bhvMetalCap | 290 |
-| id_bhvMips | 291 |
-| id_bhvMistCircParticleSpawner | 292 |
-| id_bhvMistParticleSpawner | 293 |
-| id_bhvMoatGrills | 294 |
-| id_bhvMoneybag | 295 |
-| id_bhvMoneybagHidden | 296 |
-| id_bhvMontyMole | 297 |
-| id_bhvMontyMoleHole | 298 |
-| id_bhvMontyMoleRock | 299 |
-| id_bhvMovingBlueCoin | 300 |
-| id_bhvMovingYellowCoin | 301 |
-| id_bhvMrBlizzard | 302 |
-| id_bhvMrBlizzardSnowball | 303 |
-| id_bhvMrI | 304 |
-| id_bhvMrIBlueCoin | 305 |
-| id_bhvMrIBody | 306 |
-| id_bhvMrIParticle | 307 |
-| id_bhvNormalCap | 308 |
-| id_bhvObjectBubble | 309 |
-| id_bhvObjectWaterSplash | 310 |
-| id_bhvObjectWaterWave | 311 |
-| id_bhvObjectWaveTrail | 312 |
-| id_bhvOctagonalPlatformRotating | 313 |
-| id_bhvOneCoin | 314 |
-| id_bhvOpenableCageDoor | 315 |
-| id_bhvOpenableGrill | 316 |
-| id_bhvOrangeNumber | 317 |
-| id_bhvPaintingDeathWarp | 318 |
-| id_bhvPaintingStarCollectWarp | 319 |
-| id_bhvPenguinBaby | 320 |
-| id_bhvPenguinRaceFinishLine | 321 |
-| id_bhvPenguinRaceShortcutCheck | 322 |
-| id_bhvPillarBase | 323 |
-| id_bhvPiranhaPlant | 324 |
-| id_bhvPiranhaPlantBubble | 325 |
-| id_bhvPiranhaPlantWakingBubbles | 326 |
-| id_bhvPitBowlingBall | 327 |
-| id_bhvPlatformOnTrack | 328 |
-| id_bhvPlaysMusicTrackWhenTouched | 329 |
-| id_bhvPlungeBubble | 330 |
-| id_bhvPokey | 331 |
-| id_bhvPokeyBodyPart | 332 |
-| id_bhvPoleGrabbing | 333 |
-| id_bhvPoundTinyStarParticle | 334 |
-| id_bhvPunchTinyTriangle | 335 |
-| id_bhvPurpleParticle | 336 |
-| id_bhvPurpleSwitchHiddenBoxes | 337 |
-| id_bhvPushableMetalBox | 338 |
-| id_bhvPyramidElevator | 339 |
-| id_bhvPyramidElevatorTrajectoryMarkerBall | 340 |
-| id_bhvPyramidPillarTouchDetector | 341 |
-| id_bhvPyramidTop | 342 |
-| id_bhvPyramidTopFragment | 343 |
-| id_bhvRacingPenguin | 344 |
-| id_bhvRandomAnimatedTexture | 345 |
-| id_bhvRecoveryHeart | 346 |
-| id_bhvRedCoin | 347 |
-| id_bhvRedCoinStarMarker | 348 |
-| id_bhvRespawner | 349 |
-| id_bhvRockSolid | 350 |
-| id_bhvRotatingCounterClockwise | 351 |
-| id_bhvRotatingExclamationMark | 352 |
-| id_bhvRotatingPlatform | 353 |
-| id_bhvRrCruiserWing | 354 |
-| id_bhvRrElevatorPlatform | 355 |
-| id_bhvRrRotatingBridgePlatform | 356 |
-| id_bhvSandSoundLoop | 357 |
-| id_bhvScuttlebug | 358 |
-| id_bhvScuttlebugSpawn | 359 |
-| id_bhvSeaweed | 360 |
-| id_bhvSeaweedBundle | 361 |
-| id_bhvSeesawPlatform | 362 |
-| id_bhvShallowWaterSplash | 363 |
-| id_bhvShallowWaterWave | 364 |
-| id_bhvShipPart3 | 365 |
-| id_bhvSignOnWall | 366 |
-| id_bhvSingleCoinGetsSpawned | 367 |
-| id_bhvSkeeter | 368 |
-| id_bhvSkeeterWave | 369 |
-| id_bhvSlidingPlatform2 | 370 |
-| id_bhvSlidingSnowMound | 371 |
-| id_bhvSLSnowmanWind | 372 |
-| id_bhvSLWalkingPenguin | 373 |
-| id_bhvSmallBomp | 374 |
-| id_bhvSmallBully | 375 |
-| id_bhvSmallChillBully | 376 |
-| id_bhvSmallParticle | 377 |
-| id_bhvSmallParticleBubbles | 378 |
-| id_bhvSmallParticleSnow | 379 |
-| id_bhvSmallPenguin | 380 |
-| id_bhvSmallPiranhaFlame | 381 |
-| id_bhvSmallWaterWave | 382 |
-| id_bhvSmallWaterWave398 | 383 |
-| id_bhvSmallWhomp | 384 |
-| id_bhvSmoke | 385 |
-| id_bhvSnowBall | 386 |
-| id_bhvSnowmansBodyCheckpoint | 387 |
-| id_bhvSnowmansBottom | 388 |
-| id_bhvSnowmansHead | 389 |
-| id_bhvSnowMoundSpawn | 390 |
-| id_bhvSnowParticleSpawner | 391 |
-| id_bhvSnufit | 392 |
-| id_bhvSnufitBalls | 393 |
-| id_bhvSoundSpawner | 394 |
-| id_bhvSparkle | 395 |
-| id_bhvSparkleParticleSpawner | 396 |
-| id_bhvSparkleSpawn | 397 |
-| id_bhvSpawnedStar | 398 |
-| id_bhvSpawnedStarNoLevelExit | 399 |
-| id_bhvSpinAirborneCircleWarp | 400 |
-| id_bhvSpinAirborneWarp | 401 |
-| id_bhvSpindel | 402 |
-| id_bhvSpindrift | 403 |
-| id_bhvSpiny | 404 |
-| id_bhvSquarishPathMoving | 405 |
-| id_bhvSquarishPathParent | 406 |
-| id_bhvSquishablePlatform | 407 |
-| id_bhvSslMovingPyramidWall | 408 |
-| id_bhvStar | 409 |
-| id_bhvStarDoor | 410 |
-| id_bhvStarKeyCollectionPuffSpawner | 411 |
-| id_bhvStarSpawnCoordinates | 412 |
-| id_bhvStaticCheckeredPlatform | 413 |
-| id_bhvStaticObject | 414 |
-| id_bhvStrongWindParticle | 415 |
-| id_bhvStub | 416 |
-| id_bhvStub1D0C | 417 |
-| id_bhvStub1D70 | 418 |
-| id_bhvSunkenShipPart | 419 |
-| id_bhvSunkenShipPart2 | 420 |
-| id_bhvSunkenShipSetRotation | 421 |
-| id_bhvSushiShark | 422 |
-| id_bhvSushiSharkCollisionChild | 423 |
-| id_bhvSwimmingWarp | 424 |
-| id_bhvSwingPlatform | 425 |
-| id_bhvSwoop | 426 |
-| id_bhvTankFishGroup | 427 |
-| id_bhvTemporaryYellowCoin | 428 |
-| id_bhvTenCoinsSpawn | 429 |
-| id_bhvThiBowlingBallSpawner | 430 |
-| id_bhvThiHugeIslandTop | 431 |
-| id_bhvThiTinyIslandTop | 432 |
-| id_bhvThreeCoinsSpawn | 433 |
-| id_bhvThwomp | 434 |
-| id_bhvThwomp2 | 435 |
-| id_bhvTiltingBowserLavaPlatform | 436 |
-| id_bhvTinyStrongWindParticle | 437 |
-| id_bhvToadMessage | 438 |
-| id_bhvTower | 439 |
-| id_bhvTowerDoor | 440 |
-| id_bhvTowerPlatformGroup | 441 |
-| id_bhvToxBox | 442 |
-| id_bhvTrackBall | 443 |
-| id_bhvTreasureChestBottom | 444 |
-| id_bhvTreasureChests | 445 |
-| id_bhvTreasureChestsJrb | 446 |
-| id_bhvTreasureChestsShip | 447 |
-| id_bhvTreasureChestTop | 448 |
-| id_bhvTree | 449 |
-| id_bhvTreeLeaf | 450 |
-| id_bhvTreeSnow | 451 |
-| id_bhvTriangleParticleSpawner | 452 |
-| id_bhvTripletButterfly | 453 |
-| id_bhvTTC2DRotator | 454 |
-| id_bhvTTCCog | 455 |
-| id_bhvTTCElevator | 456 |
-| id_bhvTTCMovingBar | 457 |
-| id_bhvTTCPendulum | 458 |
-| id_bhvTTCPitBlock | 459 |
-| id_bhvTTCRotatingSolid | 460 |
-| id_bhvTTCSpinner | 461 |
-| id_bhvTTCTreadmill | 462 |
-| id_bhvTtmBowlingBallSpawner | 463 |
-| id_bhvTtmRollingLog | 464 |
-| id_bhvTumblingBridgePlatform | 465 |
-| id_bhvTuxiesMother | 466 |
-| id_bhvTweester | 467 |
-| id_bhvTweesterSandParticle | 468 |
-| id_bhvUkiki | 469 |
-| id_bhvUkikiCage | 470 |
-| id_bhvUkikiCageChild | 471 |
-| id_bhvUkikiCageStar | 472 |
-| id_bhvUnagi | 473 |
-| id_bhvUnagiSubobject | 474 |
-| id_bhvUnlockDoorStar | 475 |
-| id_bhvUnused05A8 | 476 |
-| id_bhvUnused0DFC | 477 |
-| id_bhvUnused1820 | 478 |
-| id_bhvUnused1F30 | 479 |
-| id_bhvUnused20E0 | 480 |
-| id_bhvUnused2A10 | 481 |
-| id_bhvUnused2A54 | 482 |
-| id_bhvUnusedFakeStar | 483 |
-| id_bhvUnusedParticleSpawn | 484 |
-| id_bhvUnusedPoundablePlatform | 485 |
-| id_bhvVanishCap | 486 |
-| id_bhvVertStarParticleSpawner | 487 |
-| id_bhvVolcanoFlames | 488 |
-| id_bhvVolcanoSoundLoop | 489 |
-| id_bhvWallTinyStarParticle | 490 |
-| id_bhvWarp | 491 |
-| id_bhvWarpPipe | 492 |
-| id_bhvWaterAirBubble | 493 |
-| id_bhvWaterBomb | 494 |
-| id_bhvWaterBombCannon | 495 |
-| id_bhvWaterBombShadow | 496 |
-| id_bhvWaterBombSpawner | 497 |
-| id_bhvWaterDroplet | 498 |
-| id_bhvWaterDropletSplash | 499 |
-| id_bhvWaterfallSoundLoop | 500 |
-| id_bhvWaterLevelDiamond | 501 |
-| id_bhvWaterLevelPillar | 502 |
-| id_bhvWaterMist | 503 |
-| id_bhvWaterMist2 | 504 |
-| id_bhvWaterSplash | 505 |
-| id_bhvWaveTrail | 506 |
-| id_bhvWdwExpressElevator | 507 |
-| id_bhvWdwExpressElevatorPlatform | 508 |
-| id_bhvWdwRectangularFloatingPlatform | 509 |
-| id_bhvWdwSquareFloatingPlatform | 510 |
-| id_bhvWfBreakableWallLeft | 511 |
-| id_bhvWfBreakableWallRight | 512 |
-| id_bhvWfElevatorTowerPlatform | 513 |
-| id_bhvWfRotatingWoodenPlatform | 514 |
-| id_bhvWfSlidingPlatform | 515 |
-| id_bhvWfSlidingTowerPlatform | 516 |
-| id_bhvWfSolidTowerPlatform | 517 |
-| id_bhvWfTumblingBridge | 518 |
-| id_bhvWhirlpool | 519 |
-| id_bhvWhitePuff1 | 520 |
-| id_bhvWhitePuff2 | 521 |
-| id_bhvWhitePuffExplosion | 522 |
-| id_bhvWhitePuffSmoke | 523 |
-| id_bhvWhitePuffSmoke2 | 524 |
-| id_bhvWhompKingBoss | 525 |
-| id_bhvWigglerBody | 526 |
-| id_bhvWigglerHead | 527 |
-| id_bhvWind | 528 |
-| id_bhvWingCap | 529 |
-| id_bhvWoodenPost | 530 |
-| id_bhvYellowBackgroundInMenu | 531 |
-| id_bhvYellowBall | 532 |
-| id_bhvYellowCoin | 533 |
-| id_bhvYoshi | 534 |
-| id_RM_Scroll_Texture | 535 |
-| id_editor_Scroll_Texture | 536 |
-| id_bhvBlueCoinNumber | 537 |
-| id_bhvStarNumber | 538 |
-| id_bhvAmbientLight | 539 |
-| id_bhvPointLight | 540 |
-| id_bhv_max_count | 541 |
+
+| Identifier                                | Value |
+| :---------------------------------------- | :---- |
+| id_bhv1Up                                 | 0     |
+| id_bhv1upJumpOnApproach                   | 1     |
+| id_bhv1upRunningAway                      | 2     |
+| id_bhv1upSliding                          | 3     |
+| id_bhv1upWalking                          | 4     |
+| id_bhvActivatedBackAndForthPlatform       | 5     |
+| id_bhvActSelector                         | 6     |
+| id_bhvActSelectorStarType                 | 7     |
+| id_bhvAirborneDeathWarp                   | 8     |
+| id_bhvAirborneStarCollectWarp             | 9     |
+| id_bhvAirborneWarp                        | 10    |
+| id_bhvAlphaBooKey                         | 11    |
+| id_bhvAmbientSounds                       | 12    |
+| id_bhvAnimatedTexture                     | 13    |
+| id_bhvAnimatesOnFloorSwitchPress          | 14    |
+| id_bhvAnotherElavator                     | 15    |
+| id_bhvAnotherTiltingPlatform              | 16    |
+| id_bhvArrowLift                           | 17    |
+| id_bhvBalconyBigBoo                       | 18    |
+| id_bhvBbhTiltingTrapPlatform              | 19    |
+| id_bhvBbhTumblingBridge                   | 20    |
+| id_bhvBeginningLakitu                     | 21    |
+| id_bhvBeginningPeach                      | 22    |
+| id_bhvBetaBooKey                          | 23    |
+| id_bhvBetaBowserAnchor                    | 24    |
+| id_bhvBetaChestBottom                     | 25    |
+| id_bhvBetaChestLid                        | 26    |
+| id_bhvBetaFishSplashSpawner               | 27    |
+| id_bhvBetaHoldableObject                  | 28    |
+| id_bhvBetaMovingFlames                    | 29    |
+| id_bhvBetaMovingFlamesSpawn               | 30    |
+| id_bhvBetaTrampolineSpring                | 31    |
+| id_bhvBetaTrampolineTop                   | 32    |
+| id_bhvBigBoulder                          | 33    |
+| id_bhvBigBoulderGenerator                 | 34    |
+| id_bhvBigBully                            | 35    |
+| id_bhvBigBullyWithMinions                 | 36    |
+| id_bhvBigChillBully                       | 37    |
+| id_bhvBigSnowmanWhole                     | 38    |
+| id_bhvBird                                | 39    |
+| id_bhvBirdsSoundLoop                      | 40    |
+| id_bhvBitfsSinkingCagePlatform            | 41    |
+| id_bhvBitfsSinkingPlatforms               | 42    |
+| id_bhvBitfsTiltingInvertedPyramid         | 43    |
+| id_bhvBlackSmokeBowser                    | 44    |
+| id_bhvBlackSmokeMario                     | 45    |
+| id_bhvBlackSmokeUpward                    | 46    |
+| id_bhvBlueBowserFlame                     | 47    |
+| id_bhvBlueCoinJumping                     | 48    |
+| id_bhvBlueCoinSliding                     | 49    |
+| id_bhvBlueCoinSwitch                      | 50    |
+| id_bhvBlueFish                            | 51    |
+| id_bhvBlueFlamesGroup                     | 52    |
+| id_bhvBobBowlingBallSpawner               | 53    |
+| id_bhvBobomb                              | 54    |
+| id_bhvBobombAnchorMario                   | 55    |
+| id_bhvBobombBuddy                         | 56    |
+| id_bhvBobombBuddyOpensCannon              | 57    |
+| id_bhvBobombBullyDeathSmoke               | 58    |
+| id_bhvBobombExplosionBubble               | 59    |
+| id_bhvBobombExplosionBubble3600           | 60    |
+| id_bhvBobombFuseSmoke                     | 61    |
+| id_bhvBoo                                 | 62    |
+| id_bhvBooBossSpawnedBridge                | 63    |
+| id_bhvBooCage                             | 64    |
+| id_bhvBooInCastle                         | 65    |
+| id_bhvBookendSpawn                        | 66    |
+| id_bhvBookSwitch                          | 67    |
+| id_bhvBooWithCage                         | 68    |
+| id_bhvBouncingFireball                    | 69    |
+| id_bhvBouncingFireballFlame               | 70    |
+| id_bhvBowlingBall                         | 71    |
+| id_bhvBowser                              | 72    |
+| id_bhvBowserBodyAnchor                    | 73    |
+| id_bhvBowserBomb                          | 74    |
+| id_bhvBowserBombExplosion                 | 75    |
+| id_bhvBowserBombSmoke                     | 76    |
+| id_bhvBowserCourseRedCoinStar             | 77    |
+| id_bhvBowserFlameSpawn                    | 78    |
+| id_bhvBowserKey                           | 79    |
+| id_bhvBowserKeyCourseExit                 | 80    |
+| id_bhvBowserKeyUnlockDoor                 | 81    |
+| id_bhvBowserShockWave                     | 82    |
+| id_bhvBowsersSub                          | 83    |
+| id_bhvBowserSubDoor                       | 84    |
+| id_bhvBowserTailAnchor                    | 85    |
+| id_bhvBreakableBox                        | 86    |
+| id_bhvBreakableBoxSmall                   | 87    |
+| id_bhvBreakBoxTriangle                    | 88    |
+| id_bhvBreathParticleSpawner               | 89    |
+| id_bhvBub                                 | 90    |
+| id_bhvBubba                               | 91    |
+| id_bhvBubbleMaybe                         | 92    |
+| id_bhvBubbleParticleSpawner               | 93    |
+| id_bhvBubblePlayer                        | 94    |
+| id_bhvBubbleSplash                        | 95    |
+| id_bhvBulletBill                          | 96    |
+| id_bhvBulletBillCannon                    | 97    |
+| id_bhvButterfly                           | 98    |
+| id_bhvCameraLakitu                        | 99    |
+| id_bhvCannon                              | 100   |
+| id_bhvCannonBarrel                        | 101   |
+| id_bhvCannonBarrelBubbles                 | 102   |
+| id_bhvCannonBaseUnused                    | 103   |
+| id_bhvCannonClosed                        | 104   |
+| id_bhvCapSwitch                           | 105   |
+| id_bhvCapSwitchBase                       | 106   |
+| id_bhvCarrySomething1                     | 107   |
+| id_bhvCarrySomething2                     | 108   |
+| id_bhvCarrySomething3                     | 109   |
+| id_bhvCarrySomething4                     | 110   |
+| id_bhvCarrySomething5                     | 111   |
+| id_bhvCarrySomething6                     | 112   |
+| id_bhvCastleFlagWaving                    | 113   |
+| id_bhvCastleFloorTrap                     | 114   |
+| id_bhvCcmTouchedStarSpawn                 | 115   |
+| id_bhvCelebrationStar                     | 116   |
+| id_bhvCelebrationStarSparkle              | 117   |
+| id_bhvChainChomp                          | 118   |
+| id_bhvChainChompChainPart                 | 119   |
+| id_bhvChainChompGate                      | 120   |
+| id_bhvCheckerboardElevatorGroup           | 121   |
+| id_bhvCheckerboardPlatformSub             | 122   |
+| id_bhvChirpChirp                          | 123   |
+| id_bhvChirpChirpUnused                    | 124   |
+| id_bhvChuckya                             | 125   |
+| id_bhvChuckyaAnchorMario                  | 126   |
+| id_bhvCirclingAmp                         | 127   |
+| id_bhvClamShell                           | 128   |
+| id_bhvClockHourHand                       | 129   |
+| id_bhvClockMinuteHand                     | 130   |
+| id_bhvCloud                               | 131   |
+| id_bhvCloudPart                           | 132   |
+| id_bhvCoffin                              | 133   |
+| id_bhvCoffinSpawner                       | 134   |
+| id_bhvCoinFormation                       | 135   |
+| id_bhvCoinFormationSpawn                  | 136   |
+| id_bhvCoinInsideBoo                       | 137   |
+| id_bhvCoinSparkles                        | 138   |
+| id_bhvControllablePlatform                | 139   |
+| id_bhvControllablePlatformSub             | 140   |
+| id_bhvCourtyardBooTriplet                 | 141   |
+| id_bhvCutOutObject                        | 142   |
+| id_bhvDddMovingPole                       | 143   |
+| id_bhvDDDPole                             | 144   |
+| id_bhvDddWarp                             | 145   |
+| id_bhvDeathWarp                           | 146   |
+| id_bhvDecorativePendulum                  | 147   |
+| id_bhvDirtParticleSpawner                 | 148   |
+| id_bhvDonutPlatform                       | 149   |
+| id_bhvDonutPlatformSpawner                | 150   |
+| id_bhvDoor                                | 151   |
+| id_bhvDoorWarp                            | 152   |
+| id_bhvDorrie                              | 153   |
+| id_bhvEndBirds1                           | 154   |
+| id_bhvEndBirds2                           | 155   |
+| id_bhvEndPeach                            | 156   |
+| id_bhvEndToad                             | 157   |
+| id_bhvEnemyLakitu                         | 158   |
+| id_bhvExclamationBox                      | 159   |
+| id_bhvExitPodiumWarp                      | 160   |
+| id_bhvExplosion                           | 161   |
+| id_bhvEyerokBoss                          | 162   |
+| id_bhvEyerokHand                          | 163   |
+| id_bhvFadingWarp                          | 164   |
+| id_bhvFallingBowserPlatform               | 165   |
+| id_bhvFallingPillar                       | 166   |
+| id_bhvFallingPillarHitbox                 | 167   |
+| id_bhvFerrisWheelAxle                     | 168   |
+| id_bhvFerrisWheelPlatform                 | 169   |
+| id_bhvFewBlueFishSpawner                  | 170   |
+| id_bhvFireParticleSpawner                 | 171   |
+| id_bhvFirePiranhaPlant                    | 172   |
+| id_bhvFireSpitter                         | 173   |
+| id_bhvFish                                | 174   |
+| id_bhvFishGroup                           | 175   |
+| id_bhvFishSpawner                         | 176   |
+| id_bhvFlame                               | 177   |
+| id_bhvFlameBouncing                       | 178   |
+| id_bhvFlameBowser                         | 179   |
+| id_bhvFlameFloatingLanding                | 180   |
+| id_bhvFlameLargeBurningOut                | 181   |
+| id_bhvFlameMovingForwardGrowing           | 182   |
+| id_bhvFlamethrower                        | 183   |
+| id_bhvFlamethrowerFlame                   | 184   |
+| id_bhvFloorSwitchAnimatesObject           | 185   |
+| id_bhvFloorSwitchGrills                   | 186   |
+| id_bhvFloorSwitchHardcodedModel           | 187   |
+| id_bhvFloorSwitchHiddenObjects            | 188   |
+| id_bhvFloorTrapInCastle                   | 189   |
+| id_bhvFlyGuy                              | 190   |
+| id_bhvFlyguyFlame                         | 191   |
+| id_bhvFlyingBookend                       | 192   |
+| id_bhvFlyingWarp                          | 193   |
+| id_bhvFreeBowlingBall                     | 194   |
+| id_bhvGhostHuntBigBoo                     | 195   |
+| id_bhvGhostHuntBoo                        | 196   |
+| id_bhvGiantPole                           | 197   |
+| id_bhvGoldenCoinSparkles                  | 198   |
+| id_bhvGoomba                              | 199   |
+| id_bhvGoombaTripletSpawner                | 200   |
+| id_bhvGrandStar                           | 201   |
+| id_bhvGrindel                             | 202   |
+| id_bhvHardAirKnockBackWarp                | 203   |
+| id_bhvHauntedBookshelf                    | 204   |
+| id_bhvHauntedBookshelfManager             | 205   |
+| id_bhvHauntedChair                        | 206   |
+| id_bhvHeaveHo                             | 207   |
+| id_bhvHeaveHoThrowMario                   | 208   |
+| id_bhvHidden1up                           | 209   |
+| id_bhvHidden1upInPole                     | 210   |
+| id_bhvHidden1upInPoleSpawner              | 211   |
+| id_bhvHidden1upInPoleTrigger              | 212   |
+| id_bhvHidden1upTrigger                    | 213   |
+| id_bhvHiddenAt120Stars                    | 214   |
+| id_bhvHiddenBlueCoin                      | 215   |
+| id_bhvHiddenObject                        | 216   |
+| id_bhvHiddenRedCoinStar                   | 217   |
+| id_bhvHiddenStaircaseStep                 | 218   |
+| id_bhvHiddenStar                          | 219   |
+| id_bhvHiddenStarTrigger                   | 220   |
+| id_bhvHmcElevatorPlatform                 | 221   |
+| id_bhvHomingAmp                           | 222   |
+| id_bhvHoot                                | 223   |
+| id_bhvHorizontalGrindel                   | 224   |
+| id_bhvHorStarParticleSpawner              | 225   |
+| id_bhvIdleWaterWave                       | 226   |
+| id_bhvIgloo                               | 227   |
+| id_bhvInitializeChangingWaterLevel        | 228   |
+| id_bhvInsideCannon                        | 229   |
+| id_bhvInstantActiveWarp                   | 230   |
+| id_bhvInSunkenShip                        | 231   |
+| id_bhvInSunkenShip2                       | 232   |
+| id_bhvInSunkenShip3                       | 233   |
+| id_bhvIntroScene                          | 234   |
+| id_bhvInvisibleObjectsUnderBridge         | 235   |
+| id_bhvJetStream                           | 236   |
+| id_bhvJetStreamRingSpawner                | 237   |
+| id_bhvJetStreamWaterRing                  | 238   |
+| id_bhvJrbFloatingBox                      | 239   |
+| id_bhvJrbFloatingPlatform                 | 240   |
+| id_bhvJrbSlidingBox                       | 241   |
+| id_bhvJumpingBox                          | 242   |
+| id_bhvKickableBoard                       | 243   |
+| id_bhvKingBobomb                          | 244   |
+| id_bhvKlepto                              | 245   |
+| id_bhvKoopa                               | 246   |
+| id_bhvKoopaFlag                           | 247   |
+| id_bhvKoopaRaceEndpoint                   | 248   |
+| id_bhvKoopaShell                          | 249   |
+| id_bhvKoopaShellFlame                     | 250   |
+| id_bhvKoopaShellUnderwater                | 251   |
+| id_bhvLargeBomp                           | 252   |
+| id_bhvLaunchDeathWarp                     | 253   |
+| id_bhvLaunchStarCollectWarp               | 254   |
+| id_bhvLeafParticleSpawner                 | 255   |
+| id_bhvLllBowserPuzzle                     | 256   |
+| id_bhvLllBowserPuzzlePiece                | 257   |
+| id_bhvLllDrawbridge                       | 258   |
+| id_bhvLllDrawbridgeSpawner                | 259   |
+| id_bhvLllFloatingWoodBridge               | 260   |
+| id_bhvLllHexagonalMesh                    | 261   |
+| id_bhvLllMovingOctagonalMeshPlatform      | 262   |
+| id_bhvLllRollingLog                       | 263   |
+| id_bhvLllRotatingBlockWithFireBars        | 264   |
+| id_bhvLllRotatingHexagonalPlatform        | 265   |
+| id_bhvLllRotatingHexagonalRing            | 266   |
+| id_bhvLllRotatingHexFlame                 | 267   |
+| id_bhvLllSinkingRectangularPlatform       | 268   |
+| id_bhvLllSinkingRockBlock                 | 269   |
+| id_bhvLllSinkingSquarePlatforms           | 270   |
+| id_bhvLllTiltingInvertedPyramid           | 271   |
+| id_bhvLllTumblingBridge                   | 272   |
+| id_bhvLllVolcanoFallingTrap               | 273   |
+| id_bhvLllWoodPiece                        | 274   |
+| id_bhvMacroUkiki                          | 275   |
+| id_bhvMadPiano                            | 276   |
+| id_bhvMantaRay                            | 277   |
+| id_bhvMantaRayRingManager                 | 278   |
+| id_bhvMantaRayWaterRing                   | 279   |
+| id_bhvManyBlueFishSpawner                 | 280   |
+| id_bhvMario                               | 281   |
+| id_bhvMenuButton                          | 282   |
+| id_bhvMenuButtonManager                   | 283   |
+| id_bhvMerryGoRound                        | 284   |
+| id_bhvMerryGoRoundBigBoo                  | 285   |
+| id_bhvMerryGoRoundBoo                     | 286   |
+| id_bhvMerryGoRoundBooManager              | 287   |
+| id_bhvMeshElevator                        | 288   |
+| id_bhvMessagePanel                        | 289   |
+| id_bhvMetalCap                            | 290   |
+| id_bhvMips                                | 291   |
+| id_bhvMistCircParticleSpawner             | 292   |
+| id_bhvMistParticleSpawner                 | 293   |
+| id_bhvMoatGrills                          | 294   |
+| id_bhvMoneybag                            | 295   |
+| id_bhvMoneybagHidden                      | 296   |
+| id_bhvMontyMole                           | 297   |
+| id_bhvMontyMoleHole                       | 298   |
+| id_bhvMontyMoleRock                       | 299   |
+| id_bhvMovingBlueCoin                      | 300   |
+| id_bhvMovingYellowCoin                    | 301   |
+| id_bhvMrBlizzard                          | 302   |
+| id_bhvMrBlizzardSnowball                  | 303   |
+| id_bhvMrI                                 | 304   |
+| id_bhvMrIBlueCoin                         | 305   |
+| id_bhvMrIBody                             | 306   |
+| id_bhvMrIParticle                         | 307   |
+| id_bhvNormalCap                           | 308   |
+| id_bhvObjectBubble                        | 309   |
+| id_bhvObjectWaterSplash                   | 310   |
+| id_bhvObjectWaterWave                     | 311   |
+| id_bhvObjectWaveTrail                     | 312   |
+| id_bhvOctagonalPlatformRotating           | 313   |
+| id_bhvOneCoin                             | 314   |
+| id_bhvOpenableCageDoor                    | 315   |
+| id_bhvOpenableGrill                       | 316   |
+| id_bhvOrangeNumber                        | 317   |
+| id_bhvPaintingDeathWarp                   | 318   |
+| id_bhvPaintingStarCollectWarp             | 319   |
+| id_bhvPenguinBaby                         | 320   |
+| id_bhvPenguinRaceFinishLine               | 321   |
+| id_bhvPenguinRaceShortcutCheck            | 322   |
+| id_bhvPillarBase                          | 323   |
+| id_bhvPiranhaPlant                        | 324   |
+| id_bhvPiranhaPlantBubble                  | 325   |
+| id_bhvPiranhaPlantWakingBubbles           | 326   |
+| id_bhvPitBowlingBall                      | 327   |
+| id_bhvPlatformOnTrack                     | 328   |
+| id_bhvPlaysMusicTrackWhenTouched          | 329   |
+| id_bhvPlungeBubble                        | 330   |
+| id_bhvPokey                               | 331   |
+| id_bhvPokeyBodyPart                       | 332   |
+| id_bhvPoleGrabbing                        | 333   |
+| id_bhvPoundTinyStarParticle               | 334   |
+| id_bhvPunchTinyTriangle                   | 335   |
+| id_bhvPurpleParticle                      | 336   |
+| id_bhvPurpleSwitchHiddenBoxes             | 337   |
+| id_bhvPushableMetalBox                    | 338   |
+| id_bhvPyramidElevator                     | 339   |
+| id_bhvPyramidElevatorTrajectoryMarkerBall | 340   |
+| id_bhvPyramidPillarTouchDetector          | 341   |
+| id_bhvPyramidTop                          | 342   |
+| id_bhvPyramidTopFragment                  | 343   |
+| id_bhvRacingPenguin                       | 344   |
+| id_bhvRandomAnimatedTexture               | 345   |
+| id_bhvRecoveryHeart                       | 346   |
+| id_bhvRedCoin                             | 347   |
+| id_bhvRedCoinStarMarker                   | 348   |
+| id_bhvRespawner                           | 349   |
+| id_bhvRockSolid                           | 350   |
+| id_bhvRotatingCounterClockwise            | 351   |
+| id_bhvRotatingExclamationMark             | 352   |
+| id_bhvRotatingPlatform                    | 353   |
+| id_bhvRrCruiserWing                       | 354   |
+| id_bhvRrElevatorPlatform                  | 355   |
+| id_bhvRrRotatingBridgePlatform            | 356   |
+| id_bhvSandSoundLoop                       | 357   |
+| id_bhvScuttlebug                          | 358   |
+| id_bhvScuttlebugSpawn                     | 359   |
+| id_bhvSeaweed                             | 360   |
+| id_bhvSeaweedBundle                       | 361   |
+| id_bhvSeesawPlatform                      | 362   |
+| id_bhvShallowWaterSplash                  | 363   |
+| id_bhvShallowWaterWave                    | 364   |
+| id_bhvShipPart3                           | 365   |
+| id_bhvSignOnWall                          | 366   |
+| id_bhvSingleCoinGetsSpawned               | 367   |
+| id_bhvSkeeter                             | 368   |
+| id_bhvSkeeterWave                         | 369   |
+| id_bhvSlidingPlatform2                    | 370   |
+| id_bhvSlidingSnowMound                    | 371   |
+| id_bhvSLSnowmanWind                       | 372   |
+| id_bhvSLWalkingPenguin                    | 373   |
+| id_bhvSmallBomp                           | 374   |
+| id_bhvSmallBully                          | 375   |
+| id_bhvSmallChillBully                     | 376   |
+| id_bhvSmallParticle                       | 377   |
+| id_bhvSmallParticleBubbles                | 378   |
+| id_bhvSmallParticleSnow                   | 379   |
+| id_bhvSmallPenguin                        | 380   |
+| id_bhvSmallPiranhaFlame                   | 381   |
+| id_bhvSmallWaterWave                      | 382   |
+| id_bhvSmallWaterWave398                   | 383   |
+| id_bhvSmallWhomp                          | 384   |
+| id_bhvSmoke                               | 385   |
+| id_bhvSnowBall                            | 386   |
+| id_bhvSnowmansBodyCheckpoint              | 387   |
+| id_bhvSnowmansBottom                      | 388   |
+| id_bhvSnowmansHead                        | 389   |
+| id_bhvSnowMoundSpawn                      | 390   |
+| id_bhvSnowParticleSpawner                 | 391   |
+| id_bhvSnufit                              | 392   |
+| id_bhvSnufitBalls                         | 393   |
+| id_bhvSoundSpawner                        | 394   |
+| id_bhvSparkle                             | 395   |
+| id_bhvSparkleParticleSpawner              | 396   |
+| id_bhvSparkleSpawn                        | 397   |
+| id_bhvSpawnedStar                         | 398   |
+| id_bhvSpawnedStarNoLevelExit              | 399   |
+| id_bhvSpinAirborneCircleWarp              | 400   |
+| id_bhvSpinAirborneWarp                    | 401   |
+| id_bhvSpindel                             | 402   |
+| id_bhvSpindrift                           | 403   |
+| id_bhvSpiny                               | 404   |
+| id_bhvSquarishPathMoving                  | 405   |
+| id_bhvSquarishPathParent                  | 406   |
+| id_bhvSquishablePlatform                  | 407   |
+| id_bhvSslMovingPyramidWall                | 408   |
+| id_bhvStar                                | 409   |
+| id_bhvStarDoor                            | 410   |
+| id_bhvStarKeyCollectionPuffSpawner        | 411   |
+| id_bhvStarSpawnCoordinates                | 412   |
+| id_bhvStaticCheckeredPlatform             | 413   |
+| id_bhvStaticObject                        | 414   |
+| id_bhvStrongWindParticle                  | 415   |
+| id_bhvStub                                | 416   |
+| id_bhvStub1D0C                            | 417   |
+| id_bhvStub1D70                            | 418   |
+| id_bhvSunkenShipPart                      | 419   |
+| id_bhvSunkenShipPart2                     | 420   |
+| id_bhvSunkenShipSetRotation               | 421   |
+| id_bhvSushiShark                          | 422   |
+| id_bhvSushiSharkCollisionChild            | 423   |
+| id_bhvSwimmingWarp                        | 424   |
+| id_bhvSwingPlatform                       | 425   |
+| id_bhvSwoop                               | 426   |
+| id_bhvTankFishGroup                       | 427   |
+| id_bhvTemporaryYellowCoin                 | 428   |
+| id_bhvTenCoinsSpawn                       | 429   |
+| id_bhvThiBowlingBallSpawner               | 430   |
+| id_bhvThiHugeIslandTop                    | 431   |
+| id_bhvThiTinyIslandTop                    | 432   |
+| id_bhvThreeCoinsSpawn                     | 433   |
+| id_bhvThwomp                              | 434   |
+| id_bhvThwomp2                             | 435   |
+| id_bhvTiltingBowserLavaPlatform           | 436   |
+| id_bhvTinyStrongWindParticle              | 437   |
+| id_bhvToadMessage                         | 438   |
+| id_bhvTower                               | 439   |
+| id_bhvTowerDoor                           | 440   |
+| id_bhvTowerPlatformGroup                  | 441   |
+| id_bhvToxBox                              | 442   |
+| id_bhvTrackBall                           | 443   |
+| id_bhvTreasureChestBottom                 | 444   |
+| id_bhvTreasureChests                      | 445   |
+| id_bhvTreasureChestsJrb                   | 446   |
+| id_bhvTreasureChestsShip                  | 447   |
+| id_bhvTreasureChestTop                    | 448   |
+| id_bhvTree                                | 449   |
+| id_bhvTreeLeaf                            | 450   |
+| id_bhvTreeSnow                            | 451   |
+| id_bhvTriangleParticleSpawner             | 452   |
+| id_bhvTripletButterfly                    | 453   |
+| id_bhvTTC2DRotator                        | 454   |
+| id_bhvTTCCog                              | 455   |
+| id_bhvTTCElevator                         | 456   |
+| id_bhvTTCMovingBar                        | 457   |
+| id_bhvTTCPendulum                         | 458   |
+| id_bhvTTCPitBlock                         | 459   |
+| id_bhvTTCRotatingSolid                    | 460   |
+| id_bhvTTCSpinner                          | 461   |
+| id_bhvTTCTreadmill                        | 462   |
+| id_bhvTtmBowlingBallSpawner               | 463   |
+| id_bhvTtmRollingLog                       | 464   |
+| id_bhvTumblingBridgePlatform              | 465   |
+| id_bhvTuxiesMother                        | 466   |
+| id_bhvTweester                            | 467   |
+| id_bhvTweesterSandParticle                | 468   |
+| id_bhvUkiki                               | 469   |
+| id_bhvUkikiCage                           | 470   |
+| id_bhvUkikiCageChild                      | 471   |
+| id_bhvUkikiCageStar                       | 472   |
+| id_bhvUnagi                               | 473   |
+| id_bhvUnagiSubobject                      | 474   |
+| id_bhvUnlockDoorStar                      | 475   |
+| id_bhvUnused05A8                          | 476   |
+| id_bhvUnused0DFC                          | 477   |
+| id_bhvUnused1820                          | 478   |
+| id_bhvUnused1F30                          | 479   |
+| id_bhvUnused20E0                          | 480   |
+| id_bhvUnused2A10                          | 481   |
+| id_bhvUnused2A54                          | 482   |
+| id_bhvUnusedFakeStar                      | 483   |
+| id_bhvUnusedParticleSpawn                 | 484   |
+| id_bhvUnusedPoundablePlatform             | 485   |
+| id_bhvVanishCap                           | 486   |
+| id_bhvVertStarParticleSpawner             | 487   |
+| id_bhvVolcanoFlames                       | 488   |
+| id_bhvVolcanoSoundLoop                    | 489   |
+| id_bhvWallTinyStarParticle                | 490   |
+| id_bhvWarp                                | 491   |
+| id_bhvWarpPipe                            | 492   |
+| id_bhvWaterAirBubble                      | 493   |
+| id_bhvWaterBomb                           | 494   |
+| id_bhvWaterBombCannon                     | 495   |
+| id_bhvWaterBombShadow                     | 496   |
+| id_bhvWaterBombSpawner                    | 497   |
+| id_bhvWaterDroplet                        | 498   |
+| id_bhvWaterDropletSplash                  | 499   |
+| id_bhvWaterfallSoundLoop                  | 500   |
+| id_bhvWaterLevelDiamond                   | 501   |
+| id_bhvWaterLevelPillar                    | 502   |
+| id_bhvWaterMist                           | 503   |
+| id_bhvWaterMist2                          | 504   |
+| id_bhvWaterSplash                         | 505   |
+| id_bhvWaveTrail                           | 506   |
+| id_bhvWdwExpressElevator                  | 507   |
+| id_bhvWdwExpressElevatorPlatform          | 508   |
+| id_bhvWdwRectangularFloatingPlatform      | 509   |
+| id_bhvWdwSquareFloatingPlatform           | 510   |
+| id_bhvWfBreakableWallLeft                 | 511   |
+| id_bhvWfBreakableWallRight                | 512   |
+| id_bhvWfElevatorTowerPlatform             | 513   |
+| id_bhvWfRotatingWoodenPlatform            | 514   |
+| id_bhvWfSlidingPlatform                   | 515   |
+| id_bhvWfSlidingTowerPlatform              | 516   |
+| id_bhvWfSolidTowerPlatform                | 517   |
+| id_bhvWfTumblingBridge                    | 518   |
+| id_bhvWhirlpool                           | 519   |
+| id_bhvWhitePuff1                          | 520   |
+| id_bhvWhitePuff2                          | 521   |
+| id_bhvWhitePuffExplosion                  | 522   |
+| id_bhvWhitePuffSmoke                      | 523   |
+| id_bhvWhitePuffSmoke2                     | 524   |
+| id_bhvWhompKingBoss                       | 525   |
+| id_bhvWigglerBody                         | 526   |
+| id_bhvWigglerHead                         | 527   |
+| id_bhvWind                                | 528   |
+| id_bhvWingCap                             | 529   |
+| id_bhvWoodenPost                          | 530   |
+| id_bhvYellowBackgroundInMenu              | 531   |
+| id_bhvYellowBall                          | 532   |
+| id_bhvYellowCoin                          | 533   |
+| id_bhvYoshi                               | 534   |
+| id_RM_Scroll_Texture                      | 535   |
+| id_editor_Scroll_Texture                  | 536   |
+| id_bhvBlueCoinNumber                      | 537   |
+| id_bhvStarNumber                          | 538   |
+| id_bhvAmbientLight                        | 539   |
+| id_bhvPointLight                          | 540   |
+| id_bhv_max_count                          | 541   |
 
 [:arrow_up_small:](#)
 
@@ -674,21 +677,24 @@
 ## [camera.h](#camera.h)
 
 ### [enum RomhackCameraOverride](#RomhackCameraOverride)
-| Identifier | Value |
-| :--------- | :---- |
-| RCO_ALL | 0 |
-| RCO_ALL_EXCEPT_BOWSER | 1 |
-| RCO_NONE | 2 |
-| RCO_ALL_INCLUDING_VANILLA | 3 |
-| RCO_ALL_VANILLA_EXCEPT_BOWSER | 4 |
-| RCO_DISABLE | 5 |
+
+| Identifier                    | Value |
+| :---------------------------- | :---- |
+| RCO_ALL                       | 0     |
+| RCO_ALL_EXCEPT_BOWSER         | 1     |
+| RCO_NONE                      | 2     |
+| RCO_ALL_INCLUDING_VANILLA     | 3     |
+| RCO_ALL_VANILLA_EXCEPT_BOWSER | 4     |
+| RCO_DISABLE                   | 5     |
 
 ### [enum RomhackCameraEnable](#RomhackCameraEnable)
-| Identifier | Value |
-| :--------- | :---- |
-| RCE_AUTOMATIC | 0 |
-| RCE_ON | 1 |
-| RCE_OFF | 2 |
+
+| Identifier    | Value |
+| :------------ | :---- |
+| RCE_AUTOMATIC | 0     |
+| RCE_ON        | 1     |
+| RCE_OFF       | 2     |
+
 - CAM_MODE_MARIO_ACTIVE
 - CAM_MODE_LAKITU_WAS_ZOOMED_OUT
 - CAM_MODE_MARIO_SELECTED
@@ -877,69 +883,72 @@
 ## [characters.h](#characters.h)
 
 ### [enum CharacterType](#CharacterType)
+
 | Identifier | Value |
 | :--------- | :---- |
-| CT_MARIO | 0 |
-| CT_LUIGI | 1 |
-| CT_TOAD | 2 |
-| CT_WALUIGI | 3 |
-| CT_WARIO | 4 |
-| CT_MAX | 5 |
+| CT_MARIO   | 0     |
+| CT_LUIGI   | 1     |
+| CT_TOAD    | 2     |
+| CT_WALUIGI | 3     |
+| CT_WARIO   | 4     |
+| CT_MAX     | 5     |
 
 ### [enum CharacterSound](#CharacterSound)
-| Identifier | Value |
-| :--------- | :---- |
-| CHAR_SOUND_YAH_WAH_HOO | 0 |
-| CHAR_SOUND_HOOHOO | 1 |
-| CHAR_SOUND_YAHOO | 2 |
-| CHAR_SOUND_UH | 3 |
-| CHAR_SOUND_HRMM | 4 |
-| CHAR_SOUND_WAH2 | 5 |
-| CHAR_SOUND_WHOA | 6 |
-| CHAR_SOUND_EEUH | 7 |
-| CHAR_SOUND_ATTACKED | 8 |
-| CHAR_SOUND_OOOF | 9 |
-| CHAR_SOUND_OOOF2 | 10 |
-| CHAR_SOUND_HERE_WE_GO | 11 |
-| CHAR_SOUND_YAWNING | 12 |
-| CHAR_SOUND_SNORING1 | 13 |
-| CHAR_SOUND_SNORING2 | 14 |
-| CHAR_SOUND_WAAAOOOW | 15 |
-| CHAR_SOUND_HAHA | 16 |
-| CHAR_SOUND_HAHA_2 | 17 |
-| CHAR_SOUND_UH2 | 18 |
-| CHAR_SOUND_UH2_2 | 19 |
-| CHAR_SOUND_ON_FIRE | 20 |
-| CHAR_SOUND_DYING | 21 |
-| CHAR_SOUND_PANTING_COLD | 22 |
-| CHAR_SOUND_PANTING | 23 |
-| CHAR_SOUND_COUGHING1 | 24 |
-| CHAR_SOUND_COUGHING2 | 25 |
-| CHAR_SOUND_COUGHING3 | 26 |
-| CHAR_SOUND_PUNCH_YAH | 27 |
-| CHAR_SOUND_PUNCH_HOO | 28 |
-| CHAR_SOUND_MAMA_MIA | 29 |
-| CHAR_SOUND_GROUND_POUND_WAH | 30 |
-| CHAR_SOUND_DROWNING | 31 |
-| CHAR_SOUND_PUNCH_WAH | 32 |
-| CHAR_SOUND_YAHOO_WAHA_YIPPEE | 33 |
-| CHAR_SOUND_DOH | 34 |
-| CHAR_SOUND_GAME_OVER | 35 |
-| CHAR_SOUND_HELLO | 36 |
-| CHAR_SOUND_PRESS_START_TO_PLAY | 37 |
-| CHAR_SOUND_TWIRL_BOUNCE | 38 |
-| CHAR_SOUND_SNORING3 | 39 |
-| CHAR_SOUND_SO_LONGA_BOWSER | 40 |
-| CHAR_SOUND_IMA_TIRED | 41 |
-| CHAR_SOUND_LETS_A_GO | 42 |
-| CHAR_SOUND_OKEY_DOKEY | 43 |
-| CHAR_SOUND_MAX | 44 |
+
+| Identifier                     | Value |
+| :----------------------------- | :---- |
+| CHAR_SOUND_YAH_WAH_HOO         | 0     |
+| CHAR_SOUND_HOOHOO              | 1     |
+| CHAR_SOUND_YAHOO               | 2     |
+| CHAR_SOUND_UH                  | 3     |
+| CHAR_SOUND_HRMM                | 4     |
+| CHAR_SOUND_WAH2                | 5     |
+| CHAR_SOUND_WHOA                | 6     |
+| CHAR_SOUND_EEUH                | 7     |
+| CHAR_SOUND_ATTACKED            | 8     |
+| CHAR_SOUND_OOOF                | 9     |
+| CHAR_SOUND_OOOF2               | 10    |
+| CHAR_SOUND_HERE_WE_GO          | 11    |
+| CHAR_SOUND_YAWNING             | 12    |
+| CHAR_SOUND_SNORING1            | 13    |
+| CHAR_SOUND_SNORING2            | 14    |
+| CHAR_SOUND_WAAAOOOW            | 15    |
+| CHAR_SOUND_HAHA                | 16    |
+| CHAR_SOUND_HAHA_2              | 17    |
+| CHAR_SOUND_UH2                 | 18    |
+| CHAR_SOUND_UH2_2               | 19    |
+| CHAR_SOUND_ON_FIRE             | 20    |
+| CHAR_SOUND_DYING               | 21    |
+| CHAR_SOUND_PANTING_COLD        | 22    |
+| CHAR_SOUND_PANTING             | 23    |
+| CHAR_SOUND_COUGHING1           | 24    |
+| CHAR_SOUND_COUGHING2           | 25    |
+| CHAR_SOUND_COUGHING3           | 26    |
+| CHAR_SOUND_PUNCH_YAH           | 27    |
+| CHAR_SOUND_PUNCH_HOO           | 28    |
+| CHAR_SOUND_MAMA_MIA            | 29    |
+| CHAR_SOUND_GROUND_POUND_WAH    | 30    |
+| CHAR_SOUND_DROWNING            | 31    |
+| CHAR_SOUND_PUNCH_WAH           | 32    |
+| CHAR_SOUND_YAHOO_WAHA_YIPPEE   | 33    |
+| CHAR_SOUND_DOH                 | 34    |
+| CHAR_SOUND_GAME_OVER           | 35    |
+| CHAR_SOUND_HELLO               | 36    |
+| CHAR_SOUND_PRESS_START_TO_PLAY | 37    |
+| CHAR_SOUND_TWIRL_BOUNCE        | 38    |
+| CHAR_SOUND_SNORING3            | 39    |
+| CHAR_SOUND_SO_LONGA_BOWSER     | 40    |
+| CHAR_SOUND_IMA_TIRED           | 41    |
+| CHAR_SOUND_LETS_A_GO           | 42    |
+| CHAR_SOUND_OKEY_DOKEY          | 43    |
+| CHAR_SOUND_MAX                 | 44    |
 
 [:arrow_up_small:](#)
 
 <br />
 
 ## [controller_mouse.h](#controller_mouse.h)
+
 - MOUSE_BUTTON_1
 - MOUSE_BUTTON_2
 - MOUSE_BUTTON_3
@@ -956,180 +965,181 @@
 ## [dialog_ids.h](#dialog_ids.h)
 
 ### [enum DialogId](#DialogId)
-| Identifier | Value |
-| :--------- | :---- |
-| DIALOG_NONE | -1 |
-| DIALOG_000 | 0 |
-| DIALOG_001 | 1 |
-| DIALOG_002 | 2 |
-| DIALOG_003 | 3 |
-| DIALOG_004 | 4 |
-| DIALOG_005 | 5 |
-| DIALOG_006 | 6 |
-| DIALOG_007 | 7 |
-| DIALOG_008 | 8 |
-| DIALOG_009 | 9 |
-| DIALOG_010 | 10 |
-| DIALOG_011 | 11 |
-| DIALOG_012 | 12 |
-| DIALOG_013 | 13 |
-| DIALOG_014 | 14 |
-| DIALOG_015 | 15 |
-| DIALOG_016 | 16 |
-| DIALOG_017 | 17 |
-| DIALOG_018 | 18 |
-| DIALOG_019 | 19 |
-| DIALOG_020 | 20 |
-| DIALOG_021 | 21 |
-| DIALOG_022 | 22 |
-| DIALOG_023 | 23 |
-| DIALOG_024 | 24 |
-| DIALOG_025 | 25 |
-| DIALOG_026 | 26 |
-| DIALOG_027 | 27 |
-| DIALOG_028 | 28 |
-| DIALOG_029 | 29 |
-| DIALOG_030 | 30 |
-| DIALOG_031 | 31 |
-| DIALOG_032 | 32 |
-| DIALOG_033 | 33 |
-| DIALOG_034 | 34 |
-| DIALOG_035 | 35 |
-| DIALOG_036 | 36 |
-| DIALOG_037 | 37 |
-| DIALOG_038 | 38 |
-| DIALOG_039 | 39 |
-| DIALOG_040 | 40 |
-| DIALOG_041 | 41 |
-| DIALOG_042 | 42 |
-| DIALOG_043 | 43 |
-| DIALOG_044 | 44 |
-| DIALOG_045 | 45 |
-| DIALOG_046 | 46 |
-| DIALOG_047 | 47 |
-| DIALOG_048 | 48 |
-| DIALOG_049 | 49 |
-| DIALOG_050 | 50 |
-| DIALOG_051 | 51 |
-| DIALOG_052 | 52 |
-| DIALOG_053 | 53 |
-| DIALOG_054 | 54 |
-| DIALOG_055 | 55 |
-| DIALOG_056 | 56 |
-| DIALOG_057 | 57 |
-| DIALOG_058 | 58 |
-| DIALOG_059 | 59 |
-| DIALOG_060 | 60 |
-| DIALOG_061 | 61 |
-| DIALOG_062 | 62 |
-| DIALOG_063 | 63 |
-| DIALOG_064 | 64 |
-| DIALOG_065 | 65 |
-| DIALOG_066 | 66 |
-| DIALOG_067 | 67 |
-| DIALOG_068 | 68 |
-| DIALOG_069 | 69 |
-| DIALOG_070 | 70 |
-| DIALOG_071 | 71 |
-| DIALOG_072 | 72 |
-| DIALOG_073 | 73 |
-| DIALOG_074 | 74 |
-| DIALOG_075 | 75 |
-| DIALOG_076 | 76 |
-| DIALOG_077 | 77 |
-| DIALOG_078 | 78 |
-| DIALOG_079 | 79 |
-| DIALOG_080 | 80 |
-| DIALOG_081 | 81 |
-| DIALOG_082 | 82 |
-| DIALOG_083 | 83 |
-| DIALOG_084 | 84 |
-| DIALOG_085 | 85 |
-| DIALOG_086 | 86 |
-| DIALOG_087 | 87 |
-| DIALOG_088 | 88 |
-| DIALOG_089 | 89 |
-| DIALOG_090 | 90 |
-| DIALOG_091 | 91 |
-| DIALOG_092 | 92 |
-| DIALOG_093 | 93 |
-| DIALOG_094 | 94 |
-| DIALOG_095 | 95 |
-| DIALOG_096 | 96 |
-| DIALOG_097 | 97 |
-| DIALOG_098 | 98 |
-| DIALOG_099 | 99 |
-| DIALOG_100 | 100 |
-| DIALOG_101 | 101 |
-| DIALOG_102 | 102 |
-| DIALOG_103 | 103 |
-| DIALOG_104 | 104 |
-| DIALOG_105 | 105 |
-| DIALOG_106 | 106 |
-| DIALOG_107 | 107 |
-| DIALOG_108 | 108 |
-| DIALOG_109 | 109 |
-| DIALOG_110 | 110 |
-| DIALOG_111 | 111 |
-| DIALOG_112 | 112 |
-| DIALOG_113 | 113 |
-| DIALOG_114 | 114 |
-| DIALOG_115 | 115 |
-| DIALOG_116 | 116 |
-| DIALOG_117 | 117 |
-| DIALOG_118 | 118 |
-| DIALOG_119 | 119 |
-| DIALOG_120 | 120 |
-| DIALOG_121 | 121 |
-| DIALOG_122 | 122 |
-| DIALOG_123 | 123 |
-| DIALOG_124 | 124 |
-| DIALOG_125 | 125 |
-| DIALOG_126 | 126 |
-| DIALOG_127 | 127 |
-| DIALOG_128 | 128 |
-| DIALOG_129 | 129 |
-| DIALOG_130 | 130 |
-| DIALOG_131 | 131 |
-| DIALOG_132 | 132 |
-| DIALOG_133 | 133 |
-| DIALOG_134 | 134 |
-| DIALOG_135 | 135 |
-| DIALOG_136 | 136 |
-| DIALOG_137 | 137 |
-| DIALOG_138 | 138 |
-| DIALOG_139 | 139 |
-| DIALOG_140 | 140 |
-| DIALOG_141 | 141 |
-| DIALOG_142 | 142 |
-| DIALOG_143 | 143 |
-| DIALOG_144 | 144 |
-| DIALOG_145 | 145 |
-| DIALOG_146 | 146 |
-| DIALOG_147 | 147 |
-| DIALOG_148 | 148 |
-| DIALOG_149 | 149 |
-| DIALOG_150 | 150 |
-| DIALOG_151 | 151 |
-| DIALOG_152 | 152 |
-| DIALOG_153 | 153 |
-| DIALOG_154 | 154 |
-| DIALOG_155 | 155 |
-| DIALOG_156 | 156 |
-| DIALOG_157 | 157 |
-| DIALOG_158 | 158 |
-| DIALOG_159 | 159 |
-| DIALOG_160 | 160 |
-| DIALOG_161 | 161 |
-| DIALOG_162 | 162 |
-| DIALOG_163 | 163 |
-| DIALOG_164 | 164 |
-| DIALOG_165 | 165 |
-| DIALOG_166 | 166 |
-| DIALOG_167 | 167 |
-| DIALOG_168 | 168 |
-| DIALOG_169 | 169 |
-| DIALOG_COUNT | 170 |
+
+| Identifier   | Value |
+| :----------- | :---- |
+| DIALOG_NONE  | -1    |
+| DIALOG_000   | 0     |
+| DIALOG_001   | 1     |
+| DIALOG_002   | 2     |
+| DIALOG_003   | 3     |
+| DIALOG_004   | 4     |
+| DIALOG_005   | 5     |
+| DIALOG_006   | 6     |
+| DIALOG_007   | 7     |
+| DIALOG_008   | 8     |
+| DIALOG_009   | 9     |
+| DIALOG_010   | 10    |
+| DIALOG_011   | 11    |
+| DIALOG_012   | 12    |
+| DIALOG_013   | 13    |
+| DIALOG_014   | 14    |
+| DIALOG_015   | 15    |
+| DIALOG_016   | 16    |
+| DIALOG_017   | 17    |
+| DIALOG_018   | 18    |
+| DIALOG_019   | 19    |
+| DIALOG_020   | 20    |
+| DIALOG_021   | 21    |
+| DIALOG_022   | 22    |
+| DIALOG_023   | 23    |
+| DIALOG_024   | 24    |
+| DIALOG_025   | 25    |
+| DIALOG_026   | 26    |
+| DIALOG_027   | 27    |
+| DIALOG_028   | 28    |
+| DIALOG_029   | 29    |
+| DIALOG_030   | 30    |
+| DIALOG_031   | 31    |
+| DIALOG_032   | 32    |
+| DIALOG_033   | 33    |
+| DIALOG_034   | 34    |
+| DIALOG_035   | 35    |
+| DIALOG_036   | 36    |
+| DIALOG_037   | 37    |
+| DIALOG_038   | 38    |
+| DIALOG_039   | 39    |
+| DIALOG_040   | 40    |
+| DIALOG_041   | 41    |
+| DIALOG_042   | 42    |
+| DIALOG_043   | 43    |
+| DIALOG_044   | 44    |
+| DIALOG_045   | 45    |
+| DIALOG_046   | 46    |
+| DIALOG_047   | 47    |
+| DIALOG_048   | 48    |
+| DIALOG_049   | 49    |
+| DIALOG_050   | 50    |
+| DIALOG_051   | 51    |
+| DIALOG_052   | 52    |
+| DIALOG_053   | 53    |
+| DIALOG_054   | 54    |
+| DIALOG_055   | 55    |
+| DIALOG_056   | 56    |
+| DIALOG_057   | 57    |
+| DIALOG_058   | 58    |
+| DIALOG_059   | 59    |
+| DIALOG_060   | 60    |
+| DIALOG_061   | 61    |
+| DIALOG_062   | 62    |
+| DIALOG_063   | 63    |
+| DIALOG_064   | 64    |
+| DIALOG_065   | 65    |
+| DIALOG_066   | 66    |
+| DIALOG_067   | 67    |
+| DIALOG_068   | 68    |
+| DIALOG_069   | 69    |
+| DIALOG_070   | 70    |
+| DIALOG_071   | 71    |
+| DIALOG_072   | 72    |
+| DIALOG_073   | 73    |
+| DIALOG_074   | 74    |
+| DIALOG_075   | 75    |
+| DIALOG_076   | 76    |
+| DIALOG_077   | 77    |
+| DIALOG_078   | 78    |
+| DIALOG_079   | 79    |
+| DIALOG_080   | 80    |
+| DIALOG_081   | 81    |
+| DIALOG_082   | 82    |
+| DIALOG_083   | 83    |
+| DIALOG_084   | 84    |
+| DIALOG_085   | 85    |
+| DIALOG_086   | 86    |
+| DIALOG_087   | 87    |
+| DIALOG_088   | 88    |
+| DIALOG_089   | 89    |
+| DIALOG_090   | 90    |
+| DIALOG_091   | 91    |
+| DIALOG_092   | 92    |
+| DIALOG_093   | 93    |
+| DIALOG_094   | 94    |
+| DIALOG_095   | 95    |
+| DIALOG_096   | 96    |
+| DIALOG_097   | 97    |
+| DIALOG_098   | 98    |
+| DIALOG_099   | 99    |
+| DIALOG_100   | 100   |
+| DIALOG_101   | 101   |
+| DIALOG_102   | 102   |
+| DIALOG_103   | 103   |
+| DIALOG_104   | 104   |
+| DIALOG_105   | 105   |
+| DIALOG_106   | 106   |
+| DIALOG_107   | 107   |
+| DIALOG_108   | 108   |
+| DIALOG_109   | 109   |
+| DIALOG_110   | 110   |
+| DIALOG_111   | 111   |
+| DIALOG_112   | 112   |
+| DIALOG_113   | 113   |
+| DIALOG_114   | 114   |
+| DIALOG_115   | 115   |
+| DIALOG_116   | 116   |
+| DIALOG_117   | 117   |
+| DIALOG_118   | 118   |
+| DIALOG_119   | 119   |
+| DIALOG_120   | 120   |
+| DIALOG_121   | 121   |
+| DIALOG_122   | 122   |
+| DIALOG_123   | 123   |
+| DIALOG_124   | 124   |
+| DIALOG_125   | 125   |
+| DIALOG_126   | 126   |
+| DIALOG_127   | 127   |
+| DIALOG_128   | 128   |
+| DIALOG_129   | 129   |
+| DIALOG_130   | 130   |
+| DIALOG_131   | 131   |
+| DIALOG_132   | 132   |
+| DIALOG_133   | 133   |
+| DIALOG_134   | 134   |
+| DIALOG_135   | 135   |
+| DIALOG_136   | 136   |
+| DIALOG_137   | 137   |
+| DIALOG_138   | 138   |
+| DIALOG_139   | 139   |
+| DIALOG_140   | 140   |
+| DIALOG_141   | 141   |
+| DIALOG_142   | 142   |
+| DIALOG_143   | 143   |
+| DIALOG_144   | 144   |
+| DIALOG_145   | 145   |
+| DIALOG_146   | 146   |
+| DIALOG_147   | 147   |
+| DIALOG_148   | 148   |
+| DIALOG_149   | 149   |
+| DIALOG_150   | 150   |
+| DIALOG_151   | 151   |
+| DIALOG_152   | 152   |
+| DIALOG_153   | 153   |
+| DIALOG_154   | 154   |
+| DIALOG_155   | 155   |
+| DIALOG_156   | 156   |
+| DIALOG_157   | 157   |
+| DIALOG_158   | 158   |
+| DIALOG_159   | 159   |
+| DIALOG_160   | 160   |
+| DIALOG_161   | 161   |
+| DIALOG_162   | 162   |
+| DIALOG_163   | 163   |
+| DIALOG_164   | 164   |
+| DIALOG_165   | 165   |
+| DIALOG_166   | 166   |
+| DIALOG_167   | 167   |
+| DIALOG_168   | 168   |
+| DIALOG_169   | 169   |
+| DIALOG_COUNT | 170   |
 
 [:arrow_up_small:](#)
 
@@ -1138,11 +1148,12 @@
 ## [djui_console.h](#djui_console.h)
 
 ### [enum ConsoleMessageLevel](#ConsoleMessageLevel)
-| Identifier | Value |
-| :--------- | :---- |
-| CONSOLE_MESSAGE_INFO | 0 |
-| CONSOLE_MESSAGE_WARNING | 1 |
-| CONSOLE_MESSAGE_ERROR | 2 |
+
+| Identifier              | Value |
+| :---------------------- | :---- |
+| CONSOLE_MESSAGE_INFO    | 0     |
+| CONSOLE_MESSAGE_WARNING | 1     |
+| CONSOLE_MESSAGE_ERROR   | 2     |
 
 [:arrow_up_small:](#)
 
@@ -1151,30 +1162,33 @@
 ## [djui_hud_utils.h](#djui_hud_utils.h)
 
 ### [enum HudUtilsResolution](#HudUtilsResolution)
-| Identifier | Value |
-| :--------- | :---- |
-| RESOLUTION_DJUI | 0 |
-| RESOLUTION_N64 | 1 |
-| RESOLUTION_COUNT | 2 |
+
+| Identifier       | Value |
+| :--------------- | :---- |
+| RESOLUTION_DJUI  | 0     |
+| RESOLUTION_N64   | 1     |
+| RESOLUTION_COUNT | 2     |
 
 ### [enum HudUtilsFilter](#HudUtilsFilter)
-| Identifier | Value |
-| :--------- | :---- |
-| FILTER_NEAREST | 0 |
-| FILTER_LINEAR | 1 |
-| FILTER_COUNT | 2 |
+
+| Identifier     | Value |
+| :------------- | :---- |
+| FILTER_NEAREST | 0     |
+| FILTER_LINEAR  | 1     |
+| FILTER_COUNT   | 2     |
 
 ### [enum DjuiFontType](#DjuiFontType)
-| Identifier | Value |
-| :--------- | :---- |
-| FONT_NORMAL | 0 |
-| FONT_MENU | 1 |
-| FONT_HUD | 2 |
-| FONT_ALIASED | 3 |
-| FONT_CUSTOM_HUD | 4 |
-| FONT_RECOLOR_HUD | 5 |
-| FONT_SPECIAL | 6 |
-| FONT_COUNT | 7 |
+
+| Identifier       | Value |
+| :--------------- | :---- |
+| FONT_NORMAL      | 0     |
+| FONT_MENU        | 1     |
+| FONT_HUD         | 2     |
+| FONT_ALIASED     | 3     |
+| FONT_CUSTOM_HUD  | 4     |
+| FONT_RECOLOR_HUD | 5     |
+| FONT_SPECIAL     | 6     |
+| FONT_COUNT       | 7     |
 
 [:arrow_up_small:](#)
 
@@ -1183,18 +1197,20 @@
 ## [djui_panel_menu.h](#djui_panel_menu.h)
 
 ### [enum DjuiRainbowColor](#DjuiRainbowColor)
-| Identifier | Value |
-| :--------- | :---- |
-| DJUI_RAINBOW_COLOR_RED | 0 |
-| DJUI_RAINBOW_COLOR_GREEN | 1 |
-| DJUI_RAINBOW_COLOR_BLUE | 2 |
-| DJUI_RAINBOW_COLOR_YELLOW | 3 |
+
+| Identifier                | Value |
+| :------------------------ | :---- |
+| DJUI_RAINBOW_COLOR_RED    | 0     |
+| DJUI_RAINBOW_COLOR_GREEN  | 1     |
+| DJUI_RAINBOW_COLOR_BLUE   | 2     |
+| DJUI_RAINBOW_COLOR_YELLOW | 3     |
 
 [:arrow_up_small:](#)
 
 <br />
 
 ## [envfx_snow.h](#envfx_snow.h)
+
 - ENVFX_MODE_NONE
 - ENVFX_SNOW_NORMAL
 - ENVFX_SNOW_WATER
@@ -1211,32 +1227,35 @@
 <br />
 
 ## [external.h](#external.h)
+
 - SEQ_PLAYER_LEVEL
 - SEQ_PLAYER_ENV
 - SEQ_PLAYER_SFX
 
 ### [enum DialogSound](#DialogSound)
+
 | Identifier | Value |
 | :--------- | :---- |
-| DS_UKIKI | 0 |
-| DS_TUXIE | 1 |
-| DS_BOWS1 | 2 |
-| DS_KOOPA | 3 |
-| DS_KBOMB | 4 |
-| DS_BOO | 5 |
-| DS_BOMB | 6 |
-| DS_BOWS2 | 7 |
-| DS_GRUNT | 8 |
-| DS_WIGLR | 9 |
-| DS_YOSHI | 10 |
-| DS_MAX | 11 |
-| DS_NONE | 0xff |
+| DS_UKIKI   | 0     |
+| DS_TUXIE   | 1     |
+| DS_BOWS1   | 2     |
+| DS_KOOPA   | 3     |
+| DS_KBOMB   | 4     |
+| DS_BOO     | 5     |
+| DS_BOMB    | 6     |
+| DS_BOWS2   | 7     |
+| DS_GRUNT   | 8     |
+| DS_WIGLR   | 9     |
+| DS_YOSHI   | 10    |
+| DS_MAX     | 11    |
+| DS_NONE    | 0xff  |
 
 [:arrow_up_small:](#)
 
 <br />
 
 ## [first_person_cam.h](#first_person_cam.h)
+
 - FIRST_PERSON_DEFAULT_FOV
 - FIRST_PERSON_MARIO_HEAD_POS
 - FIRST_PERSON_MARIO_HEAD_POS_SHORT
@@ -1246,6 +1265,7 @@
 <br />
 
 ## [gbi.h](#gbi.h)
+
 - G_COPYMEM
 - G_NOOP
 - G_SETOTHERMODE_H
@@ -1297,6 +1317,7 @@
 <br />
 
 ## [gbi_extension.h](#gbi_extension.h)
+
 - G_VTX_EXT
 - G_SETENVRGB
 - G_PPARTTOCOLOR
@@ -1308,25 +1329,27 @@
 ## [geo_commands.h](#geo_commands.h)
 
 ### [enum SkyBackgroundParams](#SkyBackgroundParams)
-| Identifier | Value |
-| :--------- | :---- |
-| BACKGROUND_OCEAN_SKY | 0 |
-| BACKGROUND_FLAMING_SKY | 1 |
-| BACKGROUND_UNDERWATER_CITY | 2 |
-| BACKGROUND_BELOW_CLOUDS | 3 |
-| BACKGROUND_SNOW_MOUNTAINS | 4 |
-| BACKGROUND_DESERT | 5 |
-| BACKGROUND_HAUNTED | 6 |
-| BACKGROUND_GREEN_SKY | 7 |
-| BACKGROUND_ABOVE_CLOUDS | 8 |
-| BACKGROUND_PURPLE_SKY | 9 |
-| BACKGROUND_CUSTOM | 10 |
+
+| Identifier                 | Value |
+| :------------------------- | :---- |
+| BACKGROUND_OCEAN_SKY       | 0     |
+| BACKGROUND_FLAMING_SKY     | 1     |
+| BACKGROUND_UNDERWATER_CITY | 2     |
+| BACKGROUND_BELOW_CLOUDS    | 3     |
+| BACKGROUND_SNOW_MOUNTAINS  | 4     |
+| BACKGROUND_DESERT          | 5     |
+| BACKGROUND_HAUNTED         | 6     |
+| BACKGROUND_GREEN_SKY       | 7     |
+| BACKGROUND_ABOVE_CLOUDS    | 8     |
+| BACKGROUND_PURPLE_SKY      | 9     |
+| BACKGROUND_CUSTOM          | 10    |
 
 [:arrow_up_small:](#)
 
 <br />
 
 ## [graph_node.h](#graph_node.h)
+
 - GRAPH_RENDER_ACTIVE
 - GRAPH_RENDER_CHILDREN_FIRST
 - GRAPH_RENDER_BILLBOARD
@@ -1384,54 +1407,57 @@
 ## [interaction.h](#interaction.h)
 
 ### [enum InteractionType](#InteractionType)
-| Identifier | Value |
-| :--------- | :---- |
-| INTERACT_HOOT | (1 << 0) |
-| INTERACT_GRABBABLE | (1 << 1) |
-| INTERACT_DOOR | (1 << 2) |
-| INTERACT_DAMAGE | (1 << 3) |
-| INTERACT_COIN | (1 << 4) |
-| INTERACT_CAP | (1 << 5) |
-| INTERACT_POLE | (1 << 6) |
-| INTERACT_KOOPA | (1 << 7) |
-| INTERACT_SPINY_WALKING | (1 << 8) |
-| INTERACT_BREAKABLE | (1 << 9) |
-| INTERACT_STRONG_WIND | (1 << 10) |
-| INTERACT_WARP_DOOR | (1 << 11) |
-| INTERACT_STAR_OR_KEY | (1 << 12) |
-| INTERACT_WARP | (1 << 13) |
-| INTERACT_CANNON_BASE | (1 << 14) |
-| INTERACT_BOUNCE_TOP | (1 << 15) |
-| INTERACT_WATER_RING | (1 << 16) |
-| INTERACT_BULLY | (1 << 17) |
-| INTERACT_FLAME | (1 << 18) |
-| INTERACT_KOOPA_SHELL | (1 << 19) |
-| INTERACT_BOUNCE_TOP2 | (1 << 20) |
-| INTERACT_MR_BLIZZARD | (1 << 21) |
+
+| Identifier              | Value     |
+| :---------------------- | :-------- |
+| INTERACT_HOOT           | (1 << 0)  |
+| INTERACT_GRABBABLE      | (1 << 1)  |
+| INTERACT_DOOR           | (1 << 2)  |
+| INTERACT_DAMAGE         | (1 << 3)  |
+| INTERACT_COIN           | (1 << 4)  |
+| INTERACT_CAP            | (1 << 5)  |
+| INTERACT_POLE           | (1 << 6)  |
+| INTERACT_KOOPA          | (1 << 7)  |
+| INTERACT_SPINY_WALKING  | (1 << 8)  |
+| INTERACT_BREAKABLE      | (1 << 9)  |
+| INTERACT_STRONG_WIND    | (1 << 10) |
+| INTERACT_WARP_DOOR      | (1 << 11) |
+| INTERACT_STAR_OR_KEY    | (1 << 12) |
+| INTERACT_WARP           | (1 << 13) |
+| INTERACT_CANNON_BASE    | (1 << 14) |
+| INTERACT_BOUNCE_TOP     | (1 << 15) |
+| INTERACT_WATER_RING     | (1 << 16) |
+| INTERACT_BULLY          | (1 << 17) |
+| INTERACT_FLAME          | (1 << 18) |
+| INTERACT_KOOPA_SHELL    | (1 << 19) |
+| INTERACT_BOUNCE_TOP2    | (1 << 20) |
+| INTERACT_MR_BLIZZARD    | (1 << 21) |
 | INTERACT_HIT_FROM_BELOW | (1 << 22) |
-| INTERACT_TEXT | (1 << 23) |
-| INTERACT_TORNADO | (1 << 24) |
-| INTERACT_WHIRLPOOL | (1 << 25) |
-| INTERACT_CLAM_OR_BUBBA | (1 << 26) |
-| INTERACT_BBH_ENTRANCE | (1 << 27) |
-| INTERACT_SNUFIT_BULLET | (1 << 28) |
-| INTERACT_SHOCK | (1 << 29) |
-| INTERACT_IGLOO_BARRIER | (1 << 30) |
-| INTERACT_PLAYER | (1 << 31) |
+| INTERACT_TEXT           | (1 << 23) |
+| INTERACT_TORNADO        | (1 << 24) |
+| INTERACT_WHIRLPOOL      | (1 << 25) |
+| INTERACT_CLAM_OR_BUBBA  | (1 << 26) |
+| INTERACT_BBH_ENTRANCE   | (1 << 27) |
+| INTERACT_SNUFIT_BULLET  | (1 << 28) |
+| INTERACT_SHOCK          | (1 << 29) |
+| INTERACT_IGLOO_BARRIER  | (1 << 30) |
+| INTERACT_PLAYER         | (1 << 31) |
 
 ### [enum InteractionFlag](#InteractionFlag)
-| Identifier | Value |
-| :--------- | :---- |
-| INT_GROUND_POUND | (1 << 0) |
-| INT_PUNCH | (1 << 1) |
-| INT_KICK | (1 << 2) |
-| INT_TRIP | (1 << 3) |
-| INT_SLIDE_KICK | (1 << 4) |
-| INT_FAST_ATTACK_OR_SHELL | (1 << 5) |
-| INT_HIT_FROM_ABOVE | (1 << 6) |
-| INT_HIT_FROM_BELOW | (1 << 7) |
-| INT_TWIRL | (1 << 8) |
-| INT_GROUND_POUND_OR_TWIRL | (INT_GROUND_POUND | INT_TWIRL) |
+
+| Identifier                | Value             |
+| :------------------------ | :---------------- |
+| INT_GROUND_POUND          | (1 << 0)          |
+| INT_PUNCH                 | (1 << 1)          |
+| INT_KICK                  | (1 << 2)          |
+| INT_TRIP                  | (1 << 3)          |
+| INT_SLIDE_KICK            | (1 << 4)          |
+| INT_FAST_ATTACK_OR_SHELL  | (1 << 5)          |
+| INT_HIT_FROM_ABOVE        | (1 << 6)          |
+| INT_HIT_FROM_BELOW        | (1 << 7)          |
+| INT_TWIRL                 | (1 << 8)          |
+| INT_GROUND_POUND_OR_TWIRL | (INT_GROUND_POUND |
+
 - INT_ATTACK_NOT_FROM_BELOW
 - INT_ANY_ATTACK
 - INT_ATTACK_NOT_WEAK_FROM_ABOVE
@@ -1483,6 +1509,7 @@
 <br />
 
 ## [lag_compensation.h](#lag_compensation.h)
+
 - MAX_LOCAL_STATE_HISTORY
 
 [:arrow_up_small:](#)
@@ -1490,6 +1517,7 @@
 <br />
 
 ## [level_commands.h](#level_commands.h)
+
 - WARP_CHECKPOINT
 - WARP_NO_CHECKPOINT
 
@@ -1500,54 +1528,56 @@
 ## [level_defines.h](#level_defines.h)
 
 ### [enum LevelNum](#LevelNum)
-| Identifier | Value |
-| :--------- | :---- |
-| LEVEL_NONE | 0 |
-| LEVEL_UNKNOWN_1 | 1 |
-| LEVEL_UNKNOWN_2 | 2 |
-| LEVEL_UNKNOWN_3 | 3 |
-| LEVEL_BBH | 4 |
-| LEVEL_CCM | 5 |
-| LEVEL_CASTLE | 6 |
-| LEVEL_HMC | 7 |
-| LEVEL_SSL | 8 |
-| LEVEL_BOB | 9 |
-| LEVEL_SL | 10 |
-| LEVEL_WDW | 11 |
-| LEVEL_JRB | 12 |
-| LEVEL_THI | 13 |
-| LEVEL_TTC | 14 |
-| LEVEL_RR | 15 |
-| LEVEL_CASTLE_GROUNDS | 16 |
-| LEVEL_BITDW | 17 |
-| LEVEL_VCUTM | 18 |
-| LEVEL_BITFS | 19 |
-| LEVEL_SA | 20 |
-| LEVEL_BITS | 21 |
-| LEVEL_LLL | 22 |
-| LEVEL_DDD | 23 |
-| LEVEL_WF | 24 |
-| LEVEL_ENDING | 25 |
-| LEVEL_CASTLE_COURTYARD | 26 |
-| LEVEL_PSS | 27 |
-| LEVEL_COTMC | 28 |
-| LEVEL_TOTWC | 29 |
-| LEVEL_BOWSER_1 | 30 |
-| LEVEL_WMOTR | 31 |
-| LEVEL_UNKNOWN_32 | 32 |
-| LEVEL_BOWSER_2 | 33 |
-| LEVEL_BOWSER_3 | 34 |
-| LEVEL_UNKNOWN_35 | 35 |
-| LEVEL_TTM | 36 |
-| LEVEL_UNKNOWN_37 | 37 |
-| LEVEL_UNKNOWN_38 | 38 |
-| LEVEL_COUNT | 39 |
+
+| Identifier             | Value |
+| :--------------------- | :---- |
+| LEVEL_NONE             | 0     |
+| LEVEL_UNKNOWN_1        | 1     |
+| LEVEL_UNKNOWN_2        | 2     |
+| LEVEL_UNKNOWN_3        | 3     |
+| LEVEL_BBH              | 4     |
+| LEVEL_CCM              | 5     |
+| LEVEL_CASTLE           | 6     |
+| LEVEL_HMC              | 7     |
+| LEVEL_SSL              | 8     |
+| LEVEL_BOB              | 9     |
+| LEVEL_SL               | 10    |
+| LEVEL_WDW              | 11    |
+| LEVEL_JRB              | 12    |
+| LEVEL_THI              | 13    |
+| LEVEL_TTC              | 14    |
+| LEVEL_RR               | 15    |
+| LEVEL_CASTLE_GROUNDS   | 16    |
+| LEVEL_BITDW            | 17    |
+| LEVEL_VCUTM            | 18    |
+| LEVEL_BITFS            | 19    |
+| LEVEL_SA               | 20    |
+| LEVEL_BITS             | 21    |
+| LEVEL_LLL              | 22    |
+| LEVEL_DDD              | 23    |
+| LEVEL_WF               | 24    |
+| LEVEL_ENDING           | 25    |
+| LEVEL_CASTLE_COURTYARD | 26    |
+| LEVEL_PSS              | 27    |
+| LEVEL_COTMC            | 28    |
+| LEVEL_TOTWC            | 29    |
+| LEVEL_BOWSER_1         | 30    |
+| LEVEL_WMOTR            | 31    |
+| LEVEL_UNKNOWN_32       | 32    |
+| LEVEL_BOWSER_2         | 33    |
+| LEVEL_BOWSER_3         | 34    |
+| LEVEL_UNKNOWN_35       | 35    |
+| LEVEL_TTM              | 36    |
+| LEVEL_UNKNOWN_37       | 37    |
+| LEVEL_UNKNOWN_38       | 38    |
+| LEVEL_COUNT            | 39    |
 
 [:arrow_up_small:](#)
 
 <br />
 
 ## [level_update.h](#level_update.h)
+
 - TIMER_CONTROL_SHOW
 - TIMER_CONTROL_START
 - TIMER_CONTROL_STOP
@@ -1577,29 +1607,31 @@
 - SPECIAL_WARP_LEVEL_SELECT
 
 ### [enum MarioSpawnType](#MarioSpawnType)
-| Identifier | Value |
-| :--------- | :---- |
-| MARIO_SPAWN_NONE | 0 |
-| MARIO_SPAWN_DOOR_WARP | 1 |
-| MARIO_SPAWN_IDLE | 2 |
-| MARIO_SPAWN_PIPE | 3 |
-| MARIO_SPAWN_TELEPORT | 4 |
-| MARIO_SPAWN_INSTANT_ACTIVE | 0x10 |
-| MARIO_SPAWN_SWIMMING | 17 |
-| MARIO_SPAWN_AIRBORNE | 18 |
-| MARIO_SPAWN_HARD_AIR_KNOCKBACK | 19 |
-| MARIO_SPAWN_SPIN_AIRBORNE_CIRCLE | 20 |
-| MARIO_SPAWN_DEATH | 21 |
-| MARIO_SPAWN_SPIN_AIRBORNE | 22 |
-| MARIO_SPAWN_FLYING | 23 |
-| MARIO_SPAWN_PAINTING_STAR_COLLECT | 0x20 |
-| MARIO_SPAWN_PAINTING_DEATH | 33 |
-| MARIO_SPAWN_AIRBORNE_STAR_COLLECT | 34 |
-| MARIO_SPAWN_AIRBORNE_DEATH | 35 |
-| MARIO_SPAWN_LAUNCH_STAR_COLLECT | 36 |
-| MARIO_SPAWN_LAUNCH_DEATH | 37 |
-| MARIO_SPAWN_UNUSED_38 | 38 |
-| MARIO_SPAWN_FADE_FROM_BLACK | 39 |
+
+| Identifier                        | Value |
+| :-------------------------------- | :---- |
+| MARIO_SPAWN_NONE                  | 0     |
+| MARIO_SPAWN_DOOR_WARP             | 1     |
+| MARIO_SPAWN_IDLE                  | 2     |
+| MARIO_SPAWN_PIPE                  | 3     |
+| MARIO_SPAWN_TELEPORT              | 4     |
+| MARIO_SPAWN_INSTANT_ACTIVE        | 0x10  |
+| MARIO_SPAWN_SWIMMING              | 17    |
+| MARIO_SPAWN_AIRBORNE              | 18    |
+| MARIO_SPAWN_HARD_AIR_KNOCKBACK    | 19    |
+| MARIO_SPAWN_SPIN_AIRBORNE_CIRCLE  | 20    |
+| MARIO_SPAWN_DEATH                 | 21    |
+| MARIO_SPAWN_SPIN_AIRBORNE         | 22    |
+| MARIO_SPAWN_FLYING                | 23    |
+| MARIO_SPAWN_PAINTING_STAR_COLLECT | 0x20  |
+| MARIO_SPAWN_PAINTING_DEATH        | 33    |
+| MARIO_SPAWN_AIRBORNE_STAR_COLLECT | 34    |
+| MARIO_SPAWN_AIRBORNE_DEATH        | 35    |
+| MARIO_SPAWN_LAUNCH_STAR_COLLECT   | 36    |
+| MARIO_SPAWN_LAUNCH_DEATH          | 37    |
+| MARIO_SPAWN_UNUSED_38             | 38    |
+| MARIO_SPAWN_FADE_FROM_BLACK       | 39    |
+
 - MARIO_SPAWN_UNKNOWN_02
 - MARIO_SPAWN_UNKNOWN_03
 - MARIO_SPAWN_UNKNOWN_27
@@ -1622,42 +1654,46 @@
 - PAINTING_WARP_INDEX_END
 
 ### [enum HUDDisplayFlag](#HUDDisplayFlag)
-| Identifier | Value |
-| :--------- | :---- |
-| HUD_DISPLAY_FLAG_LIVES | 0x0001 |
-| HUD_DISPLAY_FLAG_COIN_COUNT | 0x0002 |
-| HUD_DISPLAY_FLAG_STAR_COUNT | 0x0004 |
-| HUD_DISPLAY_FLAG_CAMERA_AND_POWER | 0x0008 |
-| HUD_DISPLAY_FLAG_KEYS | 0x0010 |
-| HUD_DISPLAY_FLAG_UNKNOWN_0020 | 0x0020 |
-| HUD_DISPLAY_FLAG_TIMER | 0x0040 |
-| HUD_DISPLAY_FLAG_CAMERA | 0x0080 |
-| HUD_DISPLAY_FLAG_POWER | 0x0100 |
-| HUD_DISPLAY_FLAG_EMPHASIZE_POWER | 0x8000 |
-| HUD_DISPLAY_NONE | 0x0000 |
-| HUD_DISPLAY_DEFAULT | HUD_DISPLAY_FLAG_LIVES | HUD_DISPLAY_FLAG_COIN_COUNT | HUD_DISPLAY_FLAG_STAR_COUNT | HUD_DISPLAY_FLAG_CAMERA_AND_POWER | HUD_DISPLAY_FLAG_CAMERA | HUD_DISPLAY_FLAG_POWER | HUD_DISPLAY_FLAG_KEYS | HUD_DISPLAY_FLAG_UNKNOWN_0020 |
+
+| Identifier                        | Value                  |
+| :-------------------------------- | :--------------------- |
+| HUD_DISPLAY_FLAG_LIVES            | 0x0001                 |
+| HUD_DISPLAY_FLAG_COIN_COUNT       | 0x0002                 |
+| HUD_DISPLAY_FLAG_STAR_COUNT       | 0x0004                 |
+| HUD_DISPLAY_FLAG_CAMERA_AND_POWER | 0x0008                 |
+| HUD_DISPLAY_FLAG_KEYS             | 0x0010                 |
+| HUD_DISPLAY_FLAG_UNKNOWN_0020     | 0x0020                 |
+| HUD_DISPLAY_FLAG_TIMER            | 0x0040                 |
+| HUD_DISPLAY_FLAG_CAMERA           | 0x0080                 |
+| HUD_DISPLAY_FLAG_POWER            | 0x0100                 |
+| HUD_DISPLAY_FLAG_EMPHASIZE_POWER  | 0x8000                 |
+| HUD_DISPLAY_NONE                  | 0x0000                 |
+| HUD_DISPLAY_DEFAULT               | HUD_DISPLAY_FLAG_LIVES |
 
 [:arrow_up_small:](#)
 
 <br />
 
 ## [lighting_engine.h](#lighting_engine.h)
+
 - LE_MAX_LIGHTS
 
 ### [enum LEMode](#LEMode)
-| Identifier | Value |
-| :--------- | :---- |
-| LE_MODE_AFFECT_ALL_SHADED_AND_COLORED | 0 |
-| LE_MODE_AFFECT_ALL_SHADED | 1 |
-| LE_MODE_AFFECT_ONLY_GEOMETRY_MODE | 2 |
+
+| Identifier                            | Value |
+| :------------------------------------ | :---- |
+| LE_MODE_AFFECT_ALL_SHADED_AND_COLORED | 0     |
+| LE_MODE_AFFECT_ALL_SHADED             | 1     |
+| LE_MODE_AFFECT_ONLY_GEOMETRY_MODE     | 2     |
 
 ### [enum LEToneMapping](#LEToneMapping)
-| Identifier | Value |
-| :--------- | :---- |
-| LE_TONE_MAPPING_TOTAL_WEIGHTED | 0 |
-| LE_TONE_MAPPING_WEIGHTED | 1 |
-| LE_TONE_MAPPING_CLAMP | 2 |
-| LE_TONE_MAPPING_REINHARD | 3 |
+
+| Identifier                     | Value |
+| :----------------------------- | :---- |
+| LE_TONE_MAPPING_TOTAL_WEIGHTED | 0     |
+| LE_TONE_MAPPING_WEIGHTED       | 1     |
+| LE_TONE_MAPPING_CLAMP          | 2     |
+| LE_TONE_MAPPING_REINHARD       | 3     |
 
 [:arrow_up_small:](#)
 
@@ -1666,431 +1702,433 @@
 ## [mario_animation_ids.h](#mario_animation_ids.h)
 
 ### [enum MarioAnimID](#MarioAnimID)
-| Identifier | Value |
-| :--------- | :---- |
-| MARIO_ANIM_SLOW_LEDGE_GRAB | 0 |
-| MARIO_ANIM_FALL_OVER_BACKWARDS | 1 |
-| MARIO_ANIM_BACKWARD_AIR_KB | 2 |
-| MARIO_ANIM_DYING_ON_BACK | 3 |
-| MARIO_ANIM_BACKFLIP | 4 |
-| MARIO_ANIM_CLIMB_UP_POLE | 5 |
-| MARIO_ANIM_GRAB_POLE_SHORT | 6 |
-| MARIO_ANIM_GRAB_POLE_SWING_PART1 | 7 |
-| MARIO_ANIM_GRAB_POLE_SWING_PART2 | 8 |
-| MARIO_ANIM_HANDSTAND_IDLE | 9 |
-| MARIO_ANIM_HANDSTAND_JUMP | 10 |
-| MARIO_ANIM_START_HANDSTAND | 11 |
-| MARIO_ANIM_RETURN_FROM_HANDSTAND | 12 |
-| MARIO_ANIM_IDLE_ON_POLE | 13 |
-| MARIO_ANIM_A_POSE | 14 |
-| MARIO_ANIM_SKID_ON_GROUND | 15 |
-| MARIO_ANIM_STOP_SKID | 16 |
-| MARIO_ANIM_CROUCH_FROM_FAST_LONGJUMP | 17 |
-| MARIO_ANIM_CROUCH_FROM_SLOW_LONGJUMP | 18 |
-| MARIO_ANIM_FAST_LONGJUMP | 19 |
-| MARIO_ANIM_SLOW_LONGJUMP | 20 |
-| MARIO_ANIM_AIRBORNE_ON_STOMACH | 21 |
-| MARIO_ANIM_WALK_WITH_LIGHT_OBJ | 22 |
-| MARIO_ANIM_RUN_WITH_LIGHT_OBJ | 23 |
-| MARIO_ANIM_SLOW_WALK_WITH_LIGHT_OBJ | 24 |
-| MARIO_ANIM_SHIVERING_WARMING_HAND | 25 |
-| MARIO_ANIM_SHIVERING_RETURN_TO_IDLE | 26 |
-| MARIO_ANIM_SHIVERING | 27 |
-| MARIO_ANIM_CLIMB_DOWN_LEDGE | 28 |
-| MARIO_ANIM_CREDITS_WAVING | 29 |
-| MARIO_ANIM_CREDITS_LOOK_UP | 30 |
-| MARIO_ANIM_CREDITS_RETURN_FROM_LOOK_UP | 31 |
-| MARIO_ANIM_CREDITS_RAISE_HAND | 32 |
-| MARIO_ANIM_CREDITS_LOWER_HAND | 33 |
-| MARIO_ANIM_CREDITS_TAKE_OFF_CAP | 34 |
-| MARIO_ANIM_CREDITS_START_WALK_LOOK_UP | 35 |
-| MARIO_ANIM_CREDITS_LOOK_BACK_THEN_RUN | 36 |
-| MARIO_ANIM_FINAL_BOWSER_RAISE_HAND_SPIN | 37 |
-| MARIO_ANIM_FINAL_BOWSER_WING_CAP_TAKE_OFF | 38 |
-| MARIO_ANIM_CREDITS_PEACE_SIGN | 39 |
-| MARIO_ANIM_STAND_UP_FROM_LAVA_BOOST | 40 |
-| MARIO_ANIM_FIRE_LAVA_BURN | 41 |
-| MARIO_ANIM_WING_CAP_FLY | 42 |
-| MARIO_ANIM_HANG_ON_OWL | 43 |
-| MARIO_ANIM_LAND_ON_STOMACH | 44 |
-| MARIO_ANIM_AIR_FORWARD_KB | 45 |
-| MARIO_ANIM_DYING_ON_STOMACH | 46 |
-| MARIO_ANIM_SUFFOCATING | 47 |
-| MARIO_ANIM_COUGHING | 48 |
-| MARIO_ANIM_THROW_CATCH_KEY | 49 |
-| MARIO_ANIM_DYING_FALL_OVER | 50 |
-| MARIO_ANIM_IDLE_ON_LEDGE | 51 |
-| MARIO_ANIM_FAST_LEDGE_GRAB | 52 |
-| MARIO_ANIM_HANG_ON_CEILING | 53 |
-| MARIO_ANIM_PUT_CAP_ON | 54 |
-| MARIO_ANIM_TAKE_CAP_OFF_THEN_ON | 55 |
-| MARIO_ANIM_QUICKLY_PUT_CAP_ON | 56 |
-| MARIO_ANIM_HEAD_STUCK_IN_GROUND | 57 |
-| MARIO_ANIM_GROUND_POUND_LANDING | 58 |
-| MARIO_ANIM_TRIPLE_JUMP_GROUND_POUND | 59 |
-| MARIO_ANIM_START_GROUND_POUND | 60 |
-| MARIO_ANIM_GROUND_POUND | 61 |
-| MARIO_ANIM_BOTTOM_STUCK_IN_GROUND | 62 |
-| MARIO_ANIM_IDLE_WITH_LIGHT_OBJ | 63 |
-| MARIO_ANIM_JUMP_LAND_WITH_LIGHT_OBJ | 64 |
-| MARIO_ANIM_JUMP_WITH_LIGHT_OBJ | 65 |
-| MARIO_ANIM_FALL_LAND_WITH_LIGHT_OBJ | 66 |
-| MARIO_ANIM_FALL_WITH_LIGHT_OBJ | 67 |
-| MARIO_ANIM_FALL_FROM_SLIDING_WITH_LIGHT_OBJ | 68 |
-| MARIO_ANIM_SLIDING_ON_BOTTOM_WITH_LIGHT_OBJ | 69 |
-| MARIO_ANIM_STAND_UP_FROM_SLIDING_WITH_LIGHT_OBJ | 70 |
-| MARIO_ANIM_RIDING_SHELL | 71 |
-| MARIO_ANIM_WALKING | 72 |
-| MARIO_ANIM_FORWARD_FLIP | 73 |
-| MARIO_ANIM_JUMP_RIDING_SHELL | 74 |
-| MARIO_ANIM_LAND_FROM_DOUBLE_JUMP | 75 |
-| MARIO_ANIM_DOUBLE_JUMP_FALL | 76 |
-| MARIO_ANIM_SINGLE_JUMP | 77 |
-| MARIO_ANIM_LAND_FROM_SINGLE_JUMP | 78 |
-| MARIO_ANIM_AIR_KICK | 79 |
-| MARIO_ANIM_DOUBLE_JUMP_RISE | 80 |
-| MARIO_ANIM_START_FORWARD_SPINNING | 81 |
-| MARIO_ANIM_THROW_LIGHT_OBJECT | 82 |
-| MARIO_ANIM_FALL_FROM_SLIDE_KICK | 83 |
-| MARIO_ANIM_BEND_KNESS_RIDING_SHELL | 84 |
-| MARIO_ANIM_LEGS_STUCK_IN_GROUND | 85 |
-| MARIO_ANIM_GENERAL_FALL | 86 |
-| MARIO_ANIM_GENERAL_LAND | 87 |
-| MARIO_ANIM_BEING_GRABBED | 88 |
-| MARIO_ANIM_GRAB_HEAVY_OBJECT | 89 |
-| MARIO_ANIM_SLOW_LAND_FROM_DIVE | 90 |
-| MARIO_ANIM_FLY_FROM_CANNON | 91 |
-| MARIO_ANIM_MOVE_ON_WIRE_NET_RIGHT | 92 |
-| MARIO_ANIM_MOVE_ON_WIRE_NET_LEFT | 93 |
-| MARIO_ANIM_MISSING_CAP | 94 |
-| MARIO_ANIM_PULL_DOOR_WALK_IN | 95 |
-| MARIO_ANIM_PUSH_DOOR_WALK_IN | 96 |
-| MARIO_ANIM_UNLOCK_DOOR | 97 |
-| MARIO_ANIM_START_REACH_POCKET | 98 |
-| MARIO_ANIM_REACH_POCKET | 99 |
-| MARIO_ANIM_STOP_REACH_POCKET | 100 |
-| MARIO_ANIM_GROUND_THROW | 101 |
-| MARIO_ANIM_GROUND_KICK | 102 |
-| MARIO_ANIM_FIRST_PUNCH | 103 |
-| MARIO_ANIM_SECOND_PUNCH | 104 |
-| MARIO_ANIM_FIRST_PUNCH_FAST | 105 |
-| MARIO_ANIM_SECOND_PUNCH_FAST | 106 |
-| MARIO_ANIM_PICK_UP_LIGHT_OBJ | 107 |
-| MARIO_ANIM_PUSHING | 108 |
-| MARIO_ANIM_START_RIDING_SHELL | 109 |
-| MARIO_ANIM_PLACE_LIGHT_OBJ | 110 |
-| MARIO_ANIM_FORWARD_SPINNING | 111 |
-| MARIO_ANIM_BACKWARD_SPINNING | 112 |
-| MARIO_ANIM_BREAKDANCE | 113 |
-| MARIO_ANIM_RUNNING | 114 |
-| MARIO_ANIM_RUNNING_UNUSED | 115 |
-| MARIO_ANIM_SOFT_BACK_KB | 116 |
-| MARIO_ANIM_SOFT_FRONT_KB | 117 |
-| MARIO_ANIM_DYING_IN_QUICKSAND | 118 |
-| MARIO_ANIM_IDLE_IN_QUICKSAND | 119 |
-| MARIO_ANIM_MOVE_IN_QUICKSAND | 120 |
-| MARIO_ANIM_ELECTROCUTION | 121 |
-| MARIO_ANIM_SHOCKED | 122 |
-| MARIO_ANIM_BACKWARD_KB | 123 |
-| MARIO_ANIM_FORWARD_KB | 124 |
-| MARIO_ANIM_IDLE_HEAVY_OBJ | 125 |
-| MARIO_ANIM_STAND_AGAINST_WALL | 126 |
-| MARIO_ANIM_SIDESTEP_LEFT | 127 |
-| MARIO_ANIM_SIDESTEP_RIGHT | 128 |
-| MARIO_ANIM_START_SLEEP_IDLE | 129 |
-| MARIO_ANIM_START_SLEEP_SCRATCH | 130 |
-| MARIO_ANIM_START_SLEEP_YAWN | 131 |
-| MARIO_ANIM_START_SLEEP_SITTING | 132 |
-| MARIO_ANIM_SLEEP_IDLE | 133 |
-| MARIO_ANIM_SLEEP_START_LYING | 134 |
-| MARIO_ANIM_SLEEP_LYING | 135 |
-| MARIO_ANIM_DIVE | 136 |
-| MARIO_ANIM_SLIDE_DIVE | 137 |
-| MARIO_ANIM_GROUND_BONK | 138 |
-| MARIO_ANIM_STOP_SLIDE_LIGHT_OBJ | 139 |
-| MARIO_ANIM_SLIDE_KICK | 140 |
-| MARIO_ANIM_CROUCH_FROM_SLIDE_KICK | 141 |
-| MARIO_ANIM_SLIDE_MOTIONLESS | 142 |
-| MARIO_ANIM_STOP_SLIDE | 143 |
-| MARIO_ANIM_FALL_FROM_SLIDE | 144 |
-| MARIO_ANIM_SLIDE | 145 |
-| MARIO_ANIM_TIPTOE | 146 |
-| MARIO_ANIM_TWIRL_LAND | 147 |
-| MARIO_ANIM_TWIRL | 148 |
-| MARIO_ANIM_START_TWIRL | 149 |
-| MARIO_ANIM_STOP_CROUCHING | 150 |
-| MARIO_ANIM_START_CROUCHING | 151 |
-| MARIO_ANIM_CROUCHING | 152 |
-| MARIO_ANIM_CRAWLING | 153 |
-| MARIO_ANIM_STOP_CRAWLING | 154 |
-| MARIO_ANIM_START_CRAWLING | 155 |
-| MARIO_ANIM_SUMMON_STAR | 156 |
-| MARIO_ANIM_RETURN_STAR_APPROACH_DOOR | 157 |
-| MARIO_ANIM_BACKWARDS_WATER_KB | 158 |
-| MARIO_ANIM_SWIM_WITH_OBJ_PART1 | 159 |
-| MARIO_ANIM_SWIM_WITH_OBJ_PART2 | 160 |
-| MARIO_ANIM_FLUTTERKICK_WITH_OBJ | 161 |
-| MARIO_ANIM_WATER_ACTION_END_WITH_OBJ | 162 |
-| MARIO_ANIM_STOP_GRAB_OBJ_WATER | 163 |
-| MARIO_ANIM_WATER_IDLE_WITH_OBJ | 164 |
-| MARIO_ANIM_DROWNING_PART1 | 165 |
-| MARIO_ANIM_DROWNING_PART2 | 166 |
-| MARIO_ANIM_WATER_DYING | 167 |
-| MARIO_ANIM_WATER_FORWARD_KB | 168 |
-| MARIO_ANIM_FALL_FROM_WATER | 169 |
-| MARIO_ANIM_SWIM_PART1 | 170 |
-| MARIO_ANIM_SWIM_PART2 | 171 |
-| MARIO_ANIM_FLUTTERKICK | 172 |
-| MARIO_ANIM_WATER_ACTION_END | 173 |
-| MARIO_ANIM_WATER_PICK_UP_OBJ | 174 |
-| MARIO_ANIM_WATER_GRAB_OBJ_PART2 | 175 |
-| MARIO_ANIM_WATER_GRAB_OBJ_PART1 | 176 |
-| MARIO_ANIM_WATER_THROW_OBJ | 177 |
-| MARIO_ANIM_WATER_IDLE | 178 |
-| MARIO_ANIM_WATER_STAR_DANCE | 179 |
-| MARIO_ANIM_RETURN_FROM_WATER_STAR_DANCE | 180 |
-| MARIO_ANIM_GRAB_BOWSER | 181 |
-| MARIO_ANIM_SWINGING_BOWSER | 182 |
-| MARIO_ANIM_RELEASE_BOWSER | 183 |
-| MARIO_ANIM_HOLDING_BOWSER | 184 |
-| MARIO_ANIM_HEAVY_THROW | 185 |
-| MARIO_ANIM_WALK_PANTING | 186 |
-| MARIO_ANIM_WALK_WITH_HEAVY_OBJ | 187 |
-| MARIO_ANIM_TURNING_PART1 | 188 |
-| MARIO_ANIM_TURNING_PART2 | 189 |
-| MARIO_ANIM_SLIDEFLIP_LAND | 190 |
-| MARIO_ANIM_SLIDEFLIP | 191 |
-| MARIO_ANIM_TRIPLE_JUMP_LAND | 192 |
-| MARIO_ANIM_TRIPLE_JUMP | 193 |
-| MARIO_ANIM_FIRST_PERSON | 194 |
-| MARIO_ANIM_IDLE_HEAD_LEFT | 195 |
-| MARIO_ANIM_IDLE_HEAD_RIGHT | 196 |
-| MARIO_ANIM_IDLE_HEAD_CENTER | 197 |
-| MARIO_ANIM_HANDSTAND_LEFT | 198 |
-| MARIO_ANIM_HANDSTAND_RIGHT | 199 |
-| MARIO_ANIM_WAKE_FROM_SLEEP | 200 |
-| MARIO_ANIM_WAKE_FROM_LYING | 201 |
-| MARIO_ANIM_START_TIPTOE | 202 |
-| MARIO_ANIM_SLIDEJUMP | 203 |
-| MARIO_ANIM_START_WALLKICK | 204 |
-| MARIO_ANIM_STAR_DANCE | 205 |
-| MARIO_ANIM_RETURN_FROM_STAR_DANCE | 206 |
-| MARIO_ANIM_FORWARD_SPINNING_FLIP | 207 |
-| MARIO_ANIM_TRIPLE_JUMP_FLY | 208 |
+
+| Identifier                                      | Value |
+| :---------------------------------------------- | :---- |
+| MARIO_ANIM_SLOW_LEDGE_GRAB                      | 0     |
+| MARIO_ANIM_FALL_OVER_BACKWARDS                  | 1     |
+| MARIO_ANIM_BACKWARD_AIR_KB                      | 2     |
+| MARIO_ANIM_DYING_ON_BACK                        | 3     |
+| MARIO_ANIM_BACKFLIP                             | 4     |
+| MARIO_ANIM_CLIMB_UP_POLE                        | 5     |
+| MARIO_ANIM_GRAB_POLE_SHORT                      | 6     |
+| MARIO_ANIM_GRAB_POLE_SWING_PART1                | 7     |
+| MARIO_ANIM_GRAB_POLE_SWING_PART2                | 8     |
+| MARIO_ANIM_HANDSTAND_IDLE                       | 9     |
+| MARIO_ANIM_HANDSTAND_JUMP                       | 10    |
+| MARIO_ANIM_START_HANDSTAND                      | 11    |
+| MARIO_ANIM_RETURN_FROM_HANDSTAND                | 12    |
+| MARIO_ANIM_IDLE_ON_POLE                         | 13    |
+| MARIO_ANIM_A_POSE                               | 14    |
+| MARIO_ANIM_SKID_ON_GROUND                       | 15    |
+| MARIO_ANIM_STOP_SKID                            | 16    |
+| MARIO_ANIM_CROUCH_FROM_FAST_LONGJUMP            | 17    |
+| MARIO_ANIM_CROUCH_FROM_SLOW_LONGJUMP            | 18    |
+| MARIO_ANIM_FAST_LONGJUMP                        | 19    |
+| MARIO_ANIM_SLOW_LONGJUMP                        | 20    |
+| MARIO_ANIM_AIRBORNE_ON_STOMACH                  | 21    |
+| MARIO_ANIM_WALK_WITH_LIGHT_OBJ                  | 22    |
+| MARIO_ANIM_RUN_WITH_LIGHT_OBJ                   | 23    |
+| MARIO_ANIM_SLOW_WALK_WITH_LIGHT_OBJ             | 24    |
+| MARIO_ANIM_SHIVERING_WARMING_HAND               | 25    |
+| MARIO_ANIM_SHIVERING_RETURN_TO_IDLE             | 26    |
+| MARIO_ANIM_SHIVERING                            | 27    |
+| MARIO_ANIM_CLIMB_DOWN_LEDGE                     | 28    |
+| MARIO_ANIM_CREDITS_WAVING                       | 29    |
+| MARIO_ANIM_CREDITS_LOOK_UP                      | 30    |
+| MARIO_ANIM_CREDITS_RETURN_FROM_LOOK_UP          | 31    |
+| MARIO_ANIM_CREDITS_RAISE_HAND                   | 32    |
+| MARIO_ANIM_CREDITS_LOWER_HAND                   | 33    |
+| MARIO_ANIM_CREDITS_TAKE_OFF_CAP                 | 34    |
+| MARIO_ANIM_CREDITS_START_WALK_LOOK_UP           | 35    |
+| MARIO_ANIM_CREDITS_LOOK_BACK_THEN_RUN           | 36    |
+| MARIO_ANIM_FINAL_BOWSER_RAISE_HAND_SPIN         | 37    |
+| MARIO_ANIM_FINAL_BOWSER_WING_CAP_TAKE_OFF       | 38    |
+| MARIO_ANIM_CREDITS_PEACE_SIGN                   | 39    |
+| MARIO_ANIM_STAND_UP_FROM_LAVA_BOOST             | 40    |
+| MARIO_ANIM_FIRE_LAVA_BURN                       | 41    |
+| MARIO_ANIM_WING_CAP_FLY                         | 42    |
+| MARIO_ANIM_HANG_ON_OWL                          | 43    |
+| MARIO_ANIM_LAND_ON_STOMACH                      | 44    |
+| MARIO_ANIM_AIR_FORWARD_KB                       | 45    |
+| MARIO_ANIM_DYING_ON_STOMACH                     | 46    |
+| MARIO_ANIM_SUFFOCATING                          | 47    |
+| MARIO_ANIM_COUGHING                             | 48    |
+| MARIO_ANIM_THROW_CATCH_KEY                      | 49    |
+| MARIO_ANIM_DYING_FALL_OVER                      | 50    |
+| MARIO_ANIM_IDLE_ON_LEDGE                        | 51    |
+| MARIO_ANIM_FAST_LEDGE_GRAB                      | 52    |
+| MARIO_ANIM_HANG_ON_CEILING                      | 53    |
+| MARIO_ANIM_PUT_CAP_ON                           | 54    |
+| MARIO_ANIM_TAKE_CAP_OFF_THEN_ON                 | 55    |
+| MARIO_ANIM_QUICKLY_PUT_CAP_ON                   | 56    |
+| MARIO_ANIM_HEAD_STUCK_IN_GROUND                 | 57    |
+| MARIO_ANIM_GROUND_POUND_LANDING                 | 58    |
+| MARIO_ANIM_TRIPLE_JUMP_GROUND_POUND             | 59    |
+| MARIO_ANIM_START_GROUND_POUND                   | 60    |
+| MARIO_ANIM_GROUND_POUND                         | 61    |
+| MARIO_ANIM_BOTTOM_STUCK_IN_GROUND               | 62    |
+| MARIO_ANIM_IDLE_WITH_LIGHT_OBJ                  | 63    |
+| MARIO_ANIM_JUMP_LAND_WITH_LIGHT_OBJ             | 64    |
+| MARIO_ANIM_JUMP_WITH_LIGHT_OBJ                  | 65    |
+| MARIO_ANIM_FALL_LAND_WITH_LIGHT_OBJ             | 66    |
+| MARIO_ANIM_FALL_WITH_LIGHT_OBJ                  | 67    |
+| MARIO_ANIM_FALL_FROM_SLIDING_WITH_LIGHT_OBJ     | 68    |
+| MARIO_ANIM_SLIDING_ON_BOTTOM_WITH_LIGHT_OBJ     | 69    |
+| MARIO_ANIM_STAND_UP_FROM_SLIDING_WITH_LIGHT_OBJ | 70    |
+| MARIO_ANIM_RIDING_SHELL                         | 71    |
+| MARIO_ANIM_WALKING                              | 72    |
+| MARIO_ANIM_FORWARD_FLIP                         | 73    |
+| MARIO_ANIM_JUMP_RIDING_SHELL                    | 74    |
+| MARIO_ANIM_LAND_FROM_DOUBLE_JUMP                | 75    |
+| MARIO_ANIM_DOUBLE_JUMP_FALL                     | 76    |
+| MARIO_ANIM_SINGLE_JUMP                          | 77    |
+| MARIO_ANIM_LAND_FROM_SINGLE_JUMP                | 78    |
+| MARIO_ANIM_AIR_KICK                             | 79    |
+| MARIO_ANIM_DOUBLE_JUMP_RISE                     | 80    |
+| MARIO_ANIM_START_FORWARD_SPINNING               | 81    |
+| MARIO_ANIM_THROW_LIGHT_OBJECT                   | 82    |
+| MARIO_ANIM_FALL_FROM_SLIDE_KICK                 | 83    |
+| MARIO_ANIM_BEND_KNESS_RIDING_SHELL              | 84    |
+| MARIO_ANIM_LEGS_STUCK_IN_GROUND                 | 85    |
+| MARIO_ANIM_GENERAL_FALL                         | 86    |
+| MARIO_ANIM_GENERAL_LAND                         | 87    |
+| MARIO_ANIM_BEING_GRABBED                        | 88    |
+| MARIO_ANIM_GRAB_HEAVY_OBJECT                    | 89    |
+| MARIO_ANIM_SLOW_LAND_FROM_DIVE                  | 90    |
+| MARIO_ANIM_FLY_FROM_CANNON                      | 91    |
+| MARIO_ANIM_MOVE_ON_WIRE_NET_RIGHT               | 92    |
+| MARIO_ANIM_MOVE_ON_WIRE_NET_LEFT                | 93    |
+| MARIO_ANIM_MISSING_CAP                          | 94    |
+| MARIO_ANIM_PULL_DOOR_WALK_IN                    | 95    |
+| MARIO_ANIM_PUSH_DOOR_WALK_IN                    | 96    |
+| MARIO_ANIM_UNLOCK_DOOR                          | 97    |
+| MARIO_ANIM_START_REACH_POCKET                   | 98    |
+| MARIO_ANIM_REACH_POCKET                         | 99    |
+| MARIO_ANIM_STOP_REACH_POCKET                    | 100   |
+| MARIO_ANIM_GROUND_THROW                         | 101   |
+| MARIO_ANIM_GROUND_KICK                          | 102   |
+| MARIO_ANIM_FIRST_PUNCH                          | 103   |
+| MARIO_ANIM_SECOND_PUNCH                         | 104   |
+| MARIO_ANIM_FIRST_PUNCH_FAST                     | 105   |
+| MARIO_ANIM_SECOND_PUNCH_FAST                    | 106   |
+| MARIO_ANIM_PICK_UP_LIGHT_OBJ                    | 107   |
+| MARIO_ANIM_PUSHING                              | 108   |
+| MARIO_ANIM_START_RIDING_SHELL                   | 109   |
+| MARIO_ANIM_PLACE_LIGHT_OBJ                      | 110   |
+| MARIO_ANIM_FORWARD_SPINNING                     | 111   |
+| MARIO_ANIM_BACKWARD_SPINNING                    | 112   |
+| MARIO_ANIM_BREAKDANCE                           | 113   |
+| MARIO_ANIM_RUNNING                              | 114   |
+| MARIO_ANIM_RUNNING_UNUSED                       | 115   |
+| MARIO_ANIM_SOFT_BACK_KB                         | 116   |
+| MARIO_ANIM_SOFT_FRONT_KB                        | 117   |
+| MARIO_ANIM_DYING_IN_QUICKSAND                   | 118   |
+| MARIO_ANIM_IDLE_IN_QUICKSAND                    | 119   |
+| MARIO_ANIM_MOVE_IN_QUICKSAND                    | 120   |
+| MARIO_ANIM_ELECTROCUTION                        | 121   |
+| MARIO_ANIM_SHOCKED                              | 122   |
+| MARIO_ANIM_BACKWARD_KB                          | 123   |
+| MARIO_ANIM_FORWARD_KB                           | 124   |
+| MARIO_ANIM_IDLE_HEAVY_OBJ                       | 125   |
+| MARIO_ANIM_STAND_AGAINST_WALL                   | 126   |
+| MARIO_ANIM_SIDESTEP_LEFT                        | 127   |
+| MARIO_ANIM_SIDESTEP_RIGHT                       | 128   |
+| MARIO_ANIM_START_SLEEP_IDLE                     | 129   |
+| MARIO_ANIM_START_SLEEP_SCRATCH                  | 130   |
+| MARIO_ANIM_START_SLEEP_YAWN                     | 131   |
+| MARIO_ANIM_START_SLEEP_SITTING                  | 132   |
+| MARIO_ANIM_SLEEP_IDLE                           | 133   |
+| MARIO_ANIM_SLEEP_START_LYING                    | 134   |
+| MARIO_ANIM_SLEEP_LYING                          | 135   |
+| MARIO_ANIM_DIVE                                 | 136   |
+| MARIO_ANIM_SLIDE_DIVE                           | 137   |
+| MARIO_ANIM_GROUND_BONK                          | 138   |
+| MARIO_ANIM_STOP_SLIDE_LIGHT_OBJ                 | 139   |
+| MARIO_ANIM_SLIDE_KICK                           | 140   |
+| MARIO_ANIM_CROUCH_FROM_SLIDE_KICK               | 141   |
+| MARIO_ANIM_SLIDE_MOTIONLESS                     | 142   |
+| MARIO_ANIM_STOP_SLIDE                           | 143   |
+| MARIO_ANIM_FALL_FROM_SLIDE                      | 144   |
+| MARIO_ANIM_SLIDE                                | 145   |
+| MARIO_ANIM_TIPTOE                               | 146   |
+| MARIO_ANIM_TWIRL_LAND                           | 147   |
+| MARIO_ANIM_TWIRL                                | 148   |
+| MARIO_ANIM_START_TWIRL                          | 149   |
+| MARIO_ANIM_STOP_CROUCHING                       | 150   |
+| MARIO_ANIM_START_CROUCHING                      | 151   |
+| MARIO_ANIM_CROUCHING                            | 152   |
+| MARIO_ANIM_CRAWLING                             | 153   |
+| MARIO_ANIM_STOP_CRAWLING                        | 154   |
+| MARIO_ANIM_START_CRAWLING                       | 155   |
+| MARIO_ANIM_SUMMON_STAR                          | 156   |
+| MARIO_ANIM_RETURN_STAR_APPROACH_DOOR            | 157   |
+| MARIO_ANIM_BACKWARDS_WATER_KB                   | 158   |
+| MARIO_ANIM_SWIM_WITH_OBJ_PART1                  | 159   |
+| MARIO_ANIM_SWIM_WITH_OBJ_PART2                  | 160   |
+| MARIO_ANIM_FLUTTERKICK_WITH_OBJ                 | 161   |
+| MARIO_ANIM_WATER_ACTION_END_WITH_OBJ            | 162   |
+| MARIO_ANIM_STOP_GRAB_OBJ_WATER                  | 163   |
+| MARIO_ANIM_WATER_IDLE_WITH_OBJ                  | 164   |
+| MARIO_ANIM_DROWNING_PART1                       | 165   |
+| MARIO_ANIM_DROWNING_PART2                       | 166   |
+| MARIO_ANIM_WATER_DYING                          | 167   |
+| MARIO_ANIM_WATER_FORWARD_KB                     | 168   |
+| MARIO_ANIM_FALL_FROM_WATER                      | 169   |
+| MARIO_ANIM_SWIM_PART1                           | 170   |
+| MARIO_ANIM_SWIM_PART2                           | 171   |
+| MARIO_ANIM_FLUTTERKICK                          | 172   |
+| MARIO_ANIM_WATER_ACTION_END                     | 173   |
+| MARIO_ANIM_WATER_PICK_UP_OBJ                    | 174   |
+| MARIO_ANIM_WATER_GRAB_OBJ_PART2                 | 175   |
+| MARIO_ANIM_WATER_GRAB_OBJ_PART1                 | 176   |
+| MARIO_ANIM_WATER_THROW_OBJ                      | 177   |
+| MARIO_ANIM_WATER_IDLE                           | 178   |
+| MARIO_ANIM_WATER_STAR_DANCE                     | 179   |
+| MARIO_ANIM_RETURN_FROM_WATER_STAR_DANCE         | 180   |
+| MARIO_ANIM_GRAB_BOWSER                          | 181   |
+| MARIO_ANIM_SWINGING_BOWSER                      | 182   |
+| MARIO_ANIM_RELEASE_BOWSER                       | 183   |
+| MARIO_ANIM_HOLDING_BOWSER                       | 184   |
+| MARIO_ANIM_HEAVY_THROW                          | 185   |
+| MARIO_ANIM_WALK_PANTING                         | 186   |
+| MARIO_ANIM_WALK_WITH_HEAVY_OBJ                  | 187   |
+| MARIO_ANIM_TURNING_PART1                        | 188   |
+| MARIO_ANIM_TURNING_PART2                        | 189   |
+| MARIO_ANIM_SLIDEFLIP_LAND                       | 190   |
+| MARIO_ANIM_SLIDEFLIP                            | 191   |
+| MARIO_ANIM_TRIPLE_JUMP_LAND                     | 192   |
+| MARIO_ANIM_TRIPLE_JUMP                          | 193   |
+| MARIO_ANIM_FIRST_PERSON                         | 194   |
+| MARIO_ANIM_IDLE_HEAD_LEFT                       | 195   |
+| MARIO_ANIM_IDLE_HEAD_RIGHT                      | 196   |
+| MARIO_ANIM_IDLE_HEAD_CENTER                     | 197   |
+| MARIO_ANIM_HANDSTAND_LEFT                       | 198   |
+| MARIO_ANIM_HANDSTAND_RIGHT                      | 199   |
+| MARIO_ANIM_WAKE_FROM_SLEEP                      | 200   |
+| MARIO_ANIM_WAKE_FROM_LYING                      | 201   |
+| MARIO_ANIM_START_TIPTOE                         | 202   |
+| MARIO_ANIM_SLIDEJUMP                            | 203   |
+| MARIO_ANIM_START_WALLKICK                       | 204   |
+| MARIO_ANIM_STAR_DANCE                           | 205   |
+| MARIO_ANIM_RETURN_FROM_STAR_DANCE               | 206   |
+| MARIO_ANIM_FORWARD_SPINNING_FLIP                | 207   |
+| MARIO_ANIM_TRIPLE_JUMP_FLY                      | 208   |
 
 ### [enum CharacterAnimID](#CharacterAnimID)
-| Identifier | Value |
-| :--------- | :---- |
-| CHAR_ANIM_SLOW_LEDGE_GRAB | 0 |
-| CHAR_ANIM_FALL_OVER_BACKWARDS | 1 |
-| CHAR_ANIM_BACKWARD_AIR_KB | 2 |
-| CHAR_ANIM_DYING_ON_BACK | 3 |
-| CHAR_ANIM_BACKFLIP | 4 |
-| CHAR_ANIM_CLIMB_UP_POLE | 5 |
-| CHAR_ANIM_GRAB_POLE_SHORT | 6 |
-| CHAR_ANIM_GRAB_POLE_SWING_PART1 | 7 |
-| CHAR_ANIM_GRAB_POLE_SWING_PART2 | 8 |
-| CHAR_ANIM_HANDSTAND_IDLE | 9 |
-| CHAR_ANIM_HANDSTAND_JUMP | 10 |
-| CHAR_ANIM_START_HANDSTAND | 11 |
-| CHAR_ANIM_RETURN_FROM_HANDSTAND | 12 |
-| CHAR_ANIM_IDLE_ON_POLE | 13 |
-| CHAR_ANIM_A_POSE | 14 |
-| CHAR_ANIM_SKID_ON_GROUND | 15 |
-| CHAR_ANIM_STOP_SKID | 16 |
-| CHAR_ANIM_CROUCH_FROM_FAST_LONGJUMP | 17 |
-| CHAR_ANIM_CROUCH_FROM_SLOW_LONGJUMP | 18 |
-| CHAR_ANIM_FAST_LONGJUMP | 19 |
-| CHAR_ANIM_SLOW_LONGJUMP | 20 |
-| CHAR_ANIM_AIRBORNE_ON_STOMACH | 21 |
-| CHAR_ANIM_WALK_WITH_LIGHT_OBJ | 22 |
-| CHAR_ANIM_RUN_WITH_LIGHT_OBJ | 23 |
-| CHAR_ANIM_SLOW_WALK_WITH_LIGHT_OBJ | 24 |
-| CHAR_ANIM_SHIVERING_WARMING_HAND | 25 |
-| CHAR_ANIM_SHIVERING_RETURN_TO_IDLE | 26 |
-| CHAR_ANIM_SHIVERING | 27 |
-| CHAR_ANIM_CLIMB_DOWN_LEDGE | 28 |
-| CHAR_ANIM_CREDITS_WAVING | 29 |
-| CHAR_ANIM_CREDITS_LOOK_UP | 30 |
-| CHAR_ANIM_CREDITS_RETURN_FROM_LOOK_UP | 31 |
-| CHAR_ANIM_CREDITS_RAISE_HAND | 32 |
-| CHAR_ANIM_CREDITS_LOWER_HAND | 33 |
-| CHAR_ANIM_CREDITS_TAKE_OFF_CAP | 34 |
-| CHAR_ANIM_CREDITS_START_WALK_LOOK_UP | 35 |
-| CHAR_ANIM_CREDITS_LOOK_BACK_THEN_RUN | 36 |
-| CHAR_ANIM_FINAL_BOWSER_RAISE_HAND_SPIN | 37 |
-| CHAR_ANIM_FINAL_BOWSER_WING_CAP_TAKE_OFF | 38 |
-| CHAR_ANIM_CREDITS_PEACE_SIGN | 39 |
-| CHAR_ANIM_STAND_UP_FROM_LAVA_BOOST | 40 |
-| CHAR_ANIM_FIRE_LAVA_BURN | 41 |
-| CHAR_ANIM_WING_CAP_FLY | 42 |
-| CHAR_ANIM_HANG_ON_OWL | 43 |
-| CHAR_ANIM_LAND_ON_STOMACH | 44 |
-| CHAR_ANIM_AIR_FORWARD_KB | 45 |
-| CHAR_ANIM_DYING_ON_STOMACH | 46 |
-| CHAR_ANIM_SUFFOCATING | 47 |
-| CHAR_ANIM_COUGHING | 48 |
-| CHAR_ANIM_THROW_CATCH_KEY | 49 |
-| CHAR_ANIM_DYING_FALL_OVER | 50 |
-| CHAR_ANIM_IDLE_ON_LEDGE | 51 |
-| CHAR_ANIM_FAST_LEDGE_GRAB | 52 |
-| CHAR_ANIM_HANG_ON_CEILING | 53 |
-| CHAR_ANIM_PUT_CAP_ON | 54 |
-| CHAR_ANIM_TAKE_CAP_OFF_THEN_ON | 55 |
-| CHAR_ANIM_QUICKLY_PUT_CAP_ON | 56 |
-| CHAR_ANIM_HEAD_STUCK_IN_GROUND | 57 |
-| CHAR_ANIM_GROUND_POUND_LANDING | 58 |
-| CHAR_ANIM_TRIPLE_JUMP_GROUND_POUND | 59 |
-| CHAR_ANIM_START_GROUND_POUND | 60 |
-| CHAR_ANIM_GROUND_POUND | 61 |
-| CHAR_ANIM_BOTTOM_STUCK_IN_GROUND | 62 |
-| CHAR_ANIM_IDLE_WITH_LIGHT_OBJ | 63 |
-| CHAR_ANIM_JUMP_LAND_WITH_LIGHT_OBJ | 64 |
-| CHAR_ANIM_JUMP_WITH_LIGHT_OBJ | 65 |
-| CHAR_ANIM_FALL_LAND_WITH_LIGHT_OBJ | 66 |
-| CHAR_ANIM_FALL_WITH_LIGHT_OBJ | 67 |
-| CHAR_ANIM_FALL_FROM_SLIDING_WITH_LIGHT_OBJ | 68 |
-| CHAR_ANIM_SLIDING_ON_BOTTOM_WITH_LIGHT_OBJ | 69 |
-| CHAR_ANIM_STAND_UP_FROM_SLIDING_WITH_LIGHT_OBJ | 70 |
-| CHAR_ANIM_RIDING_SHELL | 71 |
-| CHAR_ANIM_WALKING | 72 |
-| CHAR_ANIM_FORWARD_FLIP | 73 |
-| CHAR_ANIM_JUMP_RIDING_SHELL | 74 |
-| CHAR_ANIM_LAND_FROM_DOUBLE_JUMP | 75 |
-| CHAR_ANIM_DOUBLE_JUMP_FALL | 76 |
-| CHAR_ANIM_SINGLE_JUMP | 77 |
-| CHAR_ANIM_LAND_FROM_SINGLE_JUMP | 78 |
-| CHAR_ANIM_AIR_KICK | 79 |
-| CHAR_ANIM_DOUBLE_JUMP_RISE | 80 |
-| CHAR_ANIM_START_FORWARD_SPINNING | 81 |
-| CHAR_ANIM_THROW_LIGHT_OBJECT | 82 |
-| CHAR_ANIM_FALL_FROM_SLIDE_KICK | 83 |
-| CHAR_ANIM_BEND_KNESS_RIDING_SHELL | 84 |
-| CHAR_ANIM_LEGS_STUCK_IN_GROUND | 85 |
-| CHAR_ANIM_GENERAL_FALL | 86 |
-| CHAR_ANIM_GENERAL_LAND | 87 |
-| CHAR_ANIM_BEING_GRABBED | 88 |
-| CHAR_ANIM_GRAB_HEAVY_OBJECT | 89 |
-| CHAR_ANIM_SLOW_LAND_FROM_DIVE | 90 |
-| CHAR_ANIM_FLY_FROM_CANNON | 91 |
-| CHAR_ANIM_MOVE_ON_WIRE_NET_RIGHT | 92 |
-| CHAR_ANIM_MOVE_ON_WIRE_NET_LEFT | 93 |
-| CHAR_ANIM_MISSING_CAP | 94 |
-| CHAR_ANIM_PULL_DOOR_WALK_IN | 95 |
-| CHAR_ANIM_PUSH_DOOR_WALK_IN | 96 |
-| CHAR_ANIM_UNLOCK_DOOR | 97 |
-| CHAR_ANIM_START_REACH_POCKET | 98 |
-| CHAR_ANIM_REACH_POCKET | 99 |
-| CHAR_ANIM_STOP_REACH_POCKET | 100 |
-| CHAR_ANIM_GROUND_THROW | 101 |
-| CHAR_ANIM_GROUND_KICK | 102 |
-| CHAR_ANIM_FIRST_PUNCH | 103 |
-| CHAR_ANIM_SECOND_PUNCH | 104 |
-| CHAR_ANIM_FIRST_PUNCH_FAST | 105 |
-| CHAR_ANIM_SECOND_PUNCH_FAST | 106 |
-| CHAR_ANIM_PICK_UP_LIGHT_OBJ | 107 |
-| CHAR_ANIM_PUSHING | 108 |
-| CHAR_ANIM_START_RIDING_SHELL | 109 |
-| CHAR_ANIM_PLACE_LIGHT_OBJ | 110 |
-| CHAR_ANIM_FORWARD_SPINNING | 111 |
-| CHAR_ANIM_BACKWARD_SPINNING | 112 |
-| CHAR_ANIM_BREAKDANCE | 113 |
-| CHAR_ANIM_RUNNING | 114 |
-| CHAR_ANIM_RUNNING_UNUSED | 115 |
-| CHAR_ANIM_SOFT_BACK_KB | 116 |
-| CHAR_ANIM_SOFT_FRONT_KB | 117 |
-| CHAR_ANIM_DYING_IN_QUICKSAND | 118 |
-| CHAR_ANIM_IDLE_IN_QUICKSAND | 119 |
-| CHAR_ANIM_MOVE_IN_QUICKSAND | 120 |
-| CHAR_ANIM_ELECTROCUTION | 121 |
-| CHAR_ANIM_SHOCKED | 122 |
-| CHAR_ANIM_BACKWARD_KB | 123 |
-| CHAR_ANIM_FORWARD_KB | 124 |
-| CHAR_ANIM_IDLE_HEAVY_OBJ | 125 |
-| CHAR_ANIM_STAND_AGAINST_WALL | 126 |
-| CHAR_ANIM_SIDESTEP_LEFT | 127 |
-| CHAR_ANIM_SIDESTEP_RIGHT | 128 |
-| CHAR_ANIM_START_SLEEP_IDLE | 129 |
-| CHAR_ANIM_START_SLEEP_SCRATCH | 130 |
-| CHAR_ANIM_START_SLEEP_YAWN | 131 |
-| CHAR_ANIM_START_SLEEP_SITTING | 132 |
-| CHAR_ANIM_SLEEP_IDLE | 133 |
-| CHAR_ANIM_SLEEP_START_LYING | 134 |
-| CHAR_ANIM_SLEEP_LYING | 135 |
-| CHAR_ANIM_DIVE | 136 |
-| CHAR_ANIM_SLIDE_DIVE | 137 |
-| CHAR_ANIM_GROUND_BONK | 138 |
-| CHAR_ANIM_STOP_SLIDE_LIGHT_OBJ | 139 |
-| CHAR_ANIM_SLIDE_KICK | 140 |
-| CHAR_ANIM_CROUCH_FROM_SLIDE_KICK | 141 |
-| CHAR_ANIM_SLIDE_MOTIONLESS | 142 |
-| CHAR_ANIM_STOP_SLIDE | 143 |
-| CHAR_ANIM_FALL_FROM_SLIDE | 144 |
-| CHAR_ANIM_SLIDE | 145 |
-| CHAR_ANIM_TIPTOE | 146 |
-| CHAR_ANIM_TWIRL_LAND | 147 |
-| CHAR_ANIM_TWIRL | 148 |
-| CHAR_ANIM_START_TWIRL | 149 |
-| CHAR_ANIM_STOP_CROUCHING | 150 |
-| CHAR_ANIM_START_CROUCHING | 151 |
-| CHAR_ANIM_CROUCHING | 152 |
-| CHAR_ANIM_CRAWLING | 153 |
-| CHAR_ANIM_STOP_CRAWLING | 154 |
-| CHAR_ANIM_START_CRAWLING | 155 |
-| CHAR_ANIM_SUMMON_STAR | 156 |
-| CHAR_ANIM_RETURN_STAR_APPROACH_DOOR | 157 |
-| CHAR_ANIM_BACKWARDS_WATER_KB | 158 |
-| CHAR_ANIM_SWIM_WITH_OBJ_PART1 | 159 |
-| CHAR_ANIM_SWIM_WITH_OBJ_PART2 | 160 |
-| CHAR_ANIM_FLUTTERKICK_WITH_OBJ | 161 |
-| CHAR_ANIM_WATER_ACTION_END_WITH_OBJ | 162 |
-| CHAR_ANIM_STOP_GRAB_OBJ_WATER | 163 |
-| CHAR_ANIM_WATER_IDLE_WITH_OBJ | 164 |
-| CHAR_ANIM_DROWNING_PART1 | 165 |
-| CHAR_ANIM_DROWNING_PART2 | 166 |
-| CHAR_ANIM_WATER_DYING | 167 |
-| CHAR_ANIM_WATER_FORWARD_KB | 168 |
-| CHAR_ANIM_FALL_FROM_WATER | 169 |
-| CHAR_ANIM_SWIM_PART1 | 170 |
-| CHAR_ANIM_SWIM_PART2 | 171 |
-| CHAR_ANIM_FLUTTERKICK | 172 |
-| CHAR_ANIM_WATER_ACTION_END | 173 |
-| CHAR_ANIM_WATER_PICK_UP_OBJ | 174 |
-| CHAR_ANIM_WATER_GRAB_OBJ_PART2 | 175 |
-| CHAR_ANIM_WATER_GRAB_OBJ_PART1 | 176 |
-| CHAR_ANIM_WATER_THROW_OBJ | 177 |
-| CHAR_ANIM_WATER_IDLE | 178 |
-| CHAR_ANIM_WATER_STAR_DANCE | 179 |
-| CHAR_ANIM_RETURN_FROM_WATER_STAR_DANCE | 180 |
-| CHAR_ANIM_GRAB_BOWSER | 181 |
-| CHAR_ANIM_SWINGING_BOWSER | 182 |
-| CHAR_ANIM_RELEASE_BOWSER | 183 |
-| CHAR_ANIM_HOLDING_BOWSER | 184 |
-| CHAR_ANIM_HEAVY_THROW | 185 |
-| CHAR_ANIM_WALK_PANTING | 186 |
-| CHAR_ANIM_WALK_WITH_HEAVY_OBJ | 187 |
-| CHAR_ANIM_TURNING_PART1 | 188 |
-| CHAR_ANIM_TURNING_PART2 | 189 |
-| CHAR_ANIM_SLIDEFLIP_LAND | 190 |
-| CHAR_ANIM_SLIDEFLIP | 191 |
-| CHAR_ANIM_TRIPLE_JUMP_LAND | 192 |
-| CHAR_ANIM_TRIPLE_JUMP | 193 |
-| CHAR_ANIM_FIRST_PERSON | 194 |
-| CHAR_ANIM_IDLE_HEAD_LEFT | 195 |
-| CHAR_ANIM_IDLE_HEAD_RIGHT | 196 |
-| CHAR_ANIM_IDLE_HEAD_CENTER | 197 |
-| CHAR_ANIM_HANDSTAND_LEFT | 198 |
-| CHAR_ANIM_HANDSTAND_RIGHT | 199 |
-| CHAR_ANIM_WAKE_FROM_SLEEP | 200 |
-| CHAR_ANIM_WAKE_FROM_LYING | 201 |
-| CHAR_ANIM_START_TIPTOE | 202 |
-| CHAR_ANIM_SLIDEJUMP | 203 |
-| CHAR_ANIM_START_WALLKICK | 204 |
-| CHAR_ANIM_STAR_DANCE | 205 |
-| CHAR_ANIM_RETURN_FROM_STAR_DANCE | 206 |
-| CHAR_ANIM_FORWARD_SPINNING_FLIP | 207 |
-| CHAR_ANIM_TRIPLE_JUMP_FLY | 208 |
-| CHAR_ANIM_MAX | 209 |
+
+| Identifier                                     | Value |
+| :--------------------------------------------- | :---- |
+| CHAR_ANIM_SLOW_LEDGE_GRAB                      | 0     |
+| CHAR_ANIM_FALL_OVER_BACKWARDS                  | 1     |
+| CHAR_ANIM_BACKWARD_AIR_KB                      | 2     |
+| CHAR_ANIM_DYING_ON_BACK                        | 3     |
+| CHAR_ANIM_BACKFLIP                             | 4     |
+| CHAR_ANIM_CLIMB_UP_POLE                        | 5     |
+| CHAR_ANIM_GRAB_POLE_SHORT                      | 6     |
+| CHAR_ANIM_GRAB_POLE_SWING_PART1                | 7     |
+| CHAR_ANIM_GRAB_POLE_SWING_PART2                | 8     |
+| CHAR_ANIM_HANDSTAND_IDLE                       | 9     |
+| CHAR_ANIM_HANDSTAND_JUMP                       | 10    |
+| CHAR_ANIM_START_HANDSTAND                      | 11    |
+| CHAR_ANIM_RETURN_FROM_HANDSTAND                | 12    |
+| CHAR_ANIM_IDLE_ON_POLE                         | 13    |
+| CHAR_ANIM_A_POSE                               | 14    |
+| CHAR_ANIM_SKID_ON_GROUND                       | 15    |
+| CHAR_ANIM_STOP_SKID                            | 16    |
+| CHAR_ANIM_CROUCH_FROM_FAST_LONGJUMP            | 17    |
+| CHAR_ANIM_CROUCH_FROM_SLOW_LONGJUMP            | 18    |
+| CHAR_ANIM_FAST_LONGJUMP                        | 19    |
+| CHAR_ANIM_SLOW_LONGJUMP                        | 20    |
+| CHAR_ANIM_AIRBORNE_ON_STOMACH                  | 21    |
+| CHAR_ANIM_WALK_WITH_LIGHT_OBJ                  | 22    |
+| CHAR_ANIM_RUN_WITH_LIGHT_OBJ                   | 23    |
+| CHAR_ANIM_SLOW_WALK_WITH_LIGHT_OBJ             | 24    |
+| CHAR_ANIM_SHIVERING_WARMING_HAND               | 25    |
+| CHAR_ANIM_SHIVERING_RETURN_TO_IDLE             | 26    |
+| CHAR_ANIM_SHIVERING                            | 27    |
+| CHAR_ANIM_CLIMB_DOWN_LEDGE                     | 28    |
+| CHAR_ANIM_CREDITS_WAVING                       | 29    |
+| CHAR_ANIM_CREDITS_LOOK_UP                      | 30    |
+| CHAR_ANIM_CREDITS_RETURN_FROM_LOOK_UP          | 31    |
+| CHAR_ANIM_CREDITS_RAISE_HAND                   | 32    |
+| CHAR_ANIM_CREDITS_LOWER_HAND                   | 33    |
+| CHAR_ANIM_CREDITS_TAKE_OFF_CAP                 | 34    |
+| CHAR_ANIM_CREDITS_START_WALK_LOOK_UP           | 35    |
+| CHAR_ANIM_CREDITS_LOOK_BACK_THEN_RUN           | 36    |
+| CHAR_ANIM_FINAL_BOWSER_RAISE_HAND_SPIN         | 37    |
+| CHAR_ANIM_FINAL_BOWSER_WING_CAP_TAKE_OFF       | 38    |
+| CHAR_ANIM_CREDITS_PEACE_SIGN                   | 39    |
+| CHAR_ANIM_STAND_UP_FROM_LAVA_BOOST             | 40    |
+| CHAR_ANIM_FIRE_LAVA_BURN                       | 41    |
+| CHAR_ANIM_WING_CAP_FLY                         | 42    |
+| CHAR_ANIM_HANG_ON_OWL                          | 43    |
+| CHAR_ANIM_LAND_ON_STOMACH                      | 44    |
+| CHAR_ANIM_AIR_FORWARD_KB                       | 45    |
+| CHAR_ANIM_DYING_ON_STOMACH                     | 46    |
+| CHAR_ANIM_SUFFOCATING                          | 47    |
+| CHAR_ANIM_COUGHING                             | 48    |
+| CHAR_ANIM_THROW_CATCH_KEY                      | 49    |
+| CHAR_ANIM_DYING_FALL_OVER                      | 50    |
+| CHAR_ANIM_IDLE_ON_LEDGE                        | 51    |
+| CHAR_ANIM_FAST_LEDGE_GRAB                      | 52    |
+| CHAR_ANIM_HANG_ON_CEILING                      | 53    |
+| CHAR_ANIM_PUT_CAP_ON                           | 54    |
+| CHAR_ANIM_TAKE_CAP_OFF_THEN_ON                 | 55    |
+| CHAR_ANIM_QUICKLY_PUT_CAP_ON                   | 56    |
+| CHAR_ANIM_HEAD_STUCK_IN_GROUND                 | 57    |
+| CHAR_ANIM_GROUND_POUND_LANDING                 | 58    |
+| CHAR_ANIM_TRIPLE_JUMP_GROUND_POUND             | 59    |
+| CHAR_ANIM_START_GROUND_POUND                   | 60    |
+| CHAR_ANIM_GROUND_POUND                         | 61    |
+| CHAR_ANIM_BOTTOM_STUCK_IN_GROUND               | 62    |
+| CHAR_ANIM_IDLE_WITH_LIGHT_OBJ                  | 63    |
+| CHAR_ANIM_JUMP_LAND_WITH_LIGHT_OBJ             | 64    |
+| CHAR_ANIM_JUMP_WITH_LIGHT_OBJ                  | 65    |
+| CHAR_ANIM_FALL_LAND_WITH_LIGHT_OBJ             | 66    |
+| CHAR_ANIM_FALL_WITH_LIGHT_OBJ                  | 67    |
+| CHAR_ANIM_FALL_FROM_SLIDING_WITH_LIGHT_OBJ     | 68    |
+| CHAR_ANIM_SLIDING_ON_BOTTOM_WITH_LIGHT_OBJ     | 69    |
+| CHAR_ANIM_STAND_UP_FROM_SLIDING_WITH_LIGHT_OBJ | 70    |
+| CHAR_ANIM_RIDING_SHELL                         | 71    |
+| CHAR_ANIM_WALKING                              | 72    |
+| CHAR_ANIM_FORWARD_FLIP                         | 73    |
+| CHAR_ANIM_JUMP_RIDING_SHELL                    | 74    |
+| CHAR_ANIM_LAND_FROM_DOUBLE_JUMP                | 75    |
+| CHAR_ANIM_DOUBLE_JUMP_FALL                     | 76    |
+| CHAR_ANIM_SINGLE_JUMP                          | 77    |
+| CHAR_ANIM_LAND_FROM_SINGLE_JUMP                | 78    |
+| CHAR_ANIM_AIR_KICK                             | 79    |
+| CHAR_ANIM_DOUBLE_JUMP_RISE                     | 80    |
+| CHAR_ANIM_START_FORWARD_SPINNING               | 81    |
+| CHAR_ANIM_THROW_LIGHT_OBJECT                   | 82    |
+| CHAR_ANIM_FALL_FROM_SLIDE_KICK                 | 83    |
+| CHAR_ANIM_BEND_KNESS_RIDING_SHELL              | 84    |
+| CHAR_ANIM_LEGS_STUCK_IN_GROUND                 | 85    |
+| CHAR_ANIM_GENERAL_FALL                         | 86    |
+| CHAR_ANIM_GENERAL_LAND                         | 87    |
+| CHAR_ANIM_BEING_GRABBED                        | 88    |
+| CHAR_ANIM_GRAB_HEAVY_OBJECT                    | 89    |
+| CHAR_ANIM_SLOW_LAND_FROM_DIVE                  | 90    |
+| CHAR_ANIM_FLY_FROM_CANNON                      | 91    |
+| CHAR_ANIM_MOVE_ON_WIRE_NET_RIGHT               | 92    |
+| CHAR_ANIM_MOVE_ON_WIRE_NET_LEFT                | 93    |
+| CHAR_ANIM_MISSING_CAP                          | 94    |
+| CHAR_ANIM_PULL_DOOR_WALK_IN                    | 95    |
+| CHAR_ANIM_PUSH_DOOR_WALK_IN                    | 96    |
+| CHAR_ANIM_UNLOCK_DOOR                          | 97    |
+| CHAR_ANIM_START_REACH_POCKET                   | 98    |
+| CHAR_ANIM_REACH_POCKET                         | 99    |
+| CHAR_ANIM_STOP_REACH_POCKET                    | 100   |
+| CHAR_ANIM_GROUND_THROW                         | 101   |
+| CHAR_ANIM_GROUND_KICK                          | 102   |
+| CHAR_ANIM_FIRST_PUNCH                          | 103   |
+| CHAR_ANIM_SECOND_PUNCH                         | 104   |
+| CHAR_ANIM_FIRST_PUNCH_FAST                     | 105   |
+| CHAR_ANIM_SECOND_PUNCH_FAST                    | 106   |
+| CHAR_ANIM_PICK_UP_LIGHT_OBJ                    | 107   |
+| CHAR_ANIM_PUSHING                              | 108   |
+| CHAR_ANIM_START_RIDING_SHELL                   | 109   |
+| CHAR_ANIM_PLACE_LIGHT_OBJ                      | 110   |
+| CHAR_ANIM_FORWARD_SPINNING                     | 111   |
+| CHAR_ANIM_BACKWARD_SPINNING                    | 112   |
+| CHAR_ANIM_BREAKDANCE                           | 113   |
+| CHAR_ANIM_RUNNING                              | 114   |
+| CHAR_ANIM_RUNNING_UNUSED                       | 115   |
+| CHAR_ANIM_SOFT_BACK_KB                         | 116   |
+| CHAR_ANIM_SOFT_FRONT_KB                        | 117   |
+| CHAR_ANIM_DYING_IN_QUICKSAND                   | 118   |
+| CHAR_ANIM_IDLE_IN_QUICKSAND                    | 119   |
+| CHAR_ANIM_MOVE_IN_QUICKSAND                    | 120   |
+| CHAR_ANIM_ELECTROCUTION                        | 121   |
+| CHAR_ANIM_SHOCKED                              | 122   |
+| CHAR_ANIM_BACKWARD_KB                          | 123   |
+| CHAR_ANIM_FORWARD_KB                           | 124   |
+| CHAR_ANIM_IDLE_HEAVY_OBJ                       | 125   |
+| CHAR_ANIM_STAND_AGAINST_WALL                   | 126   |
+| CHAR_ANIM_SIDESTEP_LEFT                        | 127   |
+| CHAR_ANIM_SIDESTEP_RIGHT                       | 128   |
+| CHAR_ANIM_START_SLEEP_IDLE                     | 129   |
+| CHAR_ANIM_START_SLEEP_SCRATCH                  | 130   |
+| CHAR_ANIM_START_SLEEP_YAWN                     | 131   |
+| CHAR_ANIM_START_SLEEP_SITTING                  | 132   |
+| CHAR_ANIM_SLEEP_IDLE                           | 133   |
+| CHAR_ANIM_SLEEP_START_LYING                    | 134   |
+| CHAR_ANIM_SLEEP_LYING                          | 135   |
+| CHAR_ANIM_DIVE                                 | 136   |
+| CHAR_ANIM_SLIDE_DIVE                           | 137   |
+| CHAR_ANIM_GROUND_BONK                          | 138   |
+| CHAR_ANIM_STOP_SLIDE_LIGHT_OBJ                 | 139   |
+| CHAR_ANIM_SLIDE_KICK                           | 140   |
+| CHAR_ANIM_CROUCH_FROM_SLIDE_KICK               | 141   |
+| CHAR_ANIM_SLIDE_MOTIONLESS                     | 142   |
+| CHAR_ANIM_STOP_SLIDE                           | 143   |
+| CHAR_ANIM_FALL_FROM_SLIDE                      | 144   |
+| CHAR_ANIM_SLIDE                                | 145   |
+| CHAR_ANIM_TIPTOE                               | 146   |
+| CHAR_ANIM_TWIRL_LAND                           | 147   |
+| CHAR_ANIM_TWIRL                                | 148   |
+| CHAR_ANIM_START_TWIRL                          | 149   |
+| CHAR_ANIM_STOP_CROUCHING                       | 150   |
+| CHAR_ANIM_START_CROUCHING                      | 151   |
+| CHAR_ANIM_CROUCHING                            | 152   |
+| CHAR_ANIM_CRAWLING                             | 153   |
+| CHAR_ANIM_STOP_CRAWLING                        | 154   |
+| CHAR_ANIM_START_CRAWLING                       | 155   |
+| CHAR_ANIM_SUMMON_STAR                          | 156   |
+| CHAR_ANIM_RETURN_STAR_APPROACH_DOOR            | 157   |
+| CHAR_ANIM_BACKWARDS_WATER_KB                   | 158   |
+| CHAR_ANIM_SWIM_WITH_OBJ_PART1                  | 159   |
+| CHAR_ANIM_SWIM_WITH_OBJ_PART2                  | 160   |
+| CHAR_ANIM_FLUTTERKICK_WITH_OBJ                 | 161   |
+| CHAR_ANIM_WATER_ACTION_END_WITH_OBJ            | 162   |
+| CHAR_ANIM_STOP_GRAB_OBJ_WATER                  | 163   |
+| CHAR_ANIM_WATER_IDLE_WITH_OBJ                  | 164   |
+| CHAR_ANIM_DROWNING_PART1                       | 165   |
+| CHAR_ANIM_DROWNING_PART2                       | 166   |
+| CHAR_ANIM_WATER_DYING                          | 167   |
+| CHAR_ANIM_WATER_FORWARD_KB                     | 168   |
+| CHAR_ANIM_FALL_FROM_WATER                      | 169   |
+| CHAR_ANIM_SWIM_PART1                           | 170   |
+| CHAR_ANIM_SWIM_PART2                           | 171   |
+| CHAR_ANIM_FLUTTERKICK                          | 172   |
+| CHAR_ANIM_WATER_ACTION_END                     | 173   |
+| CHAR_ANIM_WATER_PICK_UP_OBJ                    | 174   |
+| CHAR_ANIM_WATER_GRAB_OBJ_PART2                 | 175   |
+| CHAR_ANIM_WATER_GRAB_OBJ_PART1                 | 176   |
+| CHAR_ANIM_WATER_THROW_OBJ                      | 177   |
+| CHAR_ANIM_WATER_IDLE                           | 178   |
+| CHAR_ANIM_WATER_STAR_DANCE                     | 179   |
+| CHAR_ANIM_RETURN_FROM_WATER_STAR_DANCE         | 180   |
+| CHAR_ANIM_GRAB_BOWSER                          | 181   |
+| CHAR_ANIM_SWINGING_BOWSER                      | 182   |
+| CHAR_ANIM_RELEASE_BOWSER                       | 183   |
+| CHAR_ANIM_HOLDING_BOWSER                       | 184   |
+| CHAR_ANIM_HEAVY_THROW                          | 185   |
+| CHAR_ANIM_WALK_PANTING                         | 186   |
+| CHAR_ANIM_WALK_WITH_HEAVY_OBJ                  | 187   |
+| CHAR_ANIM_TURNING_PART1                        | 188   |
+| CHAR_ANIM_TURNING_PART2                        | 189   |
+| CHAR_ANIM_SLIDEFLIP_LAND                       | 190   |
+| CHAR_ANIM_SLIDEFLIP                            | 191   |
+| CHAR_ANIM_TRIPLE_JUMP_LAND                     | 192   |
+| CHAR_ANIM_TRIPLE_JUMP                          | 193   |
+| CHAR_ANIM_FIRST_PERSON                         | 194   |
+| CHAR_ANIM_IDLE_HEAD_LEFT                       | 195   |
+| CHAR_ANIM_IDLE_HEAD_RIGHT                      | 196   |
+| CHAR_ANIM_IDLE_HEAD_CENTER                     | 197   |
+| CHAR_ANIM_HANDSTAND_LEFT                       | 198   |
+| CHAR_ANIM_HANDSTAND_RIGHT                      | 199   |
+| CHAR_ANIM_WAKE_FROM_SLEEP                      | 200   |
+| CHAR_ANIM_WAKE_FROM_LYING                      | 201   |
+| CHAR_ANIM_START_TIPTOE                         | 202   |
+| CHAR_ANIM_SLIDEJUMP                            | 203   |
+| CHAR_ANIM_START_WALLKICK                       | 204   |
+| CHAR_ANIM_STAR_DANCE                           | 205   |
+| CHAR_ANIM_RETURN_FROM_STAR_DANCE               | 206   |
+| CHAR_ANIM_FORWARD_SPINNING_FLIP                | 207   |
+| CHAR_ANIM_TRIPLE_JUMP_FLY                      | 208   |
+| CHAR_ANIM_MAX                                  | 209   |
 
 [:arrow_up_small:](#)
 
@@ -2099,49 +2137,54 @@
 ## [mario_geo_switch_case_ids.h](#mario_geo_switch_case_ids.h)
 
 ### [enum MarioEyesGSCId](#MarioEyesGSCId)
-| Identifier | Value |
-| :--------- | :---- |
-| MARIO_EYES_BLINK | 0 |
-| MARIO_EYES_OPEN | 1 |
-| MARIO_EYES_HALF_CLOSED | 2 |
-| MARIO_EYES_CLOSED | 3 |
-| MARIO_EYES_LOOK_LEFT | 4 |
-| MARIO_EYES_LOOK_RIGHT | 5 |
-| MARIO_EYES_LOOK_UP | 6 |
-| MARIO_EYES_LOOK_DOWN | 7 |
-| MARIO_EYES_DEAD | 8 |
+
+| Identifier             | Value |
+| :--------------------- | :---- |
+| MARIO_EYES_BLINK       | 0     |
+| MARIO_EYES_OPEN        | 1     |
+| MARIO_EYES_HALF_CLOSED | 2     |
+| MARIO_EYES_CLOSED      | 3     |
+| MARIO_EYES_LOOK_LEFT   | 4     |
+| MARIO_EYES_LOOK_RIGHT  | 5     |
+| MARIO_EYES_LOOK_UP     | 6     |
+| MARIO_EYES_LOOK_DOWN   | 7     |
+| MARIO_EYES_DEAD        | 8     |
 
 ### [enum MarioHandGSCId](#MarioHandGSCId)
-| Identifier | Value |
-| :--------- | :---- |
-| MARIO_HAND_FISTS | 0 |
-| MARIO_HAND_OPEN | 1 |
-| MARIO_HAND_PEACE_SIGN | 2 |
-| MARIO_HAND_HOLDING_CAP | 3 |
-| MARIO_HAND_HOLDING_WING_CAP | 4 |
-| MARIO_HAND_RIGHT_OPEN | 5 |
+
+| Identifier                  | Value |
+| :-------------------------- | :---- |
+| MARIO_HAND_FISTS            | 0     |
+| MARIO_HAND_OPEN             | 1     |
+| MARIO_HAND_PEACE_SIGN       | 2     |
+| MARIO_HAND_HOLDING_CAP      | 3     |
+| MARIO_HAND_HOLDING_WING_CAP | 4     |
+| MARIO_HAND_RIGHT_OPEN       | 5     |
 
 ### [enum MarioCapGSCId](#MarioCapGSCId)
-| Identifier | Value |
-| :--------- | :---- |
-| MARIO_HAS_DEFAULT_CAP_ON | 0 |
-| MARIO_HAS_DEFAULT_CAP_OFF | 1 |
-| MARIO_HAS_WING_CAP_ON | 2 |
-| MARIO_HAS_WING_CAP_OFF | 3 |
+
+| Identifier                | Value |
+| :------------------------ | :---- |
+| MARIO_HAS_DEFAULT_CAP_ON  | 0     |
+| MARIO_HAS_DEFAULT_CAP_OFF | 1     |
+| MARIO_HAS_WING_CAP_ON     | 2     |
+| MARIO_HAS_WING_CAP_OFF    | 3     |
 
 ### [enum MarioGrabPosGSCId](#MarioGrabPosGSCId)
-| Identifier | Value |
-| :--------- | :---- |
-| GRAB_POS_NULL | 0 |
-| GRAB_POS_LIGHT_OBJ | 1 |
-| GRAB_POS_HEAVY_OBJ | 2 |
-| GRAB_POS_BOWSER | 3 |
+
+| Identifier         | Value |
+| :----------------- | :---- |
+| GRAB_POS_NULL      | 0     |
+| GRAB_POS_LIGHT_OBJ | 1     |
+| GRAB_POS_HEAVY_OBJ | 2     |
+| GRAB_POS_BOWSER    | 3     |
 
 [:arrow_up_small:](#)
 
 <br />
 
 ## [mod_fs.h](#mod_fs.h)
+
 - MOD_FS_MAX_SIZE
 - MOD_FS_MAX_FILES
 - MOD_FS_MAX_PATH
@@ -2149,35 +2192,39 @@
 - MOD_FS_URI_FORMAT
 
 ### [enum ModFsFileIntType](#ModFsFileIntType)
-| Identifier | Value |
-| :--------- | :---- |
-| INT_TYPE_U8 | 0 |
-| INT_TYPE_U16 | 1 |
-| INT_TYPE_U32 | 2 |
-| INT_TYPE_U64 | 3 |
-| INT_TYPE_S8 | 4 |
-| INT_TYPE_S16 | 5 |
-| INT_TYPE_S32 | 6 |
-| INT_TYPE_S64 | 7 |
+
+| Identifier   | Value |
+| :----------- | :---- |
+| INT_TYPE_U8  | 0     |
+| INT_TYPE_U16 | 1     |
+| INT_TYPE_U32 | 2     |
+| INT_TYPE_U64 | 3     |
+| INT_TYPE_S8  | 4     |
+| INT_TYPE_S16 | 5     |
+| INT_TYPE_S32 | 6     |
+| INT_TYPE_S64 | 7     |
 
 ### [enum ModFsFileFloatType](#ModFsFileFloatType)
-| Identifier | Value |
-| :--------- | :---- |
-| FLOAT_TYPE_F32 | 0 |
-| FLOAT_TYPE_F64 | 1 |
+
+| Identifier     | Value |
+| :------------- | :---- |
+| FLOAT_TYPE_F32 | 0     |
+| FLOAT_TYPE_F64 | 1     |
 
 ### [enum ModFsFileSeek](#ModFsFileSeek)
-| Identifier | Value |
-| :--------- | :---- |
-| FILE_SEEK_SET | 0 |
-| FILE_SEEK_CUR | 1 |
-| FILE_SEEK_END | 2 |
+
+| Identifier    | Value |
+| :------------ | :---- |
+| FILE_SEEK_SET | 0     |
+| FILE_SEEK_CUR | 1     |
+| FILE_SEEK_END | 2     |
 
 [:arrow_up_small:](#)
 
 <br />
 
 ## [mod_storage.h](#mod_storage.h)
+
 - MAX_KEYS
 - MAX_KEY_VALUE_LENGTH
 
@@ -2186,43 +2233,49 @@
 <br />
 
 ## [network.h](#network.h)
+
 - SYNC_DISTANCE_ONLY_DEATH
 - SYNC_DISTANCE_ONLY_EVENTS
 - SYNC_DISTANCE_INFINITE
 - PACKET_LENGTH
 
 ### [enum NetworkSystemType](#NetworkSystemType)
+
 | Identifier | Value |
 | :--------- | :---- |
-| NS_SOCKET | 0 |
-| NS_COOPNET | 1 |
-| NS_MAX | 2 |
+| NS_SOCKET  | 0     |
+| NS_COOPNET | 1     |
+| NS_MAX     | 2     |
 
 ### [enum PlayerInteractions](#PlayerInteractions)
-| Identifier | Value |
-| :--------- | :---- |
-| PLAYER_INTERACTIONS_NONE | 0 |
-| PLAYER_INTERACTIONS_SOLID | 1 |
-| PLAYER_INTERACTIONS_PVP | 2 |
+
+| Identifier                | Value |
+| :------------------------ | :---- |
+| PLAYER_INTERACTIONS_NONE  | 0     |
+| PLAYER_INTERACTIONS_SOLID | 1     |
+| PLAYER_INTERACTIONS_PVP   | 2     |
 
 ### [enum BouncyLevelBounds](#BouncyLevelBounds)
-| Identifier | Value |
-| :--------- | :---- |
-| BOUNCY_LEVEL_BOUNDS_OFF | 0 |
-| BOUNCY_LEVEL_BOUNDS_ON | 1 |
-| BOUNCY_LEVEL_BOUNDS_ON_CAP | 2 |
+
+| Identifier                 | Value |
+| :------------------------- | :---- |
+| BOUNCY_LEVEL_BOUNDS_OFF    | 0     |
+| BOUNCY_LEVEL_BOUNDS_ON     | 1     |
+| BOUNCY_LEVEL_BOUNDS_ON_CAP | 2     |
 
 ### [enum PvpType](#PvpType)
-| Identifier | Value |
-| :--------- | :---- |
-| PLAYER_PVP_CLASSIC | 0 |
-| PLAYER_PVP_REVAMPED | 1 |
+
+| Identifier          | Value |
+| :------------------ | :---- |
+| PLAYER_PVP_CLASSIC  | 0     |
+| PLAYER_PVP_REVAMPED | 1     |
 
 [:arrow_up_small:](#)
 
 <br />
 
 ## [network_player.h](#network_player.h)
+
 - UNKNOWN_LOCAL_INDEX
 - UNKNOWN_GLOBAL_INDEX
 - UNKNOWN_NETWORK_INDEX
@@ -2233,18 +2286,20 @@
 - MAX_DESCRIPTION_STRING
 
 ### [enum NetworkPlayerType](#NetworkPlayerType)
-| Identifier | Value |
-| :--------- | :---- |
-| NPT_UNKNOWN | 0 |
-| NPT_LOCAL | 1 |
-| NPT_SERVER | 2 |
-| NPT_CLIENT | 3 |
+
+| Identifier  | Value |
+| :---------- | :---- |
+| NPT_UNKNOWN | 0     |
+| NPT_LOCAL   | 1     |
+| NPT_SERVER  | 2     |
+| NPT_CLIENT  | 3     |
 
 [:arrow_up_small:](#)
 
 <br />
 
 ## [obj_behaviors.c](#obj_behaviors.c)
+
 - OBJ_COL_FLAG_GROUNDED
 - OBJ_COL_FLAG_HIT_WALL
 - OBJ_COL_FLAG_UNDERWATER
@@ -2256,6 +2311,7 @@
 <br />
 
 ## [obj_behaviors_2.h](#obj_behaviors_2.h)
+
 - ATTACK_HANDLER_NOP
 - ATTACK_HANDLER_DIE_IF_HEALTH_NON_POSITIVE
 - ATTACK_HANDLER_KNOCKBACK
@@ -2271,6 +2327,7 @@
 <br />
 
 ## [object_constants.h](#object_constants.h)
+
 - ACTIVE_FLAG_DEACTIVATED
 - ACTIVE_FLAG_ACTIVE
 - ACTIVE_FLAG_FAR_AWAY
@@ -2886,6 +2943,7 @@
 <br />
 
 ## [object_list_processor.h](#object_list_processor.h)
+
 - TIME_STOP_UNKNOWN_0
 - TIME_STOP_ENABLED
 - TIME_STOP_DIALOG
@@ -2896,28 +2954,30 @@
 - OBJECT_POOL_CAPACITY
 
 ### [enum ObjectList](#ObjectList)
-| Identifier | Value |
-| :--------- | :---- |
-| OBJ_LIST_PLAYER | 0 |
-| OBJ_LIST_EXT | 1 |
-| OBJ_LIST_DESTRUCTIVE | 2 |
-| OBJ_LIST_UNUSED_3 | 3 |
-| OBJ_LIST_GENACTOR | 4 |
-| OBJ_LIST_PUSHABLE | 5 |
-| OBJ_LIST_LEVEL | 6 |
-| OBJ_LIST_UNUSED_7 | 7 |
-| OBJ_LIST_DEFAULT | 8 |
-| OBJ_LIST_SURFACE | 9 |
-| OBJ_LIST_POLELIKE | 10 |
-| OBJ_LIST_SPAWNER | 11 |
-| OBJ_LIST_UNIMPORTANT | 12 |
-| NUM_OBJ_LISTS | 13 |
+
+| Identifier           | Value |
+| :------------------- | :---- |
+| OBJ_LIST_PLAYER      | 0     |
+| OBJ_LIST_EXT         | 1     |
+| OBJ_LIST_DESTRUCTIVE | 2     |
+| OBJ_LIST_UNUSED_3    | 3     |
+| OBJ_LIST_GENACTOR    | 4     |
+| OBJ_LIST_PUSHABLE    | 5     |
+| OBJ_LIST_LEVEL       | 6     |
+| OBJ_LIST_UNUSED_7    | 7     |
+| OBJ_LIST_DEFAULT     | 8     |
+| OBJ_LIST_SURFACE     | 9     |
+| OBJ_LIST_POLELIKE    | 10    |
+| OBJ_LIST_SPAWNER     | 11    |
+| OBJ_LIST_UNIMPORTANT | 12    |
+| NUM_OBJ_LISTS        | 13    |
 
 [:arrow_up_small:](#)
 
 <br />
 
 ## [os_cont.h](#os_cont.h)
+
 - CONT_NO_RESPONSE_ERROR
 - CONT_OVERRUN_ERROR
 - CONT_FRAME_ERROR
@@ -2973,37 +3033,42 @@
 <br />
 
 ## [player_palette.h](#player_palette.h)
+
 - PALETTES_DIRECTORY
 - MAX_PRESET_PALETTES
 
 ### [enum PlayerPart](#PlayerPart)
-| Identifier | Value |
-| :--------- | :---- |
-| PANTS | 0 |
-| SHIRT | 1 |
-| GLOVES | 2 |
-| SHOES | 3 |
-| HAIR | 4 |
-| SKIN | 5 |
-| CAP | 6 |
-| EMBLEM | 7 |
-| PLAYER_PART_MAX | 8 |
-| METAL | CAP |
+
+| Identifier      | Value |
+| :-------------- | :---- |
+| PANTS           | 0     |
+| SHIRT           | 1     |
+| GLOVES          | 2     |
+| SHOES           | 3     |
+| HAIR            | 4     |
+| SKIN            | 5     |
+| CAP             | 6     |
+| EMBLEM          | 7     |
+| PLAYER_PART_MAX | 8     |
+| METAL           | CAP   |
 
 [:arrow_up_small:](#)
 
 <br />
 
 ## [save_file.h](#save_file.h)
+
 - NUM_SAVE_FILES
 
 ### [enum SaveFileIndex](#SaveFileIndex)
-| Identifier | Value |
-| :--------- | :---- |
-| SAVE_FILE_A | 0 |
-| SAVE_FILE_B | 1 |
-| SAVE_FILE_C | 2 |
-| SAVE_FILE_D | 3 |
+
+| Identifier  | Value |
+| :---------- | :---- |
+| SAVE_FILE_A | 0     |
+| SAVE_FILE_B | 1     |
+| SAVE_FILE_C | 2     |
+| SAVE_FILE_D | 3     |
+
 - SAVE_FLAG_FILE_EXISTS
 - SAVE_FLAG_HAVE_WING_CAP
 - SAVE_FLAG_HAVE_METAL_CAP
@@ -3032,66 +3097,70 @@
 - SAVE_FLAG_COLLECTED_MIPS_STAR_2
 
 ### [enum EuLanguages](#EuLanguages)
-| Identifier | Value |
-| :--------- | :---- |
-| LANGUAGE_ENGLISH | 0 |
-| LANGUAGE_FRENCH | 1 |
-| LANGUAGE_GERMAN | 2 |
-| LANGUAGE_MAX | 3 |
+
+| Identifier       | Value |
+| :--------------- | :---- |
+| LANGUAGE_ENGLISH | 0     |
+| LANGUAGE_FRENCH  | 1     |
+| LANGUAGE_GERMAN  | 2     |
+| LANGUAGE_MAX     | 3     |
 
 [:arrow_up_small:](#)
 
 <br />
 
 ## [seq_ids.h](#seq_ids.h)
+
 - SEQ_BASE_ID
 - SEQ_VARIATION
 
 ### [enum SeqId](#SeqId)
-| Identifier | Value |
-| :--------- | :---- |
-| SEQ_SOUND_PLAYER | 0 |
-| SEQ_EVENT_CUTSCENE_COLLECT_STAR | 1 |
-| SEQ_MENU_TITLE_SCREEN | 2 |
-| SEQ_LEVEL_GRASS | 3 |
-| SEQ_LEVEL_INSIDE_CASTLE | 4 |
-| SEQ_LEVEL_WATER | 5 |
-| SEQ_LEVEL_HOT | 6 |
-| SEQ_LEVEL_BOSS_KOOPA | 7 |
-| SEQ_LEVEL_SNOW | 8 |
-| SEQ_LEVEL_SLIDE | 9 |
-| SEQ_LEVEL_SPOOKY | 10 |
-| SEQ_EVENT_PIRANHA_PLANT | 11 |
-| SEQ_LEVEL_UNDERGROUND | 12 |
-| SEQ_MENU_STAR_SELECT | 13 |
-| SEQ_EVENT_POWERUP | 14 |
-| SEQ_EVENT_METAL_CAP | 15 |
-| SEQ_EVENT_KOOPA_MESSAGE | 16 |
-| SEQ_LEVEL_KOOPA_ROAD | 17 |
-| SEQ_EVENT_HIGH_SCORE | 18 |
-| SEQ_EVENT_MERRY_GO_ROUND | 19 |
-| SEQ_EVENT_RACE | 20 |
-| SEQ_EVENT_CUTSCENE_STAR_SPAWN | 21 |
-| SEQ_EVENT_BOSS | 22 |
-| SEQ_EVENT_CUTSCENE_COLLECT_KEY | 23 |
-| SEQ_EVENT_ENDLESS_STAIRS | 24 |
-| SEQ_LEVEL_BOSS_KOOPA_FINAL | 25 |
-| SEQ_EVENT_CUTSCENE_CREDITS | 26 |
-| SEQ_EVENT_SOLVE_PUZZLE | 27 |
-| SEQ_EVENT_TOAD_MESSAGE | 28 |
-| SEQ_EVENT_PEACH_MESSAGE | 29 |
-| SEQ_EVENT_CUTSCENE_INTRO | 30 |
-| SEQ_EVENT_CUTSCENE_VICTORY | 31 |
-| SEQ_EVENT_CUTSCENE_ENDING | 32 |
-| SEQ_MENU_FILE_SELECT | 33 |
-| SEQ_EVENT_CUTSCENE_LAKITU | 34 |
-| SEQ_COUNT | 35 |
+
+| Identifier                      | Value |
+| :------------------------------ | :---- |
+| SEQ_SOUND_PLAYER                | 0     |
+| SEQ_EVENT_CUTSCENE_COLLECT_STAR | 1     |
+| SEQ_MENU_TITLE_SCREEN           | 2     |
+| SEQ_LEVEL_GRASS                 | 3     |
+| SEQ_LEVEL_INSIDE_CASTLE         | 4     |
+| SEQ_LEVEL_WATER                 | 5     |
+| SEQ_LEVEL_HOT                   | 6     |
+| SEQ_LEVEL_BOSS_KOOPA            | 7     |
+| SEQ_LEVEL_SNOW                  | 8     |
+| SEQ_LEVEL_SLIDE                 | 9     |
+| SEQ_LEVEL_SPOOKY                | 10    |
+| SEQ_EVENT_PIRANHA_PLANT         | 11    |
+| SEQ_LEVEL_UNDERGROUND           | 12    |
+| SEQ_MENU_STAR_SELECT            | 13    |
+| SEQ_EVENT_POWERUP               | 14    |
+| SEQ_EVENT_METAL_CAP             | 15    |
+| SEQ_EVENT_KOOPA_MESSAGE         | 16    |
+| SEQ_LEVEL_KOOPA_ROAD            | 17    |
+| SEQ_EVENT_HIGH_SCORE            | 18    |
+| SEQ_EVENT_MERRY_GO_ROUND        | 19    |
+| SEQ_EVENT_RACE                  | 20    |
+| SEQ_EVENT_CUTSCENE_STAR_SPAWN   | 21    |
+| SEQ_EVENT_BOSS                  | 22    |
+| SEQ_EVENT_CUTSCENE_COLLECT_KEY  | 23    |
+| SEQ_EVENT_ENDLESS_STAIRS        | 24    |
+| SEQ_LEVEL_BOSS_KOOPA_FINAL      | 25    |
+| SEQ_EVENT_CUTSCENE_CREDITS      | 26    |
+| SEQ_EVENT_SOLVE_PUZZLE          | 27    |
+| SEQ_EVENT_TOAD_MESSAGE          | 28    |
+| SEQ_EVENT_PEACH_MESSAGE         | 29    |
+| SEQ_EVENT_CUTSCENE_INTRO        | 30    |
+| SEQ_EVENT_CUTSCENE_VICTORY      | 31    |
+| SEQ_EVENT_CUTSCENE_ENDING       | 32    |
+| SEQ_MENU_FILE_SELECT            | 33    |
+| SEQ_EVENT_CUTSCENE_LAKITU       | 34    |
+| SEQ_COUNT                       | 35    |
 
 [:arrow_up_small:](#)
 
 <br />
 
 ## [sm64.h](#sm64.h)
+
 - LAYER_FORCE
 - LAYER_OPAQUE
 - LAYER_OPAQUE_DECAL
@@ -3462,69 +3531,70 @@
 ## [smlua_hooks.h](#smlua_hooks.h)
 
 ### [enum LuaHookedEventType](#LuaHookedEventType)
-| Identifier | Value |
-| :--------- | :---- |
-| HOOK_UPDATE | 0 |
-| HOOK_MARIO_UPDATE | 1 |
-| HOOK_BEFORE_MARIO_UPDATE | 2 |
-| HOOK_ON_SET_MARIO_ACTION | 3 |
-| HOOK_BEFORE_PHYS_STEP | 4 |
-| HOOK_ALLOW_PVP_ATTACK | 5 |
-| HOOK_ON_PVP_ATTACK | 6 |
-| HOOK_ON_PLAYER_CONNECTED | 7 |
-| HOOK_ON_PLAYER_DISCONNECTED | 8 |
-| HOOK_ON_HUD_RENDER | 9 |
-| HOOK_ALLOW_INTERACT | 10 |
-| HOOK_ON_INTERACT | 11 |
-| HOOK_ON_LEVEL_INIT | 12 |
-| HOOK_ON_WARP | 13 |
-| HOOK_ON_SYNC_VALID | 14 |
-| HOOK_ON_OBJECT_UNLOAD | 15 |
-| HOOK_ON_SYNC_OBJECT_UNLOAD | 16 |
-| HOOK_ON_PAUSE_EXIT | 17 |
-| HOOK_GET_STAR_COLLECTION_DIALOG | 18 |
-| HOOK_ON_SET_CAMERA_MODE | 19 |
-| HOOK_ON_OBJECT_RENDER | 20 |
-| HOOK_ON_DEATH | 21 |
-| HOOK_ON_PACKET_RECEIVE | 22 |
-| HOOK_USE_ACT_SELECT | 23 |
-| HOOK_ON_CHANGE_CAMERA_ANGLE | 24 |
-| HOOK_ON_SCREEN_TRANSITION | 25 |
-| HOOK_ALLOW_HAZARD_SURFACE | 26 |
-| HOOK_ON_CHAT_MESSAGE | 27 |
-| HOOK_OBJECT_SET_MODEL | 28 |
-| HOOK_CHARACTER_SOUND | 29 |
-| HOOK_BEFORE_SET_MARIO_ACTION | 30 |
-| HOOK_JOINED_GAME | 31 |
-| HOOK_ON_OBJECT_ANIM_UPDATE | 32 |
-| HOOK_ON_DIALOG | 33 |
-| HOOK_ON_EXIT | 34 |
-| HOOK_DIALOG_SOUND | 35 |
-| HOOK_ON_HUD_RENDER_BEHIND | 36 |
-| HOOK_ON_COLLIDE_LEVEL_BOUNDS | 37 |
-| HOOK_MIRROR_MARIO_RENDER | 38 |
-| HOOK_MARIO_OVERRIDE_PHYS_STEP_DEFACTO_SPEED | 39 |
-| HOOK_ON_OBJECT_LOAD | 40 |
-| HOOK_ON_PLAY_SOUND | 41 |
-| HOOK_ON_SEQ_LOAD | 42 |
-| HOOK_ON_ATTACK_OBJECT | 43 |
-| HOOK_ON_LANGUAGE_CHANGED | 44 |
-| HOOK_ON_MODS_LOADED | 45 |
-| HOOK_ON_NAMETAGS_RENDER | 46 |
-| HOOK_ON_DJUI_THEME_CHANGED | 47 |
-| HOOK_ON_GEO_PROCESS | 48 |
-| HOOK_BEFORE_GEO_PROCESS | 49 |
-| HOOK_ON_GEO_PROCESS_CHILDREN | 50 |
-| HOOK_MARIO_OVERRIDE_GEOMETRY_INPUTS | 51 |
-| HOOK_ON_INTERACTIONS | 52 |
-| HOOK_ALLOW_FORCE_WATER_ACTION | 53 |
-| HOOK_BEFORE_WARP | 54 |
-| HOOK_ON_INSTANT_WARP | 55 |
-| HOOK_MARIO_OVERRIDE_FLOOR_CLASS | 56 |
-| HOOK_ON_ADD_SURFACE | 57 |
-| HOOK_ON_CLEAR_AREAS | 58 |
-| HOOK_ON_PACKET_BYTESTRING_RECEIVE | 59 |
-| HOOK_MAX | 60 |
+
+| Identifier                                  | Value |
+| :------------------------------------------ | :---- |
+| HOOK_UPDATE                                 | 0     |
+| HOOK_MARIO_UPDATE                           | 1     |
+| HOOK_BEFORE_MARIO_UPDATE                    | 2     |
+| HOOK_ON_SET_MARIO_ACTION                    | 3     |
+| HOOK_BEFORE_PHYS_STEP                       | 4     |
+| HOOK_ALLOW_PVP_ATTACK                       | 5     |
+| HOOK_ON_PVP_ATTACK                          | 6     |
+| HOOK_ON_PLAYER_CONNECTED                    | 7     |
+| HOOK_ON_PLAYER_DISCONNECTED                 | 8     |
+| HOOK_ON_HUD_RENDER                          | 9     |
+| HOOK_ALLOW_INTERACT                         | 10    |
+| HOOK_ON_INTERACT                            | 11    |
+| HOOK_ON_LEVEL_INIT                          | 12    |
+| HOOK_ON_WARP                                | 13    |
+| HOOK_ON_SYNC_VALID                          | 14    |
+| HOOK_ON_OBJECT_UNLOAD                       | 15    |
+| HOOK_ON_SYNC_OBJECT_UNLOAD                  | 16    |
+| HOOK_ON_PAUSE_EXIT                          | 17    |
+| HOOK_GET_STAR_COLLECTION_DIALOG             | 18    |
+| HOOK_ON_SET_CAMERA_MODE                     | 19    |
+| HOOK_ON_OBJECT_RENDER                       | 20    |
+| HOOK_ON_DEATH                               | 21    |
+| HOOK_ON_PACKET_RECEIVE                      | 22    |
+| HOOK_USE_ACT_SELECT                         | 23    |
+| HOOK_ON_CHANGE_CAMERA_ANGLE                 | 24    |
+| HOOK_ON_SCREEN_TRANSITION                   | 25    |
+| HOOK_ALLOW_HAZARD_SURFACE                   | 26    |
+| HOOK_ON_CHAT_MESSAGE                        | 27    |
+| HOOK_OBJECT_SET_MODEL                       | 28    |
+| HOOK_CHARACTER_SOUND                        | 29    |
+| HOOK_BEFORE_SET_MARIO_ACTION                | 30    |
+| HOOK_JOINED_GAME                            | 31    |
+| HOOK_ON_OBJECT_ANIM_UPDATE                  | 32    |
+| HOOK_ON_DIALOG                              | 33    |
+| HOOK_ON_EXIT                                | 34    |
+| HOOK_DIALOG_SOUND                           | 35    |
+| HOOK_ON_HUD_RENDER_BEHIND                   | 36    |
+| HOOK_ON_COLLIDE_LEVEL_BOUNDS                | 37    |
+| HOOK_MIRROR_MARIO_RENDER                    | 38    |
+| HOOK_MARIO_OVERRIDE_PHYS_STEP_DEFACTO_SPEED | 39    |
+| HOOK_ON_OBJECT_LOAD                         | 40    |
+| HOOK_ON_PLAY_SOUND                          | 41    |
+| HOOK_ON_SEQ_LOAD                            | 42    |
+| HOOK_ON_ATTACK_OBJECT                       | 43    |
+| HOOK_ON_LANGUAGE_CHANGED                    | 44    |
+| HOOK_ON_MODS_LOADED                         | 45    |
+| HOOK_ON_NAMETAGS_RENDER                     | 46    |
+| HOOK_ON_DJUI_THEME_CHANGED                  | 47    |
+| HOOK_ON_GEO_PROCESS                         | 48    |
+| HOOK_BEFORE_GEO_PROCESS                     | 49    |
+| HOOK_ON_GEO_PROCESS_CHILDREN                | 50    |
+| HOOK_MARIO_OVERRIDE_GEOMETRY_INPUTS         | 51    |
+| HOOK_ON_INTERACTIONS                        | 52    |
+| HOOK_ALLOW_FORCE_WATER_ACTION               | 53    |
+| HOOK_BEFORE_WARP                            | 54    |
+| HOOK_ON_INSTANT_WARP                        | 55    |
+| HOOK_MARIO_OVERRIDE_FLOOR_CLASS             | 56    |
+| HOOK_ON_ADD_SURFACE                         | 57    |
+| HOOK_ON_CLEAR_AREAS                         | 58    |
+| HOOK_ON_PACKET_BYTESTRING_RECEIVE           | 59    |
+| HOOK_MAX                                    | 60    |
 
 [:arrow_up_small:](#)
 
@@ -3533,43 +3603,46 @@
 ## [smlua_misc_utils.h](#smlua_misc_utils.h)
 
 ### [enum HudDisplayValue](#HudDisplayValue)
-| Identifier | Value |
-| :--------- | :---- |
-| HUD_DISPLAY_LIVES | 0 |
-| HUD_DISPLAY_COINS | 1 |
-| HUD_DISPLAY_STARS | 2 |
-| HUD_DISPLAY_WEDGES | 3 |
-| HUD_DISPLAY_KEYS | 4 |
-| HUD_DISPLAY_FLAGS | 5 |
-| HUD_DISPLAY_TIMER | 6 |
-| HUD_DISPLAY_CAMERA_STATUS | 7 |
+
+| Identifier                | Value |
+| :------------------------ | :---- |
+| HUD_DISPLAY_LIVES         | 0     |
+| HUD_DISPLAY_COINS         | 1     |
+| HUD_DISPLAY_STARS         | 2     |
+| HUD_DISPLAY_WEDGES        | 3     |
+| HUD_DISPLAY_KEYS          | 4     |
+| HUD_DISPLAY_FLAGS         | 5     |
+| HUD_DISPLAY_TIMER         | 6     |
+| HUD_DISPLAY_CAMERA_STATUS | 7     |
 
 ### [enum HudDisplayFlags](#HudDisplayFlags)
-| Identifier | Value |
-| :--------- | :---- |
-| HUD_DISPLAY_FLAGS_NONE | 0x0000 |
-| HUD_DISPLAY_FLAGS_LIVES | 0x0001 |
-| HUD_DISPLAY_FLAGS_COIN_COUNT | 0x0002 |
-| HUD_DISPLAY_FLAGS_STAR_COUNT | 0x0004 |
+
+| Identifier                         | Value  |
+| :--------------------------------- | :----- |
+| HUD_DISPLAY_FLAGS_NONE             | 0x0000 |
+| HUD_DISPLAY_FLAGS_LIVES            | 0x0001 |
+| HUD_DISPLAY_FLAGS_COIN_COUNT       | 0x0002 |
+| HUD_DISPLAY_FLAGS_STAR_COUNT       | 0x0004 |
 | HUD_DISPLAY_FLAGS_CAMERA_AND_POWER | 0x0008 |
-| HUD_DISPLAY_FLAGS_KEYS | 0x0010 |
-| HUD_DISPLAY_FLAGS_UNKNOWN_0020 | 0x0020 |
-| HUD_DISPLAY_FLAGS_TIMER | 0x0040 |
-| HUD_DISPLAY_FLAGS_CAMERA | 0x0080 |
-| HUD_DISPLAY_FLAGS_POWER | 0x0100 |
-| HUD_DISPLAY_FLAGS_EMPHASIZE_POWER | 0x8000 |
+| HUD_DISPLAY_FLAGS_KEYS             | 0x0010 |
+| HUD_DISPLAY_FLAGS_UNKNOWN_0020     | 0x0020 |
+| HUD_DISPLAY_FLAGS_TIMER            | 0x0040 |
+| HUD_DISPLAY_FLAGS_CAMERA           | 0x0080 |
+| HUD_DISPLAY_FLAGS_POWER            | 0x0100 |
+| HUD_DISPLAY_FLAGS_EMPHASIZE_POWER  | 0x8000 |
 
 ### [enum ActSelectHudPart](#ActSelectHudPart)
-| Identifier | Value |
-| :--------- | :---- |
-| ACT_SELECT_HUD_SCORE | 1 << 0 |
-| ACT_SELECT_HUD_LEVEL_NAME | 1 << 1 |
-| ACT_SELECT_HUD_COURSE_NUM | 1 << 2 |
-| ACT_SELECT_HUD_ACT_NAME | 1 << 3 |
-| ACT_SELECT_HUD_STAR_NUM | 1 << 4 |
-| ACT_SELECT_HUD_PLAYERS_IN_LEVEL | 1 << 5 |
-| ACT_SELECT_HUD_NONE | 0 |
-| ACT_SELECT_HUD_ALL | ACT_SELECT_HUD_SCORE | ACT_SELECT_HUD_LEVEL_NAME | ACT_SELECT_HUD_COURSE_NUM | ACT_SELECT_HUD_ACT_NAME |ACT_SELECT_HUD_STAR_NUM | ACT_SELECT_HUD_PLAYERS_IN_LEVEL |
+
+| Identifier                      | Value                |
+| :------------------------------ | :------------------- |
+| ACT_SELECT_HUD_SCORE            | 1 << 0               |
+| ACT_SELECT_HUD_LEVEL_NAME       | 1 << 1               |
+| ACT_SELECT_HUD_COURSE_NUM       | 1 << 2               |
+| ACT_SELECT_HUD_ACT_NAME         | 1 << 3               |
+| ACT_SELECT_HUD_STAR_NUM         | 1 << 4               |
+| ACT_SELECT_HUD_PLAYERS_IN_LEVEL | 1 << 5               |
+| ACT_SELECT_HUD_NONE             | 0                    |
+| ACT_SELECT_HUD_ALL              | ACT_SELECT_HUD_SCORE |
 
 [:arrow_up_small:](#)
 
@@ -3578,396 +3651,398 @@
 ## [smlua_model_utils.h](#smlua_model_utils.h)
 
 ### [enum ModelExtendedId](#ModelExtendedId)
-| Identifier | Value |
-| :--------- | :---- |
-| E_MODEL_NONE | 0 |
-| E_MODEL_MARIO | 1 |
-| E_MODEL_SMOKE | 2 |
-| E_MODEL_SPARKLES | 3 |
-| E_MODEL_BUBBLE | 4 |
-| E_MODEL_SMALL_WATER_SPLASH | 5 |
-| E_MODEL_IDLE_WATER_WAVE | 6 |
-| E_MODEL_WATER_SPLASH | 7 |
-| E_MODEL_WAVE_TRAIL | 8 |
-| E_MODEL_YELLOW_COIN | 9 |
-| E_MODEL_STAR | 10 |
-| E_MODEL_TRANSPARENT_STAR | 11 |
-| E_MODEL_WOODEN_SIGNPOST | 12 |
-| E_MODEL_WHITE_PARTICLE_SMALL | 13 |
-| E_MODEL_RED_FLAME | 14 |
-| E_MODEL_BLUE_FLAME | 15 |
-| E_MODEL_BURN_SMOKE | 16 |
-| E_MODEL_LEAVES | 17 |
-| E_MODEL_PURPLE_MARBLE | 18 |
-| E_MODEL_TRAMPOLINE | 19 |
-| E_MODEL_TRAMPOLINE_CENTER | 20 |
-| E_MODEL_TRAMPOLINE_BASE | 21 |
-| E_MODEL_FISH | 22 |
-| E_MODEL_FISH_SHADOW | 23 |
-| E_MODEL_SPARKLES_ANIMATION | 24 |
-| E_MODEL_SAND_DUST | 25 |
-| E_MODEL_BUTTERFLY | 26 |
-| E_MODEL_BURN_SMOKE_UNUSED | 27 |
-| E_MODEL_PEBBLE | 28 |
-| E_MODEL_MIST | 29 |
-| E_MODEL_WHITE_PUFF | 30 |
-| E_MODEL_WHITE_PARTICLE_DL | 31 |
-| E_MODEL_WHITE_PARTICLE | 32 |
-| E_MODEL_YELLOW_COIN_NO_SHADOW | 33 |
-| E_MODEL_BLUE_COIN | 34 |
-| E_MODEL_BLUE_COIN_NO_SHADOW | 35 |
-| E_MODEL_MARIOS_WINGED_METAL_CAP | 36 |
-| E_MODEL_MARIOS_METAL_CAP | 37 |
-| E_MODEL_MARIOS_WING_CAP | 38 |
-| E_MODEL_MARIOS_CAP | 39 |
-| E_MODEL_BOWSER_KEY_CUTSCENE | 40 |
-| E_MODEL_BOWSER_KEY | 41 |
-| E_MODEL_RED_FLAME_SHADOW | 42 |
-| E_MODEL_1UP | 43 |
-| E_MODEL_RED_COIN | 44 |
-| E_MODEL_RED_COIN_NO_SHADOW | 45 |
-| E_MODEL_NUMBER | 46 |
-| E_MODEL_EXPLOSION | 47 |
-| E_MODEL_DIRT_ANIMATION | 48 |
-| E_MODEL_CARTOON_STAR | 49 |
-| E_MODEL_BLUE_COIN_SWITCH | 50 |
-| E_MODEL_AMP | 51 |
-| E_MODEL_PURPLE_SWITCH | 52 |
-| E_MODEL_CHECKERBOARD_PLATFORM | 53 |
-| E_MODEL_BREAKABLE_BOX | 54 |
-| E_MODEL_BREAKABLE_BOX_SMALL | 55 |
-| E_MODEL_EXCLAMATION_BOX_OUTLINE | 56 |
-| E_MODEL_EXCLAMATION_BOX | 57 |
-| E_MODEL_GOOMBA | 58 |
-| E_MODEL_EXCLAMATION_POINT | 59 |
-| E_MODEL_KOOPA_SHELL | 60 |
-| E_MODEL_METAL_BOX | 61 |
-| E_MODEL_METAL_BOX_DL | 62 |
-| E_MODEL_BLACK_BOBOMB | 63 |
-| E_MODEL_BOBOMB_BUDDY | 64 |
-| E_MODEL_DL_CANNON_LID | 65 |
-| E_MODEL_BOWLING_BALL | 66 |
-| E_MODEL_CANNON_BARREL | 67 |
-| E_MODEL_CANNON_BASE | 68 |
-| E_MODEL_HEART | 69 |
-| E_MODEL_FLYGUY | 70 |
-| E_MODEL_CHUCKYA | 71 |
-| E_MODEL_TRAJECTORY_MARKER_BALL | 72 |
-| E_MODEL_BULLET_BILL | 73 |
-| E_MODEL_YELLOW_SPHERE | 74 |
-| E_MODEL_HOOT | 75 |
-| E_MODEL_YOSHI_EGG | 76 |
-| E_MODEL_THWOMP | 77 |
-| E_MODEL_HEAVE_HO | 78 |
-| E_MODEL_BLARGG | 79 |
-| E_MODEL_BULLY | 80 |
-| E_MODEL_BULLY_BOSS | 81 |
-| E_MODEL_WATER_BOMB | 82 |
-| E_MODEL_WATER_BOMB_SHADOW | 83 |
-| E_MODEL_KING_BOBOMB | 84 |
-| E_MODEL_MANTA_RAY | 85 |
-| E_MODEL_UNAGI | 86 |
-| E_MODEL_SUSHI | 87 |
-| E_MODEL_DL_WHIRLPOOL | 88 |
-| E_MODEL_CLAM_SHELL | 89 |
-| E_MODEL_POKEY_HEAD | 90 |
-| E_MODEL_POKEY_BODY_PART | 91 |
-| E_MODEL_TWEESTER | 92 |
-| E_MODEL_KLEPTO | 93 |
-| E_MODEL_EYEROK_LEFT_HAND | 94 |
-| E_MODEL_EYEROK_RIGHT_HAND | 95 |
-| E_MODEL_DL_MONTY_MOLE_HOLE | 96 |
-| E_MODEL_MONTY_MOLE | 97 |
-| E_MODEL_UKIKI | 98 |
-| E_MODEL_FWOOSH | 99 |
-| E_MODEL_SPINDRIFT | 100 |
-| E_MODEL_MR_BLIZZARD_HIDDEN | 101 |
-| E_MODEL_MR_BLIZZARD | 102 |
-| E_MODEL_PENGUIN | 103 |
-| E_MODEL_CAP_SWITCH_EXCLAMATION | 104 |
-| E_MODEL_CAP_SWITCH | 105 |
-| E_MODEL_CAP_SWITCH_BASE | 106 |
-| E_MODEL_BOO | 107 |
-| E_MODEL_BETA_BOO_KEY | 108 |
-| E_MODEL_HAUNTED_CHAIR | 109 |
-| E_MODEL_MAD_PIANO | 110 |
-| E_MODEL_BOOKEND_PART | 111 |
-| E_MODEL_BOOKEND | 112 |
-| E_MODEL_HAUNTED_CAGE | 113 |
-| E_MODEL_BIRDS | 114 |
-| E_MODEL_PEACH | 115 |
-| E_MODEL_YOSHI | 116 |
-| E_MODEL_ENEMY_LAKITU | 117 |
-| E_MODEL_SPINY_BALL | 118 |
-| E_MODEL_SPINY | 119 |
-| E_MODEL_WIGGLER_HEAD | 120 |
-| E_MODEL_WIGGLER_BODY | 121 |
-| E_MODEL_BUBBA | 122 |
-| E_MODEL_BOWSER | 123 |
-| E_MODEL_BOWSER_BOMB_CHILD_OBJ | 124 |
-| E_MODEL_BOWSER_BOMB | 125 |
-| E_MODEL_BOWSER_SMOKE | 126 |
-| E_MODEL_BOWSER_FLAMES | 127 |
-| E_MODEL_BOWSER_WAVE | 128 |
-| E_MODEL_BOWSER2 | 129 |
-| E_MODEL_BUB | 130 |
-| E_MODEL_TREASURE_CHEST_BASE | 131 |
-| E_MODEL_TREASURE_CHEST_LID | 132 |
-| E_MODEL_CYAN_FISH | 133 |
-| E_MODEL_WATER_RING | 134 |
-| E_MODEL_WATER_MINE | 135 |
-| E_MODEL_SEAWEED | 136 |
-| E_MODEL_SKEETER | 137 |
-| E_MODEL_PIRANHA_PLANT | 138 |
-| E_MODEL_WHOMP | 139 |
-| E_MODEL_KOOPA_WITH_SHELL | 140 |
-| E_MODEL_KOOPA_WITHOUT_SHELL | 141 |
-| E_MODEL_METALLIC_BALL | 142 |
-| E_MODEL_CHAIN_CHOMP | 143 |
-| E_MODEL_KOOPA_FLAG | 144 |
-| E_MODEL_WOODEN_POST | 145 |
-| E_MODEL_MIPS | 146 |
-| E_MODEL_BOO_CASTLE | 147 |
-| E_MODEL_LAKITU | 148 |
-| E_MODEL_TOAD | 149 |
-| E_MODEL_CHILL_BULLY | 150 |
-| E_MODEL_BIG_CHILL_BULLY | 151 |
-| E_MODEL_MONEYBAG | 152 |
-| E_MODEL_SWOOP | 153 |
-| E_MODEL_SCUTTLEBUG | 154 |
-| E_MODEL_MR_I_IRIS | 155 |
-| E_MODEL_MR_I | 156 |
-| E_MODEL_DORRIE | 157 |
-| E_MODEL_SNUFIT | 158 |
-| E_MODEL_ERROR_MODEL | 159 |
-| E_MODEL_BUBBLY_TREE | 160 |
-| E_MODEL_COURTYARD_SPIKY_TREE | 161 |
-| E_MODEL_SNOW_TREE | 162 |
-| E_MODEL_PALM_TREE | 163 |
-| E_MODEL_CASTLE_CASTLE_DOOR | 164 |
-| E_MODEL_BBH_HAUNTED_DOOR | 165 |
-| E_MODEL_HMC_WOODEN_DOOR | 166 |
-| E_MODEL_HMC_METAL_DOOR | 167 |
-| E_MODEL_HMC_HAZY_MAZE_DOOR | 168 |
-| E_MODEL_CASTLE_DOOR_0_STARS | 169 |
-| E_MODEL_CASTLE_DOOR_1_STAR | 170 |
-| E_MODEL_CASTLE_DOOR_3_STARS | 171 |
-| E_MODEL_CASTLE_STAR_DOOR_8_STARS | 172 |
-| E_MODEL_CASTLE_STAR_DOOR_30_STARS | 173 |
-| E_MODEL_CASTLE_STAR_DOOR_50_STARS | 174 |
-| E_MODEL_CASTLE_STAR_DOOR_70_STARS | 175 |
-| E_MODEL_CASTLE_KEY_DOOR | 176 |
-| E_MODEL_CCM_CABIN_DOOR | 177 |
-| E_MODEL_CASTLE_METAL_DOOR | 178 |
-| E_MODEL_CASTLE_GROUNDS_METAL_DOOR | 179 |
-| E_MODEL_WF_TOWER_TRAPEZOID_PLATORM | 180 |
-| E_MODEL_WF_TOWER_SQUARE_PLATORM | 181 |
-| E_MODEL_WF_TOWER_SQUARE_PLATORM_UNUSED | 182 |
-| E_MODEL_WF_TOWER_SQUARE_PLATORM_ELEVATOR | 183 |
-| E_MODEL_BBH_STAIRCASE_STEP | 184 |
-| E_MODEL_BBH_TILTING_FLOOR_PLATFORM | 185 |
-| E_MODEL_BBH_TUMBLING_PLATFORM | 186 |
-| E_MODEL_BBH_TUMBLING_PLATFORM_PART | 187 |
-| E_MODEL_BBH_MOVING_BOOKSHELF | 188 |
-| E_MODEL_BBH_MESH_ELEVATOR | 189 |
-| E_MODEL_BBH_MERRY_GO_ROUND | 190 |
-| E_MODEL_BBH_WOODEN_TOMB | 191 |
-| E_MODEL_CCM_ROPEWAY_LIFT | 192 |
-| E_MODEL_CCM_SNOWMAN_HEAD | 193 |
-| E_MODEL_CASTLE_BOWSER_TRAP | 194 |
-| E_MODEL_CASTLE_WATER_LEVEL_PILLAR | 195 |
-| E_MODEL_CASTLE_CLOCK_MINUTE_HAND | 196 |
-| E_MODEL_CASTLE_CLOCK_HOUR_HAND | 197 |
-| E_MODEL_CASTLE_CLOCK_PENDULUM | 198 |
-| E_MODEL_HMC_METAL_PLATFORM | 199 |
-| E_MODEL_HMC_METAL_ARROW_PLATFORM | 200 |
-| E_MODEL_HMC_ELEVATOR_PLATFORM | 201 |
-| E_MODEL_HMC_ROLLING_ROCK | 202 |
-| E_MODEL_HMC_ROCK_PIECE | 203 |
-| E_MODEL_HMC_ROCK_SMALL_PIECE | 204 |
-| E_MODEL_HMC_RED_GRILLS | 205 |
-| E_MODEL_SSL_PYRAMID_TOP | 206 |
-| E_MODEL_SSL_GRINDEL | 207 |
-| E_MODEL_SSL_SPINDEL | 208 |
-| E_MODEL_SSL_MOVING_PYRAMID_WALL | 209 |
-| E_MODEL_SSL_PYRAMID_ELEVATOR | 210 |
-| E_MODEL_SSL_TOX_BOX | 211 |
-| E_MODEL_BOB_CHAIN_CHOMP_GATE | 212 |
-| E_MODEL_BOB_SEESAW_PLATFORM | 213 |
-| E_MODEL_BOB_BARS_GRILLS | 214 |
-| E_MODEL_SL_SNOW_TRIANGLE | 215 |
-| E_MODEL_SL_CRACKED_ICE | 216 |
-| E_MODEL_SL_CRACKED_ICE_CHUNK | 217 |
-| E_MODEL_WDW_SQUARE_FLOATING_PLATFORM | 218 |
-| E_MODEL_WDW_ARROW_LIFT | 219 |
-| E_MODEL_WDW_WATER_LEVEL_DIAMOND | 220 |
-| E_MODEL_WDW_HIDDEN_PLATFORM | 221 |
-| E_MODEL_WDW_EXPRESS_ELEVATOR | 222 |
-| E_MODEL_WDW_RECTANGULAR_FLOATING_PLATFORM | 223 |
-| E_MODEL_WDW_ROTATING_PLATFORM | 224 |
-| E_MODEL_JRB_SHIP_LEFT_HALF_PART | 225 |
-| E_MODEL_JRB_SHIP_BACK_LEFT_PART | 226 |
-| E_MODEL_JRB_SHIP_RIGHT_HALF_PART | 227 |
-| E_MODEL_JRB_SHIP_BACK_RIGHT_PART | 228 |
-| E_MODEL_JRB_SUNKEN_SHIP | 229 |
-| E_MODEL_JRB_SUNKEN_SHIP_BACK | 230 |
-| E_MODEL_JRB_ROCK | 231 |
-| E_MODEL_JRB_SLIDING_BOX | 232 |
-| E_MODEL_JRB_FALLING_PILLAR | 233 |
-| E_MODEL_JRB_FALLING_PILLAR_BASE | 234 |
-| E_MODEL_JRB_FLOATING_PLATFORM | 235 |
-| E_MODEL_THI_HUGE_ISLAND_TOP | 236 |
-| E_MODEL_THI_TINY_ISLAND_TOP | 237 |
-| E_MODEL_TTC_ROTATING_CUBE | 238 |
-| E_MODEL_TTC_ROTATING_PRISM | 239 |
-| E_MODEL_TTC_PENDULUM | 240 |
-| E_MODEL_TTC_LARGE_TREADMILL | 241 |
-| E_MODEL_TTC_SMALL_TREADMILL | 242 |
-| E_MODEL_TTC_PUSH_BLOCK | 243 |
-| E_MODEL_TTC_ROTATING_HEXAGON | 244 |
-| E_MODEL_TTC_ROTATING_TRIANGLE | 245 |
-| E_MODEL_TTC_PIT_BLOCK | 246 |
-| E_MODEL_TTC_PIT_BLOCK_UNUSED | 247 |
-| E_MODEL_TTC_ELEVATOR_PLATFORM | 248 |
-| E_MODEL_TTC_CLOCK_HAND | 249 |
-| E_MODEL_TTC_SPINNER | 250 |
-| E_MODEL_TTC_SMALL_GEAR | 251 |
-| E_MODEL_TTC_LARGE_GEAR | 252 |
-| E_MODEL_RR_SLIDING_PLATFORM | 253 |
-| E_MODEL_RR_FLYING_CARPET | 254 |
-| E_MODEL_RR_OCTAGONAL_PLATFORM | 255 |
-| E_MODEL_RR_ROTATING_BRIDGE_PLATFORM | 256 |
-| E_MODEL_RR_TRIANGLE_PLATFORM | 257 |
-| E_MODEL_RR_CRUISER_WING | 258 |
-| E_MODEL_RR_SEESAW_PLATFORM | 259 |
-| E_MODEL_RR_L_SHAPED_PLATFORM | 260 |
-| E_MODEL_RR_SWINGING_PLATFORM | 261 |
-| E_MODEL_RR_DONUT_PLATFORM | 262 |
-| E_MODEL_RR_ELEVATOR_PLATFORM | 263 |
-| E_MODEL_RR_TRICKY_TRIANGLES | 264 |
-| E_MODEL_RR_TRICKY_TRIANGLES_FRAME1 | 265 |
-| E_MODEL_RR_TRICKY_TRIANGLES_FRAME2 | 266 |
-| E_MODEL_RR_TRICKY_TRIANGLES_FRAME3 | 267 |
-| E_MODEL_RR_TRICKY_TRIANGLES_FRAME4 | 268 |
-| E_MODEL_BITDW_SQUARE_PLATFORM | 269 |
-| E_MODEL_BITDW_SEESAW_PLATFORM | 270 |
-| E_MODEL_BITDW_SLIDING_PLATFORM | 271 |
-| E_MODEL_BITDW_FERRIS_WHEEL_AXLE | 272 |
-| E_MODEL_BITDW_BLUE_PLATFORM | 273 |
-| E_MODEL_BITDW_STAIRCASE_FRAME4 | 274 |
-| E_MODEL_BITDW_STAIRCASE_FRAME3 | 275 |
-| E_MODEL_BITDW_STAIRCASE_FRAME2 | 276 |
-| E_MODEL_BITDW_STAIRCASE_FRAME1 | 277 |
-| E_MODEL_BITDW_STAIRCASE | 278 |
-| E_MODEL_BITFS_PLATFORM_ON_TRACK | 279 |
-| E_MODEL_BITFS_TILTING_SQUARE_PLATFORM | 280 |
-| E_MODEL_BITFS_SINKING_PLATFORMS | 281 |
-| E_MODEL_BITFS_BLUE_POLE | 282 |
-| E_MODEL_BITFS_SINKING_CAGE_PLATFORM | 283 |
-| E_MODEL_BITFS_ELEVATOR | 284 |
-| E_MODEL_BITFS_STRETCHING_PLATFORMS | 285 |
-| E_MODEL_BITFS_SEESAW_PLATFORM | 286 |
-| E_MODEL_BITFS_MOVING_SQUARE_PLATFORM | 287 |
-| E_MODEL_BITFS_SLIDING_PLATFORM | 288 |
-| E_MODEL_BITFS_TUMBLING_PLATFORM_PART | 289 |
-| E_MODEL_BITFS_TUMBLING_PLATFORM | 290 |
-| E_MODEL_BITS_SLIDING_PLATFORM | 291 |
-| E_MODEL_BITS_TWIN_SLIDING_PLATFORMS | 292 |
-| E_MODEL_BITS_OCTAGONAL_PLATFORM | 293 |
-| E_MODEL_BITS_BLUE_PLATFORM | 294 |
-| E_MODEL_BITS_FERRIS_WHEEL_AXLE | 295 |
-| E_MODEL_BITS_ARROW_PLATFORM | 296 |
-| E_MODEL_BITS_SEESAW_PLATFORM | 297 |
-| E_MODEL_BITS_TILTING_W_PLATFORM | 298 |
-| E_MODEL_BITS_STAIRCASE | 299 |
-| E_MODEL_BITS_STAIRCASE_FRAME1 | 300 |
-| E_MODEL_BITS_STAIRCASE_FRAME2 | 301 |
-| E_MODEL_BITS_STAIRCASE_FRAME3 | 302 |
-| E_MODEL_BITS_STAIRCASE_FRAME4 | 303 |
-| E_MODEL_BITS_WARP_PIPE | 304 |
-| E_MODEL_LLL_DRAWBRIDGE_PART | 305 |
-| E_MODEL_LLL_ROTATING_BLOCK_FIRE_BARS | 306 |
-| E_MODEL_LLL_ROTATING_HEXAGONAL_RING | 307 |
-| E_MODEL_LLL_SINKING_RECTANGULAR_PLATFORM | 308 |
-| E_MODEL_LLL_SINKING_SQUARE_PLATFORMS | 309 |
-| E_MODEL_LLL_TILTING_SQUARE_PLATFORM | 310 |
-| E_MODEL_LLL_BOWSER_PIECE_1 | 311 |
-| E_MODEL_LLL_BOWSER_PIECE_2 | 312 |
-| E_MODEL_LLL_BOWSER_PIECE_3 | 313 |
-| E_MODEL_LLL_BOWSER_PIECE_4 | 314 |
-| E_MODEL_LLL_BOWSER_PIECE_5 | 315 |
-| E_MODEL_LLL_BOWSER_PIECE_6 | 316 |
-| E_MODEL_LLL_BOWSER_PIECE_7 | 317 |
-| E_MODEL_LLL_BOWSER_PIECE_8 | 318 |
-| E_MODEL_LLL_BOWSER_PIECE_9 | 319 |
-| E_MODEL_LLL_BOWSER_PIECE_10 | 320 |
-| E_MODEL_LLL_BOWSER_PIECE_11 | 321 |
-| E_MODEL_LLL_BOWSER_PIECE_12 | 322 |
-| E_MODEL_LLL_BOWSER_PIECE_13 | 323 |
-| E_MODEL_LLL_BOWSER_PIECE_14 | 324 |
-| E_MODEL_LLL_MOVING_OCTAGONAL_MESH_PLATFORM | 325 |
-| E_MODEL_LLL_SINKING_ROCK_BLOCK | 326 |
-| E_MODEL_LLL_ROLLING_LOG | 327 |
-| E_MODEL_LLL_WOOD_BRIDGE | 328 |
-| E_MODEL_LLL_LARGE_WOOD_BRIDGE | 329 |
-| E_MODEL_LLL_FALLING_PLATFORM | 330 |
-| E_MODEL_LLL_LARGE_FALLING_PLATFORM | 331 |
-| E_MODEL_LLL_VOLCANO_FALLING_TRAP | 332 |
-| E_MODEL_DDD_BOWSER_SUB_DOOR | 333 |
-| E_MODEL_DDD_BOWSER_SUB | 334 |
-| E_MODEL_DDD_POLE | 335 |
-| E_MODEL_WF_BREAKABLE_WALL_RIGHT | 336 |
-| E_MODEL_WF_BREAKABLE_WALL_LEFT | 337 |
-| E_MODEL_WF_KICKABLE_BOARD | 338 |
-| E_MODEL_WF_TOWER_DOOR | 339 |
-| E_MODEL_WF_KICKABLE_BOARD_FELLED | 340 |
-| E_MODEL_CASTLE_GROUNDS_VCUTM_GRILL | 341 |
-| E_MODEL_CASTLE_GROUNDS_FLAG | 342 |
-| E_MODEL_CASTLE_GROUNDS_CANNON_GRILL | 343 |
-| E_MODEL_BOWSER_2_TILTING_ARENA | 344 |
-| E_MODEL_BOWSER_3_FALLING_PLATFORM_1 | 345 |
-| E_MODEL_BOWSER_3_FALLING_PLATFORM_2 | 346 |
-| E_MODEL_BOWSER_3_FALLING_PLATFORM_3 | 347 |
-| E_MODEL_BOWSER_3_FALLING_PLATFORM_4 | 348 |
-| E_MODEL_BOWSER_3_FALLING_PLATFORM_5 | 349 |
-| E_MODEL_BOWSER_3_FALLING_PLATFORM_6 | 350 |
-| E_MODEL_BOWSER_3_FALLING_PLATFORM_7 | 351 |
-| E_MODEL_BOWSER_3_FALLING_PLATFORM_8 | 352 |
-| E_MODEL_BOWSER_3_FALLING_PLATFORM_9 | 353 |
-| E_MODEL_BOWSER_3_FALLING_PLATFORM_10 | 354 |
-| E_MODEL_TTM_ROLLING_LOG | 355 |
-| E_MODEL_TTM_STAR_CAGE | 356 |
-| E_MODEL_TTM_BLUE_SMILEY | 357 |
-| E_MODEL_TTM_YELLOW_SMILEY | 358 |
-| E_MODEL_TTM_STAR_SMILEY | 359 |
-| E_MODEL_TTM_MOON_SMILEY | 360 |
-| E_MODEL_BUBBLE_PLAYER | 361 |
-| E_MODEL_LUIGI | 362 |
-| E_MODEL_LUIGIS_CAP | 363 |
-| E_MODEL_LUIGIS_METAL_CAP | 364 |
-| E_MODEL_LUIGIS_WING_CAP | 365 |
-| E_MODEL_LUIGIS_WINGED_METAL_CAP | 366 |
-| E_MODEL_TOAD_PLAYER | 367 |
-| E_MODEL_TOADS_CAP | 368 |
-| E_MODEL_TOADS_METAL_CAP | 369 |
-| E_MODEL_TOADS_WING_CAP | 370 |
-| E_MODEL_WALUIGI | 371 |
-| E_MODEL_WALUIGIS_CAP | 372 |
-| E_MODEL_WALUIGIS_METAL_CAP | 373 |
-| E_MODEL_WALUIGIS_WING_CAP | 374 |
-| E_MODEL_WALUIGIS_WINGED_METAL_CAP | 375 |
-| E_MODEL_WARIO | 376 |
-| E_MODEL_WARIOS_CAP | 377 |
-| E_MODEL_WARIOS_METAL_CAP | 378 |
-| E_MODEL_WARIOS_WING_CAP | 379 |
-| E_MODEL_WARIOS_WINGED_METAL_CAP | 380 |
-| E_MODEL_MAX | 381 |
+
+| Identifier                                 | Value |
+| :----------------------------------------- | :---- |
+| E_MODEL_NONE                               | 0     |
+| E_MODEL_MARIO                              | 1     |
+| E_MODEL_SMOKE                              | 2     |
+| E_MODEL_SPARKLES                           | 3     |
+| E_MODEL_BUBBLE                             | 4     |
+| E_MODEL_SMALL_WATER_SPLASH                 | 5     |
+| E_MODEL_IDLE_WATER_WAVE                    | 6     |
+| E_MODEL_WATER_SPLASH                       | 7     |
+| E_MODEL_WAVE_TRAIL                         | 8     |
+| E_MODEL_YELLOW_COIN                        | 9     |
+| E_MODEL_STAR                               | 10    |
+| E_MODEL_TRANSPARENT_STAR                   | 11    |
+| E_MODEL_WOODEN_SIGNPOST                    | 12    |
+| E_MODEL_WHITE_PARTICLE_SMALL               | 13    |
+| E_MODEL_RED_FLAME                          | 14    |
+| E_MODEL_BLUE_FLAME                         | 15    |
+| E_MODEL_BURN_SMOKE                         | 16    |
+| E_MODEL_LEAVES                             | 17    |
+| E_MODEL_PURPLE_MARBLE                      | 18    |
+| E_MODEL_TRAMPOLINE                         | 19    |
+| E_MODEL_TRAMPOLINE_CENTER                  | 20    |
+| E_MODEL_TRAMPOLINE_BASE                    | 21    |
+| E_MODEL_FISH                               | 22    |
+| E_MODEL_FISH_SHADOW                        | 23    |
+| E_MODEL_SPARKLES_ANIMATION                 | 24    |
+| E_MODEL_SAND_DUST                          | 25    |
+| E_MODEL_BUTTERFLY                          | 26    |
+| E_MODEL_BURN_SMOKE_UNUSED                  | 27    |
+| E_MODEL_PEBBLE                             | 28    |
+| E_MODEL_MIST                               | 29    |
+| E_MODEL_WHITE_PUFF                         | 30    |
+| E_MODEL_WHITE_PARTICLE_DL                  | 31    |
+| E_MODEL_WHITE_PARTICLE                     | 32    |
+| E_MODEL_YELLOW_COIN_NO_SHADOW              | 33    |
+| E_MODEL_BLUE_COIN                          | 34    |
+| E_MODEL_BLUE_COIN_NO_SHADOW                | 35    |
+| E_MODEL_MARIOS_WINGED_METAL_CAP            | 36    |
+| E_MODEL_MARIOS_METAL_CAP                   | 37    |
+| E_MODEL_MARIOS_WING_CAP                    | 38    |
+| E_MODEL_MARIOS_CAP                         | 39    |
+| E_MODEL_BOWSER_KEY_CUTSCENE                | 40    |
+| E_MODEL_BOWSER_KEY                         | 41    |
+| E_MODEL_RED_FLAME_SHADOW                   | 42    |
+| E_MODEL_1UP                                | 43    |
+| E_MODEL_RED_COIN                           | 44    |
+| E_MODEL_RED_COIN_NO_SHADOW                 | 45    |
+| E_MODEL_NUMBER                             | 46    |
+| E_MODEL_EXPLOSION                          | 47    |
+| E_MODEL_DIRT_ANIMATION                     | 48    |
+| E_MODEL_CARTOON_STAR                       | 49    |
+| E_MODEL_BLUE_COIN_SWITCH                   | 50    |
+| E_MODEL_AMP                                | 51    |
+| E_MODEL_PURPLE_SWITCH                      | 52    |
+| E_MODEL_CHECKERBOARD_PLATFORM              | 53    |
+| E_MODEL_BREAKABLE_BOX                      | 54    |
+| E_MODEL_BREAKABLE_BOX_SMALL                | 55    |
+| E_MODEL_EXCLAMATION_BOX_OUTLINE            | 56    |
+| E_MODEL_EXCLAMATION_BOX                    | 57    |
+| E_MODEL_GOOMBA                             | 58    |
+| E_MODEL_EXCLAMATION_POINT                  | 59    |
+| E_MODEL_KOOPA_SHELL                        | 60    |
+| E_MODEL_METAL_BOX                          | 61    |
+| E_MODEL_METAL_BOX_DL                       | 62    |
+| E_MODEL_BLACK_BOBOMB                       | 63    |
+| E_MODEL_BOBOMB_BUDDY                       | 64    |
+| E_MODEL_DL_CANNON_LID                      | 65    |
+| E_MODEL_BOWLING_BALL                       | 66    |
+| E_MODEL_CANNON_BARREL                      | 67    |
+| E_MODEL_CANNON_BASE                        | 68    |
+| E_MODEL_HEART                              | 69    |
+| E_MODEL_FLYGUY                             | 70    |
+| E_MODEL_CHUCKYA                            | 71    |
+| E_MODEL_TRAJECTORY_MARKER_BALL             | 72    |
+| E_MODEL_BULLET_BILL                        | 73    |
+| E_MODEL_YELLOW_SPHERE                      | 74    |
+| E_MODEL_HOOT                               | 75    |
+| E_MODEL_YOSHI_EGG                          | 76    |
+| E_MODEL_THWOMP                             | 77    |
+| E_MODEL_HEAVE_HO                           | 78    |
+| E_MODEL_BLARGG                             | 79    |
+| E_MODEL_BULLY                              | 80    |
+| E_MODEL_BULLY_BOSS                         | 81    |
+| E_MODEL_WATER_BOMB                         | 82    |
+| E_MODEL_WATER_BOMB_SHADOW                  | 83    |
+| E_MODEL_KING_BOBOMB                        | 84    |
+| E_MODEL_MANTA_RAY                          | 85    |
+| E_MODEL_UNAGI                              | 86    |
+| E_MODEL_SUSHI                              | 87    |
+| E_MODEL_DL_WHIRLPOOL                       | 88    |
+| E_MODEL_CLAM_SHELL                         | 89    |
+| E_MODEL_POKEY_HEAD                         | 90    |
+| E_MODEL_POKEY_BODY_PART                    | 91    |
+| E_MODEL_TWEESTER                           | 92    |
+| E_MODEL_KLEPTO                             | 93    |
+| E_MODEL_EYEROK_LEFT_HAND                   | 94    |
+| E_MODEL_EYEROK_RIGHT_HAND                  | 95    |
+| E_MODEL_DL_MONTY_MOLE_HOLE                 | 96    |
+| E_MODEL_MONTY_MOLE                         | 97    |
+| E_MODEL_UKIKI                              | 98    |
+| E_MODEL_FWOOSH                             | 99    |
+| E_MODEL_SPINDRIFT                          | 100   |
+| E_MODEL_MR_BLIZZARD_HIDDEN                 | 101   |
+| E_MODEL_MR_BLIZZARD                        | 102   |
+| E_MODEL_PENGUIN                            | 103   |
+| E_MODEL_CAP_SWITCH_EXCLAMATION             | 104   |
+| E_MODEL_CAP_SWITCH                         | 105   |
+| E_MODEL_CAP_SWITCH_BASE                    | 106   |
+| E_MODEL_BOO                                | 107   |
+| E_MODEL_BETA_BOO_KEY                       | 108   |
+| E_MODEL_HAUNTED_CHAIR                      | 109   |
+| E_MODEL_MAD_PIANO                          | 110   |
+| E_MODEL_BOOKEND_PART                       | 111   |
+| E_MODEL_BOOKEND                            | 112   |
+| E_MODEL_HAUNTED_CAGE                       | 113   |
+| E_MODEL_BIRDS                              | 114   |
+| E_MODEL_PEACH                              | 115   |
+| E_MODEL_YOSHI                              | 116   |
+| E_MODEL_ENEMY_LAKITU                       | 117   |
+| E_MODEL_SPINY_BALL                         | 118   |
+| E_MODEL_SPINY                              | 119   |
+| E_MODEL_WIGGLER_HEAD                       | 120   |
+| E_MODEL_WIGGLER_BODY                       | 121   |
+| E_MODEL_BUBBA                              | 122   |
+| E_MODEL_BOWSER                             | 123   |
+| E_MODEL_BOWSER_BOMB_CHILD_OBJ              | 124   |
+| E_MODEL_BOWSER_BOMB                        | 125   |
+| E_MODEL_BOWSER_SMOKE                       | 126   |
+| E_MODEL_BOWSER_FLAMES                      | 127   |
+| E_MODEL_BOWSER_WAVE                        | 128   |
+| E_MODEL_BOWSER2                            | 129   |
+| E_MODEL_BUB                                | 130   |
+| E_MODEL_TREASURE_CHEST_BASE                | 131   |
+| E_MODEL_TREASURE_CHEST_LID                 | 132   |
+| E_MODEL_CYAN_FISH                          | 133   |
+| E_MODEL_WATER_RING                         | 134   |
+| E_MODEL_WATER_MINE                         | 135   |
+| E_MODEL_SEAWEED                            | 136   |
+| E_MODEL_SKEETER                            | 137   |
+| E_MODEL_PIRANHA_PLANT                      | 138   |
+| E_MODEL_WHOMP                              | 139   |
+| E_MODEL_KOOPA_WITH_SHELL                   | 140   |
+| E_MODEL_KOOPA_WITHOUT_SHELL                | 141   |
+| E_MODEL_METALLIC_BALL                      | 142   |
+| E_MODEL_CHAIN_CHOMP                        | 143   |
+| E_MODEL_KOOPA_FLAG                         | 144   |
+| E_MODEL_WOODEN_POST                        | 145   |
+| E_MODEL_MIPS                               | 146   |
+| E_MODEL_BOO_CASTLE                         | 147   |
+| E_MODEL_LAKITU                             | 148   |
+| E_MODEL_TOAD                               | 149   |
+| E_MODEL_CHILL_BULLY                        | 150   |
+| E_MODEL_BIG_CHILL_BULLY                    | 151   |
+| E_MODEL_MONEYBAG                           | 152   |
+| E_MODEL_SWOOP                              | 153   |
+| E_MODEL_SCUTTLEBUG                         | 154   |
+| E_MODEL_MR_I_IRIS                          | 155   |
+| E_MODEL_MR_I                               | 156   |
+| E_MODEL_DORRIE                             | 157   |
+| E_MODEL_SNUFIT                             | 158   |
+| E_MODEL_ERROR_MODEL                        | 159   |
+| E_MODEL_BUBBLY_TREE                        | 160   |
+| E_MODEL_COURTYARD_SPIKY_TREE               | 161   |
+| E_MODEL_SNOW_TREE                          | 162   |
+| E_MODEL_PALM_TREE                          | 163   |
+| E_MODEL_CASTLE_CASTLE_DOOR                 | 164   |
+| E_MODEL_BBH_HAUNTED_DOOR                   | 165   |
+| E_MODEL_HMC_WOODEN_DOOR                    | 166   |
+| E_MODEL_HMC_METAL_DOOR                     | 167   |
+| E_MODEL_HMC_HAZY_MAZE_DOOR                 | 168   |
+| E_MODEL_CASTLE_DOOR_0_STARS                | 169   |
+| E_MODEL_CASTLE_DOOR_1_STAR                 | 170   |
+| E_MODEL_CASTLE_DOOR_3_STARS                | 171   |
+| E_MODEL_CASTLE_STAR_DOOR_8_STARS           | 172   |
+| E_MODEL_CASTLE_STAR_DOOR_30_STARS          | 173   |
+| E_MODEL_CASTLE_STAR_DOOR_50_STARS          | 174   |
+| E_MODEL_CASTLE_STAR_DOOR_70_STARS          | 175   |
+| E_MODEL_CASTLE_KEY_DOOR                    | 176   |
+| E_MODEL_CCM_CABIN_DOOR                     | 177   |
+| E_MODEL_CASTLE_METAL_DOOR                  | 178   |
+| E_MODEL_CASTLE_GROUNDS_METAL_DOOR          | 179   |
+| E_MODEL_WF_TOWER_TRAPEZOID_PLATORM         | 180   |
+| E_MODEL_WF_TOWER_SQUARE_PLATORM            | 181   |
+| E_MODEL_WF_TOWER_SQUARE_PLATORM_UNUSED     | 182   |
+| E_MODEL_WF_TOWER_SQUARE_PLATORM_ELEVATOR   | 183   |
+| E_MODEL_BBH_STAIRCASE_STEP                 | 184   |
+| E_MODEL_BBH_TILTING_FLOOR_PLATFORM         | 185   |
+| E_MODEL_BBH_TUMBLING_PLATFORM              | 186   |
+| E_MODEL_BBH_TUMBLING_PLATFORM_PART         | 187   |
+| E_MODEL_BBH_MOVING_BOOKSHELF               | 188   |
+| E_MODEL_BBH_MESH_ELEVATOR                  | 189   |
+| E_MODEL_BBH_MERRY_GO_ROUND                 | 190   |
+| E_MODEL_BBH_WOODEN_TOMB                    | 191   |
+| E_MODEL_CCM_ROPEWAY_LIFT                   | 192   |
+| E_MODEL_CCM_SNOWMAN_HEAD                   | 193   |
+| E_MODEL_CASTLE_BOWSER_TRAP                 | 194   |
+| E_MODEL_CASTLE_WATER_LEVEL_PILLAR          | 195   |
+| E_MODEL_CASTLE_CLOCK_MINUTE_HAND           | 196   |
+| E_MODEL_CASTLE_CLOCK_HOUR_HAND             | 197   |
+| E_MODEL_CASTLE_CLOCK_PENDULUM              | 198   |
+| E_MODEL_HMC_METAL_PLATFORM                 | 199   |
+| E_MODEL_HMC_METAL_ARROW_PLATFORM           | 200   |
+| E_MODEL_HMC_ELEVATOR_PLATFORM              | 201   |
+| E_MODEL_HMC_ROLLING_ROCK                   | 202   |
+| E_MODEL_HMC_ROCK_PIECE                     | 203   |
+| E_MODEL_HMC_ROCK_SMALL_PIECE               | 204   |
+| E_MODEL_HMC_RED_GRILLS                     | 205   |
+| E_MODEL_SSL_PYRAMID_TOP                    | 206   |
+| E_MODEL_SSL_GRINDEL                        | 207   |
+| E_MODEL_SSL_SPINDEL                        | 208   |
+| E_MODEL_SSL_MOVING_PYRAMID_WALL            | 209   |
+| E_MODEL_SSL_PYRAMID_ELEVATOR               | 210   |
+| E_MODEL_SSL_TOX_BOX                        | 211   |
+| E_MODEL_BOB_CHAIN_CHOMP_GATE               | 212   |
+| E_MODEL_BOB_SEESAW_PLATFORM                | 213   |
+| E_MODEL_BOB_BARS_GRILLS                    | 214   |
+| E_MODEL_SL_SNOW_TRIANGLE                   | 215   |
+| E_MODEL_SL_CRACKED_ICE                     | 216   |
+| E_MODEL_SL_CRACKED_ICE_CHUNK               | 217   |
+| E_MODEL_WDW_SQUARE_FLOATING_PLATFORM       | 218   |
+| E_MODEL_WDW_ARROW_LIFT                     | 219   |
+| E_MODEL_WDW_WATER_LEVEL_DIAMOND            | 220   |
+| E_MODEL_WDW_HIDDEN_PLATFORM                | 221   |
+| E_MODEL_WDW_EXPRESS_ELEVATOR               | 222   |
+| E_MODEL_WDW_RECTANGULAR_FLOATING_PLATFORM  | 223   |
+| E_MODEL_WDW_ROTATING_PLATFORM              | 224   |
+| E_MODEL_JRB_SHIP_LEFT_HALF_PART            | 225   |
+| E_MODEL_JRB_SHIP_BACK_LEFT_PART            | 226   |
+| E_MODEL_JRB_SHIP_RIGHT_HALF_PART           | 227   |
+| E_MODEL_JRB_SHIP_BACK_RIGHT_PART           | 228   |
+| E_MODEL_JRB_SUNKEN_SHIP                    | 229   |
+| E_MODEL_JRB_SUNKEN_SHIP_BACK               | 230   |
+| E_MODEL_JRB_ROCK                           | 231   |
+| E_MODEL_JRB_SLIDING_BOX                    | 232   |
+| E_MODEL_JRB_FALLING_PILLAR                 | 233   |
+| E_MODEL_JRB_FALLING_PILLAR_BASE            | 234   |
+| E_MODEL_JRB_FLOATING_PLATFORM              | 235   |
+| E_MODEL_THI_HUGE_ISLAND_TOP                | 236   |
+| E_MODEL_THI_TINY_ISLAND_TOP                | 237   |
+| E_MODEL_TTC_ROTATING_CUBE                  | 238   |
+| E_MODEL_TTC_ROTATING_PRISM                 | 239   |
+| E_MODEL_TTC_PENDULUM                       | 240   |
+| E_MODEL_TTC_LARGE_TREADMILL                | 241   |
+| E_MODEL_TTC_SMALL_TREADMILL                | 242   |
+| E_MODEL_TTC_PUSH_BLOCK                     | 243   |
+| E_MODEL_TTC_ROTATING_HEXAGON               | 244   |
+| E_MODEL_TTC_ROTATING_TRIANGLE              | 245   |
+| E_MODEL_TTC_PIT_BLOCK                      | 246   |
+| E_MODEL_TTC_PIT_BLOCK_UNUSED               | 247   |
+| E_MODEL_TTC_ELEVATOR_PLATFORM              | 248   |
+| E_MODEL_TTC_CLOCK_HAND                     | 249   |
+| E_MODEL_TTC_SPINNER                        | 250   |
+| E_MODEL_TTC_SMALL_GEAR                     | 251   |
+| E_MODEL_TTC_LARGE_GEAR                     | 252   |
+| E_MODEL_RR_SLIDING_PLATFORM                | 253   |
+| E_MODEL_RR_FLYING_CARPET                   | 254   |
+| E_MODEL_RR_OCTAGONAL_PLATFORM              | 255   |
+| E_MODEL_RR_ROTATING_BRIDGE_PLATFORM        | 256   |
+| E_MODEL_RR_TRIANGLE_PLATFORM               | 257   |
+| E_MODEL_RR_CRUISER_WING                    | 258   |
+| E_MODEL_RR_SEESAW_PLATFORM                 | 259   |
+| E_MODEL_RR_L_SHAPED_PLATFORM               | 260   |
+| E_MODEL_RR_SWINGING_PLATFORM               | 261   |
+| E_MODEL_RR_DONUT_PLATFORM                  | 262   |
+| E_MODEL_RR_ELEVATOR_PLATFORM               | 263   |
+| E_MODEL_RR_TRICKY_TRIANGLES                | 264   |
+| E_MODEL_RR_TRICKY_TRIANGLES_FRAME1         | 265   |
+| E_MODEL_RR_TRICKY_TRIANGLES_FRAME2         | 266   |
+| E_MODEL_RR_TRICKY_TRIANGLES_FRAME3         | 267   |
+| E_MODEL_RR_TRICKY_TRIANGLES_FRAME4         | 268   |
+| E_MODEL_BITDW_SQUARE_PLATFORM              | 269   |
+| E_MODEL_BITDW_SEESAW_PLATFORM              | 270   |
+| E_MODEL_BITDW_SLIDING_PLATFORM             | 271   |
+| E_MODEL_BITDW_FERRIS_WHEEL_AXLE            | 272   |
+| E_MODEL_BITDW_BLUE_PLATFORM                | 273   |
+| E_MODEL_BITDW_STAIRCASE_FRAME4             | 274   |
+| E_MODEL_BITDW_STAIRCASE_FRAME3             | 275   |
+| E_MODEL_BITDW_STAIRCASE_FRAME2             | 276   |
+| E_MODEL_BITDW_STAIRCASE_FRAME1             | 277   |
+| E_MODEL_BITDW_STAIRCASE                    | 278   |
+| E_MODEL_BITFS_PLATFORM_ON_TRACK            | 279   |
+| E_MODEL_BITFS_TILTING_SQUARE_PLATFORM      | 280   |
+| E_MODEL_BITFS_SINKING_PLATFORMS            | 281   |
+| E_MODEL_BITFS_BLUE_POLE                    | 282   |
+| E_MODEL_BITFS_SINKING_CAGE_PLATFORM        | 283   |
+| E_MODEL_BITFS_ELEVATOR                     | 284   |
+| E_MODEL_BITFS_STRETCHING_PLATFORMS         | 285   |
+| E_MODEL_BITFS_SEESAW_PLATFORM              | 286   |
+| E_MODEL_BITFS_MOVING_SQUARE_PLATFORM       | 287   |
+| E_MODEL_BITFS_SLIDING_PLATFORM             | 288   |
+| E_MODEL_BITFS_TUMBLING_PLATFORM_PART       | 289   |
+| E_MODEL_BITFS_TUMBLING_PLATFORM            | 290   |
+| E_MODEL_BITS_SLIDING_PLATFORM              | 291   |
+| E_MODEL_BITS_TWIN_SLIDING_PLATFORMS        | 292   |
+| E_MODEL_BITS_OCTAGONAL_PLATFORM            | 293   |
+| E_MODEL_BITS_BLUE_PLATFORM                 | 294   |
+| E_MODEL_BITS_FERRIS_WHEEL_AXLE             | 295   |
+| E_MODEL_BITS_ARROW_PLATFORM                | 296   |
+| E_MODEL_BITS_SEESAW_PLATFORM               | 297   |
+| E_MODEL_BITS_TILTING_W_PLATFORM            | 298   |
+| E_MODEL_BITS_STAIRCASE                     | 299   |
+| E_MODEL_BITS_STAIRCASE_FRAME1              | 300   |
+| E_MODEL_BITS_STAIRCASE_FRAME2              | 301   |
+| E_MODEL_BITS_STAIRCASE_FRAME3              | 302   |
+| E_MODEL_BITS_STAIRCASE_FRAME4              | 303   |
+| E_MODEL_BITS_WARP_PIPE                     | 304   |
+| E_MODEL_LLL_DRAWBRIDGE_PART                | 305   |
+| E_MODEL_LLL_ROTATING_BLOCK_FIRE_BARS       | 306   |
+| E_MODEL_LLL_ROTATING_HEXAGONAL_RING        | 307   |
+| E_MODEL_LLL_SINKING_RECTANGULAR_PLATFORM   | 308   |
+| E_MODEL_LLL_SINKING_SQUARE_PLATFORMS       | 309   |
+| E_MODEL_LLL_TILTING_SQUARE_PLATFORM        | 310   |
+| E_MODEL_LLL_BOWSER_PIECE_1                 | 311   |
+| E_MODEL_LLL_BOWSER_PIECE_2                 | 312   |
+| E_MODEL_LLL_BOWSER_PIECE_3                 | 313   |
+| E_MODEL_LLL_BOWSER_PIECE_4                 | 314   |
+| E_MODEL_LLL_BOWSER_PIECE_5                 | 315   |
+| E_MODEL_LLL_BOWSER_PIECE_6                 | 316   |
+| E_MODEL_LLL_BOWSER_PIECE_7                 | 317   |
+| E_MODEL_LLL_BOWSER_PIECE_8                 | 318   |
+| E_MODEL_LLL_BOWSER_PIECE_9                 | 319   |
+| E_MODEL_LLL_BOWSER_PIECE_10                | 320   |
+| E_MODEL_LLL_BOWSER_PIECE_11                | 321   |
+| E_MODEL_LLL_BOWSER_PIECE_12                | 322   |
+| E_MODEL_LLL_BOWSER_PIECE_13                | 323   |
+| E_MODEL_LLL_BOWSER_PIECE_14                | 324   |
+| E_MODEL_LLL_MOVING_OCTAGONAL_MESH_PLATFORM | 325   |
+| E_MODEL_LLL_SINKING_ROCK_BLOCK             | 326   |
+| E_MODEL_LLL_ROLLING_LOG                    | 327   |
+| E_MODEL_LLL_WOOD_BRIDGE                    | 328   |
+| E_MODEL_LLL_LARGE_WOOD_BRIDGE              | 329   |
+| E_MODEL_LLL_FALLING_PLATFORM               | 330   |
+| E_MODEL_LLL_LARGE_FALLING_PLATFORM         | 331   |
+| E_MODEL_LLL_VOLCANO_FALLING_TRAP           | 332   |
+| E_MODEL_DDD_BOWSER_SUB_DOOR                | 333   |
+| E_MODEL_DDD_BOWSER_SUB                     | 334   |
+| E_MODEL_DDD_POLE                           | 335   |
+| E_MODEL_WF_BREAKABLE_WALL_RIGHT            | 336   |
+| E_MODEL_WF_BREAKABLE_WALL_LEFT             | 337   |
+| E_MODEL_WF_KICKABLE_BOARD                  | 338   |
+| E_MODEL_WF_TOWER_DOOR                      | 339   |
+| E_MODEL_WF_KICKABLE_BOARD_FELLED           | 340   |
+| E_MODEL_CASTLE_GROUNDS_VCUTM_GRILL         | 341   |
+| E_MODEL_CASTLE_GROUNDS_FLAG                | 342   |
+| E_MODEL_CASTLE_GROUNDS_CANNON_GRILL        | 343   |
+| E_MODEL_BOWSER_2_TILTING_ARENA             | 344   |
+| E_MODEL_BOWSER_3_FALLING_PLATFORM_1        | 345   |
+| E_MODEL_BOWSER_3_FALLING_PLATFORM_2        | 346   |
+| E_MODEL_BOWSER_3_FALLING_PLATFORM_3        | 347   |
+| E_MODEL_BOWSER_3_FALLING_PLATFORM_4        | 348   |
+| E_MODEL_BOWSER_3_FALLING_PLATFORM_5        | 349   |
+| E_MODEL_BOWSER_3_FALLING_PLATFORM_6        | 350   |
+| E_MODEL_BOWSER_3_FALLING_PLATFORM_7        | 351   |
+| E_MODEL_BOWSER_3_FALLING_PLATFORM_8        | 352   |
+| E_MODEL_BOWSER_3_FALLING_PLATFORM_9        | 353   |
+| E_MODEL_BOWSER_3_FALLING_PLATFORM_10       | 354   |
+| E_MODEL_TTM_ROLLING_LOG                    | 355   |
+| E_MODEL_TTM_STAR_CAGE                      | 356   |
+| E_MODEL_TTM_BLUE_SMILEY                    | 357   |
+| E_MODEL_TTM_YELLOW_SMILEY                  | 358   |
+| E_MODEL_TTM_STAR_SMILEY                    | 359   |
+| E_MODEL_TTM_MOON_SMILEY                    | 360   |
+| E_MODEL_BUBBLE_PLAYER                      | 361   |
+| E_MODEL_LUIGI                              | 362   |
+| E_MODEL_LUIGIS_CAP                         | 363   |
+| E_MODEL_LUIGIS_METAL_CAP                   | 364   |
+| E_MODEL_LUIGIS_WING_CAP                    | 365   |
+| E_MODEL_LUIGIS_WINGED_METAL_CAP            | 366   |
+| E_MODEL_TOAD_PLAYER                        | 367   |
+| E_MODEL_TOADS_CAP                          | 368   |
+| E_MODEL_TOADS_METAL_CAP                    | 369   |
+| E_MODEL_TOADS_WING_CAP                     | 370   |
+| E_MODEL_WALUIGI                            | 371   |
+| E_MODEL_WALUIGIS_CAP                       | 372   |
+| E_MODEL_WALUIGIS_METAL_CAP                 | 373   |
+| E_MODEL_WALUIGIS_WING_CAP                  | 374   |
+| E_MODEL_WALUIGIS_WINGED_METAL_CAP          | 375   |
+| E_MODEL_WARIO                              | 376   |
+| E_MODEL_WARIOS_CAP                         | 377   |
+| E_MODEL_WARIOS_METAL_CAP                   | 378   |
+| E_MODEL_WARIOS_WING_CAP                    | 379   |
+| E_MODEL_WARIOS_WINGED_METAL_CAP            | 380   |
+| E_MODEL_MAX                                | 381   |
 
 [:arrow_up_small:](#)
 
 <br />
 
 ## [sounds.h](#sounds.h)
+
 - SOUNDARGS_MASK_BANK
 - SOUNDARGS_MASK_SOUNDID
 - SOUNDARGS_MASK_PRIORITY
@@ -4470,6 +4545,7 @@
 <br />
 
 ## [surface_terrains.h](#surface_terrains.h)
+
 - SURFACE_DEFAULT
 - SURFACE_BURNING
 - SURFACE_RAYCAST
@@ -4652,20 +4728,23 @@
 ## [types.h](#types.h)
 
 ### [enum SpTaskState](#SpTaskState)
-| Identifier | Value |
-| :--------- | :---- |
-| SPTASK_STATE_NOT_STARTED | 0 |
-| SPTASK_STATE_RUNNING | 1 |
-| SPTASK_STATE_INTERRUPTED | 2 |
-| SPTASK_STATE_FINISHED | 3 |
-| SPTASK_STATE_FINISHED_DP | 4 |
+
+| Identifier               | Value |
+| :----------------------- | :---- |
+| SPTASK_STATE_NOT_STARTED | 0     |
+| SPTASK_STATE_RUNNING     | 1     |
+| SPTASK_STATE_INTERRUPTED | 2     |
+| SPTASK_STATE_FINISHED    | 3     |
+| SPTASK_STATE_FINISHED_DP | 4     |
 
 ### [enum AreaTimerType](#AreaTimerType)
-| Identifier | Value |
-| :--------- | :---- |
-| AREA_TIMER_TYPE_NONE | 0 |
-| AREA_TIMER_TYPE_LOOP | 1 |
-| AREA_TIMER_TYPE_MAXIMUM | 2 |
+
+| Identifier              | Value |
+| :---------------------- | :---- |
+| AREA_TIMER_TYPE_NONE    | 0     |
+| AREA_TIMER_TYPE_LOOP    | 1     |
+| AREA_TIMER_TYPE_MAXIMUM | 2     |
+
 - ANIM_FLAG_NOLOOP
 - ANIM_FLAG_BACKWARD
 - ANIM_FLAG_2
@@ -4682,30 +4761,32 @@
 - OBJECT_NUM_FIELDS
 
 ### [enum MarioAnimPart](#MarioAnimPart)
-| Identifier | Value |
-| :--------- | :---- |
-| MARIO_ANIM_PART_NONE | 0 |
-| MARIO_ANIM_PART_ROOT | 1 |
-| MARIO_ANIM_PART_BUTT | 2 |
-| MARIO_ANIM_PART_TORSO | 3 |
-| MARIO_ANIM_PART_HEAD | 4 |
-| MARIO_ANIM_PART_UPPER_LEFT | 5 |
-| MARIO_ANIM_PART_LEFT_ARM | 6 |
-| MARIO_ANIM_PART_LEFT_FOREARM | 7 |
-| MARIO_ANIM_PART_LEFT_HAND | 8 |
-| MARIO_ANIM_PART_UPPER_RIGHT | 9 |
-| MARIO_ANIM_PART_RIGHT_ARM | 10 |
-| MARIO_ANIM_PART_RIGHT_FOREARM | 11 |
-| MARIO_ANIM_PART_RIGHT_HAND | 12 |
-| MARIO_ANIM_PART_LOWER_LEFT | 13 |
-| MARIO_ANIM_PART_LEFT_THIGH | 14 |
-| MARIO_ANIM_PART_LEFT_LEG | 15 |
-| MARIO_ANIM_PART_LEFT_FOOT | 16 |
-| MARIO_ANIM_PART_LOWER_RIGHT | 17 |
-| MARIO_ANIM_PART_RIGHT_THIGH | 18 |
-| MARIO_ANIM_PART_RIGHT_LEG | 19 |
-| MARIO_ANIM_PART_RIGHT_FOOT | 20 |
-| MARIO_ANIM_PART_MAX | 21 |
+
+| Identifier                    | Value |
+| :---------------------------- | :---- |
+| MARIO_ANIM_PART_NONE          | 0     |
+| MARIO_ANIM_PART_ROOT          | 1     |
+| MARIO_ANIM_PART_BUTT          | 2     |
+| MARIO_ANIM_PART_TORSO         | 3     |
+| MARIO_ANIM_PART_HEAD          | 4     |
+| MARIO_ANIM_PART_UPPER_LEFT    | 5     |
+| MARIO_ANIM_PART_LEFT_ARM      | 6     |
+| MARIO_ANIM_PART_LEFT_FOREARM  | 7     |
+| MARIO_ANIM_PART_LEFT_HAND     | 8     |
+| MARIO_ANIM_PART_UPPER_RIGHT   | 9     |
+| MARIO_ANIM_PART_RIGHT_ARM     | 10    |
+| MARIO_ANIM_PART_RIGHT_FOREARM | 11    |
+| MARIO_ANIM_PART_RIGHT_HAND    | 12    |
+| MARIO_ANIM_PART_LOWER_LEFT    | 13    |
+| MARIO_ANIM_PART_LEFT_THIGH    | 14    |
+| MARIO_ANIM_PART_LEFT_LEG      | 15    |
+| MARIO_ANIM_PART_LEFT_FOOT     | 16    |
+| MARIO_ANIM_PART_LOWER_RIGHT   | 17    |
+| MARIO_ANIM_PART_RIGHT_THIGH   | 18    |
+| MARIO_ANIM_PART_RIGHT_LEG     | 19    |
+| MARIO_ANIM_PART_RIGHT_FOOT    | 20    |
+| MARIO_ANIM_PART_MAX           | 21    |
+
 - PLAY_MODE_NORMAL
 - PLAY_MODE_PAUSED
 - PLAY_MODE_CHANGE_AREA
@@ -4722,6 +4803,7 @@
 <br />
 
 ## [version.h](#version.h)
+
 - SM64COOPDX_VERSION
 - VERSION_TEXT
 - VERSION_NUMBER
@@ -4737,4 +4819,3 @@
 [:arrow_up_small:](#)
 
 <br />
-

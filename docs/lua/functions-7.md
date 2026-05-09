@@ -2,8 +2,9 @@
 
 ---
 
-[< prev](functions-6.md) | [1](functions.md) | [2](functions-2.md) | [3](functions-3.md) | [4](functions-4.md) | [5](functions-5.md) | [6](functions-6.md) | 7]
-
+[< prev](functions-6.md) | [1](functions.md) | [2](functions-2.md) |
+[3](functions-3.md) | [4](functions-4.md) | [5](functions-5.md) |
+[6](functions-6.md) | 7]
 
 ---
 # functions from smlua_level_utils.h
@@ -294,28 +295,32 @@ Warps back to the castle from `aLevel`
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from smlua_misc_utils.h
 
 <br />
 
-
 ## [get_network_area_timer](#get_network_area_timer)
 
 ### Description
+
 Gets the current area's networked timer
 
 ### Lua Example
+
 `local integerValue = get_network_area_timer()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 get_network_area_timer(void);`
 
 [:arrow_up_small:](#)
@@ -325,18 +330,23 @@ Gets the current area's networked timer
 ## [get_area_update_counter](#get_area_update_counter)
 
 ### Description
+
 Gets the area update counter incremented when objects are updated
 
 ### Lua Example
+
 `local integerValue = get_area_update_counter()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u16 get_area_update_counter(void);`
 
 [:arrow_up_small:](#)
@@ -346,20 +356,26 @@ Gets the area update counter incremented when objects are updated
 ## [get_temp_s32_pointer](#get_temp_s32_pointer)
 
 ### Description
-Returns a temporary signed 32-bit integer pointer with its value set to `initialValue`
+
+Returns a temporary signed 32-bit integer pointer with its value set to
+`initialValue`
 
 ### Lua Example
+
 `local pointerValue = get_temp_s32_pointer(initialValue)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field        | Type      |
+| ------------ | --------- |
 | initialValue | `integer` |
 
 ### Returns
+
 - `Pointer` <`integer`>
 
 ### C Prototype
+
 `s32* get_temp_s32_pointer(s32 initialValue);`
 
 [:arrow_up_small:](#)
@@ -369,20 +385,25 @@ Returns a temporary signed 32-bit integer pointer with its value set to `initial
 ## [deref_s32_pointer](#deref_s32_pointer)
 
 ### Description
+
 Gets the signed 32-bit integer value from `pointer`
 
 ### Lua Example
+
 `local integerValue = deref_s32_pointer(pointer)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field   | Type                  |
+| ------- | --------------------- |
 | pointer | `Pointer` <`integer`> |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s32 deref_s32_pointer(s32* pointer);`
 
 [:arrow_up_small:](#)
@@ -392,21 +413,26 @@ Gets the signed 32-bit integer value from `pointer`
 ## [djui_popup_create_global](#djui_popup_create_global)
 
 ### Description
+
 Creates a DJUI popup that is broadcasted to every client
 
 ### Lua Example
+
 `djui_popup_create_global(message, lines)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| message | `string` |
-| lines | `integer` |
+
+| Field   | Type      |
+| ------- | --------- |
+| message | `string`  |
+| lines   | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void djui_popup_create_global(const char* message, int lines);`
 
 [:arrow_up_small:](#)
@@ -416,18 +442,23 @@ Creates a DJUI popup that is broadcasted to every client
 ## [djui_is_popup_disabled](#djui_is_popup_disabled)
 
 ### Description
+
 Returns if popups are disabled
 
 ### Lua Example
+
 `local booleanValue = djui_is_popup_disabled()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool djui_is_popup_disabled(void);`
 
 [:arrow_up_small:](#)
@@ -437,20 +468,25 @@ Returns if popups are disabled
 ## [djui_set_popup_disabled_override](#djui_set_popup_disabled_override)
 
 ### Description
+
 Sets if popups are disabled
 
 ### Lua Example
+
 `djui_set_popup_disabled_override(value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | value | `boolean` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void djui_set_popup_disabled_override(bool value);`
 
 [:arrow_up_small:](#)
@@ -460,18 +496,23 @@ Sets if popups are disabled
 ## [djui_reset_popup_disabled_override](#djui_reset_popup_disabled_override)
 
 ### Description
+
 Resets if popups are disabled
 
 ### Lua Example
+
 `djui_reset_popup_disabled_override()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void djui_reset_popup_disabled_override(void);`
 
 [:arrow_up_small:](#)
@@ -481,18 +522,23 @@ Resets if popups are disabled
 ## [djui_is_playerlist_open](#djui_is_playerlist_open)
 
 ### Description
+
 Checks if the DJUI playerlist is open
 
 ### Lua Example
+
 `local booleanValue = djui_is_playerlist_open()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool djui_is_playerlist_open(void);`
 
 [:arrow_up_small:](#)
@@ -502,18 +548,23 @@ Checks if the DJUI playerlist is open
 ## [djui_attempting_to_open_playerlist](#djui_attempting_to_open_playerlist)
 
 ### Description
+
 Checks if the DJUI playerlist is attempting to be opened
 
 ### Lua Example
+
 `local booleanValue = djui_attempting_to_open_playerlist()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool djui_attempting_to_open_playerlist(void);`
 
 [:arrow_up_small:](#)
@@ -523,18 +574,23 @@ Checks if the DJUI playerlist is attempting to be opened
 ## [djui_get_playerlist_page_index](#djui_get_playerlist_page_index)
 
 ### Description
+
 Gets the DJUI playerlist's page index
 
 ### Lua Example
+
 `local integerValue = djui_get_playerlist_page_index()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u8 djui_get_playerlist_page_index(void);`
 
 [:arrow_up_small:](#)
@@ -544,18 +600,23 @@ Gets the DJUI playerlist's page index
 ## [djui_is_chatbox_open](#djui_is_chatbox_open)
 
 ### Description
+
 Checks if the DJUI chatbox is open
 
 ### Lua Example
+
 `local booleanValue = djui_is_chatbox_open()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool djui_is_chatbox_open(void);`
 
 [:arrow_up_small:](#)
@@ -565,18 +626,23 @@ Checks if the DJUI chatbox is open
 ## [djui_menu_get_font](#djui_menu_get_font)
 
 ### Description
+
 Gets the DJUI menu font
 
 ### Lua Example
+
 `local enumValue = djui_menu_get_font()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [enum DjuiFontType](constants.md#enum-DjuiFontType)
 
 ### C Prototype
+
 `enum DjuiFontType djui_menu_get_font(void);`
 
 [:arrow_up_small:](#)
@@ -586,18 +652,23 @@ Gets the DJUI menu font
 ## [djui_menu_get_theme](#djui_menu_get_theme)
 
 ### Description
+
 Gets the DJUI menu theme
 
 ### Lua Example
+
 `local djuiThemeValue = djui_menu_get_theme()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [DjuiTheme](structs.md#DjuiTheme)
 
 ### C Prototype
+
 `struct DjuiTheme* djui_menu_get_theme(void);`
 
 [:arrow_up_small:](#)
@@ -607,18 +678,23 @@ Gets the DJUI menu theme
 ## [djui_is_playerlist_ping_visible](#djui_is_playerlist_ping_visible)
 
 ### Description
+
 Checks if the DJUI playerlist ping icon is visible
 
 ### Lua Example
+
 `local booleanValue = djui_is_playerlist_ping_visible()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool djui_is_playerlist_ping_visible(void);`
 
 [:arrow_up_small:](#)
@@ -628,18 +704,23 @@ Checks if the DJUI playerlist ping icon is visible
 ## [get_dialog_box_state](#get_dialog_box_state)
 
 ### Description
+
 Gets the current state of the dialog box
 
 ### Lua Example
+
 `local integerValue = get_dialog_box_state()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s8 get_dialog_box_state(void);`
 
 [:arrow_up_small:](#)
@@ -649,18 +730,23 @@ Gets the current state of the dialog box
 ## [get_dialog_id](#get_dialog_id)
 
 ### Description
+
 Gets the current dialog box ID
 
 ### Lua Example
+
 `local integerValue = get_dialog_id()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s32 get_dialog_id(void);`
 
 [:arrow_up_small:](#)
@@ -670,18 +756,23 @@ Gets the current dialog box ID
 ## [get_last_star_or_key](#get_last_star_or_key)
 
 ### Description
+
 Gets if the last objective collected was a star (0) or a key (1)
 
 ### Lua Example
+
 `local integerValue = get_last_star_or_key()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u8 get_last_star_or_key(void);`
 
 [:arrow_up_small:](#)
@@ -691,20 +782,25 @@ Gets if the last objective collected was a star (0) or a key (1)
 ## [set_last_star_or_key](#set_last_star_or_key)
 
 ### Description
+
 Sets if the last objective collected was a star (0) or a key (1)
 
 ### Lua Example
+
 `set_last_star_or_key(value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | value | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_last_star_or_key(u8 value);`
 
 [:arrow_up_small:](#)
@@ -714,18 +810,23 @@ Sets if the last objective collected was a star (0) or a key (1)
 ## [get_last_completed_course_num](#get_last_completed_course_num)
 
 ### Description
+
 Gets the last course a star or key was collected in
 
 ### Lua Example
+
 `local integerValue = get_last_completed_course_num()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u8 get_last_completed_course_num(void);`
 
 [:arrow_up_small:](#)
@@ -735,20 +836,25 @@ Gets the last course a star or key was collected in
 ## [set_last_completed_course_num](#set_last_completed_course_num)
 
 ### Description
+
 Sets the last course a star or key was collected in
 
 ### Lua Example
+
 `set_last_completed_course_num(courseNum)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field     | Type      |
+| --------- | --------- |
 | courseNum | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_last_completed_course_num(u8 courseNum);`
 
 [:arrow_up_small:](#)
@@ -758,18 +864,23 @@ Sets the last course a star or key was collected in
 ## [get_last_completed_star_num](#get_last_completed_star_num)
 
 ### Description
+
 Gets the last collected star's number (1-7)
 
 ### Lua Example
+
 `local integerValue = get_last_completed_star_num()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u8 get_last_completed_star_num(void);`
 
 [:arrow_up_small:](#)
@@ -779,20 +890,25 @@ Gets the last collected star's number (1-7)
 ## [set_last_completed_star_num](#set_last_completed_star_num)
 
 ### Description
+
 Sets the last collected star's number (1-7)
 
 ### Lua Example
+
 `set_last_completed_star_num(starNum)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field   | Type      |
+| ------- | --------- |
 | starNum | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_last_completed_star_num(u8 starNum);`
 
 [:arrow_up_small:](#)
@@ -802,18 +918,24 @@ Sets the last collected star's number (1-7)
 ## [get_got_file_coin_hi_score](#get_got_file_coin_hi_score)
 
 ### Description
-Checks if the save file's coin "HI SCORE" was obtained with the last star or key collection
+
+Checks if the save file's coin "HI SCORE" was obtained with the last star or key
+collection
 
 ### Lua Example
+
 `local booleanValue = get_got_file_coin_hi_score()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool get_got_file_coin_hi_score(void);`
 
 [:arrow_up_small:](#)
@@ -823,20 +945,26 @@ Checks if the save file's coin "HI SCORE" was obtained with the last star or key
 ## [set_got_file_coin_hi_score](#set_got_file_coin_hi_score)
 
 ### Description
-Sets if the save file's coin "HI SCORE" was obtained with the last star or key collection
+
+Sets if the save file's coin "HI SCORE" was obtained with the last star or key
+collection
 
 ### Lua Example
+
 `set_got_file_coin_hi_score(value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | value | `boolean` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_got_file_coin_hi_score(bool value);`
 
 [:arrow_up_small:](#)
@@ -846,18 +974,23 @@ Sets if the save file's coin "HI SCORE" was obtained with the last star or key c
 ## [get_save_file_modified](#get_save_file_modified)
 
 ### Description
+
 Checks if the save file has been modified without saving
 
 ### Lua Example
+
 `local booleanValue = get_save_file_modified()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool get_save_file_modified(void);`
 
 [:arrow_up_small:](#)
@@ -867,20 +1000,25 @@ Checks if the save file has been modified without saving
 ## [set_save_file_modified](#set_save_file_modified)
 
 ### Description
+
 Sets if the save file has been modified without saving
 
 ### Lua Example
+
 `set_save_file_modified(value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | value | `boolean` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_save_file_modified(bool value);`
 
 [:arrow_up_small:](#)
@@ -890,18 +1028,23 @@ Sets if the save file has been modified without saving
 ## [hud_hide](#hud_hide)
 
 ### Description
+
 Hides the HUD
 
 ### Lua Example
+
 `hud_hide()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void hud_hide(void);`
 
 [:arrow_up_small:](#)
@@ -911,18 +1054,23 @@ Hides the HUD
 ## [hud_show](#hud_show)
 
 ### Description
+
 Shows the HUD
 
 ### Lua Example
+
 `hud_show()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void hud_show(void);`
 
 [:arrow_up_small:](#)
@@ -932,18 +1080,23 @@ Shows the HUD
 ## [hud_is_hidden](#hud_is_hidden)
 
 ### Description
+
 Checks if the HUD is hidden
 
 ### Lua Example
+
 `local booleanValue = hud_is_hidden()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool hud_is_hidden(void);`
 
 [:arrow_up_small:](#)
@@ -953,20 +1106,25 @@ Checks if the HUD is hidden
 ## [hud_get_value](#hud_get_value)
 
 ### Description
+
 Gets a HUD display value
 
 ### Lua Example
+
 `local integerValue = hud_get_value(type)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| type | [enum HudDisplayValue](constants.md#enum-HudDisplayValue) |
+
+| Field | Type                                                      |
+| ----- | --------------------------------------------------------- |
+| type  | [enum HudDisplayValue](constants.md#enum-HudDisplayValue) |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s32 hud_get_value(enum HudDisplayValue type);`
 
 [:arrow_up_small:](#)
@@ -976,21 +1134,26 @@ Gets a HUD display value
 ## [hud_set_value](#hud_set_value)
 
 ### Description
+
 Sets a HUD display value
 
 ### Lua Example
+
 `hud_set_value(type, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| type | [enum HudDisplayValue](constants.md#enum-HudDisplayValue) |
-| value | `integer` |
+
+| Field | Type                                                      |
+| ----- | --------------------------------------------------------- |
+| type  | [enum HudDisplayValue](constants.md#enum-HudDisplayValue) |
+| value | `integer`                                                 |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void hud_set_value(enum HudDisplayValue type, s32 value);`
 
 [:arrow_up_small:](#)
@@ -1000,24 +1163,29 @@ Sets a HUD display value
 ## [hud_render_power_meter](#hud_render_power_meter)
 
 ### Description
+
 Renders a power meter on the HUD
 
 ### Lua Example
+
 `hud_render_power_meter(health, x, y, width, height)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type      |
+| ------ | --------- |
 | health | `integer` |
-| x | `number` |
-| y | `number` |
-| width | `number` |
-| height | `number` |
+| x      | `number`  |
+| y      | `number`  |
+| width  | `number`  |
+| height | `number`  |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void hud_render_power_meter(s32 health, f32 x, f32 y, f32 width, f32 height);`
 
 [:arrow_up_small:](#)
@@ -1027,28 +1195,33 @@ Renders a power meter on the HUD
 ## [hud_render_power_meter_interpolated](#hud_render_power_meter_interpolated)
 
 ### Description
+
 Renders an interpolated power meter on the HUD
 
 ### Lua Example
+
 `hud_render_power_meter_interpolated(health, prevX, prevY, prevWidth, prevHeight, x, y, width, height)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| health | `integer` |
-| prevX | `number` |
-| prevY | `number` |
-| prevWidth | `number` |
-| prevHeight | `number` |
-| x | `number` |
-| y | `number` |
-| width | `number` |
-| height | `number` |
+
+| Field      | Type      |
+| ---------- | --------- |
+| health     | `integer` |
+| prevX      | `number`  |
+| prevY      | `number`  |
+| prevWidth  | `number`  |
+| prevHeight | `number`  |
+| x          | `number`  |
+| y          | `number`  |
+| width      | `number`  |
+| height     | `number`  |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void hud_render_power_meter_interpolated(s32 health, f32 prevX, f32 prevY, f32 prevWidth, f32 prevHeight, f32 x, f32 y, f32 width, f32 height);`
 
 [:arrow_up_small:](#)
@@ -1058,18 +1231,23 @@ Renders an interpolated power meter on the HUD
 ## [hud_get_flash](#hud_get_flash)
 
 ### Description
+
 Gets if the star counter on the HUD should flash
 
 ### Lua Example
+
 `local integerValue = hud_get_flash()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s8 hud_get_flash(void);`
 
 [:arrow_up_small:](#)
@@ -1079,20 +1257,25 @@ Gets if the star counter on the HUD should flash
 ## [hud_set_flash](#hud_set_flash)
 
 ### Description
+
 Sets if the star counter on the HUD should flash
 
 ### Lua Example
+
 `hud_set_flash(value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | value | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void hud_set_flash(s8 value);`
 
 [:arrow_up_small:](#)
@@ -1102,20 +1285,25 @@ Sets if the star counter on the HUD should flash
 ## [act_select_hud_hide](#act_select_hud_hide)
 
 ### Description
+
 Hides part of the Act Select HUD
 
 ### Lua Example
+
 `act_select_hud_hide(part)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| part | [enum ActSelectHudPart](constants.md#enum-ActSelectHudPart) |
+
+| Field | Type                                                        |
+| ----- | ----------------------------------------------------------- |
+| part  | [enum ActSelectHudPart](constants.md#enum-ActSelectHudPart) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void act_select_hud_hide(enum ActSelectHudPart part);`
 
 [:arrow_up_small:](#)
@@ -1125,20 +1313,25 @@ Hides part of the Act Select HUD
 ## [act_select_hud_show](#act_select_hud_show)
 
 ### Description
+
 Shows part of the Act Select HUD
 
 ### Lua Example
+
 `act_select_hud_show(part)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| part | [enum ActSelectHudPart](constants.md#enum-ActSelectHudPart) |
+
+| Field | Type                                                        |
+| ----- | ----------------------------------------------------------- |
+| part  | [enum ActSelectHudPart](constants.md#enum-ActSelectHudPart) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void act_select_hud_show(enum ActSelectHudPart part);`
 
 [:arrow_up_small:](#)
@@ -1148,20 +1341,25 @@ Shows part of the Act Select HUD
 ## [act_select_hud_is_hidden](#act_select_hud_is_hidden)
 
 ### Description
+
 Checks if part of the Act Select HUD is hidden
 
 ### Lua Example
+
 `local booleanValue = act_select_hud_is_hidden(part)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| part | [enum ActSelectHudPart](constants.md#enum-ActSelectHudPart) |
+
+| Field | Type                                                        |
+| ----- | ----------------------------------------------------------- |
+| part  | [enum ActSelectHudPart](constants.md#enum-ActSelectHudPart) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool act_select_hud_is_hidden(enum ActSelectHudPart part);`
 
 [:arrow_up_small:](#)
@@ -1171,18 +1369,23 @@ Checks if part of the Act Select HUD is hidden
 ## [is_game_paused](#is_game_paused)
 
 ### Description
+
 Checks if the game is paused
 
 ### Lua Example
+
 `local booleanValue = is_game_paused()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool is_game_paused(void);`
 
 [:arrow_up_small:](#)
@@ -1192,18 +1395,24 @@ Checks if the game is paused
 ## [is_pause_menu_hidden](#is_pause_menu_hidden)
 
 ### Description
-Gets if the pause menu elements are hidden, useful for creating custom pause menus
+
+Gets if the pause menu elements are hidden, useful for creating custom pause
+menus
 
 ### Lua Example
+
 `local booleanValue = is_pause_menu_hidden()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool is_pause_menu_hidden(void);`
 
 [:arrow_up_small:](#)
@@ -1213,20 +1422,26 @@ Gets if the pause menu elements are hidden, useful for creating custom pause men
 ## [set_pause_menu_hidden](#set_pause_menu_hidden)
 
 ### Description
-Sets if the pause menu elements are hidden, useful for creating custom pause menus
+
+Sets if the pause menu elements are hidden, useful for creating custom pause
+menus
 
 ### Lua Example
+
 `set_pause_menu_hidden(hidden)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type      |
+| ------ | --------- |
 | hidden | `boolean` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_pause_menu_hidden(bool hidden);`
 
 [:arrow_up_small:](#)
@@ -1236,18 +1451,23 @@ Sets if the pause menu elements are hidden, useful for creating custom pause men
 ## [game_pause](#game_pause)
 
 ### Description
+
 Pauses the game
 
 ### Lua Example
+
 `game_pause()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void game_pause(void);`
 
 [:arrow_up_small:](#)
@@ -1257,18 +1477,23 @@ Pauses the game
 ## [game_unpause](#game_unpause)
 
 ### Description
+
 Unpauses the game
 
 ### Lua Example
+
 `game_unpause()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void game_unpause(void);`
 
 [:arrow_up_small:](#)
@@ -1278,18 +1503,23 @@ Unpauses the game
 ## [is_transition_playing](#is_transition_playing)
 
 ### Description
+
 Checks if a screen transition is playing
 
 ### Lua Example
+
 `local booleanValue = is_transition_playing()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool is_transition_playing(void);`
 
 [:arrow_up_small:](#)
@@ -1299,20 +1529,25 @@ Checks if a screen transition is playing
 ## [allocate_mario_action](#allocate_mario_action)
 
 ### Description
+
 Allocates an action ID with bitwise flags
 
 ### Lua Example
+
 `local integerValue = allocate_mario_action(actFlags)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field    | Type      |
+| -------- | --------- |
 | actFlags | `integer` |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 allocate_mario_action(u32 actFlags);`
 
 [:arrow_up_small:](#)
@@ -1322,21 +1557,27 @@ Allocates an action ID with bitwise flags
 ## [get_hand_foot_pos_x](#get_hand_foot_pos_x)
 
 ### Description
-Gets the X coordinate of Mario's hand (0-1) or foot (2-3) but it is important to note that the positions are not updated off-screen
+
+Gets the X coordinate of Mario's hand (0-1) or foot (2-3) but it is important to
+note that the positions are not updated off-screen
 
 ### Lua Example
+
 `local numberValue = get_hand_foot_pos_x(m, index)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| index | `integer` |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
+| index | `integer`                           |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 get_hand_foot_pos_x(struct MarioState* m, u8 index);`
 
 [:arrow_up_small:](#)
@@ -1346,21 +1587,27 @@ Gets the X coordinate of Mario's hand (0-1) or foot (2-3) but it is important to
 ## [get_hand_foot_pos_y](#get_hand_foot_pos_y)
 
 ### Description
-Gets the Y coordinate of Mario's hand (0-1) or foot (2-3) but It is important to note that the positions are not updated off-screen
+
+Gets the Y coordinate of Mario's hand (0-1) or foot (2-3) but It is important to
+note that the positions are not updated off-screen
 
 ### Lua Example
+
 `local numberValue = get_hand_foot_pos_y(m, index)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| index | `integer` |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
+| index | `integer`                           |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 get_hand_foot_pos_y(struct MarioState* m, u8 index);`
 
 [:arrow_up_small:](#)
@@ -1370,21 +1617,27 @@ Gets the Y coordinate of Mario's hand (0-1) or foot (2-3) but It is important to
 ## [get_hand_foot_pos_z](#get_hand_foot_pos_z)
 
 ### Description
-Gets the Z coordinate of Mario's hand (0-1) or foot (2-3) but it is important to note that the positions are not updated off-screen
+
+Gets the Z coordinate of Mario's hand (0-1) or foot (2-3) but it is important to
+note that the positions are not updated off-screen
 
 ### Lua Example
+
 `local numberValue = get_hand_foot_pos_z(m, index)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| index | `integer` |
+
+| Field | Type                                |
+| ----- | ----------------------------------- |
+| m     | [MarioState](structs.md#MarioState) |
+| index | `integer`                           |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 get_hand_foot_pos_z(struct MarioState* m, u8 index);`
 
 [:arrow_up_small:](#)
@@ -1394,22 +1647,29 @@ Gets the Z coordinate of Mario's hand (0-1) or foot (2-3) but it is important to
 ## [get_mario_anim_part_pos](#get_mario_anim_part_pos)
 
 ### Description
-Retrieves the animated part position associated to `animPart` from the MarioState `m` and stores it into `pos`. Returns `true` on success or `false` on failure
+
+Retrieves the animated part position associated to `animPart` from the
+MarioState `m` and stores it into `pos`. Returns `true` on success or `false` on
+failure
 
 ### Lua Example
+
 `local booleanValue = get_mario_anim_part_pos(m, animPart, pos)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| animPart | `integer` |
-| pos | [Vec3f](structs.md#Vec3f) |
+
+| Field    | Type                                |
+| -------- | ----------------------------------- |
+| m        | [MarioState](structs.md#MarioState) |
+| animPart | `integer`                           |
+| pos      | [Vec3f](structs.md#Vec3f)           |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool get_mario_anim_part_pos(struct MarioState *m, u32 animPart, VEC_OUT Vec3f pos);`
 
 [:arrow_up_small:](#)
@@ -1419,22 +1679,29 @@ Retrieves the animated part position associated to `animPart` from the MarioStat
 ## [get_mario_anim_part_rot](#get_mario_anim_part_rot)
 
 ### Description
-Retrieves the animated part rotation associated to `animPart` from the MarioState `m` and stores it into `rot`. Returns `true` on success or `false` on failure
+
+Retrieves the animated part rotation associated to `animPart` from the
+MarioState `m` and stores it into `rot`. Returns `true` on success or `false` on
+failure
 
 ### Lua Example
+
 `local booleanValue = get_mario_anim_part_rot(m, animPart, rot)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| m | [MarioState](structs.md#MarioState) |
-| animPart | `integer` |
-| rot | [Vec3s](structs.md#Vec3s) |
+
+| Field    | Type                                |
+| -------- | ----------------------------------- |
+| m        | [MarioState](structs.md#MarioState) |
+| animPart | `integer`                           |
+| rot      | [Vec3s](structs.md#Vec3s)           |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool get_mario_anim_part_rot(struct MarioState *m, u32 animPart, VEC_OUT Vec3s rot);`
 
 [:arrow_up_small:](#)
@@ -1444,18 +1711,23 @@ Retrieves the animated part rotation associated to `animPart` from the MarioStat
 ## [get_current_save_file_num](#get_current_save_file_num)
 
 ### Description
+
 Gets the current save file number (1-indexed)
 
 ### Lua Example
+
 `local integerValue = get_current_save_file_num()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s16 get_current_save_file_num(void);`
 
 [:arrow_up_small:](#)
@@ -1465,18 +1737,23 @@ Gets the current save file number (1-indexed)
 ## [save_file_get_using_backup_slot](#save_file_get_using_backup_slot)
 
 ### Description
+
 Checks if the save file is using its backup slot
 
 ### Lua Example
+
 `local booleanValue = save_file_get_using_backup_slot()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool save_file_get_using_backup_slot(void);`
 
 [:arrow_up_small:](#)
@@ -1486,20 +1763,25 @@ Checks if the save file is using its backup slot
 ## [save_file_set_using_backup_slot](#save_file_set_using_backup_slot)
 
 ### Description
+
 Sets if the save file should use its backup slot
 
 ### Lua Example
+
 `save_file_set_using_backup_slot(usingBackupSlot)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field           | Type      |
+| --------------- | --------- |
 | usingBackupSlot | `boolean` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void save_file_set_using_backup_slot(bool usingBackupSlot);`
 
 [:arrow_up_small:](#)
@@ -1509,23 +1791,28 @@ Sets if the save file should use its backup slot
 ## [movtexqc_register](#movtexqc_register)
 
 ### Description
+
 Registers a custom moving texture entry (used for vanilla water boxes)
 
 ### Lua Example
+
 `movtexqc_register(name, level, area, type)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| name | `string` |
+
+| Field | Type      |
+| ----- | --------- |
+| name  | `string`  |
 | level | `integer` |
-| area | `integer` |
-| type | `integer` |
+| area  | `integer` |
+| type  | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void movtexqc_register(const char* name, s16 level, s16 area, s16 type);`
 
 [:arrow_up_small:](#)
@@ -1535,20 +1822,25 @@ Registers a custom moving texture entry (used for vanilla water boxes)
 ## [get_water_level](#get_water_level)
 
 ### Description
+
 Gets the water level in an area corresponding to `index` (0-indexed)
 
 ### Lua Example
+
 `local integerValue = get_water_level(index)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s16 get_water_level(u8 index);`
 
 [:arrow_up_small:](#)
@@ -1558,22 +1850,27 @@ Gets the water level in an area corresponding to `index` (0-indexed)
 ## [set_water_level](#set_water_level)
 
 ### Description
+
 Sets the water level in an area corresponding to `index` (0-indexed)
 
 ### Lua Example
+
 `set_water_level(index, height, sync)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| index | `integer` |
+
+| Field  | Type      |
+| ------ | --------- |
+| index  | `integer` |
 | height | `integer` |
-| sync | `boolean` |
+| sync   | `boolean` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_water_level(u8 index, s16 height, bool sync);`
 
 [:arrow_up_small:](#)
@@ -1583,20 +1880,25 @@ Sets the water level in an area corresponding to `index` (0-indexed)
 ## [course_is_main_course](#course_is_main_course)
 
 ### Description
+
 Checks if a course is a main course and not the castle or secret levels
 
 ### Lua Example
+
 `local booleanValue = course_is_main_course(courseNum)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field     | Type      |
+| --------- | --------- |
 | courseNum | `integer` |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool course_is_main_course(u16 courseNum);`
 
 [:arrow_up_small:](#)
@@ -1606,18 +1908,23 @@ Checks if a course is a main course and not the castle or secret levels
 ## [get_ttc_speed_setting](#get_ttc_speed_setting)
 
 ### Description
+
 Gets TTC's speed setting
 
 ### Lua Example
+
 `local integerValue = get_ttc_speed_setting()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s16 get_ttc_speed_setting(void);`
 
 [:arrow_up_small:](#)
@@ -1627,20 +1934,25 @@ Gets TTC's speed setting
 ## [set_ttc_speed_setting](#set_ttc_speed_setting)
 
 ### Description
+
 Sets TTC's speed setting (TTC_SPEED_*)
 
 ### Lua Example
+
 `set_ttc_speed_setting(speed)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | speed | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_ttc_speed_setting(s16 speed);`
 
 [:arrow_up_small:](#)
@@ -1650,18 +1962,23 @@ Sets TTC's speed setting (TTC_SPEED_*)
 ## [get_time](#get_time)
 
 ### Description
+
 Gets the Unix Timestamp
 
 ### Lua Example
+
 `local integerValue = get_time()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s64 get_time(void);`
 
 [:arrow_up_small:](#)
@@ -1671,18 +1988,23 @@ Gets the Unix Timestamp
 ## [get_date_and_time](#get_date_and_time)
 
 ### Description
+
 Gets the system clock's date and time
 
 ### Lua Example
+
 `local dateTimeValue = get_date_and_time()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [DateTime](structs.md#DateTime)
 
 ### C Prototype
+
 `struct DateTime* get_date_and_time(void);`
 
 [:arrow_up_small:](#)
@@ -1692,18 +2014,23 @@ Gets the system clock's date and time
 ## [get_envfx](#get_envfx)
 
 ### Description
+
 Gets the non overridden environment effect (e.g. snow)
 
 ### Lua Example
+
 `local integerValue = get_envfx()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u16 get_envfx(void);`
 
 [:arrow_up_small:](#)
@@ -1713,20 +2040,25 @@ Gets the non overridden environment effect (e.g. snow)
 ## [set_override_envfx](#set_override_envfx)
 
 ### Description
+
 Sets the override environment effect (e.g. snow)
 
 ### Lua Example
+
 `set_override_envfx(envfx)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | envfx | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_override_envfx(s32 envfx);`
 
 [:arrow_up_small:](#)
@@ -1736,18 +2068,24 @@ Sets the override environment effect (e.g. snow)
 ## [get_global_timer](#get_global_timer)
 
 ### Description
-Gets the global timer that has been ticking at 30 frames per second since game boot
+
+Gets the global timer that has been ticking at 30 frames per second since game
+boot
 
 ### Lua Example
+
 `local integerValue = get_global_timer()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 get_global_timer(void);`
 
 [:arrow_up_small:](#)
@@ -1757,18 +2095,23 @@ Gets the global timer that has been ticking at 30 frames per second since game b
 ## [get_dialog_response](#get_dialog_response)
 
 ### Description
+
 Gets the choice selected inside of a dialog box (0-1)
 
 ### Lua Example
+
 `local integerValue = get_dialog_response()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s32 get_dialog_response(void);`
 
 [:arrow_up_small:](#)
@@ -1778,18 +2121,23 @@ Gets the choice selected inside of a dialog box (0-1)
 ## [get_local_discord_id](#get_local_discord_id)
 
 ### Description
+
 Gets the local discord ID if it isn't disabled, otherwise "0" is returned
 
 ### Lua Example
+
 `local stringValue = get_local_discord_id()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `string`
 
 ### C Prototype
+
 `const char* get_local_discord_id(void);`
 
 [:arrow_up_small:](#)
@@ -1799,20 +2147,26 @@ Gets the local discord ID if it isn't disabled, otherwise "0" is returned
 ## [get_coopnet_id](#get_coopnet_id)
 
 ### Description
-Gets the CoopNet ID of a player with `localIndex` if CoopNet is being used and the player is connected, otherwise "-1" is returned
+
+Gets the CoopNet ID of a player with `localIndex` if CoopNet is being used and
+the player is connected, otherwise "-1" is returned
 
 ### Lua Example
+
 `local stringValue = get_coopnet_id(localIndex)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field      | Type      |
+| ---------- | --------- |
 | localIndex | `integer` |
 
 ### Returns
+
 - `string`
 
 ### C Prototype
+
 `const char* get_coopnet_id(s8 localIndex);`
 
 [:arrow_up_small:](#)
@@ -1822,18 +2176,23 @@ Gets the CoopNet ID of a player with `localIndex` if CoopNet is being used and t
 ## [get_volume_master](#get_volume_master)
 
 ### Description
+
 Gets the master volume level
 
 ### Lua Example
+
 `local numberValue = get_volume_master()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 get_volume_master(void);`
 
 [:arrow_up_small:](#)
@@ -1843,18 +2202,23 @@ Gets the master volume level
 ## [get_volume_level](#get_volume_level)
 
 ### Description
+
 Gets the volume level of music
 
 ### Lua Example
+
 `local numberValue = get_volume_level()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 get_volume_level(void);`
 
 [:arrow_up_small:](#)
@@ -1864,18 +2228,23 @@ Gets the volume level of music
 ## [get_volume_sfx](#get_volume_sfx)
 
 ### Description
+
 Gets the volume level of sound effects
 
 ### Lua Example
+
 `local numberValue = get_volume_sfx()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 get_volume_sfx(void);`
 
 [:arrow_up_small:](#)
@@ -1885,18 +2254,23 @@ Gets the volume level of sound effects
 ## [get_volume_env](#get_volume_env)
 
 ### Description
+
 Gets the volume level of environment sounds effects
 
 ### Lua Example
+
 `local numberValue = get_volume_env()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 get_volume_env(void);`
 
 [:arrow_up_small:](#)
@@ -1906,20 +2280,25 @@ Gets the volume level of environment sounds effects
 ## [set_volume_master](#set_volume_master)
 
 ### Description
+
 Sets the master volume level
 
 ### Lua Example
+
 `set_volume_master(volume)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type     |
+| ------ | -------- |
 | volume | `number` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_volume_master(f32 volume);`
 
 [:arrow_up_small:](#)
@@ -1929,20 +2308,25 @@ Sets the master volume level
 ## [set_volume_level](#set_volume_level)
 
 ### Description
+
 Sets the volume level of music
 
 ### Lua Example
+
 `set_volume_level(volume)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type     |
+| ------ | -------- |
 | volume | `number` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_volume_level(f32 volume);`
 
 [:arrow_up_small:](#)
@@ -1952,20 +2336,25 @@ Sets the volume level of music
 ## [set_volume_sfx](#set_volume_sfx)
 
 ### Description
+
 Sets the volume level of sound effects
 
 ### Lua Example
+
 `set_volume_sfx(volume)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type     |
+| ------ | -------- |
 | volume | `number` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_volume_sfx(f32 volume);`
 
 [:arrow_up_small:](#)
@@ -1975,20 +2364,25 @@ Sets the volume level of sound effects
 ## [set_volume_env](#set_volume_env)
 
 ### Description
+
 Sets the volume level of environment sounds effects
 
 ### Lua Example
+
 `set_volume_env(volume)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type     |
+| ------ | -------- |
 | volume | `number` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_volume_env(f32 volume);`
 
 [:arrow_up_small:](#)
@@ -1998,20 +2392,25 @@ Sets the volume level of environment sounds effects
 ## [get_environment_region](#get_environment_region)
 
 ### Description
+
 Gets an environment region (gas/water boxes) height value
 
 ### Lua Example
+
 `local integerValue = get_environment_region(index)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s16 get_environment_region(u8 index);`
 
 [:arrow_up_small:](#)
@@ -2021,21 +2420,26 @@ Gets an environment region (gas/water boxes) height value
 ## [set_environment_region](#set_environment_region)
 
 ### Description
+
 Sets an environment region (gas/water boxes) height value
 
 ### Lua Example
+
 `set_environment_region(index, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type      |
+| ----- | --------- |
 | index | `integer` |
 | value | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_environment_region(u8 index, s16 value);`
 
 [:arrow_up_small:](#)
@@ -2045,20 +2449,25 @@ Sets an environment region (gas/water boxes) height value
 ## [mod_file_exists](#mod_file_exists)
 
 ### Description
+
 Checks if a file exists inside of a mod
 
 ### Lua Example
+
 `local booleanValue = mod_file_exists(filename)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field    | Type     |
+| -------- | -------- |
 | filename | `string` |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool mod_file_exists(const char* filename);`
 
 [:arrow_up_small:](#)
@@ -2068,18 +2477,23 @@ Checks if a file exists inside of a mod
 ## [get_active_mod](#get_active_mod)
 
 ### Description
+
 Gets the mod currently being processed
 
 ### Lua Example
+
 `local modValue = get_active_mod()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [Mod](structs.md#Mod)
 
 ### C Prototype
+
 `struct Mod* get_active_mod(void);`
 
 [:arrow_up_small:](#)
@@ -2089,20 +2503,25 @@ Gets the mod currently being processed
 ## [set_window_title](#set_window_title)
 
 ### Description
+
 Sets the window title to a custom title
 
 ### Lua Example
+
 `set_window_title(title)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field | Type     |
+| ----- | -------- |
 | title | `string` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_window_title(const char* title);`
 
 [:arrow_up_small:](#)
@@ -2112,18 +2531,23 @@ Sets the window title to a custom title
 ## [reset_window_title](#reset_window_title)
 
 ### Description
+
 Resets the window title
 
 ### Lua Example
+
 `reset_window_title()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void reset_window_title(void);`
 
 [:arrow_up_small:](#)
@@ -2133,18 +2557,23 @@ Resets the window title
 ## [get_os_name](#get_os_name)
 
 ### Description
+
 Gets the name of the operating system the game is running on
 
 ### Lua Example
+
 `local stringValue = get_os_name()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - `string`
 
 ### C Prototype
+
 `const char* get_os_name(void);`
 
 [:arrow_up_small:](#)
@@ -2154,18 +2583,23 @@ Gets the name of the operating system the game is running on
 ## [geo_get_current_root](#geo_get_current_root)
 
 ### Description
+
 Gets the current GraphNodeRoot
 
 ### Lua Example
+
 `local graphNodeRootValue = geo_get_current_root()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [GraphNodeRoot](structs.md#GraphNodeRoot)
 
 ### C Prototype
+
 `struct GraphNodeRoot* geo_get_current_root(void);`
 
 [:arrow_up_small:](#)
@@ -2175,18 +2609,23 @@ Gets the current GraphNodeRoot
 ## [geo_get_current_master_list](#geo_get_current_master_list)
 
 ### Description
+
 Gets the current GraphNodeMasterList
 
 ### Lua Example
+
 `local graphNodeMasterListValue = geo_get_current_master_list()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [GraphNodeMasterList](structs.md#GraphNodeMasterList)
 
 ### C Prototype
+
 `struct GraphNodeMasterList* geo_get_current_master_list(void);`
 
 [:arrow_up_small:](#)
@@ -2196,18 +2635,23 @@ Gets the current GraphNodeMasterList
 ## [geo_get_current_perspective](#geo_get_current_perspective)
 
 ### Description
+
 Gets the current GraphNodePerspective
 
 ### Lua Example
+
 `local graphNodePerspectiveValue = geo_get_current_perspective()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [GraphNodePerspective](structs.md#GraphNodePerspective)
 
 ### C Prototype
+
 `struct GraphNodePerspective* geo_get_current_perspective(void);`
 
 [:arrow_up_small:](#)
@@ -2217,18 +2661,23 @@ Gets the current GraphNodePerspective
 ## [geo_get_current_camera](#geo_get_current_camera)
 
 ### Description
+
 Gets the current GraphNodeCamera
 
 ### Lua Example
+
 `local graphNodeCameraValue = geo_get_current_camera()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [GraphNodeCamera](structs.md#GraphNodeCamera)
 
 ### C Prototype
+
 `struct GraphNodeCamera* geo_get_current_camera(void);`
 
 [:arrow_up_small:](#)
@@ -2238,18 +2687,23 @@ Gets the current GraphNodeCamera
 ## [geo_get_current_held_object](#geo_get_current_held_object)
 
 ### Description
+
 Gets the current GraphNodeHeldObject
 
 ### Lua Example
+
 `local graphNodeHeldObjectValue = geo_get_current_held_object()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [GraphNodeHeldObject](structs.md#GraphNodeHeldObject)
 
 ### C Prototype
+
 `struct GraphNodeHeldObject* geo_get_current_held_object(void);`
 
 [:arrow_up_small:](#)
@@ -2259,20 +2713,26 @@ Gets the current GraphNodeHeldObject
 ## [texture_to_lua_table](#texture_to_lua_table)
 
 ### Description
-Converts a texture's pixels to a Lua table. Returns nil if failed. Otherwise, returns a 1-indexed table of RGBA pixels
+
+Converts a texture's pixels to a Lua table. Returns nil if failed. Otherwise,
+returns a 1-indexed table of RGBA pixels
 
 ### Lua Example
+
 `local tableValue = texture_to_lua_table(tex)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| tex | `Pointer` <`Texture`> |
+
+| Field | Type                  |
+| ----- | --------------------- |
+| tex   | `Pointer` <`Texture`> |
 
 ### Returns
+
 - `table`
 
 ### C Prototype
+
 `LuaTable texture_to_lua_table(const Texture *tex);`
 
 [:arrow_up_small:](#)
@@ -2282,20 +2742,25 @@ Converts a texture's pixels to a Lua table. Returns nil if failed. Otherwise, re
 ## [get_texture_name](#get_texture_name)
 
 ### Description
+
 Gets the name of the provided texture pointer `tex`
 
 ### Lua Example
+
 `local stringValue = get_texture_name(tex)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| tex | `Pointer` <`Texture`> |
+
+| Field | Type                  |
+| ----- | --------------------- |
+| tex   | `Pointer` <`Texture`> |
 
 ### Returns
+
 - `string`
 
 ### C Prototype
+
 `const char *get_texture_name(const Texture *tex);`
 
 [:arrow_up_small:](#)
@@ -2330,35 +2795,41 @@ Gets the extended model ID for the `name` of a `GeoLayout`
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from smlua_obj_utils.h
 
 <br />
 
-
 ## [spawn_sync_object](#spawn_sync_object)
 
 ### Description
-Spawns a synchronized object at `x`, `y`, and `z` as a child object of the local Mario with his rotation. You can change the fields of the object in `objSetupFunction`
+
+Spawns a synchronized object at `x`, `y`, and `z` as a child object of the local
+Mario with his rotation. You can change the fields of the object in
+`objSetupFunction`
 
 ### Lua Example
+
 `local objectValue = spawn_sync_object(behaviorId, modelId, x, y, z, objSetupFunction)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| behaviorId | [enum BehaviorId](constants.md#enum-BehaviorId) |
-| modelId | [enum ModelExtendedId](constants.md#enum-ModelExtendedId) |
-| x | `number` |
-| y | `number` |
-| z | `number` |
-| objSetupFunction | `Lua Function` () |
+
+| Field            | Type                                                      |
+| ---------------- | --------------------------------------------------------- |
+| behaviorId       | [enum BehaviorId](constants.md#enum-BehaviorId)           |
+| modelId          | [enum ModelExtendedId](constants.md#enum-ModelExtendedId) |
+| x                | `number`                                                  |
+| y                | `number`                                                  |
+| z                | `number`                                                  |
+| objSetupFunction | `Lua Function` ()                                         |
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object* spawn_sync_object(enum BehaviorId behaviorId, enum ModelExtendedId modelId, f32 x, f32 y, f32 z, LuaFunction objSetupFunction);`
 
 [:arrow_up_small:](#)
@@ -2368,25 +2839,32 @@ Spawns a synchronized object at `x`, `y`, and `z` as a child object of the local
 ## [spawn_non_sync_object](#spawn_non_sync_object)
 
 ### Description
-Spawns a non-synchronized object at `x`, `y`, and `z` as a child object of the local Mario with his rotation. You can change the fields of the object in `objSetupFunction`
+
+Spawns a non-synchronized object at `x`, `y`, and `z` as a child object of the
+local Mario with his rotation. You can change the fields of the object in
+`objSetupFunction`
 
 ### Lua Example
+
 `local objectValue = spawn_non_sync_object(behaviorId, modelId, x, y, z, objSetupFunction)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| behaviorId | [enum BehaviorId](constants.md#enum-BehaviorId) |
-| modelId | [enum ModelExtendedId](constants.md#enum-ModelExtendedId) |
-| x | `number` |
-| y | `number` |
-| z | `number` |
-| objSetupFunction | `Lua Function` () |
+
+| Field            | Type                                                      |
+| ---------------- | --------------------------------------------------------- |
+| behaviorId       | [enum BehaviorId](constants.md#enum-BehaviorId)           |
+| modelId          | [enum ModelExtendedId](constants.md#enum-ModelExtendedId) |
+| x                | `number`                                                  |
+| y                | `number`                                                  |
+| z                | `number`                                                  |
+| objSetupFunction | `Lua Function` ()                                         |
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object* spawn_non_sync_object(enum BehaviorId behaviorId, enum ModelExtendedId modelId, f32 x, f32 y, f32 z, LuaFunction objSetupFunction);`
 
 [:arrow_up_small:](#)
@@ -2396,21 +2874,26 @@ Spawns a non-synchronized object at `x`, `y`, and `z` as a child object of the l
 ## [obj_has_behavior_id](#obj_has_behavior_id)
 
 ### Description
+
 Checks if an object has `behaviorId`
 
 ### Lua Example
+
 `local integerValue = obj_has_behavior_id(o, behaviorId)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field      | Type                                            |
+| ---------- | ----------------------------------------------- |
+| o          | [Object](structs.md#Object)                     |
 | behaviorId | [enum BehaviorId](constants.md#enum-BehaviorId) |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s32 obj_has_behavior_id(struct Object *o, enum BehaviorId behaviorId);`
 
 [:arrow_up_small:](#)
@@ -2420,21 +2903,26 @@ Checks if an object has `behaviorId`
 ## [obj_has_model_extended](#obj_has_model_extended)
 
 ### Description
+
 Checks if an object's model is equal to `modelId`
 
 ### Lua Example
+
 `local integerValue = obj_has_model_extended(o, modelId)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field   | Type                                                      |
+| ------- | --------------------------------------------------------- |
+| o       | [Object](structs.md#Object)                               |
 | modelId | [enum ModelExtendedId](constants.md#enum-ModelExtendedId) |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s32 obj_has_model_extended(struct Object *o, enum ModelExtendedId modelId);`
 
 [:arrow_up_small:](#)
@@ -2444,20 +2932,25 @@ Checks if an object's model is equal to `modelId`
 ## [obj_get_model_id_extended](#obj_get_model_id_extended)
 
 ### Description
+
 Returns an object's extended model id
 
 ### Lua Example
+
 `local enumValue = obj_get_model_id_extended(o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
 
 ### Returns
+
 - [enum ModelExtendedId](constants.md#enum-ModelExtendedId)
 
 ### C Prototype
+
 `enum ModelExtendedId obj_get_model_id_extended(struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -2467,21 +2960,26 @@ Returns an object's extended model id
 ## [obj_set_model_extended](#obj_set_model_extended)
 
 ### Description
+
 Sets an object's model to `modelId`
 
 ### Lua Example
+
 `obj_set_model_extended(o, modelId)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field   | Type                                                      |
+| ------- | --------------------------------------------------------- |
+| o       | [Object](structs.md#Object)                               |
 | modelId | [enum ModelExtendedId](constants.md#enum-ModelExtendedId) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void obj_set_model_extended(struct Object *o, enum ModelExtendedId modelId);`
 
 [:arrow_up_small:](#)
@@ -2491,20 +2989,25 @@ Sets an object's model to `modelId`
 ## [get_trajectory](#get_trajectory)
 
 ### Description
+
 Gets a trajectory by `name`
 
 ### Lua Example
+
 `local pointerValue = get_trajectory(name)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| name | `string` |
+
+| Field | Type     |
+| ----- | -------- |
+| name  | `string` |
 
 ### Returns
+
 - `Pointer` <`Trajectory`>
 
 ### C Prototype
+
 `Trajectory* get_trajectory(const char* name);`
 
 [:arrow_up_small:](#)
@@ -2514,18 +3017,23 @@ Gets a trajectory by `name`
 ## [geo_get_current_object](#geo_get_current_object)
 
 ### Description
+
 When used in a geo function, retrieve the current processed object
 
 ### Lua Example
+
 `local objectValue = geo_get_current_object()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *geo_get_current_object(void);`
 
 [:arrow_up_small:](#)
@@ -2535,18 +3043,23 @@ When used in a geo function, retrieve the current processed object
 ## [get_current_object](#get_current_object)
 
 ### Description
+
 Gets the object currently being processed
 
 ### Lua Example
+
 `local objectValue = get_current_object()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *get_current_object(void);`
 
 [:arrow_up_small:](#)
@@ -2556,18 +3069,23 @@ Gets the object currently being processed
 ## [get_dialog_object](#get_dialog_object)
 
 ### Description
+
 Gets the NPC object Mario is talking to
 
 ### Lua Example
+
 `local objectValue = get_dialog_object()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *get_dialog_object(void);`
 
 [:arrow_up_small:](#)
@@ -2577,18 +3095,23 @@ Gets the NPC object Mario is talking to
 ## [get_cutscene_focus](#get_cutscene_focus)
 
 ### Description
+
 Gets the cutscene focus object
 
 ### Lua Example
+
 `local objectValue = get_cutscene_focus()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *get_cutscene_focus(void);`
 
 [:arrow_up_small:](#)
@@ -2598,18 +3121,23 @@ Gets the cutscene focus object
 ## [get_secondary_camera_focus](#get_secondary_camera_focus)
 
 ### Description
+
 Gets the secondary camera focus object
 
 ### Lua Example
+
 `local objectValue = get_secondary_camera_focus()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *get_secondary_camera_focus(void);`
 
 [:arrow_up_small:](#)
@@ -2619,20 +3147,25 @@ Gets the secondary camera focus object
 ## [set_cutscene_focus](#set_cutscene_focus)
 
 ### Description
+
 Sets the cutscene focus object
 
 ### Lua Example
+
 `set_cutscene_focus(o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_cutscene_focus(struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -2642,20 +3175,25 @@ Sets the cutscene focus object
 ## [set_secondary_camera_focus](#set_secondary_camera_focus)
 
 ### Description
+
 Sets the secondary camera focus object
 
 ### Lua Example
+
 `set_secondary_camera_focus(o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_secondary_camera_focus(struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -2665,20 +3203,25 @@ Sets the secondary camera focus object
 ## [obj_get_first](#obj_get_first)
 
 ### Description
+
 Gets the first object in an object list
 
 ### Lua Example
+
 `local objectValue = obj_get_first(objList)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field   | Type                                            |
+| ------- | ----------------------------------------------- |
 | objList | [enum ObjectList](constants.md#enum-ObjectList) |
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *obj_get_first(enum ObjectList objList);`
 
 [:arrow_up_small:](#)
@@ -2688,20 +3231,25 @@ Gets the first object in an object list
 ## [obj_get_first_with_behavior_id](#obj_get_first_with_behavior_id)
 
 ### Description
+
 Gets the first object loaded with `behaviorId`
 
 ### Lua Example
+
 `local objectValue = obj_get_first_with_behavior_id(behaviorId)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field      | Type                                            |
+| ---------- | ----------------------------------------------- |
 | behaviorId | [enum BehaviorId](constants.md#enum-BehaviorId) |
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *obj_get_first_with_behavior_id(enum BehaviorId behaviorId);`
 
 [:arrow_up_small:](#)
@@ -2711,22 +3259,28 @@ Gets the first object loaded with `behaviorId`
 ## [obj_get_first_with_behavior_id_and_field_s32](#obj_get_first_with_behavior_id_and_field_s32)
 
 ### Description
-Gets the first object loaded with `behaviorId` and object signed 32-bit integer field (look in `object_fields.h` to get the index of a field)
+
+Gets the first object loaded with `behaviorId` and object signed 32-bit integer
+field (look in `object_fields.h` to get the index of a field)
 
 ### Lua Example
+
 `local objectValue = obj_get_first_with_behavior_id_and_field_s32(behaviorId, fieldIndex, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field      | Type                                            |
+| ---------- | ----------------------------------------------- |
 | behaviorId | [enum BehaviorId](constants.md#enum-BehaviorId) |
-| fieldIndex | `integer` |
-| value | `integer` |
+| fieldIndex | `integer`                                       |
+| value      | `integer`                                       |
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *obj_get_first_with_behavior_id_and_field_s32(enum BehaviorId behaviorId, s32 fieldIndex, s32 value);`
 
 [:arrow_up_small:](#)
@@ -2736,22 +3290,28 @@ Gets the first object loaded with `behaviorId` and object signed 32-bit integer 
 ## [obj_get_first_with_behavior_id_and_field_f32](#obj_get_first_with_behavior_id_and_field_f32)
 
 ### Description
-Gets the first object loaded with `behaviorId` and object float field (look in `object_fields.h` to get the index of a field)
+
+Gets the first object loaded with `behaviorId` and object float field (look in
+`object_fields.h` to get the index of a field)
 
 ### Lua Example
+
 `local objectValue = obj_get_first_with_behavior_id_and_field_f32(behaviorId, fieldIndex, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field      | Type                                            |
+| ---------- | ----------------------------------------------- |
 | behaviorId | [enum BehaviorId](constants.md#enum-BehaviorId) |
-| fieldIndex | `integer` |
-| value | `number` |
+| fieldIndex | `integer`                                       |
+| value      | `number`                                        |
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *obj_get_first_with_behavior_id_and_field_f32(enum BehaviorId behaviorId, s32 fieldIndex, f32 value);`
 
 [:arrow_up_small:](#)
@@ -2761,20 +3321,25 @@ Gets the first object loaded with `behaviorId` and object float field (look in `
 ## [obj_get_next](#obj_get_next)
 
 ### Description
+
 Gets the next object in an object list
 
 ### Lua Example
+
 `local objectValue = obj_get_next(o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *obj_get_next(struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -2784,20 +3349,25 @@ Gets the next object in an object list
 ## [obj_get_next_with_same_behavior_id](#obj_get_next_with_same_behavior_id)
 
 ### Description
+
 Gets the next object loaded with the same behavior ID
 
 ### Lua Example
+
 `local objectValue = obj_get_next_with_same_behavior_id(o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *obj_get_next_with_same_behavior_id(struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -2807,22 +3377,28 @@ Gets the next object loaded with the same behavior ID
 ## [obj_get_next_with_same_behavior_id_and_field_s32](#obj_get_next_with_same_behavior_id_and_field_s32)
 
 ### Description
-Gets the next object loaded with the same behavior ID and object signed 32-bit integer field (look in `object_fields.h` to get the index of a field)
+
+Gets the next object loaded with the same behavior ID and object signed 32-bit
+integer field (look in `object_fields.h` to get the index of a field)
 
 ### Lua Example
+
 `local objectValue = obj_get_next_with_same_behavior_id_and_field_s32(o, fieldIndex, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
-| fieldIndex | `integer` |
-| value | `integer` |
+
+| Field      | Type                        |
+| ---------- | --------------------------- |
+| o          | [Object](structs.md#Object) |
+| fieldIndex | `integer`                   |
+| value      | `integer`                   |
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *obj_get_next_with_same_behavior_id_and_field_s32(struct Object *o, s32 fieldIndex, s32 value);`
 
 [:arrow_up_small:](#)
@@ -2832,22 +3408,28 @@ Gets the next object loaded with the same behavior ID and object signed 32-bit i
 ## [obj_get_next_with_same_behavior_id_and_field_f32](#obj_get_next_with_same_behavior_id_and_field_f32)
 
 ### Description
-Gets the next object loaded with the same behavior ID and object float field (look in `object_fields.h` to get the index of a field)
+
+Gets the next object loaded with the same behavior ID and object float field
+(look in `object_fields.h` to get the index of a field)
 
 ### Lua Example
+
 `local objectValue = obj_get_next_with_same_behavior_id_and_field_f32(o, fieldIndex, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
-| fieldIndex | `integer` |
-| value | `number` |
+
+| Field      | Type                        |
+| ---------- | --------------------------- |
+| o          | [Object](structs.md#Object) |
+| fieldIndex | `integer`                   |
+| value      | `number`                    |
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *obj_get_next_with_same_behavior_id_and_field_f32(struct Object *o, s32 fieldIndex, f32 value);`
 
 [:arrow_up_small:](#)
@@ -2857,21 +3439,26 @@ Gets the next object loaded with the same behavior ID and object float field (lo
 ## [obj_get_nearest_object_with_behavior_id](#obj_get_nearest_object_with_behavior_id)
 
 ### Description
+
 Gets the nearest object with `behaviorId` to `o`
 
 ### Lua Example
+
 `local objectValue = obj_get_nearest_object_with_behavior_id(o, behaviorId)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field      | Type                                            |
+| ---------- | ----------------------------------------------- |
+| o          | [Object](structs.md#Object)                     |
 | behaviorId | [enum BehaviorId](constants.md#enum-BehaviorId) |
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *obj_get_nearest_object_with_behavior_id(struct Object *o, enum BehaviorId behaviorId);`
 
 [:arrow_up_small:](#)
@@ -2881,20 +3468,25 @@ Gets the nearest object with `behaviorId` to `o`
 ## [obj_count_objects_with_behavior_id](#obj_count_objects_with_behavior_id)
 
 ### Description
+
 Counts every object with `behaviorId`
 
 ### Lua Example
+
 `local integerValue = obj_count_objects_with_behavior_id(behaviorId)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field      | Type                                            |
+| ---------- | ----------------------------------------------- |
 | behaviorId | [enum BehaviorId](constants.md#enum-BehaviorId) |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s32 obj_count_objects_with_behavior_id(enum BehaviorId behaviorId);`
 
 [:arrow_up_small:](#)
@@ -2904,21 +3496,26 @@ Counts every object with `behaviorId`
 ## [obj_get_collided_object](#obj_get_collided_object)
 
 ### Description
+
 Gets the corresponding collided object to an index from `o`
 
 ### Lua Example
+
 `local objectValue = obj_get_collided_object(o, index)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
-| index | `integer` |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
+| index | `integer`                   |
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object *obj_get_collided_object(struct Object *o, s16 index);`
 
 [:arrow_up_small:](#)
@@ -2928,21 +3525,27 @@ Gets the corresponding collided object to an index from `o`
 ## [obj_get_field_u32](#obj_get_field_u32)
 
 ### Description
-Gets the unsigned 32-bit integer value from the field corresponding to `fieldIndex`
+
+Gets the unsigned 32-bit integer value from the field corresponding to
+`fieldIndex`
 
 ### Lua Example
+
 `local integerValue = obj_get_field_u32(o, fieldIndex)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
-| fieldIndex | `integer` |
+
+| Field      | Type                        |
+| ---------- | --------------------------- |
+| o          | [Object](structs.md#Object) |
+| fieldIndex | `integer`                   |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `u32 obj_get_field_u32(struct Object *o, s32 fieldIndex);`
 
 [:arrow_up_small:](#)
@@ -2952,21 +3555,27 @@ Gets the unsigned 32-bit integer value from the field corresponding to `fieldInd
 ## [obj_get_field_s32](#obj_get_field_s32)
 
 ### Description
-Gets the signed 32-bit integer value from the field corresponding to `fieldIndex`
+
+Gets the signed 32-bit integer value from the field corresponding to
+`fieldIndex`
 
 ### Lua Example
+
 `local integerValue = obj_get_field_s32(o, fieldIndex)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
-| fieldIndex | `integer` |
+
+| Field      | Type                        |
+| ---------- | --------------------------- |
+| o          | [Object](structs.md#Object) |
+| fieldIndex | `integer`                   |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s32 obj_get_field_s32(struct Object *o, s32 fieldIndex);`
 
 [:arrow_up_small:](#)
@@ -2976,21 +3585,26 @@ Gets the signed 32-bit integer value from the field corresponding to `fieldIndex
 ## [obj_get_field_f32](#obj_get_field_f32)
 
 ### Description
+
 Sets the float value from the field corresponding to `fieldIndex`
 
 ### Lua Example
+
 `local numberValue = obj_get_field_f32(o, fieldIndex)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
-| fieldIndex | `integer` |
+
+| Field      | Type                        |
+| ---------- | --------------------------- |
+| o          | [Object](structs.md#Object) |
+| fieldIndex | `integer`                   |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 obj_get_field_f32(struct Object *o, s32 fieldIndex);`
 
 [:arrow_up_small:](#)
@@ -3000,22 +3614,28 @@ Sets the float value from the field corresponding to `fieldIndex`
 ## [obj_get_field_s16](#obj_get_field_s16)
 
 ### Description
-Gets the signed 32-bit integer value from the sub field corresponding to `fieldSubIndex` from the field corresponding to `fieldIndex`
+
+Gets the signed 32-bit integer value from the sub field corresponding to
+`fieldSubIndex` from the field corresponding to `fieldIndex`
 
 ### Lua Example
+
 `local integerValue = obj_get_field_s16(o, fieldIndex, fieldSubIndex)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
-| fieldIndex | `integer` |
-| fieldSubIndex | `integer` |
+
+| Field         | Type                        |
+| ------------- | --------------------------- |
+| o             | [Object](structs.md#Object) |
+| fieldIndex    | `integer`                   |
+| fieldSubIndex | `integer`                   |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s16 obj_get_field_s16(struct Object *o, s32 fieldIndex, s32 fieldSubIndex);`
 
 [:arrow_up_small:](#)
@@ -3025,22 +3645,28 @@ Gets the signed 32-bit integer value from the sub field corresponding to `fieldS
 ## [obj_set_field_u32](#obj_set_field_u32)
 
 ### Description
-Sets the unsigned 32-bit integer value from the field corresponding to `fieldIndex`
+
+Sets the unsigned 32-bit integer value from the field corresponding to
+`fieldIndex`
 
 ### Lua Example
+
 `obj_set_field_u32(o, fieldIndex, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
-| fieldIndex | `integer` |
-| value | `integer` |
+
+| Field      | Type                        |
+| ---------- | --------------------------- |
+| o          | [Object](structs.md#Object) |
+| fieldIndex | `integer`                   |
+| value      | `integer`                   |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void obj_set_field_u32(struct Object *o, s32 fieldIndex, u32 value);`
 
 [:arrow_up_small:](#)
@@ -3050,22 +3676,28 @@ Sets the unsigned 32-bit integer value from the field corresponding to `fieldInd
 ## [obj_set_field_s32](#obj_set_field_s32)
 
 ### Description
-Sets the signed 32-bit integer value from the field corresponding to `fieldIndex`
+
+Sets the signed 32-bit integer value from the field corresponding to
+`fieldIndex`
 
 ### Lua Example
+
 `obj_set_field_s32(o, fieldIndex, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
-| fieldIndex | `integer` |
-| value | `integer` |
+
+| Field      | Type                        |
+| ---------- | --------------------------- |
+| o          | [Object](structs.md#Object) |
+| fieldIndex | `integer`                   |
+| value      | `integer`                   |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void obj_set_field_s32(struct Object *o, s32 fieldIndex, s32 value);`
 
 [:arrow_up_small:](#)
@@ -3075,22 +3707,27 @@ Sets the signed 32-bit integer value from the field corresponding to `fieldIndex
 ## [obj_set_field_f32](#obj_set_field_f32)
 
 ### Description
+
 Sets the float value from the field corresponding to `fieldIndex`
 
 ### Lua Example
+
 `obj_set_field_f32(o, fieldIndex, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
-| fieldIndex | `integer` |
-| value | `number` |
+
+| Field      | Type                        |
+| ---------- | --------------------------- |
+| o          | [Object](structs.md#Object) |
+| fieldIndex | `integer`                   |
+| value      | `number`                    |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void obj_set_field_f32(struct Object *o, s32 fieldIndex, f32 value);`
 
 [:arrow_up_small:](#)
@@ -3100,23 +3737,29 @@ Sets the float value from the field corresponding to `fieldIndex`
 ## [obj_set_field_s16](#obj_set_field_s16)
 
 ### Description
-Sets the signed 32-bit integer value from the sub field corresponding to `fieldSubIndex` from the field corresponding to `fieldIndex`
+
+Sets the signed 32-bit integer value from the sub field corresponding to
+`fieldSubIndex` from the field corresponding to `fieldIndex`
 
 ### Lua Example
+
 `obj_set_field_s16(o, fieldIndex, fieldSubIndex, value)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
-| fieldIndex | `integer` |
-| fieldSubIndex | `integer` |
-| value | `integer` |
+
+| Field         | Type                        |
+| ------------- | --------------------------- |
+| o             | [Object](structs.md#Object) |
+| fieldIndex    | `integer`                   |
+| fieldSubIndex | `integer`                   |
+| value         | `integer`                   |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void obj_set_field_s16(struct Object *o, s32 fieldIndex, s32 fieldSubIndex, s16 value);`
 
 [:arrow_up_small:](#)
@@ -3126,20 +3769,26 @@ Sets the signed 32-bit integer value from the sub field corresponding to `fieldS
 ## [obj_get_temp_spawn_particles_info](#obj_get_temp_spawn_particles_info)
 
 ### Description
-Returns a temporary particle spawn info pointer with its model loaded in from `modelId`
+
+Returns a temporary particle spawn info pointer with its model loaded in from
+`modelId`
 
 ### Lua Example
+
 `local spawnParticlesInfoValue = obj_get_temp_spawn_particles_info(modelId)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field   | Type                                                      |
+| ------- | --------------------------------------------------------- |
 | modelId | [enum ModelExtendedId](constants.md#enum-ModelExtendedId) |
 
 ### Returns
+
 - [SpawnParticlesInfo](structs.md#SpawnParticlesInfo)
 
 ### C Prototype
+
 `struct SpawnParticlesInfo* obj_get_temp_spawn_particles_info(enum ModelExtendedId modelId);`
 
 [:arrow_up_small:](#)
@@ -3149,21 +3798,27 @@ Returns a temporary particle spawn info pointer with its model loaded in from `m
 ## [obj_get_temp_water_droplet_params](#obj_get_temp_water_droplet_params)
 
 ### Description
-Returns a temporary water droplet params pointer with its model and behavior loaded in from `modelId` and `behaviorId`
+
+Returns a temporary water droplet params pointer with its model and behavior
+loaded in from `modelId` and `behaviorId`
 
 ### Lua Example
+
 `local waterDropletParamsValue = obj_get_temp_water_droplet_params(modelId, behaviorId)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| modelId | [enum ModelExtendedId](constants.md#enum-ModelExtendedId) |
-| behaviorId | [enum BehaviorId](constants.md#enum-BehaviorId) |
+
+| Field      | Type                                                      |
+| ---------- | --------------------------------------------------------- |
+| modelId    | [enum ModelExtendedId](constants.md#enum-ModelExtendedId) |
+| behaviorId | [enum BehaviorId](constants.md#enum-BehaviorId)           |
 
 ### Returns
+
 - [WaterDropletParams](structs.md#WaterDropletParams)
 
 ### C Prototype
+
 `struct WaterDropletParams* obj_get_temp_water_droplet_params(enum ModelExtendedId modelId, enum BehaviorId behaviorId);`
 
 [:arrow_up_small:](#)
@@ -3173,18 +3828,23 @@ Returns a temporary water droplet params pointer with its model and behavior loa
 ## [get_temp_object_hitbox](#get_temp_object_hitbox)
 
 ### Description
+
 Returns a temporary object hitbox pointer
 
 ### Lua Example
+
 `local objectHitboxValue = get_temp_object_hitbox()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - [ObjectHitbox](structs.md#ObjectHitbox)
 
 ### C Prototype
+
 `struct ObjectHitbox* get_temp_object_hitbox(void);`
 
 [:arrow_up_small:](#)
@@ -3194,20 +3854,25 @@ Returns a temporary object hitbox pointer
 ## [obj_is_attackable](#obj_is_attackable)
 
 ### Description
+
 Checks if `o` is attackable
 
 ### Lua Example
+
 `local booleanValue = obj_is_attackable(o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool obj_is_attackable(struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -3217,20 +3882,25 @@ Checks if `o` is attackable
 ## [obj_is_breakable_object](#obj_is_breakable_object)
 
 ### Description
+
 Checks if `o` is breakable
 
 ### Lua Example
+
 `local booleanValue = obj_is_breakable_object(o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool obj_is_breakable_object(struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -3240,20 +3910,25 @@ Checks if `o` is breakable
 ## [obj_is_bully](#obj_is_bully)
 
 ### Description
+
 Checks if `o` is a Bully
 
 ### Lua Example
+
 `local booleanValue = obj_is_bully(o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool obj_is_bully(struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -3263,20 +3938,25 @@ Checks if `o` is a Bully
 ## [obj_is_coin](#obj_is_coin)
 
 ### Description
+
 Checks if `o` is a coin
 
 ### Lua Example
+
 `local booleanValue = obj_is_coin(o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool obj_is_coin(struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -3286,20 +3966,25 @@ Checks if `o` is a coin
 ## [obj_is_exclamation_box](#obj_is_exclamation_box)
 
 ### Description
+
 Checks if `o` is an exclamation box
 
 ### Lua Example
+
 `local booleanValue = obj_is_exclamation_box(o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool obj_is_exclamation_box(struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -3309,20 +3994,25 @@ Checks if `o` is an exclamation box
 ## [obj_is_grabbable](#obj_is_grabbable)
 
 ### Description
+
 Checks if `o` is grabbable
 
 ### Lua Example
+
 `local booleanValue = obj_is_grabbable(o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool obj_is_grabbable(struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -3332,20 +4022,25 @@ Checks if `o` is grabbable
 ## [obj_is_mushroom_1up](#obj_is_mushroom_1up)
 
 ### Description
+
 Checks if `o` is a 1-Up Mushroom
 
 ### Lua Example
+
 `local booleanValue = obj_is_mushroom_1up(o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool obj_is_mushroom_1up(struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -3355,20 +4050,25 @@ Checks if `o` is a 1-Up Mushroom
 ## [obj_is_secret](#obj_is_secret)
 
 ### Description
+
 Checks if `o` is a secret
 
 ### Lua Example
+
 `local booleanValue = obj_is_secret(o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool obj_is_secret(struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -3378,20 +4078,25 @@ Checks if `o` is a secret
 ## [obj_is_valid_for_interaction](#obj_is_valid_for_interaction)
 
 ### Description
+
 Checks if `o` is activated, tangible, and interactible
 
 ### Lua Example
+
 `local booleanValue = obj_is_valid_for_interaction(o)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool obj_is_valid_for_interaction(struct Object *o);`
 
 [:arrow_up_small:](#)
@@ -3401,21 +4106,26 @@ Checks if `o` is activated, tangible, and interactible
 ## [obj_check_hitbox_overlap](#obj_check_hitbox_overlap)
 
 ### Description
+
 Checks if `o1`'s hitbox is colliding with `o2`'s hitbox
 
 ### Lua Example
+
 `local booleanValue = obj_check_hitbox_overlap(o1, o2)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o1 | [Object](structs.md#Object) |
-| o2 | [Object](structs.md#Object) |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o1    | [Object](structs.md#Object) |
+| o2    | [Object](structs.md#Object) |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool obj_check_hitbox_overlap(struct Object *o1, struct Object *o2);`
 
 [:arrow_up_small:](#)
@@ -3425,26 +4135,31 @@ Checks if `o1`'s hitbox is colliding with `o2`'s hitbox
 ## [obj_check_overlap_with_hitbox_params](#obj_check_overlap_with_hitbox_params)
 
 ### Description
+
 Checks if `o`'s hitbox is colliding with the parameters of a hitbox
 
 ### Lua Example
+
 `local booleanValue = obj_check_overlap_with_hitbox_params(o, x, y, z, h, r, d)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
-| x | `number` |
-| y | `number` |
-| z | `number` |
-| h | `number` |
-| r | `number` |
-| d | `number` |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
+| x     | `number`                    |
+| y     | `number`                    |
+| z     | `number`                    |
+| h     | `number`                    |
+| r     | `number`                    |
+| d     | `number`                    |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool obj_check_overlap_with_hitbox_params(struct Object *o, f32 x, f32 y, f32 z, f32 h, f32 r, f32 d);`
 
 [:arrow_up_small:](#)
@@ -3454,23 +4169,28 @@ Checks if `o`'s hitbox is colliding with the parameters of a hitbox
 ## [obj_set_vel](#obj_set_vel)
 
 ### Description
+
 Sets an object's velocity to `vx`, `vy`, and `vz`
 
 ### Lua Example
+
 `obj_set_vel(o, vx, vy, vz)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
-| vx | `number` |
-| vy | `number` |
-| vz | `number` |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
+| vx    | `number`                    |
+| vy    | `number`                    |
+| vz    | `number`                    |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void obj_set_vel(struct Object *o, f32 vx, f32 vy, f32 vz);`
 
 [:arrow_up_small:](#)
@@ -3480,23 +4200,28 @@ Sets an object's velocity to `vx`, `vy`, and `vz`
 ## [obj_move_xyz](#obj_move_xyz)
 
 ### Description
+
 Moves the object in the direction of `dx`, `dy`, and `dz`
 
 ### Lua Example
+
 `obj_move_xyz(o, dx, dy, dz)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| o | [Object](structs.md#Object) |
-| dx | `number` |
-| dy | `number` |
-| dz | `number` |
+
+| Field | Type                        |
+| ----- | --------------------------- |
+| o     | [Object](structs.md#Object) |
+| dx    | `number`                    |
+| dy    | `number`                    |
+| dz    | `number`                    |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void obj_move_xyz(struct Object *o, f32 dx, f32 dy, f32 dz);`
 
 [:arrow_up_small:](#)
@@ -3506,25 +4231,30 @@ Moves the object in the direction of `dx`, `dy`, and `dz`
 ## [set_whirlpools](#set_whirlpools)
 
 ### Description
+
 Sets the parameters of one of the two whirlpools (0-indexed) in an area
 
 ### Lua Example
+
 `set_whirlpools(x, y, z, strength, area, index)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| x | `number` |
-| y | `number` |
-| z | `number` |
+
+| Field    | Type      |
+| -------- | --------- |
+| x        | `number`  |
+| y        | `number`  |
+| z        | `number`  |
 | strength | `integer` |
-| area | `integer` |
-| index | `integer` |
+| area     | `integer` |
+| index    | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_whirlpools(f32 x, f32 y, f32 z, s16 strength, s16 area, s32 index);`
 
 [:arrow_up_small:](#)
@@ -4119,28 +4849,32 @@ Gets the current language
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from sound_init.h
 
 <br />
 
-
 ## [reset_volume](#reset_volume)
 
 ### Description
+
 Resets if music volume has been lowered
 
 ### Lua Example
+
 `reset_volume()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void reset_volume(void);`
 
 [:arrow_up_small:](#)
@@ -4150,20 +4884,25 @@ Resets if music volume has been lowered
 ## [raise_background_noise](#raise_background_noise)
 
 ### Description
+
 Raises music volume back up to normal levels
 
 ### Lua Example
+
 `raise_background_noise(a)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| a | `integer` |
+
+| Field | Type      |
+| ----- | --------- |
+| a     | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void raise_background_noise(s32 a);`
 
 [:arrow_up_small:](#)
@@ -4173,20 +4912,25 @@ Raises music volume back up to normal levels
 ## [lower_background_noise](#lower_background_noise)
 
 ### Description
+
 Lowers the volume of music by 40%
 
 ### Lua Example
+
 `lower_background_noise(a)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| a | `integer` |
+
+| Field | Type      |
+| ----- | --------- |
+| a     | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void lower_background_noise(s32 a);`
 
 [:arrow_up_small:](#)
@@ -4196,18 +4940,23 @@ Lowers the volume of music by 40%
 ## [disable_background_sound](#disable_background_sound)
 
 ### Description
+
 Disables background soundbanks
 
 ### Lua Example
+
 `disable_background_sound()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void disable_background_sound(void);`
 
 [:arrow_up_small:](#)
@@ -4217,18 +4966,23 @@ Disables background soundbanks
 ## [enable_background_sound](#enable_background_sound)
 
 ### Description
+
 Enables background soundbanks
 
 ### Lua Example
+
 `enable_background_sound()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void enable_background_sound(void);`
 
 [:arrow_up_small:](#)
@@ -4238,20 +4992,26 @@ Enables background soundbanks
 ## [play_menu_sounds](#play_menu_sounds)
 
 ### Description
-Play menu sounds from `SOUND_MENU_FLAG_*` constants and queues rumble if `SOUND_MENU_FLAG_LETGOMARIOFACE` is one of the flags
+
+Play menu sounds from `SOUND_MENU_FLAG_*` constants and queues rumble if
+`SOUND_MENU_FLAG_LETGOMARIOFACE` is one of the flags
 
 ### Lua Example
+
 `play_menu_sounds(soundMenuFlags)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field          | Type      |
+| -------------- | --------- |
 | soundMenuFlags | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void play_menu_sounds(s16 soundMenuFlags);`
 
 [:arrow_up_small:](#)
@@ -4261,18 +5021,23 @@ Play menu sounds from `SOUND_MENU_FLAG_*` constants and queues rumble if `SOUND_
 ## [play_painting_eject_sound](#play_painting_eject_sound)
 
 ### Description
+
 Plays the painting eject sound effect if it has not already been played
 
 ### Lua Example
+
 `play_painting_eject_sound()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void play_painting_eject_sound(void);`
 
 [:arrow_up_small:](#)
@@ -4282,18 +5047,24 @@ Plays the painting eject sound effect if it has not already been played
 ## [play_infinite_stairs_music](#play_infinite_stairs_music)
 
 ### Description
-Plays the infinite stairs music if you're in the endless stairs room and have less than `gLevelValues.infiniteStairsRequirement` stars
+
+Plays the infinite stairs music if you're in the endless stairs room and have
+less than `gLevelValues.infiniteStairsRequirement` stars
 
 ### Lua Example
+
 `play_infinite_stairs_music()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void play_infinite_stairs_music(void);`
 
 [:arrow_up_small:](#)
@@ -4303,22 +5074,28 @@ Plays the infinite stairs music if you're in the endless stairs room and have le
 ## [set_background_music](#set_background_music)
 
 ### Description
-Sets the background music to `seqArgs` on sequence player `a` with a fade in time of `fadeTimer`
+
+Sets the background music to `seqArgs` on sequence player `a` with a fade in
+time of `fadeTimer`
 
 ### Lua Example
+
 `set_background_music(a, seqArgs, fadeTimer)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| a | `integer` |
-| seqArgs | `integer` |
+
+| Field     | Type      |
+| --------- | --------- |
+| a         | `integer` |
+| seqArgs   | `integer` |
 | fadeTimer | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_background_music(u16 a, u16 seqArgs, s16 fadeTimer);`
 
 [:arrow_up_small:](#)
@@ -4328,20 +5105,25 @@ Sets the background music to `seqArgs` on sequence player `a` with a fade in tim
 ## [fadeout_music](#fadeout_music)
 
 ### Description
+
 Fades out level, shell, and cap music
 
 ### Lua Example
+
 `fadeout_music(fadeOutTime)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field       | Type      |
+| ----------- | --------- |
 | fadeOutTime | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void fadeout_music(s16 fadeOutTime);`
 
 [:arrow_up_small:](#)
@@ -4351,20 +5133,25 @@ Fades out level, shell, and cap music
 ## [fadeout_level_music](#fadeout_level_music)
 
 ### Description
+
 Fades out the level sequence player
 
 ### Lua Example
+
 `fadeout_level_music(fadeTimer)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field     | Type      |
+| --------- | --------- |
 | fadeTimer | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void fadeout_level_music(s16 fadeTimer);`
 
 [:arrow_up_small:](#)
@@ -4374,20 +5161,25 @@ Fades out the level sequence player
 ## [play_cutscene_music](#play_cutscene_music)
 
 ### Description
+
 Plays and sets the current music to `seqArgs`
 
 ### Lua Example
+
 `play_cutscene_music(seqArgs)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field   | Type      |
+| ------- | --------- |
 | seqArgs | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void play_cutscene_music(u16 seqArgs);`
 
 [:arrow_up_small:](#)
@@ -4397,18 +5189,23 @@ Plays and sets the current music to `seqArgs`
 ## [play_shell_music](#play_shell_music)
 
 ### Description
+
 Plays shell music
 
 ### Lua Example
+
 `play_shell_music()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void play_shell_music(void);`
 
 [:arrow_up_small:](#)
@@ -4418,18 +5215,23 @@ Plays shell music
 ## [stop_shell_music](#stop_shell_music)
 
 ### Description
+
 Stops shell music completely
 
 ### Lua Example
+
 `stop_shell_music()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void stop_shell_music(void);`
 
 [:arrow_up_small:](#)
@@ -4439,20 +5241,25 @@ Stops shell music completely
 ## [play_cap_music](#play_cap_music)
 
 ### Description
+
 Plays `seqArgs` as cap music
 
 ### Lua Example
+
 `play_cap_music(seqArgs)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field   | Type      |
+| ------- | --------- |
 | seqArgs | `integer` |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void play_cap_music(u16 seqArgs);`
 
 [:arrow_up_small:](#)
@@ -4462,18 +5269,23 @@ Plays `seqArgs` as cap music
 ## [fadeout_cap_music](#fadeout_cap_music)
 
 ### Description
+
 Fades out cap music
 
 ### Lua Example
+
 `fadeout_cap_music()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void fadeout_cap_music(void);`
 
 [:arrow_up_small:](#)
@@ -4483,18 +5295,23 @@ Fades out cap music
 ## [stop_cap_music](#stop_cap_music)
 
 ### Description
+
 Stops cap music completely
 
 ### Lua Example
+
 `stop_cap_music()`
 
 ### Parameters
+
 - None
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void stop_cap_music(void);`
 
 [:arrow_up_small:](#)
@@ -4621,30 +5438,35 @@ Unused vanilla function, calculates a volume based on `distance`. If `distance` 
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from surface_collision.h
 
 <br />
 
-
 ## [find_wall_collisions](#find_wall_collisions)
 
 ### Description
-Detects wall collisions at a given position and adjusts the position based on the walls found. Returns the number of wall collisions detected
+
+Detects wall collisions at a given position and adjusts the position based on
+the walls found. Returns the number of wall collisions detected
 
 ### Lua Example
+
 `local integerValue = find_wall_collisions(colData)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field   | Type                                              |
+| ------- | ------------------------------------------------- |
 | colData | [WallCollisionData](structs.md#WallCollisionData) |
 
 ### Returns
+
 - `integer`
 
 ### C Prototype
+
 `s32 find_wall_collisions(struct WallCollisionData *colData);`
 
 [:arrow_up_small:](#)
@@ -4654,23 +5476,30 @@ Detects wall collisions at a given position and adjusts the position based on th
 ## [find_ceil](#find_ceil)
 
 ### Description
-Finds the height of the highest ceiling above a given position (x, y, z) and return the corresponding ceil surface. If no ceiling is found, returns the default height limit of `gLevelValues.cellHeightLimit`(20000 by default)
+
+Finds the height of the highest ceiling above a given position (x, y, z) and
+return the corresponding ceil surface. If no ceiling is found, returns the
+default height limit of `gLevelValues.cellHeightLimit`(20000 by default)
 
 ### Lua Example
+
 `local numberValue, pceil = find_ceil(posX, posY, posZ)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| posX | `number` |
-| posY | `number` |
-| posZ | `number` |
+
+| Field | Type     |
+| ----- | -------- |
+| posX  | `number` |
+| posY  | `number` |
+| posZ  | `number` |
 
 ### Returns
+
 - `number`
 - [Surface](structs.md#Surface)
 
 ### C Prototype
+
 `f32 find_ceil(f32 posX, f32 posY, f32 posZ, RET struct Surface **pceil);`
 
 [:arrow_up_small:](#)
@@ -4680,22 +5509,29 @@ Finds the height of the highest ceiling above a given position (x, y, z) and ret
 ## [find_ceil_height](#find_ceil_height)
 
 ### Description
-Finds the height of the highest ceiling above a given position (x, y, z). If no ceiling is found, returns the default height limit of `gLevelValues.cellHeightLimit`(20000 by default)
+
+Finds the height of the highest ceiling above a given position (x, y, z). If no
+ceiling is found, returns the default height limit of
+`gLevelValues.cellHeightLimit`(20000 by default)
 
 ### Lua Example
+
 `local numberValue = find_ceil_height(x, y, z)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| x | `number` |
-| y | `number` |
-| z | `number` |
+
+| Field | Type     |
+| ----- | -------- |
+| x     | `number` |
+| y     | `number` |
+| z     | `number` |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 find_ceil_height(f32 x, f32 y, f32 z);`
 
 [:arrow_up_small:](#)
@@ -4705,22 +5541,29 @@ Finds the height of the highest ceiling above a given position (x, y, z). If no 
 ## [find_floor_height](#find_floor_height)
 
 ### Description
-Finds the height of the highest floor below a given position (x, y, z). If no floor is found, returns the default floor height of `gLevelValues.floorLowerLimit`(-11000 by default)
+
+Finds the height of the highest floor below a given position (x, y, z). If no
+floor is found, returns the default floor height of
+`gLevelValues.floorLowerLimit`(-11000 by default)
 
 ### Lua Example
+
 `local numberValue = find_floor_height(x, y, z)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| x | `number` |
-| y | `number` |
-| z | `number` |
+
+| Field | Type     |
+| ----- | -------- |
+| x     | `number` |
+| y     | `number` |
+| z     | `number` |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 find_floor_height(f32 x, f32 y, f32 z);`
 
 [:arrow_up_small:](#)
@@ -4730,23 +5573,30 @@ Finds the height of the highest floor below a given position (x, y, z). If no fl
 ## [find_floor](#find_floor)
 
 ### Description
-Finds the height of the highest floor below a given position (x, y, z) and return the corresponding floor surface. If no floor is found, returns the default floor height of `gLevelValues.floorLowerLimit`(-11000 by default)
+
+Finds the height of the highest floor below a given position (x, y, z) and
+return the corresponding floor surface. If no floor is found, returns the
+default floor height of `gLevelValues.floorLowerLimit`(-11000 by default)
 
 ### Lua Example
+
 `local numberValue, pfloor = find_floor(xPos, yPos, zPos)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| xPos | `number` |
-| yPos | `number` |
-| zPos | `number` |
+
+| Field | Type     |
+| ----- | -------- |
+| xPos  | `number` |
+| yPos  | `number` |
+| zPos  | `number` |
 
 ### Returns
+
 - `number`
 - [Surface](structs.md#Surface)
 
 ### C Prototype
+
 `f32 find_floor(f32 xPos, f32 yPos, f32 zPos, RET struct Surface **pfloor);`
 
 [:arrow_up_small:](#)
@@ -4756,21 +5606,28 @@ Finds the height of the highest floor below a given position (x, y, z) and retur
 ## [find_water_level](#find_water_level)
 
 ### Description
-Finds the height of water at a given position (x, z), if the position is within a water region. If no water is found, returns the default height of `gLevelValues.floorLowerLimit`(-11000 by default)
+
+Finds the height of water at a given position (x, z), if the position is within
+a water region. If no water is found, returns the default height of
+`gLevelValues.floorLowerLimit`(-11000 by default)
 
 ### Lua Example
+
 `local numberValue = find_water_level(x, z)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| x | `number` |
-| z | `number` |
+
+| Field | Type     |
+| ----- | -------- |
+| x     | `number` |
+| z     | `number` |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 find_water_level(f32 x, f32 z);`
 
 [:arrow_up_small:](#)
@@ -4780,21 +5637,28 @@ Finds the height of water at a given position (x, z), if the position is within 
 ## [find_poison_gas_level](#find_poison_gas_level)
 
 ### Description
-Finds the height of the poison gas at a given position (x, z), if the position is within a gas region. If no gas is found, returns the default height of `gLevelValues.floorLowerLimit`(-11000 by default)
+
+Finds the height of the poison gas at a given position (x, z), if the position
+is within a gas region. If no gas is found, returns the default height of
+`gLevelValues.floorLowerLimit`(-11000 by default)
 
 ### Lua Example
+
 `local numberValue = find_poison_gas_level(x, z)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| x | `number` |
-| z | `number` |
+
+| Field | Type     |
+| ----- | -------- |
+| x     | `number` |
+| z     | `number` |
 
 ### Returns
+
 - `number`
 
 ### C Prototype
+
 `f32 find_poison_gas_level(f32 x, f32 z);`
 
 [:arrow_up_small:](#)
@@ -4804,22 +5668,27 @@ Finds the height of the poison gas at a given position (x, z), if the position i
 ## [set_find_wall_direction](#set_find_wall_direction)
 
 ### Description
+
 Sets whether collision finding functions should check wall directions.
 
 ### Lua Example
+
 `set_find_wall_direction(dir, active, airborne)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| dir | [Vec3f](structs.md#Vec3f) |
-| active | `boolean` |
-| airborne | `boolean` |
+
+| Field    | Type                      |
+| -------- | ------------------------- |
+| dir      | [Vec3f](structs.md#Vec3f) |
+| active   | `boolean`                 |
+| airborne | `boolean`                 |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void set_find_wall_direction(Vec3f dir, bool active, bool airborne);`
 
 [:arrow_up_small:](#)
@@ -4829,22 +5698,27 @@ Sets whether collision finding functions should check wall directions.
 ## [closest_point_to_triangle](#closest_point_to_triangle)
 
 ### Description
+
 Gets the closest point of the triangle to `src` and returns it in `out`.
 
 ### Lua Example
+
 `closest_point_to_triangle(surf, src, out)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
-| surf | [Surface](structs.md#Surface) |
-| src | [Vec3f](structs.md#Vec3f) |
-| out | [Vec3f](structs.md#Vec3f) |
+
+| Field | Type                          |
+| ----- | ----------------------------- |
+| surf  | [Surface](structs.md#Surface) |
+| src   | [Vec3f](structs.md#Vec3f)     |
+| out   | [Vec3f](structs.md#Vec3f)     |
 
 ### Returns
+
 - None
 
 ### C Prototype
+
 `void closest_point_to_triangle(struct Surface* surf, Vec3f src, VEC_OUT Vec3f out);`
 
 [:arrow_up_small:](#)
@@ -4993,30 +5867,34 @@ Checks if a surface has force
 [:arrow_up_small:](#)
 
 <br />
-
 ---
+
 # functions from sync_object.h
 
 <br />
 
-
 ## [sync_object_get_object](#sync_object_get_object)
 
 ### Description
+
 Retrieves an object from a sync ID
 
 ### Lua Example
+
 `local objectValue = sync_object_get_object(syncId)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type      |
+| ------ | --------- |
 | syncId | `integer` |
 
 ### Returns
+
 - [Object](structs.md#Object)
 
 ### C Prototype
+
 `struct Object* sync_object_get_object(u32 syncId);`
 
 [:arrow_up_small:](#)
@@ -5026,20 +5904,25 @@ Retrieves an object from a sync ID
 ## [sync_object_is_initialized](#sync_object_is_initialized)
 
 ### Description
+
 Checks if a sync object is initialized using a `syncId`
 
 ### Lua Example
+
 `local booleanValue = sync_object_is_initialized(syncId)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type      |
+| ------ | --------- |
 | syncId | `integer` |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool sync_object_is_initialized(u32 syncId);`
 
 [:arrow_up_small:](#)
@@ -5049,20 +5932,25 @@ Checks if a sync object is initialized using a `syncId`
 ## [sync_object_is_owned_locally](#sync_object_is_owned_locally)
 
 ### Description
+
 Checks if a sync object is owned locally using a `syncId`
 
 ### Lua Example
+
 `local booleanValue = sync_object_is_owned_locally(syncId)`
 
 ### Parameters
-| Field | Type |
-| ----- | ---- |
+
+| Field  | Type      |
+| ------ | --------- |
 | syncId | `integer` |
 
 ### Returns
+
 - `boolean`
 
 ### C Prototype
+
 `bool sync_object_is_owned_locally(u32 syncId);`
 
 [:arrow_up_small:](#)
@@ -5071,5 +5959,6 @@ Checks if a sync object is owned locally using a `syncId`
 
 ---
 
-[< prev](functions-6.md) | [1](functions.md) | [2](functions-2.md) | [3](functions-3.md) | [4](functions-4.md) | [5](functions-5.md) | [6](functions-6.md) | 7]
-
+[< prev](functions-6.md) | [1](functions.md) | [2](functions-2.md) |
+[3](functions-3.md) | [4](functions-4.md) | [5](functions-5.md) |
+[6](functions-6.md) | 7]
