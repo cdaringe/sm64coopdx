@@ -1,5 +1,6 @@
 #include <ultra64.h>
 #include <stdbool.h>
+#include <stdio.h>
 #include <time.h>
 
 #include "sm64.h"
@@ -76,6 +77,31 @@ bool gIsDemoActive = false;
 static u16 gDemoCountdown = 0;
 static int sDemoNumber = -1;
 static bool sCancelNextActSelector = false;
+
+static void mb64_e2e_write_state(void) {
+    static int sFrameSkip = 0;
+    const char *path = getenv("MB64_E2E_STATE_FILE");
+    if (path == NULL || path[0] == '\0') { return; }
+    if (gMb64Level == NULL || gMarioState == NULL) { return; }
+    if ((sFrameSkip++ % 5) != 0) { return; }
+
+    FILE *fp = fopen(path, "w");
+    if (fp == NULL) { return; }
+    fprintf(fp,
+            "x %.3f\n"
+            "y %.3f\n"
+            "z %.3f\n"
+            "action %u\n"
+            "level %d\n"
+            "area %d\n",
+            (double)gMarioState->pos[0],
+            (double)gMarioState->pos[1],
+            (double)gMarioState->pos[2],
+            (unsigned int)gMarioState->action,
+            (int)gCurrLevelNum,
+            (int)gCurrAreaIndex);
+    fclose(fp);
+}
 
 // TODO: Make these ifdefs better
 const char *credits01[] = { "1GAME DIRECTOR", "SHIGERU MIYAMOTO" };
@@ -1757,6 +1783,7 @@ s32 update_level(void) {
         enable_background_sound();
     }
 
+    mb64_e2e_write_state();
     return changeLevel;
 }
 

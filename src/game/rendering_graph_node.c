@@ -22,6 +22,8 @@
 #include "skybox.h"
 #include "mario.h"
 #include "hardcoded.h"
+#include "mb64_render.h"
+#include "object_list_processor.h"
 
 /**
  * This file contains the code that processes the scene graph for rendering.
@@ -49,6 +51,20 @@
  */
 
 #define DISPLAY_LIST_HEAP_SIZE 32000
+
+static s32 mb64_is_player_render_object(void) {
+    if (gCurGraphNodeProcessingObject == NULL) { return FALSE; }
+    if (gCurGraphNodeProcessingObject->header.gfx.node.flags &
+        GRAPH_RENDER_PLAYER) {
+        return TRUE;
+    }
+    for (int i = 0; i < MAX_PLAYERS; i++) {
+        if (gMarioObjects[i] == gCurGraphNodeProcessingObject) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
 
 f32 gProjectionMaxNearValue = 5;
 s16 gProjectionVanillaNearValue = 100;
@@ -988,6 +1004,12 @@ static void geo_process_billboard(struct GraphNodeBillboard *node) {
  * parent node. It processes its children if it has them.
  */
 static void geo_process_display_list(struct GraphNodeDisplayList *node) {
+    if (gMb64RenderReady) {
+        if (!mb64_is_player_render_object()) {
+            return;
+        }
+    }
+
     if (node->displayList != NULL) {
         geo_append_display_list(node->displayList, node->node.flags >> 8);
     }
@@ -1001,6 +1023,12 @@ static void geo_process_display_list(struct GraphNodeDisplayList *node) {
  * the list is generated on the fly by a function.
  */
 static void geo_process_generated_list(struct GraphNodeGenerated *node) {
+    if (gMb64RenderReady && node->fnNode.func != geo_mb64_main) {
+        if (!mb64_is_player_render_object()) {
+            return;
+        }
+    }
+
     if (node->fnNode.func != NULL) {
         Gfx *list = node->fnNode.func(GEO_CONTEXT_RENDER, &node->fnNode.node, gMatStack[gMatStackIndex]);
 

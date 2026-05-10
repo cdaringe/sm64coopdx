@@ -42,8 +42,8 @@
 #define MB64_TILE_HALF   75      /* half-width of each box                */
 #define MB64_GRID_CENTRE 32      /* MB64 grid mid-point (maps to x/z = 0) */
 
-/* ── Material colour table (16 entries, RGB) ──────────────────────────── */
-static const u8 sMatColors[16][3] = {
+/* ── Material colour tables (16 entries, RGB) ─────────────────────────── */
+static const u8 sDefaultMatColors[16][3] = {
     {160,  90,  30},  /* 0  dirt / default     */
     { 60, 160,  40},  /* 1  grass              */
     {140, 130, 120},  /* 2  stone              */
@@ -60,6 +60,25 @@ static const u8 sMatColors[16][3] = {
     {120,  80,  40},  /* 13 wood               */
     {200, 200,  60},  /* 14 electric           */
     {100, 180, 140},  /* 15 crystal / teal     */
+};
+
+static const u8 sDesertMatColors[16][3] = {
+    {213, 170,  94},  /* 0  sand / packed dirt  */
+    {178, 108,  49},  /* 1  desert bricks       */
+    {134, 119,  91},  /* 2  desert stone        */
+    {224, 186, 109},  /* 3  desert tiling       */
+    {158, 129,  83},  /* 4  sandstone block     */
+    {154, 100,  45},  /* 5  slow quicksand      */
+    {202, 151,  71},  /* 6  plating / trim      */
+    {135, 124,  59},  /* 7  dry scrub           */
+    {219,  74,  33},  /* 8  lava                */
+    {116,  78,  38},  /* 9  quicksand           */
+    {165, 137,  70},  /* 10 cactus / dry plant  */
+    {179, 102,  48},  /* 11 brick fallback      */
+    {221, 208, 166},  /* 12 pale stone          */
+    {117,  83,  51},  /* 13 wood                */
+    {232, 198,  91},  /* 14 gold/electric       */
+    {112, 157, 145},  /* 15 oasis accent        */
 };
 
 /* ── Static geometry buffers (heap-allocated by mb64_render_build) ────── */
@@ -110,6 +129,14 @@ static void fill_cube_vtx(Vtx *v, float cx, float cy, float cz,
     }
 }
 
+static const u8 *mb64_material_color(const mb64_level_t *lvl, u8 mat) {
+    mat &= 0xF;
+    if (lvl != NULL && lvl->header.theme == 1) {
+        return sDesertMatColors[mat];
+    }
+    return sDefaultMatColors[mat];
+}
+
 /* ── Build ────────────────────────────────────────────────────────────── */
 
 void mb64_render_build(const mb64_level_t *lvl) {
@@ -157,8 +184,9 @@ void mb64_render_build(const mb64_level_t *lvl) {
         float cy = (float)t->y * MB64_TILE_SCALE + MB64_TILE_HALF;
         float cz = (float)(t->z - MB64_GRID_CENTRE) * MB64_TILE_SCALE;
 
+        const u8 *color = mb64_material_color(lvl, mat);
         fill_cube_vtx(&sMb64Vtx[vi * 8], cx, cy, cz,
-                      sMatColors[mat][0], sMatColors[mat][1], sMatColors[mat][2]);
+                      color[0], color[1], color[2]);
         vi++;
     }
 
@@ -188,6 +216,7 @@ void mb64_render_build(const mb64_level_t *lvl) {
     gMb64RenderReady = 1;
     printf("[MB64_RENDER] built display list: solid_tiles=%u gfx_cmds=%u\n",
            solid, gfxCount);
+    fflush(stdout);
 }
 
 /* ── Free ─────────────────────────────────────────────────────────────── */
@@ -233,11 +262,11 @@ void mb64_render_inject_geo(void) {
     if (gCurrentArea == NULL)    { return; }
     if (sMb64Injected)           { return; }
 
-    struct GraphNode *master =
+    struct GraphNode *camera =
         find_node_by_type(&gCurrentArea->root->node,
-                          GRAPH_NODE_TYPE_MASTER_LIST, 0);
-    if (master == NULL) {
-        printf("[MB64_RENDER] WARNING: no master-list node found in area\n");
+                          GRAPH_NODE_TYPE_CAMERA, 0);
+    if (camera == NULL) {
+        printf("[MB64_RENDER] WARNING: no camera node found in area\n");
         return;
     }
 
@@ -249,9 +278,10 @@ void mb64_render_inject_geo(void) {
         GRAPH_RENDER_ACTIVE | (LAYER_OPAQUE << 8);
     sMb64GeoNode.parameter       = 0;
 
-    geo_add_child(master, &sMb64GeoNode.fnNode.node);
+    geo_add_child(camera, &sMb64GeoNode.fnNode.node);
 
     sMb64Injected    = 1;
     sMb64NeedsInject = 0;
-    printf("[MB64_RENDER] geo node injected into master-list\n");
+    printf("[MB64_RENDER] geo node injected under camera\n");
+    fflush(stdout);
 }

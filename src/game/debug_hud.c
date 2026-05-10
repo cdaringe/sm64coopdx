@@ -13,6 +13,7 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <PR/ultratypes.h>
@@ -45,6 +46,8 @@ static void hud_print_line(const char *msg, f32 *y) {
 }
 
 void render_mb64_debug_hud(void) {
+    const char *envEnabled = getenv("MB64_DEBUG_HUD");
+    if (envEnabled != NULL && strcmp(envEnabled, "0") == 0) { return; }
     if (!gMb64DebugHudEnabled) { return; }
     if (gDjuiInMainMenu)        { return; }
 

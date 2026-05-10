@@ -208,26 +208,42 @@ void mb64_collision_load(const mb64_level_t *lvl) {
 void mb64_collision_set_spawn(const mb64_level_t *lvl) {
     if (lvl == NULL || lvl->tiles == NULL || lvl->header.tile_count == 0) return;
 
-    /* Find the solid tile with an exposed top (no solid directly above) that
-     * is closest to the grid horizontal centre (32,*,32).
-     * Among ties, prefer the lowest y. */
+    /* Find a solid tile with real standing clearance. Prefer tiles with open
+     * space around Mario at body height so the verification camera does not
+     * start buried against MB64 wall geometry. */
     int best_tx = -1, best_ty = 0x7FFF, best_tz = -1;
     int best_dist2 = 0x7FFFFFFF;
+    int best_clearance = -1;
 
     for (u32 i = 0; i < lvl->header.tile_count; i++) {
         const mb64_tile_t *t = &lvl->tiles[i];
         if (t->type == 0) continue;
         if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) continue;
-        /* Require an exposed top face. */
+
+        /* Require exposed top and headroom. */
         if (solid_at(t->x, t->y + 1, t->z)) continue;
+        if (solid_at(t->x, t->y + 2, t->z)) continue;
+
+        int clearance = 0;
+        for (int dz = -2; dz <= 2; dz++) {
+            for (int dx = -2; dx <= 2; dx++) {
+                if (!solid_at((int)t->x + dx, (int)t->y + 1, (int)t->z + dz)) {
+                    clearance++;
+                }
+            }
+        }
+
         int dx = (int)t->x - MB64_GRID_CENTRE;
         int dz = (int)t->z - MB64_GRID_CENTRE;
         int dist2 = dx*dx + dz*dz;
-        if (dist2 < best_dist2 || (dist2 == best_dist2 && (int)t->y < best_ty)) {
-            best_dist2 = dist2;
-            best_tx    = t->x;
-            best_ty    = t->y;
-            best_tz    = t->z;
+        if (clearance > best_clearance ||
+            (clearance == best_clearance && dist2 < best_dist2) ||
+            (clearance == best_clearance && dist2 == best_dist2 && (int)t->y < best_ty)) {
+            best_clearance = clearance;
+            best_dist2     = dist2;
+            best_tx        = t->x;
+            best_ty        = t->y;
+            best_tz        = t->z;
         }
     }
 
@@ -236,10 +252,10 @@ void mb64_collision_set_spawn(const mb64_level_t *lvl) {
         return;
     }
 
-    /* 300 units above the tile's top face. */
-    s16 wx = (s16)((best_tx - MB64_GRID_CENTRE) * MB64_TILE_SCALE);
+    /* Spawn at the center of the collision tile, not at its lower corner. */
+    s16 wx = (s16)((best_tx - MB64_GRID_CENTRE) * MB64_TILE_SCALE + (MB64_TILE_SCALE / 2));
     s16 wy = (s16)((best_ty + 1) * MB64_TILE_SCALE + 300);
-    s16 wz = (s16)((best_tz - MB64_GRID_CENTRE) * MB64_TILE_SCALE);
+    s16 wz = (s16)((best_tz - MB64_GRID_CENTRE) * MB64_TILE_SCALE + (MB64_TILE_SCALE / 2));
 
     /* Update spawn info for future respawns. */
     gPlayerSpawnInfos[0].startPos[0] = wx;
@@ -251,8 +267,15 @@ void mb64_collision_set_spawn(const mb64_level_t *lvl) {
         gMarioState->pos[0] = (f32)wx;
         gMarioState->pos[1] = (f32)wy;
         gMarioState->pos[2] = (f32)wz;
+        gMarioState->faceAngle[1] = 0;
+        if (gMarioState->marioObj != NULL) {
+            gMarioState->marioObj->header.gfx.pos[0] = (f32)wx;
+            gMarioState->marioObj->header.gfx.pos[1] = (f32)wy;
+            gMarioState->marioObj->header.gfx.pos[2] = (f32)wz;
+            gMarioState->marioObj->header.gfx.angle[1] = 0;
+        }
     }
 
-    printf("[MB64_COLLISION] spawn → (%d, %d, %d) above tile grid(%d,%d)\n",
-           (int)wx, (int)wy, (int)wz, best_tx, best_tz);
+    printf("[MB64_COLLISION] spawn -> (%d, %d, %d) above tile grid(%d,%d,%d) clearance=%d\n",
+           (int)wx, (int)wy, (int)wz, best_tx, best_ty, best_tz, best_clearance);
 }
