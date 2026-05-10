@@ -36,11 +36,15 @@
 #include "mb64_render.h"
 #include "mb64_integration.h"
 #include "debug_hud.h"
+#include "game_init.h"
 
 /* ── Coordinate constants ─────────────────────────────────────────────── */
 #define MB64_TILE_SCALE  150     /* SM64 units per MB64 grid step         */
 #define MB64_TILE_HALF   75      /* half-width of each box                */
 #define MB64_GRID_CENTRE 32      /* MB64 grid mid-point (maps to x/z = 0) */
+#define MB64_GRID_SIZE   64
+#define MB64_TILE_CULL   21
+#define MB64_TILE_WATER  26
 
 /* ── Material colour tables (16 entries, RGB) ─────────────────────────── */
 static const u8 sDefaultMatColors[16][3] = {
@@ -85,6 +89,9 @@ static const u8 sDesertMatColors[16][3] = {
 static Vtx  *sMb64Vtx   = NULL;
 static Gfx  *sMb64Gfx   = NULL;
 int          gMb64RenderReady = 0;
+static u8    sMb64RenderGrid[MB64_GRID_SIZE][MB64_GRID_SIZE][MB64_GRID_SIZE];
+static Vtx  *sMb64WaterVtx = NULL;
+static u32   sMb64WaterVtxCount = 0;
 
 /* ── Geo node (static; re-used across level changes) ─────────────────── */
 static struct GraphNodeGenerated sMb64GeoNode;
@@ -96,6 +103,14 @@ static int  sMb64Injected    = 0;  /* 1 once node is in current area tree */
 Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtxf) {
     if (callContext != GEO_CONTEXT_RENDER) { return NULL; }
     if (!gMb64RenderReady)               { return NULL; }
+
+    if (sMb64WaterVtx != NULL) {
+        for (u32 i = 0; i < sMb64WaterVtxCount; i++) {
+            sMb64WaterVtx[i].v.tc[0] += 32;
+            sMb64WaterVtx[i].v.tc[1] += 16;
+        }
+    }
+
     /* Route to LAYER_OPAQUE so geo_append_display_list queues correctly. */
     node->flags = (node->flags & 0xFF) | (LAYER_OPAQUE << 8);
     return sMb64Gfx;
@@ -103,38 +118,76 @@ Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtxf) {
 
 /* ── Vertex helpers ───────────────────────────────────────────────────── */
 
-static void fill_cube_vtx(Vtx *v, float cx, float cy, float cz,
-                           u8 r, u8 g, u8 b) {
-    float h = (float)MB64_TILE_HALF;
-    float px[2] = { cx - h, cx + h };
-    float py[2] = { cy - h, cy + h };
-    float pz[2] = { cz - h, cz + h };
-
-    /* 8 corners: index = (top<<2)|(right<<1)|front */
-    static const int cfg[8][3] = {
-        {0,0,1},{1,0,1},{1,0,0},{0,0,0},  /* bottom row (y-) */
-        {0,1,1},{1,1,1},{1,1,0},{0,1,0},  /* top row    (y+) */
-    };
-    for (int i = 0; i < 8; i++) {
-        v[i].v.ob[0] = px[cfg[i][1]];
-        v[i].v.ob[1] = py[cfg[i][0]];
-        v[i].v.ob[2] = pz[cfg[i][2]];
-        v[i].v.flag  = 0;
-        v[i].v.tc[0] = 0;
-        v[i].v.tc[1] = 0;
-        v[i].v.cn[0] = r;
-        v[i].v.cn[1] = g;
-        v[i].v.cn[2] = b;
-        v[i].v.cn[3] = 255;
-    }
-}
-
 static const u8 *mb64_material_color(const mb64_level_t *lvl, u8 mat) {
     mat &= 0xF;
     if (lvl != NULL && lvl->header.theme == 1) {
         return sDesertMatColors[mat];
     }
     return sDefaultMatColors[mat];
+}
+
+static int mb64_is_render_solid(const mb64_tile_t *t) {
+    return t != NULL && t->type != 0 &&
+           t->type != MB64_TILE_CULL && t->type != MB64_TILE_WATER;
+}
+
+static int mb64_is_water(const mb64_tile_t *t) {
+    return t != NULL && (t->type == MB64_TILE_WATER || t->waterlogged);
+}
+
+static int render_solid_at(int x, int y, int z) {
+    if (x < 0 || y < 0 || z < 0 ||
+        x >= MB64_GRID_SIZE || y >= MB64_GRID_SIZE || z >= MB64_GRID_SIZE) {
+        return 0;
+    }
+    return sMb64RenderGrid[z][y][x] != 0;
+}
+
+static void shade_color(const u8 *base, int delta, u8 out[3]) {
+    for (int i = 0; i < 3; i++) {
+        int v = (int)base[i] + delta;
+        if (v < 0) { v = 0; }
+        if (v > 255) { v = 255; }
+        out[i] = (u8)v;
+    }
+}
+
+static void fill_face_vtx(Vtx *v, const float p[4][3],
+                          const u8 color[3], u8 alpha, s16 uvSeed) {
+    static const s16 tc[4][2] = {
+        {0, 0}, {0, 32 << 5}, {32 << 5, 0}, {32 << 5, 32 << 5},
+    };
+    for (int i = 0; i < 4; i++) {
+        v[i].v.ob[0] = (s16)p[i][0];
+        v[i].v.ob[1] = (s16)p[i][1];
+        v[i].v.ob[2] = (s16)p[i][2];
+        v[i].v.flag  = 0;
+        v[i].v.tc[0] = tc[i][0] + uvSeed;
+        v[i].v.tc[1] = tc[i][1] + uvSeed;
+        v[i].v.cn[0] = color[0];
+        v[i].v.cn[1] = color[1];
+        v[i].v.cn[2] = color[2];
+        v[i].v.cn[3] = alpha;
+    }
+}
+
+static void tile_bounds(const mb64_tile_t *t, float *x0, float *x1,
+                        float *y0, float *y1, float *z0, float *z1) {
+    float cx = (float)(t->x - MB64_GRID_CENTRE) * MB64_TILE_SCALE;
+    float cy = (float)t->y * MB64_TILE_SCALE + MB64_TILE_HALF;
+    float cz = (float)(t->z - MB64_GRID_CENTRE) * MB64_TILE_SCALE;
+    *x0 = cx - MB64_TILE_HALF; *x1 = cx + MB64_TILE_HALF;
+    *y0 = cy - MB64_TILE_HALF; *y1 = cy + MB64_TILE_HALF;
+    *z0 = cz - MB64_TILE_HALF; *z1 = cz + MB64_TILE_HALF;
+}
+
+static u32 emit_face(Gfx **dl, Vtx **vtx, const float p[4][3],
+                     const u8 color[3], u8 alpha, s16 uvSeed) {
+    fill_face_vtx(*vtx, p, color, alpha, uvSeed);
+    gSPVertex((*dl)++, *vtx, 4, 0);
+    gSP2Triangles((*dl)++, 0, 1, 2, 0, 1, 3, 2, 0);
+    *vtx += 4;
+    return 1;
 }
 
 /* ── Build ────────────────────────────────────────────────────────────── */
@@ -147,51 +200,65 @@ void mb64_render_build(const mb64_level_t *lvl) {
         return;
     }
 
-    /* Count solid tiles (type 0 = empty/air). */
+    memset(sMb64RenderGrid, 0, sizeof(sMb64RenderGrid));
+
+    /* Count visible faces. MB64 water is not solid geometry; render it as
+     * translucent surface quads so it stops looking like opaque blocks. */
     u32 solid = 0;
+    u32 water = 0;
+    u32 faces = 0;
     for (u32 i = 0; i < lvl->header.tile_count; i++) {
-        if (lvl->tiles[i].type != 0) { solid++; }
+        const mb64_tile_t *t = &lvl->tiles[i];
+        if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) {
+            continue;
+        }
+        if (mb64_is_render_solid(t)) {
+            sMb64RenderGrid[t->z][t->y][t->x] = 1;
+            solid++;
+        } else if (mb64_is_water(t)) {
+            water++;
+        }
+    }
+
+    for (u32 i = 0; i < lvl->header.tile_count; i++) {
+        const mb64_tile_t *t = &lvl->tiles[i];
+        if (!mb64_is_render_solid(t)) { continue; }
+        if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) {
+            continue;
+        }
+        int tx = t->x, ty = t->y, tz = t->z;
+        if (!render_solid_at(tx, ty + 1, tz)) { faces++; }
+        if (!render_solid_at(tx, ty - 1, tz)) { faces++; }
+        if (!render_solid_at(tx - 1, ty, tz)) { faces++; }
+        if (!render_solid_at(tx + 1, ty, tz)) { faces++; }
+        if (!render_solid_at(tx, ty, tz - 1)) { faces++; }
+        if (!render_solid_at(tx, ty, tz + 1)) { faces++; }
+    }
+
+    if (water > 0) {
+        faces += water;
     }
     if (solid == 0) {
         printf("[MB64_RENDER] build skipped: all tiles are type 0\n");
         return;
     }
 
-    /* Allocate vertex buffer: 8 verts per box. */
-    sMb64Vtx = (Vtx *) malloc(solid * 8 * sizeof(Vtx));
-    /* GBI commands per tile: 1 gSPVertex + 6 gSP2Triangles = 7.
-     * Setup header: gDPPipeSync + gSPClearGeometryMode + gSPSetGeometryMode
-     *               + gDPSetCombineMode + gSPTexture = 5.
-     * Terminator: gSPEndDisplayList = 1. */
-    u32 gfxCount = 5 + solid * 7 + 1;
+    /* One quad owns four verts; one draw pair emits two triangles. */
+    sMb64Vtx = (Vtx *) malloc(faces * 4 * sizeof(Vtx));
+    u32 gfxCount = 8 + faces * 2 + 1;
     sMb64Gfx = (Gfx *) malloc(gfxCount * sizeof(Gfx));
 
     if (sMb64Vtx == NULL || sMb64Gfx == NULL) {
-        printf("[MB64_RENDER] ERROR: malloc failed (solid=%u gfxCount=%u)\n",
-               solid, gfxCount);
+        printf("[MB64_RENDER] ERROR: malloc failed (faces=%u gfxCount=%u)\n",
+               faces, gfxCount);
         mb64_render_free();
         return;
     }
 
-    /* Fill vertices. */
-    u32 vi = 0;
-    for (u32 i = 0; i < lvl->header.tile_count; i++) {
-        const mb64_tile_t *t = &lvl->tiles[i];
-        if (t->type == 0) { continue; }
-
-        u8 mat = t->mat & 0xF;
-        float cx = (float)(t->x - MB64_GRID_CENTRE) * MB64_TILE_SCALE;
-        float cy = (float)t->y * MB64_TILE_SCALE + MB64_TILE_HALF;
-        float cz = (float)(t->z - MB64_GRID_CENTRE) * MB64_TILE_SCALE;
-
-        const u8 *color = mb64_material_color(lvl, mat);
-        fill_cube_vtx(&sMb64Vtx[vi * 8], cx, cy, cz,
-                      color[0], color[1], color[2]);
-        vi++;
-    }
-
     /* Build GBI display list. */
     Gfx *dl = sMb64Gfx;
+    Vtx *vtx = sMb64Vtx;
+    u32 emittedFaces = 0;
 
     /* Setup: disable lighting, enable smooth vertex shading. */
     gDPPipeSync(dl++);
@@ -200,22 +267,76 @@ void mb64_render_build(const mb64_level_t *lvl) {
     gDPSetCombineMode(dl++, G_CC_SHADE, G_CC_SHADE);
     gSPTexture(dl++, 0, 0, 0, 0, FALSE);
 
-    /* One draw call per tile: load 8 verts, emit 12 triangles (6 faces). */
-    for (u32 i = 0; i < solid; i++) {
-        Vtx *v = &sMb64Vtx[i * 8];
-        gSPVertex(dl++, v, 8, 0);
-        /* bottom */ gSP2Triangles(dl++, 0, 2, 1, 0,  0, 3, 2, 0);
-        /* top    */ gSP2Triangles(dl++, 4, 5, 6, 0,  4, 6, 7, 0);
-        /* front  */ gSP2Triangles(dl++, 0, 1, 5, 0,  0, 5, 4, 0);
-        /* back   */ gSP2Triangles(dl++, 2, 3, 7, 0,  2, 7, 6, 0);
-        /* left   */ gSP2Triangles(dl++, 3, 0, 4, 0,  3, 4, 7, 0);
-        /* right  */ gSP2Triangles(dl++, 1, 2, 6, 0,  1, 6, 5, 0);
+    for (u32 i = 0; i < lvl->header.tile_count; i++) {
+        const mb64_tile_t *t = &lvl->tiles[i];
+        if (!mb64_is_render_solid(t)) { continue; }
+        if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) {
+            continue;
+        }
+
+        float x0, x1, y0, y1, z0, z1;
+        tile_bounds(t, &x0, &x1, &y0, &y1, &z0, &z1);
+
+        const u8 *base = mb64_material_color(lvl, t->mat);
+        u8 top[3], bottom[3], sideA[3], sideB[3];
+        shade_color(base, 28, top);
+        shade_color(base, -50, bottom);
+        shade_color(base, -12, sideA);
+        shade_color(base, -30, sideB);
+        s16 uvSeed = (s16)(((t->x * 17 + t->y * 5 + t->z * 11 + t->mat * 23) & 0x1F) << 5);
+        int tx = t->x, ty = t->y, tz = t->z;
+
+        if (!render_solid_at(tx, ty + 1, tz)) {
+            float p[4][3] = {{x0,y1,z1},{x0,y1,z0},{x1,y1,z1},{x1,y1,z0}};
+            emittedFaces += emit_face(&dl, &vtx, p, top, 255, uvSeed);
+        }
+        if (!render_solid_at(tx, ty - 1, tz)) {
+            float p[4][3] = {{x0,y0,z0},{x0,y0,z1},{x1,y0,z0},{x1,y0,z1}};
+            emittedFaces += emit_face(&dl, &vtx, p, bottom, 255, uvSeed);
+        }
+        if (!render_solid_at(tx - 1, ty, tz)) {
+            float p[4][3] = {{x0,y1,z0},{x0,y0,z0},{x0,y1,z1},{x0,y0,z1}};
+            emittedFaces += emit_face(&dl, &vtx, p, sideA, 255, uvSeed);
+        }
+        if (!render_solid_at(tx + 1, ty, tz)) {
+            float p[4][3] = {{x1,y1,z1},{x1,y0,z1},{x1,y1,z0},{x1,y0,z0}};
+            emittedFaces += emit_face(&dl, &vtx, p, sideA, 255, uvSeed);
+        }
+        if (!render_solid_at(tx, ty, tz - 1)) {
+            float p[4][3] = {{x1,y1,z0},{x1,y0,z0},{x0,y1,z0},{x0,y0,z0}};
+            emittedFaces += emit_face(&dl, &vtx, p, sideB, 255, uvSeed);
+        }
+        if (!render_solid_at(tx, ty, tz + 1)) {
+            float p[4][3] = {{x0,y1,z1},{x0,y0,z1},{x1,y1,z1},{x1,y0,z1}};
+            emittedFaces += emit_face(&dl, &vtx, p, sideB, 255, uvSeed);
+        }
+    }
+
+    if (water > 0) {
+        u8 waterColor[3] = {74, 148, 132};
+        sMb64WaterVtx = vtx;
+        gDPPipeSync(dl++);
+        gDPSetRenderMode(dl++, G_RM_AA_ZB_XLU_SURF, G_RM_AA_ZB_XLU_SURF2);
+        for (u32 i = 0; i < lvl->header.tile_count; i++) {
+            const mb64_tile_t *t = &lvl->tiles[i];
+            if (!mb64_is_water(t)) { continue; }
+            if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) {
+                continue;
+            }
+            float x0, x1, y0, y1, z0, z1;
+            tile_bounds(t, &x0, &x1, &y0, &y1, &z0, &z1);
+            float waterY = y0 + (MB64_TILE_SCALE * 0.875f);
+            float p[4][3] = {{x0,waterY,z1},{x0,waterY,z0},{x1,waterY,z1},{x1,waterY,z0}};
+            s16 uvSeed = (s16)(((t->x * 13 + t->z * 19) & 0x1F) << 5);
+            emittedFaces += emit_face(&dl, &vtx, p, waterColor, 160, uvSeed);
+        }
+        sMb64WaterVtxCount = (u32)(vtx - sMb64WaterVtx);
     }
     gSPEndDisplayList(dl++);
 
     gMb64RenderReady = 1;
-    printf("[MB64_RENDER] built display list: solid_tiles=%u gfx_cmds=%u\n",
-           solid, gfxCount);
+    printf("[MB64_RENDER] built display list: solid_tiles=%u water_tiles=%u faces=%u emitted_faces=%u gfx_cmds=%u\n",
+           solid, water, faces, emittedFaces, gfxCount);
     fflush(stdout);
 }
 
@@ -224,6 +345,8 @@ void mb64_render_build(const mb64_level_t *lvl) {
 void mb64_render_free(void) {
     if (sMb64Vtx) { free(sMb64Vtx); sMb64Vtx = NULL; }
     if (sMb64Gfx) { free(sMb64Gfx); sMb64Gfx = NULL; }
+    sMb64WaterVtx = NULL;
+    sMb64WaterVtxCount = 0;
     gMb64RenderReady = 0;
     sMb64Injected    = 0;
 }

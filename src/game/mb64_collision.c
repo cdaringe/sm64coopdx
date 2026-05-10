@@ -45,6 +45,8 @@
 #define MB64_TILE_SCALE   150
 #define MB64_GRID_CENTRE   32
 #define MB64_GRID_SIZE     64
+#define MB64_TILE_CULL     21
+#define MB64_TILE_WATER    26
 
 /* ── Solid-tile presence grid [z][y][x] ──────────────────────────────── */
 static u8 sSolidGrid[MB64_GRID_SIZE][MB64_GRID_SIZE][MB64_GRID_SIZE];
@@ -53,6 +55,11 @@ static u8 sSolidGrid[MB64_GRID_SIZE][MB64_GRID_SIZE][MB64_GRID_SIZE];
 static s16 *sTerrainData = NULL;
 
 /* ── Internal helpers ─────────────────────────────────────────────────── */
+
+static int mb64_tile_is_collision_solid(const mb64_tile_t *t) {
+    return t != NULL && t->type != 0 &&
+           t->type != MB64_TILE_CULL && t->type != MB64_TILE_WATER;
+}
 
 /** Returns 1 if the tile at (x,y,z) is solid; bounds-safe. */
 static int solid_at(int x, int y, int z) {
@@ -78,7 +85,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
     u32 solid_count = 0;
     for (u32 i = 0; i < lvl->header.tile_count; i++) {
         const mb64_tile_t *t = &lvl->tiles[i];
-        if (t->type == 0) continue;
+        if (!mb64_tile_is_collision_solid(t)) continue;
         if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) continue;
         sSolidGrid[t->z][t->y][t->x] = 1;
         solid_count++;
@@ -103,7 +110,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
 
     for (u32 i = 0; i < lvl->header.tile_count && tile_idx < solid_count; i++) {
         const mb64_tile_t *t = &lvl->tiles[i];
-        if (t->type == 0) continue;
+        if (!mb64_tile_is_collision_solid(t)) continue;
         if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) continue;
         int tx = t->x, ty = t->y, tz = t->z;
         tri_count += 2;                              /* top face always */
@@ -135,7 +142,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
     tile_idx = 0;
     for (u32 i = 0; i < lvl->header.tile_count && tile_idx < solid_count; i++) {
         const mb64_tile_t *t = &lvl->tiles[i];
-        if (t->type == 0) continue;
+        if (!mb64_tile_is_collision_solid(t)) continue;
         if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) continue;
 
         s16 x0 = (s16)((t->x - MB64_GRID_CENTRE) * MB64_TILE_SCALE);
@@ -166,7 +173,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
     tile_idx = 0;
     for (u32 i = 0; i < lvl->header.tile_count && tile_idx < solid_count; i++) {
         const mb64_tile_t *t = &lvl->tiles[i];
-        if (t->type == 0) continue;
+        if (!mb64_tile_is_collision_solid(t)) continue;
         if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) continue;
         int tx = t->x, ty = t->y, tz = t->z;
         s16 b = (s16)(tile_idx * 8);  /* vertex base index for this tile */
@@ -217,7 +224,7 @@ void mb64_collision_set_spawn(const mb64_level_t *lvl) {
 
     for (u32 i = 0; i < lvl->header.tile_count; i++) {
         const mb64_tile_t *t = &lvl->tiles[i];
-        if (t->type == 0) continue;
+        if (!mb64_tile_is_collision_solid(t)) continue;
         if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) continue;
 
         /* Require exposed top and headroom. */

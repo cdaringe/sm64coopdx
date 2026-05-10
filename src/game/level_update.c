@@ -80,9 +80,20 @@ static bool sCancelNextActSelector = false;
 
 static void mb64_e2e_write_state(void) {
     static int sFrameSkip = 0;
+    static f32 sMinY = 0.0f;
+    static f32 sMaxY = 0.0f;
+    static bool sHasYRange = false;
     const char *path = getenv("MB64_E2E_STATE_FILE");
     if (path == NULL || path[0] == '\0') { return; }
     if (gMb64Level == NULL || gMarioState == NULL) { return; }
+    if (!sHasYRange) {
+        sMinY = gMarioState->pos[1];
+        sMaxY = gMarioState->pos[1];
+        sHasYRange = true;
+    } else {
+        if (gMarioState->pos[1] < sMinY) { sMinY = gMarioState->pos[1]; }
+        if (gMarioState->pos[1] > sMaxY) { sMaxY = gMarioState->pos[1]; }
+    }
     if ((sFrameSkip++ % 5) != 0) { return; }
 
     FILE *fp = fopen(path, "w");
@@ -92,12 +103,16 @@ static void mb64_e2e_write_state(void) {
             "y %.3f\n"
             "z %.3f\n"
             "action %u\n"
+            "y_min %.3f\n"
+            "y_max %.3f\n"
             "level %d\n"
             "area %d\n",
             (double)gMarioState->pos[0],
             (double)gMarioState->pos[1],
             (double)gMarioState->pos[2],
             (unsigned int)gMarioState->action,
+            (double)sMinY,
+            (double)sMaxY,
             (int)gCurrLevelNum,
             (int)gCurrAreaIndex);
     fclose(fp);
