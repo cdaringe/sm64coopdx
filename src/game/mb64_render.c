@@ -106,8 +106,12 @@ Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtxf) {
 
     if (sMb64WaterVtx != NULL) {
         for (u32 i = 0; i < sMb64WaterVtxCount; i++) {
-            sMb64WaterVtx[i].v.tc[0] += 32;
-            sMb64WaterVtx[i].v.tc[1] += 16;
+            s16 phase = (s16)((gGlobalTimer + i * 3) & 0x1F);
+            s16 wave = phase < 16 ? phase : 31 - phase;
+            sMb64WaterVtx[i].v.cn[0] = (u8)(54 + wave);
+            sMb64WaterVtx[i].v.cn[1] = (u8)(132 + wave * 2);
+            sMb64WaterVtx[i].v.cn[2] = (u8)(128 + wave * 2);
+            sMb64WaterVtx[i].v.cn[3] = (u8)(136 + wave);
         }
     }
 
