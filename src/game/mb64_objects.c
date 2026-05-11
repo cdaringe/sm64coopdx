@@ -12,6 +12,7 @@
 #include "sm64.h"
 #include "types.h"
 #include "behavior_data.h"
+#include "model_ids.h"
 #include "object_constants.h"
 #include "object_fields.h"
 #include "object_helpers.h"
@@ -33,6 +34,11 @@
 #define MB64_Y_OFFSET_90        ((90.0f / 256.0f) * MB64_TILE_SCALE)
 
 #define MB64_OBJ_BILLBOARD (1u << 0)
+
+enum Mb64ModelSource {
+    MB64_MODEL_EXTENDED,
+    MB64_MODEL_LEVEL_SCRIPT,
+};
 
 enum Mb64ObjectType {
     OBJECT_TYPE_STAR = 2,
@@ -88,66 +94,73 @@ enum Mb64ObjectType {
 
 struct Mb64ObjectAdapter {
     const char *name;
-    enum ModelExtendedId model;
+    s32 model;
+    enum Mb64ModelSource modelSource;
     const BehaviorScript *behavior;
     f32 yOffset;
     f32 scale;
     u32 flags;
 };
 
+#define MB64_EXT_MODEL(name, model, behavior, yOffset, scale, flags) \
+    { name, model, MB64_MODEL_EXTENDED, behavior, yOffset, scale, flags }
+
+#define MB64_LEVEL_MODEL(name, model, behavior, yOffset, scale, flags) \
+    { name, model, MB64_MODEL_LEVEL_SCRIPT, behavior, yOffset, scale, flags }
+
 static struct Object *sSpawnedObjects[MB64_OBJECT_LIMIT];
 static u32 sSpawnedObjectCount = 0;
 
 static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
-    [OBJECT_TYPE_STAR] = { "star", E_MODEL_STAR, bhvStar, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0 },
-    [OBJECT_TYPE_RED_COIN_STAR] = { "red_coin_star", E_MODEL_TRANSPARENT_STAR, bhvHiddenRedCoinStar, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0 },
-    [OBJECT_TYPE_GOOMBA] = { "goomba", E_MODEL_GOOMBA, bhvGoomba, MB64_Y_OFFSET_NONE, 1.5f, 0 },
-    [OBJECT_TYPE_BIG_GOOMBA] = { "big_goomba", E_MODEL_GOOMBA, bhvGoomba, MB64_Y_OFFSET_NONE, 3.5f, 0 },
-    [OBJECT_TYPE_TINY_GOOMBA] = { "tiny_goomba", E_MODEL_GOOMBA, bhvGoomba, MB64_Y_OFFSET_NONE, 0.5f, 0 },
-    [OBJECT_TYPE_PIRANHA_PLANT] = { "piranha_plant", E_MODEL_PIRANHA_PLANT, bhvPiranhaPlant, MB64_Y_OFFSET_NONE, 1.0f, 0 },
-    [OBJECT_TYPE_BIG_PIRANHA_PLANT] = { "big_piranha_plant", E_MODEL_PIRANHA_PLANT, bhvPiranhaPlant, MB64_Y_OFFSET_NONE, 2.0f, 0 },
-    [OBJECT_TYPE_TINY_PIRANHA_PLANT] = { "tiny_piranha_plant", E_MODEL_PIRANHA_PLANT, bhvPiranhaPlant, MB64_Y_OFFSET_NONE, 0.5f, 0 },
-    [OBJECT_TYPE_KOOPA] = { "koopa", E_MODEL_KOOPA_WITH_SHELL, bhvKoopa, MB64_Y_OFFSET_NONE, 1.5f, 0 },
-    [OBJECT_TYPE_COIN] = { "coin", E_MODEL_YELLOW_COIN, bhvYellowCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD },
-    [OBJECT_TYPE_RED_COIN] = { "red_coin", E_MODEL_RED_COIN, bhvRedCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD },
-    [OBJECT_TYPE_BLUE_COIN] = { "blue_coin", E_MODEL_BLUE_COIN, bhvHiddenBlueCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD },
-    [OBJECT_TYPE_BLUE_COIN_SWITCH] = { "blue_coin_switch", E_MODEL_BLUE_COIN_SWITCH, bhvBlueCoinSwitch, MB64_Y_OFFSET_NONE, 3.0f, 0 },
-    [OBJECT_TYPE_BOBOMB] = { "bobomb", E_MODEL_BLACK_BOBOMB, bhvBobomb, MB64_Y_OFFSET_NONE, 1.0f, 0 },
-    [OBJECT_TYPE_CHUCKYA] = { "chuckya", E_MODEL_CHUCKYA, bhvChuckya, MB64_Y_OFFSET_NONE, 2.0f, 0 },
-    [OBJECT_TYPE_BULLY] = { "bully", E_MODEL_BULLY, bhvSmallBully, MB64_Y_OFFSET_NONE, 1.0f, 0 },
-    [OBJECT_TYPE_CHILL_BULLY] = { "chill_bully", E_MODEL_CHILL_BULLY, bhvSmallBully, MB64_Y_OFFSET_NONE, 1.0f, 0 },
-    [OBJECT_TYPE_BULLET_BILL] = { "bullet_bill_cannon", E_MODEL_BULLET_BILL, bhvBulletBillCannon, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0 },
-    [OBJECT_TYPE_HEAVE_HO] = { "heave_ho", E_MODEL_HEAVE_HO, bhvHeaveHo, MB64_Y_OFFSET_NONE, 2.0f, 0 },
-    [OBJECT_TYPE_TREE] = { "tree", E_MODEL_PALM_TREE, bhvTree, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD },
-    [OBJECT_TYPE_EXCL_BOX] = { "exclamation_box", E_MODEL_EXCLAMATION_BOX, bhvExclamationBox, MB64_Y_OFFSET_HALF_TILE, 2.0f, 0 },
-    [OBJECT_TYPE_WARP_PIPE] = { "warp_pipe", E_MODEL_ERROR_MODEL, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0 },
-    [OBJECT_TYPE_BIG_BULLY] = { "big_bully", E_MODEL_BULLY_BOSS, bhvBigBully, MB64_Y_OFFSET_NONE, 2.0f, 0 },
-    [OBJECT_TYPE_BIG_CHILL_BULLY] = { "big_chill_bully", E_MODEL_BIG_CHILL_BULLY, bhvBigBully, MB64_Y_OFFSET_NONE, 2.0f, 0 },
-    [OBJECT_TYPE_BOWLING_BALL] = { "bowling_ball", E_MODEL_BOWLING_BALL, bhvBowlingBall, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD },
-    [OBJECT_TYPE_KOOPA_THE_QUICK] = { "koopa_the_quick", E_MODEL_KOOPA_WITH_SHELL, bhvKoopa, MB64_Y_OFFSET_NONE, 3.0f, 0 },
-    [OBJECT_TYPE_PURPLE_SWITCH] = { "purple_switch", E_MODEL_PURPLE_SWITCH, bhvFloorSwitchHiddenObjects, MB64_Y_OFFSET_NONE, 1.28f, 0 },
-    [OBJECT_TYPE_RECOVERY_HEART] = { "recovery_heart", E_MODEL_HEART, bhvRecoveryHeart, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0 },
-    [OBJECT_TYPE_THWOMP] = { "thwomp", E_MODEL_THWOMP, bhvThwomp, MB64_Y_OFFSET_NONE, 1.5f, 0 },
-    [OBJECT_TYPE_WHOMP] = { "whomp", E_MODEL_WHOMP, bhvSmallWhomp, MB64_Y_OFFSET_NONE, 1.0f, 0 },
-    [OBJECT_TYPE_LAKITU] = { "lakitu", E_MODEL_ENEMY_LAKITU, bhvEnemyLakitu, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0 },
-    [OBJECT_TYPE_FLY_GUY] = { "fly_guy", E_MODEL_FLYGUY, bhvFlyGuy, MB64_Y_OFFSET_HALF_TILE, 1.5f, 0 },
-    [OBJECT_TYPE_SNUFIT] = { "snufit", E_MODEL_SNUFIT, bhvSnufit, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0 },
-    [OBJECT_TYPE_AMP] = { "amp", E_MODEL_AMP, bhvCirclingAmp, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0 },
-    [OBJECT_TYPE_BOO] = { "boo", E_MODEL_BOO, bhvBoo, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0 },
-    [OBJECT_TYPE_SCUTTLEBUG] = { "scuttlebug", E_MODEL_SCUTTLEBUG, bhvScuttlebug, MB64_Y_OFFSET_NONE, 1.0f, 0 },
-    [OBJECT_TYPE_RED_FLAME] = { "red_flame", E_MODEL_RED_FLAME, bhvFlame, MB64_Y_OFFSET_90, 7.0f, MB64_OBJ_BILLBOARD },
-    [OBJECT_TYPE_BLUE_FLAME] = { "blue_flame", E_MODEL_BLUE_FLAME, bhvFlame, MB64_Y_OFFSET_90, 7.0f, MB64_OBJ_BILLBOARD },
-    [OBJECT_TYPE_MR_BLIZZARD] = { "mr_blizzard", E_MODEL_MR_BLIZZARD, bhvMrBlizzard, MB64_Y_OFFSET_NONE, 1.0f, 0 },
-    [OBJECT_TYPE_MONEYBAG] = { "moneybag", E_MODEL_MONEYBAG, bhvMoneybagHidden, MB64_Y_OFFSET_NONE, 1.0f, 0 },
-    [OBJECT_TYPE_SKEETER] = { "skeeter", E_MODEL_SKEETER, bhvSkeeter, MB64_Y_OFFSET_NONE, 1.0f, 0 },
-    [OBJECT_TYPE_POKEY] = { "pokey", E_MODEL_POKEY_HEAD, bhvPokey, MB64_Y_OFFSET_NONE, 3.0f, MB64_OBJ_BILLBOARD },
-    [OBJECT_TYPE_BBOX_SMALL] = { "breakable_box_small", E_MODEL_BREAKABLE_BOX_SMALL, bhvBreakableBoxSmall, MB64_Y_OFFSET_NONE, 0.31f, 0 },
-    [OBJECT_TYPE_BBOX_NORMAL] = { "breakable_box", E_MODEL_BREAKABLE_BOX, bhvBreakableBox, MB64_Y_OFFSET_NONE, 1.0f, 0 },
-    [OBJECT_TYPE_RFBOX] = { "reinforced_box", E_MODEL_METAL_BOX, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0 },
-    [OBJECT_TYPE_TOAD] = { "toad", E_MODEL_TOAD, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0 },
-    [OBJECT_TYPE_TUXIE] = { "tuxie", E_MODEL_PENGUIN, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0 },
-    [OBJECT_TYPE_UKIKI] = { "ukiki", E_MODEL_UKIKI, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0 },
-    [OBJECT_TYPE_TRIGGER_STAR] = { "trigger_star", E_MODEL_TRANSPARENT_STAR, bhvHiddenStar, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0 },
+    [OBJECT_TYPE_STAR] = MB64_EXT_MODEL("star", E_MODEL_STAR, bhvStar, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [OBJECT_TYPE_RED_COIN_STAR] = MB64_EXT_MODEL("red_coin_star", E_MODEL_TRANSPARENT_STAR, bhvHiddenRedCoinStar, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [OBJECT_TYPE_GOOMBA] = MB64_EXT_MODEL("goomba", E_MODEL_GOOMBA, bhvGoomba, MB64_Y_OFFSET_NONE, 1.5f, 0),
+    [OBJECT_TYPE_BIG_GOOMBA] = MB64_EXT_MODEL("big_goomba", E_MODEL_GOOMBA, bhvGoomba, MB64_Y_OFFSET_NONE, 3.5f, 0),
+    [OBJECT_TYPE_TINY_GOOMBA] = MB64_EXT_MODEL("tiny_goomba", E_MODEL_GOOMBA, bhvGoomba, MB64_Y_OFFSET_NONE, 0.5f, 0),
+    [OBJECT_TYPE_PIRANHA_PLANT] = MB64_EXT_MODEL("piranha_plant", E_MODEL_PIRANHA_PLANT, bhvPiranhaPlant, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_BIG_PIRANHA_PLANT] = MB64_EXT_MODEL("big_piranha_plant", E_MODEL_PIRANHA_PLANT, bhvPiranhaPlant, MB64_Y_OFFSET_NONE, 2.0f, 0),
+    [OBJECT_TYPE_TINY_PIRANHA_PLANT] = MB64_EXT_MODEL("tiny_piranha_plant", E_MODEL_PIRANHA_PLANT, bhvPiranhaPlant, MB64_Y_OFFSET_NONE, 0.5f, 0),
+    [OBJECT_TYPE_KOOPA] = MB64_EXT_MODEL("koopa", E_MODEL_KOOPA_WITH_SHELL, bhvKoopa, MB64_Y_OFFSET_NONE, 1.5f, 0),
+    [OBJECT_TYPE_COIN] = MB64_EXT_MODEL("coin", E_MODEL_YELLOW_COIN, bhvYellowCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
+    [OBJECT_TYPE_RED_COIN] = MB64_EXT_MODEL("red_coin", E_MODEL_RED_COIN, bhvRedCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
+    [OBJECT_TYPE_BLUE_COIN] = MB64_EXT_MODEL("blue_coin", E_MODEL_BLUE_COIN, bhvHiddenBlueCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
+    [OBJECT_TYPE_BLUE_COIN_SWITCH] = MB64_EXT_MODEL("blue_coin_switch", E_MODEL_BLUE_COIN_SWITCH, bhvBlueCoinSwitch, MB64_Y_OFFSET_NONE, 3.0f, 0),
+    [OBJECT_TYPE_BOBOMB] = MB64_EXT_MODEL("bobomb", E_MODEL_BLACK_BOBOMB, bhvBobomb, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_CHUCKYA] = MB64_EXT_MODEL("chuckya", E_MODEL_CHUCKYA, bhvChuckya, MB64_Y_OFFSET_NONE, 2.0f, 0),
+    [OBJECT_TYPE_BULLY] = MB64_LEVEL_MODEL("bully", MODEL_BULLY, bhvSmallBully, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_CHILL_BULLY] = MB64_LEVEL_MODEL("chill_bully", MODEL_CHILL_BULLY, bhvSmallBully, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_BULLET_BILL] = MB64_EXT_MODEL("bullet_bill_cannon", E_MODEL_BULLET_BILL, bhvBulletBillCannon, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [OBJECT_TYPE_HEAVE_HO] = MB64_EXT_MODEL("heave_ho", E_MODEL_HEAVE_HO, bhvHeaveHo, MB64_Y_OFFSET_NONE, 2.0f, 0),
+    [OBJECT_TYPE_TREE] = MB64_EXT_MODEL("tree", E_MODEL_PALM_TREE, bhvTree, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
+    [OBJECT_TYPE_EXCL_BOX] = MB64_EXT_MODEL("exclamation_box", E_MODEL_EXCLAMATION_BOX, bhvExclamationBox, MB64_Y_OFFSET_HALF_TILE, 2.0f, 0),
+    [OBJECT_TYPE_WARP_PIPE] = MB64_EXT_MODEL("warp_pipe", E_MODEL_ERROR_MODEL, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_BIG_BULLY] = MB64_LEVEL_MODEL("big_bully", MODEL_BULLY, bhvBigBully, MB64_Y_OFFSET_NONE, 2.0f, 0),
+    [OBJECT_TYPE_BIG_CHILL_BULLY] = MB64_LEVEL_MODEL("big_chill_bully", MODEL_CHILL_BULLY, bhvBigBully, MB64_Y_OFFSET_NONE, 2.0f, 0),
+    [OBJECT_TYPE_BOWLING_BALL] = MB64_EXT_MODEL("bowling_ball", E_MODEL_BOWLING_BALL, bhvBowlingBall, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
+    [OBJECT_TYPE_KOOPA_THE_QUICK] = MB64_EXT_MODEL("koopa_the_quick", E_MODEL_KOOPA_WITH_SHELL, bhvKoopa, MB64_Y_OFFSET_NONE, 3.0f, 0),
+    [OBJECT_TYPE_PURPLE_SWITCH] = MB64_EXT_MODEL("purple_switch", E_MODEL_PURPLE_SWITCH, bhvFloorSwitchHiddenObjects, MB64_Y_OFFSET_NONE, 1.28f, 0),
+    [OBJECT_TYPE_RECOVERY_HEART] = MB64_EXT_MODEL("recovery_heart", E_MODEL_HEART, bhvRecoveryHeart, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [OBJECT_TYPE_THWOMP] = MB64_EXT_MODEL("thwomp", E_MODEL_THWOMP, bhvThwomp, MB64_Y_OFFSET_NONE, 1.5f, 0),
+    [OBJECT_TYPE_WHOMP] = MB64_EXT_MODEL("whomp", E_MODEL_WHOMP, bhvSmallWhomp, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_LAKITU] = MB64_EXT_MODEL("lakitu", E_MODEL_ENEMY_LAKITU, bhvEnemyLakitu, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [OBJECT_TYPE_FLY_GUY] = MB64_EXT_MODEL("fly_guy", E_MODEL_FLYGUY, bhvFlyGuy, MB64_Y_OFFSET_HALF_TILE, 1.5f, 0),
+    [OBJECT_TYPE_SNUFIT] = MB64_EXT_MODEL("snufit", E_MODEL_SNUFIT, bhvSnufit, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [OBJECT_TYPE_AMP] = MB64_EXT_MODEL("amp", E_MODEL_AMP, bhvCirclingAmp, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [OBJECT_TYPE_BOO] = MB64_EXT_MODEL("boo", E_MODEL_BOO, bhvBoo, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [OBJECT_TYPE_SCUTTLEBUG] = MB64_EXT_MODEL("scuttlebug", E_MODEL_SCUTTLEBUG, bhvScuttlebug, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_RED_FLAME] = MB64_EXT_MODEL("red_flame", E_MODEL_RED_FLAME, bhvFlame, MB64_Y_OFFSET_90, 7.0f, MB64_OBJ_BILLBOARD),
+    [OBJECT_TYPE_BLUE_FLAME] = MB64_EXT_MODEL("blue_flame", E_MODEL_BLUE_FLAME, bhvFlame, MB64_Y_OFFSET_90, 7.0f, MB64_OBJ_BILLBOARD),
+    [OBJECT_TYPE_MR_BLIZZARD] = MB64_EXT_MODEL("mr_blizzard", E_MODEL_MR_BLIZZARD, bhvMrBlizzard, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_MONEYBAG] = MB64_EXT_MODEL("moneybag", E_MODEL_MONEYBAG, bhvMoneybagHidden, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_SKEETER] = MB64_EXT_MODEL("skeeter", E_MODEL_SKEETER, bhvSkeeter, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_POKEY] = MB64_EXT_MODEL("pokey", E_MODEL_POKEY_HEAD, bhvPokey, MB64_Y_OFFSET_NONE, 3.0f, MB64_OBJ_BILLBOARD),
+    [OBJECT_TYPE_BBOX_SMALL] = MB64_EXT_MODEL("breakable_box_small", E_MODEL_BREAKABLE_BOX_SMALL, bhvBreakableBoxSmall, MB64_Y_OFFSET_NONE, 0.31f, 0),
+    [OBJECT_TYPE_BBOX_NORMAL] = MB64_EXT_MODEL("breakable_box", E_MODEL_BREAKABLE_BOX, bhvBreakableBox, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_RFBOX] = MB64_EXT_MODEL("reinforced_box", E_MODEL_METAL_BOX, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_TOAD] = MB64_EXT_MODEL("toad", E_MODEL_TOAD, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_TUXIE] = MB64_EXT_MODEL("tuxie", E_MODEL_PENGUIN, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_UKIKI] = MB64_EXT_MODEL("ukiki", E_MODEL_UKIKI, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_TRIGGER_STAR] = MB64_EXT_MODEL("trigger_star", E_MODEL_TRANSPARENT_STAR, bhvHiddenStar, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
 };
 
 static f32 mb64_object_x(u8 gridX) {
@@ -199,7 +212,9 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
             continue;
         }
 
-        u16 model = smlua_model_util_load(adapter->model);
+        u16 model = adapter->modelSource == MB64_MODEL_LEVEL_SCRIPT
+            ? (u16) adapter->model
+            : smlua_model_util_load((enum ModelExtendedId) adapter->model);
         struct Object *obj = spawn_object(gMarioObject, model, adapter->behavior);
         if (obj == NULL) {
             failed++;
