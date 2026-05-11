@@ -15,6 +15,7 @@
 #include "mb64_integration.h"
 #include "mb64_render.h"
 #include "mb64_collision.h"
+#include "mb64_objects.h"
 #include "area.h"
 #include "debug_hud.h"
 
@@ -31,6 +32,7 @@ mb64_level_t *gMb64Level = NULL;
 int mb64_integration_load(const char *path) {
     mb64_render_free();
     mb64_collision_free();
+    mb64_objects_free();
     mb64_free(gMb64Level);
 
     gMb64Level = mb64_load(path);
@@ -55,6 +57,7 @@ int mb64_integration_load(const char *path) {
     if (gCurrentArea != NULL) {
         mb64_collision_load(gMb64Level);
         mb64_collision_set_spawn(gMb64Level);
+        mb64_objects_spawn(gMb64Level);
     }
 
     printf("[MB64_INTEGRATION] loaded %s tiles=%u objs=%u render_ready=%d\n",
@@ -69,6 +72,7 @@ int mb64_integration_load(const char *path) {
 void mb64_integration_free(void) {
     mb64_render_free();
     mb64_collision_free();
+    mb64_objects_free();
     mb64_free(gMb64Level);
     gMb64Level       = NULL;
     gMb64TileCount   = 0;

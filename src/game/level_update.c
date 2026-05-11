@@ -57,6 +57,7 @@
 #include "mb64_integration.h"
 #include "mb64_render.h"
 #include "mb64_collision.h"
+#include "mb64_objects.h"
 #include "pc/platform.h"
 
 #define MENU_LEVEL_MIN 0
@@ -1948,6 +1949,7 @@ s32 init_level(void) {
         if (gMb64Level != NULL && gCurrentArea != NULL) {
             mb64_collision_load(gMb64Level);
             mb64_collision_set_spawn(gMb64Level);
+            mb64_objects_spawn(gMb64Level);
         }
     }
 
