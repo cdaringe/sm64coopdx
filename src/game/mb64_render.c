@@ -37,6 +37,7 @@
 #include "mb64_integration.h"
 #include "debug_hud.h"
 #include "game_init.h"
+#include "actors/maker/header.h"
 
 /* ── Coordinate constants ─────────────────────────────────────────────── */
 #define MB64_TILE_SCALE  150     /* SM64 units per MB64 grid step         */
@@ -81,6 +82,8 @@ static const u8 sDesertMatColors[16][3] = {
     {112, 157, 145},  /* 15 oasis accent        */
 };
 
+static const u8 sTextureShadeBase[3] = {255, 255, 255};
+
 /* ── Static geometry buffers (heap-allocated by mb64_render_build) ────── */
 static Vtx  *sMb64Vtx   = NULL;
 static Gfx  *sMb64Gfx   = NULL;
@@ -123,6 +126,40 @@ static const u8 *mb64_material_color(const mb64_level_t *lvl, u8 mat) {
         return sDesertMatColors[mat];
     }
     return sDefaultMatColors[mat];
+}
+
+static Gfx *mb64_material_display_list(u8 resolvedMaterial) {
+    switch (resolvedMaterial) {
+        case 0: return mat_maker_MakerGrass;
+        case 8: return mat_maker_MakerSand;
+        case 10: return mat_maker_MakerSnow;
+        case 12: return mat_maker_MakerDirt;
+        case 13: return mat_maker_MakerSandDirt;
+        case 20: return mat_maker_MakerSnowDirt;
+        case 23: return mat_maker_MakerStoneSide;
+        case 29: return mat_maker_MakerStone;
+        case 41: return mat_maker_MakerDStone;
+        case 44: return mat_maker_MakerBricks;
+        case 45: return mat_maker_MakerDBrick;
+        case 58: return mat_maker_MakerTileBricks;
+        case 59: return mat_maker_MakerTiles;
+        case 61: return mat_maker_MakerDTiles;
+        case 73: return mat_maker_MakerDStoneBlock;
+        case 85: return mat_maker_MakerWood;
+        case 100: return mat_maker_MakerDTiles2;
+        case 102: return mat_maker_MakerRoof;
+        case 116: return mat_maker_MakerLava;
+        case 120: return mat_maker_MakerQuicksand;
+        case 121: return mat_maker_MakerSlowsand;
+        default: return NULL;
+    }
+}
+
+static Gfx *mb64_water_display_list(const mb64_level_t *lvl) {
+    if (lvl != NULL && lvl->header.theme == 1) {
+        return mat_maker_MakerGreenWater;
+    }
+    return mat_maker_MakerWater;
 }
 
 static void shade_color(const u8 *base, int delta, u8 out[3]) {
@@ -180,7 +217,7 @@ void mb64_render_build(const mb64_level_t *lvl) {
 
     /* One quad owns four verts; one draw pair emits two triangles. */
     sMb64Vtx = (Vtx *) malloc(mesh.face_count * 4 * sizeof(Vtx));
-    u32 gfxCount = 8 + mesh.face_count * 2 + 1;
+    u32 gfxCount = 8 + mesh.face_count * 3 + 1;
     sMb64Gfx = (Gfx *) malloc(gfxCount * sizeof(Gfx));
 
     if (sMb64Vtx == NULL || sMb64Gfx == NULL) {
@@ -196,7 +233,7 @@ void mb64_render_build(const mb64_level_t *lvl) {
     Vtx *vtx = sMb64Vtx;
     u32 emittedFaces = 0;
 
-    /* Setup: disable lighting, enable smooth vertex shading. */
+    /* Setup: material display lists enable their own texture state per face. */
     gDPPipeSync(dl++);
     gSPClearGeometryMode(dl++, G_LIGHTING | G_CULL_BACK);
     gSPSetGeometryMode(dl++, G_SHADE | G_SHADING_SMOOTH | G_ZBUFFER);
@@ -206,14 +243,21 @@ void mb64_render_build(const mb64_level_t *lvl) {
     for (u32 i = 0; i < mesh.face_count; i++) {
         const mb64_mesh_face_t *face = &mesh.faces[i];
         if (face->is_water) { continue; }
-        const u8 *base = mb64_material_color(lvl, face->material);
+        Gfx *materialDl = mb64_material_display_list(face->resolved_material);
+        const u8 *base = materialDl != NULL ? sTextureShadeBase : mb64_material_color(lvl, face->material);
         u8 top[3], bottom[3], sideA[3], sideB[3];
-        shade_color(base, 28, top);
-        shade_color(base, -50, bottom);
-        shade_color(base, -12, sideA);
-        shade_color(base, -30, sideB);
+        shade_color(base, materialDl != NULL ? 0 : 28, top);
+        shade_color(base, materialDl != NULL ? -75 : -50, bottom);
+        shade_color(base, materialDl != NULL ? -24 : -12, sideA);
+        shade_color(base, materialDl != NULL ? -44 : -30, sideB);
         s16 uvSeed = (s16)(((face->v[0][0] * 17 + face->v[0][1] * 5 +
-                              face->v[0][2] * 11 + face->material * 23) & 0x1F) << 5);
+                              face->v[0][2] * 11 + face->resolved_material * 23) & 0x1F) << 5);
+        if (materialDl != NULL) {
+            gSPDisplayList(dl++, materialDl);
+        } else {
+            gDPSetCombineMode(dl++, G_CC_SHADE, G_CC_SHADE);
+            gSPTexture(dl++, 0, 0, 0, 0, FALSE);
+        }
         switch (face->direction) {
             case MB64_MESH_FACE_TOP:
                 emittedFaces += emit_face(&dl, &vtx, face, top, 255, uvSeed);
@@ -233,9 +277,11 @@ void mb64_render_build(const mb64_level_t *lvl) {
 
     if (mesh.water_tile_count > 0) {
         u8 waterColor[3] = {74, 148, 132};
+        Gfx *waterDl = mb64_water_display_list(lvl);
         sMb64WaterVtx = vtx;
         gDPPipeSync(dl++);
         gDPSetRenderMode(dl++, G_RM_AA_ZB_XLU_SURF, G_RM_AA_ZB_XLU_SURF2);
+        gSPDisplayList(dl++, waterDl);
         for (u32 i = 0; i < mesh.face_count; i++) {
             const mb64_mesh_face_t *face = &mesh.faces[i];
             if (!face->is_water) { continue; }
