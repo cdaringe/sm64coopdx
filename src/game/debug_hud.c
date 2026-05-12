@@ -38,6 +38,7 @@ s32   gMb64DebugHudEnabled = 1;
 #define HUD_Y_START  140.0f
 #define HUD_LINE_H   12.0f
 #define HUD_SCALE    0.6f
+#define HUD_STAMP_Y  224.0f
 
 /* Emit a single line of text at (HUD_X, y) and advance y by HUD_LINE_H. */
 static void hud_print_line(const char *msg, f32 *y) {
@@ -45,7 +46,19 @@ static void hud_print_line(const char *msg, f32 *y) {
     *y += HUD_LINE_H;
 }
 
+static void render_mb64_e2e_stamp(void) {
+    const char *stamp = getenv("MB64_E2E_BUILD_ID");
+    if (stamp == NULL || stamp[0] == '\0' || gDjuiInMainMenu) { return; }
+
+    djui_hud_set_resolution(RESOLUTION_N64);
+    djui_hud_set_font(FONT_NORMAL);
+    djui_hud_set_color(255, 255, 255, 190);
+    djui_hud_print_text(stamp, HUD_X, HUD_STAMP_Y, 0.32f);
+}
+
 void render_mb64_debug_hud(void) {
+    render_mb64_e2e_stamp();
+
     const char *envEnabled = getenv("MB64_DEBUG_HUD");
     if (envEnabled != NULL && strcmp(envEnabled, "0") == 0) { return; }
     if (!gMb64DebugHudEnabled) { return; }

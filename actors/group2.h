@@ -29,4 +29,9 @@ extern const Gfx bully_seg5_dl_05003F80[];
 extern const Gfx bully_seg5_dl_05003FC8[];
 extern const struct AnimationTable bully_seg5_anims_0500470C;
 
+// MB64 on/off switch actors
+#include "onoffswitch/geo_header.h"
+#include "onoffblock1/geo_header.h"
+#include "onoffblock2/geo_header.h"
+
 #endif

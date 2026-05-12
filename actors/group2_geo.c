@@ -8,4 +8,7 @@
 #include "group2.h"
 
 #include "bully/geo.inc.c"
+#include "onoffswitch/geo.inc.c"
+#include "onoffblock1/geo.inc.c"
+#include "onoffblock2/geo.inc.c"
 #include "blargg/geo.inc.c"
