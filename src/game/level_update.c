@@ -119,6 +119,46 @@ static void mb64_e2e_write_state(void) {
     fclose(fp);
 }
 
+static void mb64_e2e_spin_camera(void) {
+    static bool sInitialized = false;
+    static bool sEnabled = false;
+    static u16 sYaw = 0;
+    const f32 radius = 950.0f;
+    Vec3f focus;
+    Vec3f pos;
+
+    if (!sInitialized) {
+        const char *enabled = getenv("MB64_E2E_CAMERA_SPIN");
+        sEnabled = enabled != NULL && enabled[0] != '\0' && enabled[0] != '0';
+        sInitialized = true;
+    }
+    if (!sEnabled || gMb64Level == NULL || gMarioState == NULL || gCurrentArea == NULL || gCurrentArea->camera == NULL) {
+        return;
+    }
+
+    sYaw += 0x0060;
+    vec3f_set(focus, gMarioState->pos[0], gMarioState->pos[1] + 140.0f, gMarioState->pos[2]);
+    vec3f_set(pos,
+              focus[0] + sins(sYaw) * radius,
+              focus[1] + 360.0f,
+              focus[2] + coss(sYaw) * radius);
+
+    vec3f_copy(gCurrentArea->camera->focus, focus);
+    vec3f_copy(gCurrentArea->camera->pos, pos);
+    gCurrentArea->camera->yaw = sYaw + 0x8000;
+    gCurrentArea->camera->nextYaw = gCurrentArea->camera->yaw;
+
+    vec3f_copy(gLakituState.focus, focus);
+    vec3f_copy(gLakituState.pos, pos);
+    vec3f_copy(gLakituState.curFocus, focus);
+    vec3f_copy(gLakituState.curPos, pos);
+    vec3f_copy(gLakituState.goalFocus, focus);
+    vec3f_copy(gLakituState.goalPos, pos);
+    gLakituState.yaw = gCurrentArea->camera->yaw;
+    gLakituState.nextYaw = gCurrentArea->camera->nextYaw;
+    gLakituState.skipCameraInterpolationTimestamp = gGlobalTimer;
+}
+
 // TODO: Make these ifdefs better
 const char *credits01[] = { "1GAME DIRECTOR", "SHIGERU MIYAMOTO" };
 const char *credits02[] = { "2ASSISTANT DIRECTORS", "YOSHIAKI KOIZUMI", "TAKASHI TEZUKA" };
@@ -1248,6 +1288,7 @@ void basic_update(UNUSED s16 *arg) {
 
     if (gCurrentArea != NULL) {
         update_camera(gCurrentArea->camera);
+        mb64_e2e_spin_camera();
     }
 }
 
@@ -1366,6 +1407,7 @@ s32 play_mode_normal(void) {
 
     if (gCurrentArea != NULL) {
         update_camera(gCurrentArea->camera);
+        mb64_e2e_spin_camera();
     }
 
     initiate_painting_warp(-1);

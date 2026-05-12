@@ -124,8 +124,8 @@ s32 envfx_init_snow(s32 mode) {
             break;
 
         case ENVFX_SANDSTORM:
-            gSnowParticleMaxCount = 200;
-            gSnowParticleCount = 200;
+            gSnowParticleMaxCount = 360;
+            gSnowParticleCount = 360;
             break;
 
         case ENVFX_RAIN:
@@ -545,7 +545,7 @@ Gfx *envfx_update_snow_internal(s32 snowMode, Vec3s marioPos, Vec3s camFrom, Vec
     if (snowMode == ENVFX_ASHES) {
         envfx_set_particle_color(120, 105, 95, 0xE0);
     } else if (snowMode == ENVFX_SANDSTORM) {
-        envfx_set_particle_color(222, 174, 92, 0xD8);
+        envfx_set_particle_color(226, 184, 104, 0xFF);
     } else if (snowMode == ENVFX_RAIN) {
         envfx_set_particle_color(120, 150, 190, 0xD8);
     }
