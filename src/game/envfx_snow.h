@@ -8,6 +8,9 @@
 #define ENVFX_SNOW_NORMAL   1  // CCM, SL
 #define ENVFX_SNOW_WATER    2  // Secret Aquarium, Sunken Ship
 #define ENVFX_SNOW_BLIZZARD 3  // unused
+#define ENVFX_ASHES         4  // MB64 ashes
+#define ENVFX_SANDSTORM     5  // MB64 sandstorm
+#define ENVFX_RAIN          6  // MB64 rain
 
 #define ENVFX_BUBBLE_START      10 // separates snow effects and flower/bubble effects
 

@@ -36,6 +36,21 @@ struct EnvFxParticle *gEnvFxBuffer;
 Vec3i gSnowCylinderLastPos;
 s16 gSnowParticleCount;
 s16 gSnowParticleMaxCount;
+static u8 sEnvFxParticleColor[4] = { 0xFF, 0xFF, 0xFF, 0xFF };
+
+static void envfx_apply_particle_color(Vtx *vtx) {
+    vtx->v.cn[0] = sEnvFxParticleColor[0];
+    vtx->v.cn[1] = sEnvFxParticleColor[1];
+    vtx->v.cn[2] = sEnvFxParticleColor[2];
+    vtx->v.cn[3] = sEnvFxParticleColor[3];
+}
+
+static void envfx_set_particle_color(u8 r, u8 g, u8 b, u8 a) {
+    sEnvFxParticleColor[0] = r;
+    sEnvFxParticleColor[1] = g;
+    sEnvFxParticleColor[2] = b;
+    sEnvFxParticleColor[3] = a;
+}
 
 /* DATA */
 s8 gEnvFxMode = 0;
@@ -102,6 +117,21 @@ s32 envfx_init_snow(s32 mode) {
             gSnowParticleMaxCount = 140;
             gSnowParticleCount = 140;
             break;
+
+        case ENVFX_ASHES:
+            gSnowParticleMaxCount = 50;
+            gSnowParticleCount = 20;
+            break;
+
+        case ENVFX_SANDSTORM:
+            gSnowParticleMaxCount = 200;
+            gSnowParticleCount = 200;
+            break;
+
+        case ENVFX_RAIN:
+            gSnowParticleMaxCount = 150;
+            gSnowParticleCount = 150;
+            break;
     }
 
     gEnvFxBuffer = dynamic_pool_alloc(gLevelPool, gSnowParticleMaxCount * sizeof(struct EnvFxParticle));
@@ -148,6 +178,16 @@ void envfx_update_snowflake_count(s32 mode, Vec3s marioPos) {
             break;
 
         case ENVFX_SNOW_BLIZZARD:
+        case ENVFX_SANDSTORM:
+        case ENVFX_RAIN:
+            break;
+
+        case ENVFX_ASHES:
+            if (gSnowParticleMaxCount > gSnowParticleCount) {
+                if ((timer & 0x3F) == 0) {
+                    gSnowParticleCount += 5;
+                }
+            }
             break;
     }
 }
@@ -384,6 +424,7 @@ void append_snowflake_vertex_buffer(Gfx *gfx, s32 index, Vec3s vertex1, Vec3s ve
 
     for (i = 0; i < 15; i += 3) {
         vertBuf[i] = gSnowTempVtx[0];
+        envfx_apply_particle_color(&vertBuf[i]);
 
         s32 xPos;
         s32 yPos;
@@ -407,11 +448,13 @@ void append_snowflake_vertex_buffer(Gfx *gfx, s32 index, Vec3s vertex1, Vec3s ve
         (vertBuf + i)->v.ob[2] = zPos + vertex1[2];
 
         vertBuf[i + 1] = gSnowTempVtx[1];
+        envfx_apply_particle_color(&vertBuf[i + 1]);
         (vertBuf + i + 1)->v.ob[0] = xPos + vertex2[0];
         (vertBuf + i + 1)->v.ob[1] = yPos + vertex2[1];
         (vertBuf + i + 1)->v.ob[2] = zPos + vertex2[2];
 
         vertBuf[i + 2] = gSnowTempVtx[2];
+        envfx_apply_particle_color(&vertBuf[i + 2]);
         (vertBuf + i + 2)->v.ob[0] = xPos + vertex3[0];
         (vertBuf + i + 2)->v.ob[1] = yPos + vertex3[1];
         (vertBuf + i + 2)->v.ob[2] = zPos + vertex3[2];
@@ -482,6 +525,9 @@ Gfx *envfx_update_snow_internal(s32 snowMode, Vec3s marioPos, Vec3s camFrom, Vec
             if (!interpolated) { envfx_update_snow_water(snowCylinderPos[0], snowCylinderPos[1], snowCylinderPos[2]); }
             break;
         case ENVFX_SNOW_BLIZZARD:
+        case ENVFX_ASHES:
+        case ENVFX_RAIN:
+        case ENVFX_SANDSTORM:
             if (radius > 250) {
                 radius -= 250;
             } else {
@@ -495,10 +541,21 @@ Gfx *envfx_update_snow_internal(s32 snowMode, Vec3s marioPos, Vec3s camFrom, Vec
 
     rotate_triangle_vertices((s16 *) &vertex1, (s16 *) &vertex2, (s16 *) &vertex3, pitch, yaw);
 
+    envfx_set_particle_color(0xFF, 0xFF, 0xFF, 0xFF);
+    if (snowMode == ENVFX_ASHES) {
+        envfx_set_particle_color(120, 105, 95, 0xE0);
+    } else if (snowMode == ENVFX_SANDSTORM) {
+        envfx_set_particle_color(222, 174, 92, 0xD8);
+    } else if (snowMode == ENVFX_RAIN) {
+        envfx_set_particle_color(120, 150, 190, 0xD8);
+    }
+
     if (snowMode == ENVFX_SNOW_NORMAL || snowMode == ENVFX_SNOW_BLIZZARD) {
         gSPDisplayList(gfx++, &tiny_bubble_dl_0B006A50); // snowflake with gray edge
     } else if (snowMode == ENVFX_SNOW_WATER) {
         gSPDisplayList(gfx++, &tiny_bubble_dl_0B006CD8); // snowflake with blue edge
+    } else if (snowMode == ENVFX_ASHES || snowMode == ENVFX_RAIN || snowMode == ENVFX_SANDSTORM) {
+        gSPDisplayList(gfx++, &tiny_bubble_dl_0B006A50);
     }
 
     for (i = 0; i < gSnowParticleCount; i += 5) {
@@ -563,6 +620,12 @@ Gfx *envfx_update_particles(s32 mode, Vec3s marioPos, Vec3s camTo, Vec3s camFrom
 
         case ENVFX_SNOW_BLIZZARD:
             gfx = envfx_update_snow(3, marioPos, camFrom, camTo);
+            break;
+
+        case ENVFX_ASHES:
+        case ENVFX_RAIN:
+        case ENVFX_SANDSTORM:
+            gfx = envfx_update_snow(mode, marioPos, camFrom, camTo);
             break;
 
         default:

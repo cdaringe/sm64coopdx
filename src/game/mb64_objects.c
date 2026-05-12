@@ -194,7 +194,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_CHUCKYA] = MB64_EXT_MODEL("chuckya", E_MODEL_CHUCKYA, bhvChuckya, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [OBJECT_TYPE_BULLY] = MB64_LEVEL_MODEL("bully", MODEL_BULLY, bhvSmallBully, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_CHILL_BULLY] = MB64_LEVEL_MODEL("chill_bully", MODEL_CHILL_BULLY, bhvSmallBully, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [OBJECT_TYPE_BULLET_BILL] = MB64_EXT_MODEL("bullet_bill_cannon", E_MODEL_BULLET_BILL, bhvBulletBillCannon, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [OBJECT_TYPE_BULLET_BILL] = MB64_EXT_MODEL("bullet_bill_cannon", E_MODEL_CANNON_BARREL, bhvBulletBillCannon, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [OBJECT_TYPE_HEAVE_HO] = MB64_EXT_MODEL("heave_ho", E_MODEL_HEAVE_HO, bhvHeaveHo, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [OBJECT_TYPE_MOTOS] = MB64_UNSUPPORTED_OBJECT("motos"),
     [OBJECT_TYPE_TREE] = MB64_EXT_MODEL("tree", E_MODEL_PALM_TREE, bhvTree, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
@@ -207,7 +207,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_FIRE_BRO] = MB64_UNSUPPORTED_OBJECT("fire_bro"),
     [OBJECT_TYPE_CHICKEN] = MB64_UNSUPPORTED_OBJECT("chicken"),
     [OBJECT_TYPE_PHANTASM] = MB64_UNSUPPORTED_OBJECT("phantasm"),
-    [OBJECT_TYPE_WARP_PIPE] = MB64_EXT_MODEL("warp_pipe", E_MODEL_ERROR_MODEL, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_WARP_PIPE] = MB64_EXT_MODEL("warp_pipe", E_MODEL_BITS_WARP_PIPE, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_BADGE] = MB64_UNSUPPORTED_OBJECT("badge"),
     [OBJECT_TYPE_KING_BOBOMB] = MB64_EXT_MODEL("king_bobomb", E_MODEL_KING_BOBOMB, bhvKingBobomb, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_KING_WHOMP] = MB64_EXT_MODEL("king_whomp", E_MODEL_WHOMP, bhvWhompKingBoss, MB64_Y_OFFSET_NONE, 2.0f, 0),
@@ -328,6 +328,10 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         u16 model = adapter->modelSource == MB64_MODEL_LEVEL_SCRIPT
             ? (u16) adapter->model
             : smlua_model_util_load((enum ModelExtendedId) adapter->model);
+        if (model == MODEL_ERROR_MODEL) {
+            printf("[MB64_OBJECTS] error_model type=%u name=%s ext_model=%d grid=(%u,%u,%u)\n",
+                   src->type, adapter->name, adapter->model, src->x, src->y, src->z);
+        }
         struct Object *obj = spawn_object(gMarioObject, model, adapter->behavior);
         if (obj == NULL) {
             failed++;
@@ -342,6 +346,9 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         obj->oBehParams2ndByte = src->bparam;
         obj->oBehParams = ((u32)src->bparam << 16);
         obj_scale(obj, adapter->scale);
+        if (src->type == OBJECT_TYPE_BUTTON || src->type == OBJECT_TYPE_ON_OFF_BLOCK) {
+            obj->oAnimState = src->bparam;
+        }
 
         if ((adapter->flags & MB64_OBJ_BILLBOARD) != 0) {
             obj->header.gfx.node.flags |= GRAPH_RENDER_BILLBOARD;

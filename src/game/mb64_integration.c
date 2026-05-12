@@ -18,9 +18,54 @@
 #include "mb64_objects.h"
 #include "area.h"
 #include "debug_hud.h"
+#include "envfx_snow.h"
+#include "geo_commands.h"
+#include "level_geo.h"
+#include "skybox.h"
 
 /* Currently loaded level; NULL until mb64_integration_load() succeeds. */
 mb64_level_t *gMb64Level = NULL;
+
+static const s8 sMb64SkyboxMap[] = {
+    BACKGROUND_OCEAN_SKY,       /* Ocean Hills */
+    BACKGROUND_BELOW_CLOUDS,    /* Cloudy Sky */
+    BACKGROUND_FLAMING_SKY,     /* Fiery Sky */
+    BACKGROUND_GREEN_SKY,       /* Green Cave */
+    BACKGROUND_HAUNTED,         /* Haunted Forest */
+    BACKGROUND_SNOW_MOUNTAINS,  /* Ice Mountains */
+    BACKGROUND_DESERT,          /* Desert Pyramids */
+    BACKGROUND_UNDERWATER_CITY, /* Underwater City */
+    BACKGROUND_PURPLE_SKY,      /* Pink Sky */
+    -1,                         /* None */
+};
+
+static const s32 sMb64EnvFxMap[] = {
+    ENVFX_MODE_NONE,
+    ENVFX_ASHES,
+    ENVFX_SNOW_NORMAL,
+    ENVFX_RAIN,
+    ENVFX_SANDSTORM,
+};
+
+static void mb64_integration_apply_theme(const mb64_level_t *lvl) {
+    gOverrideBackground = -1;
+    gOverrideEnvFx = ENVFX_MODE_NO_OVERRIDE;
+
+    if (lvl == NULL) {
+        return;
+    }
+
+    if (lvl->header.bg < ARRAY_COUNT(sMb64SkyboxMap)) {
+        gOverrideBackground = sMb64SkyboxMap[lvl->header.bg];
+    }
+    if (lvl->header.envfx < ARRAY_COUNT(sMb64EnvFxMap)) {
+        gOverrideEnvFx = sMb64EnvFxMap[lvl->header.envfx];
+    }
+
+    printf("[MB64_THEME] theme=%u bg=%u skybox=%d envfx=%u mode=%d\n",
+           lvl->header.theme, lvl->header.bg, gOverrideBackground,
+           lvl->header.envfx, gOverrideEnvFx);
+}
 
 /**
  * mb64_integration_load() — Load an .mb64 file and store the result.
@@ -49,6 +94,7 @@ int mb64_integration_load(const char *path) {
              gMb64Level->header.author);
 
     /* Build 3-D geometry display list (scenario 11). */
+    mb64_integration_apply_theme(gMb64Level);
     mb64_render_build(gMb64Level);
 
     /* Update collision terrain if an area is already active (Lua-trigger path).
@@ -74,6 +120,7 @@ void mb64_integration_free(void) {
     mb64_collision_free();
     mb64_objects_free();
     mb64_free(gMb64Level);
+    mb64_integration_apply_theme(NULL);
     gMb64Level       = NULL;
     gMb64TileCount   = 0;
     gMb64ObjectCount = 0;
