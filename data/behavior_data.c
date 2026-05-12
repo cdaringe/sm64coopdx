@@ -3203,6 +3203,32 @@ const BehaviorScript bhvStaticObject[] = {
     BREAK(),
 };
 
+extern void bhv_mb64_onoff_button_loop(void);
+const BehaviorScript bhvMb64OnOffButton[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, (OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    LOAD_COLLISION_DATA(onoffbutton_collision),
+    SET_FLOAT(oCollisionDistance, 300),
+    SET_HOME(),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_onoff_button_loop),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_onoff_block_init(void);
+extern void bhv_mb64_onoff_block_loop(void);
+const BehaviorScript bhvMb64OnOffBlock[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    LOAD_COLLISION_DATA(onoffblock_collision),
+    SET_FLOAT(oCollisionDistance, 128),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_onoff_block_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_onoff_block_loop),
+    END_LOOP(),
+};
+
 const BehaviorScript bhvUnused2A54[] = {
     BEGIN(OBJ_LIST_DEFAULT),
     ID(id_bhvUnused2A54),

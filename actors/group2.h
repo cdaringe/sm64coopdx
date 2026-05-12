@@ -17,7 +17,6 @@ extern const Gfx bully_seg5_dl_050002E0[];
 extern const Gfx bully_seg5_dl_05000398[];
 extern const Gfx bully_seg5_dl_05003708[];
 extern const Gfx bully_seg5_dl_050037A0[];
-extern const Gfx bully_seg5_dl_05003838[];
 extern const Gfx bully_seg5_dl_05003878[];
 extern const Gfx bully_seg5_dl_05003CD0[];
 extern const Gfx bully_seg5_dl_05003D08[];
@@ -33,5 +32,7 @@ extern const struct AnimationTable bully_seg5_anims_0500470C;
 #include "onoffswitch/geo_header.h"
 #include "onoffblock1/geo_header.h"
 #include "onoffblock2/geo_header.h"
+#include "onoffbutton/collision_header.h"
+#include "onoffblock/collision_header.h"
 
 #endif

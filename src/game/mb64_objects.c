@@ -17,8 +17,12 @@
 #include "object_fields.h"
 #include "object_helpers.h"
 #include "object_list_processor.h"
+#include "obj_behaviors.h"
+#include "level_update.h"
 #include "spawn_object.h"
+#include "spawn_sound.h"
 #include "engine/graph_node.h"
+#include "engine/surface_load.h"
 #include "pc/lua/utils/smlua_model_utils.h"
 
 #include "mb64_objects.h"
@@ -171,6 +175,7 @@ struct Mb64ObjectAdapter {
 
 static struct Object *sSpawnedObjects[MB64_OBJECT_LIMIT];
 static u32 sSpawnedObjectCount = 0;
+static u8 sMb64PlayOnOff = FALSE;
 
 static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_SETTINGS] = MB64_SKIP_OBJECT("settings"),
@@ -252,8 +257,8 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_DIAMOND] = MB64_EXT_MODEL("water_diamond", E_MODEL_BREAKABLE_BOX, bhvWaterLevelDiamond, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_SIGN] = MB64_EXT_MODEL("sign", E_MODEL_WOODEN_SIGNPOST, bhvMessagePanel, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_BUDDY] = MB64_EXT_MODEL("bobomb_buddy", E_MODEL_BOBOMB_BUDDY, bhvBobombBuddy, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [OBJECT_TYPE_BUTTON] = MB64_EXT_MODEL("on_off_button", E_MODEL_MB64_ONOFF_SWITCH, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [OBJECT_TYPE_ON_OFF_BLOCK] = MB64_EXT_MODEL("on_off_block", E_MODEL_MB64_ONOFF_BLOCK_OFF, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_BUTTON] = MB64_EXT_MODEL("on_off_button", E_MODEL_MB64_ONOFF_SWITCH, bhvMb64OnOffButton, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_ON_OFF_BLOCK] = MB64_EXT_MODEL("on_off_block", E_MODEL_MB64_ONOFF_BLOCK_OFF, bhvMb64OnOffBlock, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_WOODPLAT] = MB64_EXT_MODEL("wood_platform", E_MODEL_CHECKERBOARD_PLATFORM, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_RFBOX] = MB64_EXT_MODEL("reinforced_box", E_MODEL_METAL_BOX, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_CULL_PREVIEW] = MB64_SKIP_OBJECT("cull_preview"),
@@ -283,6 +288,61 @@ static f32 mb64_object_z(u8 gridZ) {
     return ((s32)gridZ - MB64_GRID_CENTRE) * MB64_TILE_SCALE;
 }
 
+void bhv_mb64_onoff_button_loop(void) {
+    struct Object *cur = gCurrentObject;
+
+    load_object_collision_model();
+
+    switch (cur->oAction) {
+        case 0:
+            cur->oAnimState = cur->oBehParams2ndByte != 0;
+            cur->oAction = 1;
+            if ((cur->oAnimState == 0 && !sMb64PlayOnOff) || (cur->oAnimState != 0 && sMb64PlayOnOff)) {
+                cur->header.gfx.scale[1] = 0.1f;
+                cur->oAction = 2;
+            }
+            break;
+
+        case 1:
+            cur->header.gfx.scale[1] = approach_f32_symmetric(cur->header.gfx.scale[1], 1.0f, 0.1f);
+            for (u8 i = 0; i < MAX_PLAYERS; i++) {
+                if (!is_player_active(&gMarioStates[i])) {
+                    continue;
+                }
+                if (gMarioStates[i].marioObj != NULL && gMarioStates[i].marioObj->platform == cur) {
+                    cur_obj_play_sound_2(SOUND_GENERAL_BUTTON_PRESS);
+                    sMb64PlayOnOff = cur->oBehParams2ndByte != 0;
+                    break;
+                }
+            }
+            if ((cur->oAnimState == 0 && !sMb64PlayOnOff) || (cur->oAnimState != 0 && sMb64PlayOnOff)) {
+                cur->oAction = 2;
+            }
+            break;
+
+        case 2:
+            cur->header.gfx.scale[1] = approach_f32_symmetric(cur->header.gfx.scale[1], 0.1f, 0.1f);
+            if ((cur->oBehParams2ndByte == 0 && sMb64PlayOnOff) || (cur->oBehParams2ndByte != 0 && !sMb64PlayOnOff)) {
+                cur->oAction = 1;
+            }
+            break;
+    }
+}
+
+void bhv_mb64_onoff_block_init(void) {
+    struct Object *cur = gCurrentObject;
+    cur->oAnimState = cur->oBehParams2ndByte != 0;
+}
+
+void bhv_mb64_onoff_block_loop(void) {
+    struct Object *cur = gCurrentObject;
+    const bool active = cur->oBehParams2ndByte != 0 ? sMb64PlayOnOff : !sMb64PlayOnOff;
+    cur_obj_set_model(smlua_model_util_load(active ? E_MODEL_MB64_ONOFF_BLOCK_ON : E_MODEL_MB64_ONOFF_BLOCK_OFF));
+    if (active) {
+        load_object_collision_model();
+    }
+}
+
 void mb64_objects_free(void) {
     for (u32 i = 0; i < sSpawnedObjectCount; i++) {
         struct Object *obj = sSpawnedObjects[i];
@@ -292,6 +352,7 @@ void mb64_objects_free(void) {
         sSpawnedObjects[i] = NULL;
     }
     sSpawnedObjectCount = 0;
+    sMb64PlayOnOff = FALSE;
 }
 
 void mb64_objects_spawn(const mb64_level_t *lvl) {

@@ -14,6 +14,8 @@ UNUSED static const u64 binid_0 = 0;
 #include "onoffswitch/model.inc.c"
 #include "onoffblock1/model.inc.c"
 #include "onoffblock2/model.inc.c"
+#include "onoffbutton/collision.inc.c"
+#include "onoffblock/collision.inc.c"
 
 #include "blargg/model.inc.c"
 #include "blargg/anims/data.inc.c"

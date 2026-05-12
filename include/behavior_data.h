@@ -271,6 +271,8 @@ extern const BehaviorScript bhvStaticCheckeredPlatform[];
 extern const BehaviorScript bhvUnused2A10[];
 extern const BehaviorScript bhvStar[];
 extern const BehaviorScript bhvStaticObject[];
+extern const BehaviorScript bhvMb64OnOffButton[];
+extern const BehaviorScript bhvMb64OnOffBlock[];
 extern const BehaviorScript bhvUnused2A54[];
 extern const BehaviorScript bhvCastleFloorTrap[];
 extern const BehaviorScript bhvFloorTrapInCastle[];
