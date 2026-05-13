@@ -1,6 +1,7 @@
 #include <ultra64.h>
 #include <stdbool.h>
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 
 #include "sm64.h"
@@ -199,14 +200,18 @@ static f32 mb64_e2e_grid_z(u8 gridZ) {
     return ((s32)gridZ - 32) * 150.0f;
 }
 
-static const mb64_obj_t *mb64_e2e_find_focus_object(void) {
+static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstTree = NULL;
     const mb64_obj_t *nearSpawnPalm = NULL;
+    const mb64_obj_t *firstBully = NULL;
     const mb64_obj_t *blueSwitch = NULL;
     const mb64_obj_t *firstSwitch = NULL;
     if (gMb64Level == NULL || gMb64Level->objects == NULL) { return NULL; }
     for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
         const mb64_obj_t *obj = &gMb64Level->objects[i];
+        if (obj->type == 19 && firstBully == NULL) {
+            firstBully = obj;
+        }
         if (obj->type == 24 && firstTree == NULL) {
             firstTree = obj;
         }
@@ -216,6 +221,10 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(void) {
             if (firstSwitch == NULL) { firstSwitch = obj; }
             if (obj->bparam == 1) { blueSwitch = obj; }
         }
+    }
+    if (target != NULL && strcmp(target, "bully") == 0) { return firstBully; }
+    if (target != NULL && strcmp(target, "tree") == 0) {
+        return nearSpawnPalm != NULL ? nearSpawnPalm : firstTree;
     }
     if (blueSwitch != NULL) { return blueSwitch; }
     if (firstSwitch != NULL) { return firstSwitch; }
@@ -227,17 +236,23 @@ static void mb64_e2e_focus_object(void) {
     static bool sInitialized = false;
     static bool sEnvEnabled = false;
     static const char *sFocusFile = NULL;
+    static const char *sEnvTarget = NULL;
     if (!sInitialized) {
         const char *enabled = getenv("MB64_E2E_FOCUS_OBJECTS");
         sEnvEnabled = enabled != NULL && enabled[0] != '\0' && enabled[0] != '0';
         sFocusFile = getenv("MB64_E2E_FOCUS_FILE");
+        sEnvTarget = getenv("MB64_E2E_FOCUS_TARGET");
         sInitialized = true;
     }
     bool fileEnabled = false;
+    char fileTarget[32] = { 0 };
     if (sFocusFile != NULL && sFocusFile[0] != '\0') {
         FILE *fp = fopen(sFocusFile, "r");
         if (fp != NULL) {
             fileEnabled = true;
+            if (fgets(fileTarget, sizeof(fileTarget), fp) != NULL) {
+                fileTarget[strcspn(fileTarget, "\r\n\t ")] = '\0';
+            }
             fclose(fp);
         }
     }
@@ -246,7 +261,8 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
 
-    const mb64_obj_t *focus = mb64_e2e_find_focus_object();
+    const char *target = fileTarget[0] != '\0' ? fileTarget : sEnvTarget;
+    const mb64_obj_t *focus = mb64_e2e_find_focus_object(target);
     if (focus == NULL) { return; }
 
     f32 focusX = mb64_e2e_grid_x(focus->x);
