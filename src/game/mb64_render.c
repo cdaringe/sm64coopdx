@@ -98,7 +98,7 @@ static int  sMb64Injected    = 0;  /* 1 once node is in current area tree */
 
 /* ── Geo callback ─────────────────────────────────────────────────────── */
 
-Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtxf) {
+Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED void *mtxf) {
     if (callContext != GEO_CONTEXT_RENDER) { return NULL; }
     if (!gMb64RenderReady)               { return NULL; }
 

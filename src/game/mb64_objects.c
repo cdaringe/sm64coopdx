@@ -3,8 +3,10 @@
  *
  * MB64 and sm64coopdx both descend from SM64 object concepts, but MB64 adds
  * maker-only behavior/model IDs and its object table is not ABI-compatible
- * with coopdx. Keep this as an explicit adapter: supported vanilla-equivalent
- * objects spawn, unsupported MB64-only objects are counted and logged.
+ * with coopdx. Keep this as an explicit adapter and do not use visually
+ * deceptive fallbacks: exact/vanilla-equivalent objects spawn, unsupported
+ * MB64-only objects are counted and logged until their MB64 asset path is
+ * wired.
  */
 
 #include <stdio.h>
@@ -39,6 +41,7 @@
 #define MB64_Y_OFFSET_65        ((65.0f / 256.0f) * MB64_TILE_SCALE)
 
 #define MB64_OBJ_BILLBOARD (1u << 0)
+#define MB64_OBJ_TREE_VARIANT (1u << 1)
 
 enum Mb64ObjectSupport {
     MB64_OBJECT_SPAWN,
@@ -202,7 +205,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_BULLET_BILL] = MB64_EXT_MODEL("bullet_bill_cannon", E_MODEL_CANNON_BARREL, bhvBulletBillCannon, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [OBJECT_TYPE_HEAVE_HO] = MB64_EXT_MODEL("heave_ho", E_MODEL_HEAVE_HO, bhvHeaveHo, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [OBJECT_TYPE_MOTOS] = MB64_UNSUPPORTED_OBJECT("motos"),
-    [OBJECT_TYPE_TREE] = MB64_LEVEL_MODEL("tree", MODEL_SSL_PALM_TREE, bhvTree, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_TREE] = MB64_EXT_MODEL("tree", E_MODEL_PALM_TREE, bhvTree, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD | MB64_OBJ_TREE_VARIANT),
     [OBJECT_TYPE_EXCL_BOX] = MB64_EXT_MODEL("exclamation_box", E_MODEL_EXCLAMATION_BOX, bhvExclamationBox, MB64_Y_OFFSET_HALF_TILE, 2.0f, 0),
     [OBJECT_TYPE_MARIO_SPAWN] = MB64_SKIP_OBJECT("mario_spawn"),
     [OBJECT_TYPE_REX] = MB64_UNSUPPORTED_OBJECT("rex"),
@@ -254,13 +257,13 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_BBOX_SMALL] = MB64_EXT_MODEL("breakable_box_small", E_MODEL_BREAKABLE_BOX_SMALL, bhvBreakableBoxSmall, MB64_Y_OFFSET_NONE, 0.31f, 0),
     [OBJECT_TYPE_BBOX_NORMAL] = MB64_EXT_MODEL("breakable_box", E_MODEL_BREAKABLE_BOX, bhvBreakableBox, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_BBOX_CRAZY] = MB64_EXT_MODEL("crazy_box", E_MODEL_BREAKABLE_BOX_SMALL, bhvJumpingBox, MB64_Y_OFFSET_NONE, 0.38f, 0),
-    [OBJECT_TYPE_DIAMOND] = MB64_EXT_MODEL("water_diamond", E_MODEL_BREAKABLE_BOX, bhvWaterLevelDiamond, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_DIAMOND] = MB64_EXT_MODEL("water_diamond", E_MODEL_WDW_WATER_LEVEL_DIAMOND, bhvWaterLevelDiamond, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_SIGN] = MB64_EXT_MODEL("sign", E_MODEL_WOODEN_SIGNPOST, bhvMessagePanel, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_BUDDY] = MB64_EXT_MODEL("bobomb_buddy", E_MODEL_BOBOMB_BUDDY, bhvBobombBuddy, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_BUTTON] = MB64_EXT_MODEL("on_off_button", E_MODEL_MB64_ONOFF_SWITCH, bhvMb64OnOffButton, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_ON_OFF_BLOCK] = MB64_EXT_MODEL("on_off_block", E_MODEL_MB64_ONOFF_BLOCK_OFF, bhvMb64OnOffBlock, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [OBJECT_TYPE_WOODPLAT] = MB64_EXT_MODEL("wood_platform", E_MODEL_CHECKERBOARD_PLATFORM, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [OBJECT_TYPE_RFBOX] = MB64_EXT_MODEL("reinforced_box", E_MODEL_METAL_BOX, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_WOODPLAT] = MB64_UNSUPPORTED_OBJECT("wood_platform_mb64_model_missing"),
+    [OBJECT_TYPE_RFBOX] = MB64_UNSUPPORTED_OBJECT("reinforced_box_mb64_model_missing"),
     [OBJECT_TYPE_CULL_PREVIEW] = MB64_SKIP_OBJECT("cull_preview"),
     [OBJECT_TYPE_SHOWRUNNER] = MB64_UNSUPPORTED_OBJECT("showrunner"),
     [OBJECT_TYPE_CROWBAR] = MB64_UNSUPPORTED_OBJECT("crowbar"),
@@ -270,8 +273,8 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_UKIKI] = MB64_EXT_MODEL("ukiki", E_MODEL_UKIKI, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_MOLEMAN] = MB64_UNSUPPORTED_OBJECT("moleman"),
     [OBJECT_TYPE_COBIE] = MB64_UNSUPPORTED_OBJECT("cobie"),
-    [OBJECT_TYPE_CONVEYOR] = MB64_EXT_MODEL("conveyor", E_MODEL_CHECKERBOARD_PLATFORM, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [OBJECT_TYPE_TIMEDBLOCK] = MB64_EXT_MODEL("timed_block", E_MODEL_BREAKABLE_BOX, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_CONVEYOR] = MB64_UNSUPPORTED_OBJECT("conveyor_mb64_model_missing"),
+    [OBJECT_TYPE_TIMEDBLOCK] = MB64_UNSUPPORTED_OBJECT("timed_block_mb64_model_missing"),
     [OBJECT_TYPE_TRIGGER] = MB64_EXT_MODEL("trigger", E_MODEL_TRANSPARENT_STAR, bhvStaticObject, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
     [OBJECT_TYPE_TRIGGER_STAR] = MB64_EXT_MODEL("trigger_star", E_MODEL_TRANSPARENT_STAR, bhvHiddenStar, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
 };
@@ -286,6 +289,25 @@ static f32 mb64_object_y(u8 gridY, f32 yOffset) {
 
 static f32 mb64_object_z(u8 gridZ) {
     return ((s32)gridZ - MB64_GRID_CENTRE) * MB64_TILE_SCALE;
+}
+
+static enum ModelExtendedId mb64_tree_model_for_param(u8 bparam) {
+    switch (bparam) {
+        case 0: return E_MODEL_BUBBLY_TREE;
+        case 1: return E_MODEL_PALM_TREE;
+        case 2: return E_MODEL_COURTYARD_SPIKY_TREE;
+        case 3: return E_MODEL_SNOW_TREE;
+        default: return E_MODEL_ERROR_MODEL;
+    }
+}
+
+static u16 mb64_resolve_model(const mb64_obj_t *src, const struct Mb64ObjectAdapter *adapter) {
+    if ((adapter->flags & MB64_OBJ_TREE_VARIANT) != 0) {
+        return smlua_model_util_load(mb64_tree_model_for_param(src->bparam));
+    }
+    return adapter->modelSource == MB64_MODEL_LEVEL_SCRIPT
+        ? (u16) adapter->model
+        : smlua_model_util_load((enum ModelExtendedId) adapter->model);
 }
 
 void bhv_mb64_onoff_button_loop(void) {
@@ -386,12 +408,12 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
             continue;
         }
 
-        u16 model = adapter->modelSource == MB64_MODEL_LEVEL_SCRIPT
-            ? (u16) adapter->model
-            : smlua_model_util_load((enum ModelExtendedId) adapter->model);
+        u16 model = mb64_resolve_model(src, adapter);
         if (model == MODEL_ERROR_MODEL) {
             printf("[MB64_OBJECTS] error_model type=%u name=%s ext_model=%d grid=(%u,%u,%u)\n",
                    src->type, adapter->name, adapter->model, src->x, src->y, src->z);
+            failed++;
+            continue;
         }
         struct Object *obj = spawn_object(gMarioObject, model, adapter->behavior);
         if (obj == NULL) {

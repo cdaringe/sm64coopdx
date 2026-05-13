@@ -122,9 +122,9 @@ void mb64_collision_load(const mb64_level_t *lvl) {
     }
 
     /* ── 3. Allocate terrain buffer ──────────────────────────────────── */
-    /* [0x40][vtx_count][vtx*3] [0x00][tri_count][tri*3] [0x42] */
+    /* [0x40][vtx_count][vtx*3] ([surface][tile_tri_count][tri*3]) × tile [0x42] */
     u32 buf_size = 1 + 1 + vtx_count * 3
-                 + 1 + 1 + tri_count * 3
+                 + solid_count * 2 + tri_count * 3
                  + 1;
 
     mb64_collision_free();
@@ -167,9 +167,6 @@ void mb64_collision_load(const mb64_level_t *lvl) {
     }
 
     /* ── 5. Fill triangle data ────────────────────────────────────────── */
-    *p++ = SURFACE_DEFAULT;
-    *p++ = (s16) tri_count;
-
     tile_idx = 0;
     for (u32 i = 0; i < lvl->header.tile_count && tile_idx < solid_count; i++) {
         const mb64_tile_t *t = &lvl->tiles[i];
@@ -177,6 +174,14 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) continue;
         int tx = t->x, ty = t->y, tz = t->z;
         s16 b = (s16)(tile_idx * 8);  /* vertex base index for this tile */
+        s16 tile_tri_count = 2;
+        if (!solid_at(tx-1, ty, tz)) tile_tri_count += 2;
+        if (!solid_at(tx+1, ty, tz)) tile_tri_count += 2;
+        if (!solid_at(tx, ty, tz-1)) tile_tri_count += 2;
+        if (!solid_at(tx, ty, tz+1)) tile_tri_count += 2;
+
+        *p++ = mb64_surface_for_tile(lvl, t);
+        *p++ = tile_tri_count;
 
         /* Top (floor, +Y): tri(4,6,5), tri(4,7,6) */
         *p++ = b+4; *p++ = b+6; *p++ = b+5;

@@ -119,6 +119,9 @@ static void mb64_e2e_write_state(void) {
     fclose(fp);
 }
 
+static bool sMb64E2eFocusActive = false;
+static Vec3f sMb64E2eFocusPoint = { 0.0f, 0.0f, 0.0f };
+
 static void mb64_e2e_spin_camera(void) {
     static bool sInitialized = false;
     static bool sEnabled = false;
@@ -137,7 +140,11 @@ static void mb64_e2e_spin_camera(void) {
     }
 
     sYaw += 0x0060;
-    vec3f_set(focus, gMarioState->pos[0], gMarioState->pos[1] + 140.0f, gMarioState->pos[2]);
+    if (sMb64E2eFocusActive) {
+        vec3f_set(focus, sMb64E2eFocusPoint[0], sMb64E2eFocusPoint[1], sMb64E2eFocusPoint[2]);
+    } else {
+        vec3f_set(focus, gMarioState->pos[0], gMarioState->pos[1] + 140.0f, gMarioState->pos[2]);
+    }
     vec3f_set(pos,
               focus[0] + sins(sYaw) * radius,
               focus[1] + 360.0f,
@@ -157,6 +164,88 @@ static void mb64_e2e_spin_camera(void) {
     gLakituState.yaw = gCurrentArea->camera->yaw;
     gLakituState.nextYaw = gCurrentArea->camera->nextYaw;
     gLakituState.skipCameraInterpolationTimestamp = gGlobalTimer;
+}
+
+static f32 mb64_e2e_grid_x(u8 gridX) {
+    return ((s32)gridX - 32) * 150.0f;
+}
+
+static f32 mb64_e2e_grid_y(u8 gridY) {
+    return (s32)gridY * 150.0f;
+}
+
+static f32 mb64_e2e_grid_z(u8 gridZ) {
+    return ((s32)gridZ - 32) * 150.0f;
+}
+
+static const mb64_obj_t *mb64_e2e_find_focus_object(void) {
+    const mb64_obj_t *firstTree = NULL;
+    const mb64_obj_t *nearSpawnPalm = NULL;
+    const mb64_obj_t *blueSwitch = NULL;
+    const mb64_obj_t *firstSwitch = NULL;
+    if (gMb64Level == NULL || gMb64Level->objects == NULL) { return NULL; }
+    for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
+        const mb64_obj_t *obj = &gMb64Level->objects[i];
+        if (obj->type == 24 && firstTree == NULL) {
+            firstTree = obj;
+        }
+        if (obj->type == 24 && obj->bparam == 1 && obj->y == 9 && obj->z <= 20) {
+            nearSpawnPalm = obj;
+        } else if (obj->type == 79) {
+            if (firstSwitch == NULL) { firstSwitch = obj; }
+            if (obj->bparam == 1) { blueSwitch = obj; }
+        }
+    }
+    if (blueSwitch != NULL) { return blueSwitch; }
+    if (firstSwitch != NULL) { return firstSwitch; }
+    if (nearSpawnPalm != NULL) { return nearSpawnPalm; }
+    return firstTree;
+}
+
+static void mb64_e2e_focus_object(void) {
+    static bool sInitialized = false;
+    static bool sEnvEnabled = false;
+    static const char *sFocusFile = NULL;
+    if (!sInitialized) {
+        const char *enabled = getenv("MB64_E2E_FOCUS_OBJECTS");
+        sEnvEnabled = enabled != NULL && enabled[0] != '\0' && enabled[0] != '0';
+        sFocusFile = getenv("MB64_E2E_FOCUS_FILE");
+        sInitialized = true;
+    }
+    bool fileEnabled = false;
+    if (sFocusFile != NULL && sFocusFile[0] != '\0') {
+        FILE *fp = fopen(sFocusFile, "r");
+        if (fp != NULL) {
+            fileEnabled = true;
+            fclose(fp);
+        }
+    }
+    if ((!sEnvEnabled && !fileEnabled) || sMb64E2eFocusActive ||
+        gMarioState == NULL || gMarioObject == NULL) {
+        return;
+    }
+
+    const mb64_obj_t *focus = mb64_e2e_find_focus_object();
+    if (focus == NULL) { return; }
+
+    f32 focusX = mb64_e2e_grid_x(focus->x);
+    f32 focusY = mb64_e2e_grid_y(focus->y) + 120.0f;
+    f32 focusZ = mb64_e2e_grid_z(focus->z);
+    f32 x = focusX + 650.0f;
+    f32 y = mb64_e2e_grid_y(focus->y) + 250.0f;
+    f32 z = focusZ + 180.0f;
+    vec3f_set(gMarioState->pos, x, y, z);
+    vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
+    gMarioState->faceAngle[1] = 0xA000;
+    gMarioObject->oPosX = x;
+    gMarioObject->oPosY = y;
+    gMarioObject->oPosZ = z;
+    vec3f_set(gMarioObject->header.gfx.pos, x, y, z);
+    vec3f_set(sMb64E2eFocusPoint, (focusX + x) * 0.5f, focusY, (focusZ + z) * 0.5f);
+    sMb64E2eFocusActive = true;
+    printf("[MB64_E2E] focused object type=%u bparam=%u grid=(%u,%u,%u) world=(%.1f,%.1f,%.1f)\n",
+           focus->type, focus->bparam, focus->x, focus->y, focus->z,
+           (double)x, (double)y, (double)z);
 }
 
 // TODO: Make these ifdefs better
@@ -1287,6 +1376,7 @@ void basic_update(UNUSED s16 *arg) {
     update_hud_values();
 
     if (gCurrentArea != NULL) {
+        mb64_e2e_focus_object();
         update_camera(gCurrentArea->camera);
         mb64_e2e_spin_camera();
     }
@@ -1406,6 +1496,7 @@ s32 play_mode_normal(void) {
     update_hud_values();
 
     if (gCurrentArea != NULL) {
+        mb64_e2e_focus_object();
         update_camera(gCurrentArea->camera);
         mb64_e2e_spin_camera();
     }
@@ -1992,6 +2083,7 @@ s32 init_level(void) {
             mb64_collision_load(gMb64Level);
             mb64_collision_set_spawn(gMb64Level);
             mb64_objects_spawn(gMb64Level);
+            mb64_e2e_focus_object();
         }
     }
 
