@@ -1004,10 +1004,8 @@ static void geo_process_billboard(struct GraphNodeBillboard *node) {
  * parent node. It processes its children if it has them.
  */
 static void geo_process_display_list(struct GraphNodeDisplayList *node) {
-    if (gMb64RenderReady) {
-        if (!mb64_is_player_render_object()) {
-            return;
-        }
+    if (gMb64RenderReady && gCurGraphNodeProcessingObject == NULL) {
+        return;
     }
 
     if (node->displayList != NULL) {
@@ -1023,10 +1021,8 @@ static void geo_process_display_list(struct GraphNodeDisplayList *node) {
  * the list is generated on the fly by a function.
  */
 static void geo_process_generated_list(struct GraphNodeGenerated *node) {
-    if (gMb64RenderReady && node->fnNode.func != geo_mb64_main) {
-        if (!mb64_is_player_render_object()) {
-            return;
-        }
+    if (gMb64RenderReady && node->fnNode.func != geo_mb64_main && gCurGraphNodeProcessingObject == NULL) {
+        return;
     }
 
     if (node->fnNode.func != NULL) {

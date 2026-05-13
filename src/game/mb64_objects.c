@@ -21,11 +21,14 @@
 #include "object_list_processor.h"
 #include "obj_behaviors.h"
 #include "level_update.h"
+#include "memory.h"
 #include "spawn_object.h"
 #include "spawn_sound.h"
+#include "engine/geo_layout.h"
 #include "engine/graph_node.h"
 #include "engine/surface_load.h"
 #include "pc/lua/utils/smlua_model_utils.h"
+#include "actors/onoffbutton/geo_header.h"
 
 #include "mb64_objects.h"
 
@@ -52,6 +55,7 @@ enum Mb64ObjectSupport {
 enum Mb64ModelSource {
     MB64_MODEL_EXTENDED,
     MB64_MODEL_LEVEL_SCRIPT,
+    MB64_MODEL_NATIVE_GEO,
 };
 
 enum Mb64ObjectType {
@@ -170,6 +174,9 @@ struct Mb64ObjectAdapter {
 #define MB64_LEVEL_MODEL(name, model, behavior, yOffset, scale, flags) \
     { name, MB64_OBJECT_SPAWN, model, MB64_MODEL_LEVEL_SCRIPT, behavior, yOffset, scale, flags }
 
+#define MB64_NATIVE_GEO(name, behavior, yOffset, scale, flags) \
+    { name, MB64_OBJECT_SPAWN, MODEL_NONE, MB64_MODEL_NATIVE_GEO, behavior, yOffset, scale, flags }
+
 #define MB64_SKIP_OBJECT(name) \
     { name, MB64_OBJECT_SKIP, MODEL_NONE, MB64_MODEL_LEVEL_SCRIPT, NULL, MB64_Y_OFFSET_NONE, 1.0f, 0 }
 
@@ -260,7 +267,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_DIAMOND] = MB64_EXT_MODEL("water_diamond", E_MODEL_WDW_WATER_LEVEL_DIAMOND, bhvWaterLevelDiamond, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_SIGN] = MB64_EXT_MODEL("sign", E_MODEL_WOODEN_SIGNPOST, bhvMessagePanel, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_BUDDY] = MB64_EXT_MODEL("bobomb_buddy", E_MODEL_BOBOMB_BUDDY, bhvBobombBuddy, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [OBJECT_TYPE_BUTTON] = MB64_EXT_MODEL("on_off_button", E_MODEL_MB64_ONOFF_SWITCH, bhvMb64OnOffButton, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_BUTTON] = MB64_NATIVE_GEO("on_off_button", bhvMb64OnOffButton, MB64_Y_OFFSET_TILE * 2.0f, 1.0f, 0),
     [OBJECT_TYPE_ON_OFF_BLOCK] = MB64_EXT_MODEL("on_off_block", E_MODEL_MB64_ONOFF_BLOCK_OFF, bhvMb64OnOffBlock, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_WOODPLAT] = MB64_UNSUPPORTED_OBJECT("wood_platform_mb64_model_missing"),
     [OBJECT_TYPE_RFBOX] = MB64_UNSUPPORTED_OBJECT("reinforced_box_mb64_model_missing"),
@@ -302,12 +309,46 @@ static enum ModelExtendedId mb64_tree_model_for_param(u8 bparam) {
 }
 
 static u16 mb64_resolve_model(const mb64_obj_t *src, const struct Mb64ObjectAdapter *adapter) {
+    if (adapter->modelSource == MB64_MODEL_NATIVE_GEO) {
+        return MODEL_NONE;
+    }
     if ((adapter->flags & MB64_OBJ_TREE_VARIANT) != 0) {
         return smlua_model_util_load(mb64_tree_model_for_param(src->bparam));
     }
     return adapter->modelSource == MB64_MODEL_LEVEL_SCRIPT
         ? (u16) adapter->model
         : smlua_model_util_load((enum ModelExtendedId) adapter->model);
+}
+
+static struct GraphNodeDisplayList *mb64_native_display_list_node(Gfx *displayList) {
+    struct GraphNodeDisplayList *node = dynamic_pool_alloc(gGraphNodePool, sizeof(struct GraphNodeDisplayList));
+    if (node == NULL) {
+        return NULL;
+    }
+
+    init_scene_graph_node_links(&node->node, GRAPH_NODE_TYPE_DISPLAY_LIST);
+    node->node.flags = (LAYER_OPAQUE << 8) | (node->node.flags & 0xFF);
+    node->displayList = displayList;
+    return node;
+}
+
+static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, const struct Mb64ObjectAdapter *adapter) {
+    if (adapter->modelSource != MB64_MODEL_NATIVE_GEO || obj == NULL || src == NULL) {
+        return;
+    }
+
+    switch (src->type) {
+        case OBJECT_TYPE_BUTTON:
+            obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
+                src->bparam != 0 ? onoffbutton_000_displaylist_mesh_layer_1_mat_override_blueswitch_0
+                                 : onoffbutton_000_displaylist_mesh_layer_1);
+            obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            break;
+
+        default:
+            break;
+    }
 }
 
 void bhv_mb64_onoff_button_loop(void) {
@@ -432,6 +473,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         if (src->type == OBJECT_TYPE_BUTTON || src->type == OBJECT_TYPE_ON_OFF_BLOCK) {
             obj->oAnimState = src->bparam;
         }
+        mb64_attach_native_geo(obj, src, adapter);
 
         if ((adapter->flags & MB64_OBJ_BILLBOARD) != 0) {
             obj->header.gfx.node.flags |= GRAPH_RENDER_BILLBOARD;
