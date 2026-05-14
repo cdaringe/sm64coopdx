@@ -302,9 +302,9 @@ static void mb64_e2e_focus_object(void) {
     const mb64_obj_t *focus = mb64_e2e_find_focus_object(target);
     if (focus == NULL) { return; }
 
-    f32 focusX = mb64_e2e_grid_x(focus->x);
+    f32 focusX = mb64_e2e_grid_x(focus->x) + 75.0f;
     f32 focusY = mb64_e2e_grid_y(focus->y) + 120.0f;
-    f32 focusZ = mb64_e2e_grid_z(focus->z);
+    f32 focusZ = mb64_e2e_grid_z(focus->z) + 75.0f;
     if (focus->type == 79) {
         f32 x = focusX - 700.0f;
         f32 y = mb64_e2e_object_y(focus->y) + 300.0f;

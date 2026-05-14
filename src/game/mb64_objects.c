@@ -287,7 +287,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
 };
 
 static f32 mb64_object_x(u8 gridX) {
-    return ((s32)gridX - MB64_GRID_CENTRE) * MB64_TILE_SCALE;
+    return (((s32)gridX - MB64_GRID_CENTRE) * MB64_TILE_SCALE) + (MB64_TILE_SCALE * 0.5f);
 }
 
 static f32 mb64_object_y(u8 gridY, f32 yOffset) {
@@ -295,7 +295,7 @@ static f32 mb64_object_y(u8 gridY, f32 yOffset) {
 }
 
 static f32 mb64_object_z(u8 gridZ) {
-    return ((s32)gridZ - MB64_GRID_CENTRE) * MB64_TILE_SCALE;
+    return (((s32)gridZ - MB64_GRID_CENTRE) * MB64_TILE_SCALE) + (MB64_TILE_SCALE * 0.5f);
 }
 
 static enum ModelExtendedId mb64_tree_model_for_param(u8 bparam) {
