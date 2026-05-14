@@ -23,6 +23,7 @@
 #include "mario.h"
 #include "hardcoded.h"
 #include "mb64_render.h"
+#include "mb64_objects.h"
 #include "object_list_processor.h"
 
 /**
@@ -64,6 +65,13 @@ static s32 mb64_is_player_render_object(void) {
         }
     }
     return FALSE;
+}
+
+static s32 mb64_is_allowed_render_object(void) {
+    if (mb64_is_player_render_object()) {
+        return TRUE;
+    }
+    return mb64_objects_is_spawned(gCurGraphNodeProcessingObject);
 }
 
 f32 gProjectionMaxNearValue = 5;
@@ -1004,7 +1012,7 @@ static void geo_process_billboard(struct GraphNodeBillboard *node) {
  * parent node. It processes its children if it has them.
  */
 static void geo_process_display_list(struct GraphNodeDisplayList *node) {
-    if (gMb64RenderReady && gCurGraphNodeProcessingObject == NULL) {
+    if (gMb64RenderReady && !mb64_is_allowed_render_object()) {
         return;
     }
 
@@ -1021,7 +1029,7 @@ static void geo_process_display_list(struct GraphNodeDisplayList *node) {
  * the list is generated on the fly by a function.
  */
 static void geo_process_generated_list(struct GraphNodeGenerated *node) {
-    if (gMb64RenderReady && node->fnNode.func != geo_mb64_main && gCurGraphNodeProcessingObject == NULL) {
+    if (gMb64RenderReady && node->fnNode.func != geo_mb64_main && !mb64_is_allowed_render_object()) {
         return;
     }
 

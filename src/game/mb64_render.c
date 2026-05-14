@@ -194,7 +194,11 @@ static u32 emit_face(Gfx **dl, Vtx **vtx, const mb64_mesh_face_t *face,
                      const u8 color[3], u8 alpha, s16 uvSeed) {
     fill_face_vtx(*vtx, face, color, alpha, uvSeed);
     gSPVertex((*dl)++, *vtx, 4, 0);
-    gSP2Triangles((*dl)++, 0, 1, 2, 0, 1, 3, 2, 0);
+    if (face->vertex_count == 3) {
+        gSP1Triangle((*dl)++, 0, 1, 2, 0);
+    } else {
+        gSP2Triangles((*dl)++, 0, 1, 2, 0, 1, 3, 2, 0);
+    }
     *vtx += 4;
     return 1;
 }

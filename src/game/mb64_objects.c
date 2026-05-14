@@ -267,7 +267,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_DIAMOND] = MB64_EXT_MODEL("water_diamond", E_MODEL_WDW_WATER_LEVEL_DIAMOND, bhvWaterLevelDiamond, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_SIGN] = MB64_EXT_MODEL("sign", E_MODEL_WOODEN_SIGNPOST, bhvMessagePanel, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_BUDDY] = MB64_EXT_MODEL("bobomb_buddy", E_MODEL_BOBOMB_BUDDY, bhvBobombBuddy, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [OBJECT_TYPE_BUTTON] = MB64_NATIVE_GEO("on_off_button", bhvMb64OnOffButton, MB64_Y_OFFSET_TILE * 2.0f, 1.0f, 0),
+    [OBJECT_TYPE_BUTTON] = MB64_NATIVE_GEO("on_off_button", bhvMb64OnOffButton, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_ON_OFF_BLOCK] = MB64_EXT_MODEL("on_off_block", E_MODEL_MB64_ONOFF_BLOCK_OFF, bhvMb64OnOffBlock, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_WOODPLAT] = MB64_UNSUPPORTED_OBJECT("wood_platform_mb64_model_missing"),
     [OBJECT_TYPE_RFBOX] = MB64_UNSUPPORTED_OBJECT("reinforced_box_mb64_model_missing"),
@@ -418,6 +418,18 @@ void mb64_objects_free(void) {
     sMb64PlayOnOff = FALSE;
 }
 
+int mb64_objects_is_spawned(const struct Object *obj) {
+    if (obj == NULL) {
+        return FALSE;
+    }
+    for (u32 i = 0; i < sSpawnedObjectCount; i++) {
+        if (sSpawnedObjects[i] == obj) {
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+
 void mb64_objects_spawn(const mb64_level_t *lvl) {
     u32 unsupported[MB64_OBJECT_TYPE_MAX] = { 0 };
     u32 unsupportedCount = 0;
@@ -469,6 +481,9 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         obj->oMoveAngleYaw = (s16)(src->rot * 0x4000);
         obj->oBehParams2ndByte = src->bparam;
         obj->oBehParams = ((u32)src->bparam << 16);
+        if (src->type == OBJECT_TYPE_EXCL_BOX) {
+            obj->oBehParams |= (1u << 24);
+        }
         obj_scale(obj, adapter->scale);
         if (src->type == OBJECT_TYPE_BUTTON || src->type == OBJECT_TYPE_ON_OFF_BLOCK) {
             obj->oAnimState = src->bparam;

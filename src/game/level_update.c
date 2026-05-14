@@ -124,6 +124,7 @@ static bool sMb64E2eFocusActive = false;
 static bool sMb64E2eFocusMarioActive = false;
 static Vec3f sMb64E2eFocusPoint = { 0.0f, 0.0f, 0.0f };
 static Vec3f sMb64E2eFocusMarioPoint = { 0.0f, 0.0f, 0.0f };
+static Vec3f sMb64E2eFocusCameraOffset = { 450.0f, 650.0f, 850.0f };
 
 static void mb64_e2e_place_mario(Vec3f pos) {
     if (gMarioState == NULL || gMarioObject == NULL) { return; }
@@ -159,7 +160,10 @@ static void mb64_e2e_spin_camera(void) {
             mb64_e2e_place_mario(sMb64E2eFocusMarioPoint);
         }
         vec3f_set(focus, sMb64E2eFocusPoint[0], sMb64E2eFocusPoint[1], sMb64E2eFocusPoint[2]);
-        vec3f_set(pos, focus[0] + 450.0f, focus[1] + 650.0f, focus[2] + 850.0f);
+        vec3f_set(pos,
+                  focus[0] + sMb64E2eFocusCameraOffset[0],
+                  focus[1] + sMb64E2eFocusCameraOffset[1],
+                  focus[2] + sMb64E2eFocusCameraOffset[2]);
     } else {
         vec3f_set(focus, gMarioState->pos[0], gMarioState->pos[1] + 140.0f, gMarioState->pos[2]);
         vec3f_set(pos,
@@ -193,7 +197,7 @@ static f32 mb64_e2e_grid_y(u8 gridY) {
 }
 
 static f32 mb64_e2e_object_y(u8 gridY) {
-    return mb64_e2e_grid_y(gridY) + 300.0f;
+    return mb64_e2e_grid_y(gridY);
 }
 
 static f32 mb64_e2e_grid_z(u8 gridZ) {
@@ -232,6 +236,18 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     return firstTree;
 }
 
+static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
+    if (target == NULL || strcmp(target, "slope") != 0) { return NULL; }
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) { return NULL; }
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (tile->type == 2 || tile->type == 14 || tile->type == 16) {
+            return tile;
+        }
+    }
+    return NULL;
+}
+
 static void mb64_e2e_focus_object(void) {
     static bool sInitialized = false;
     static bool sEnvEnabled = false;
@@ -262,6 +278,27 @@ static void mb64_e2e_focus_object(void) {
     }
 
     const char *target = fileTarget[0] != '\0' ? fileTarget : sEnvTarget;
+    const mb64_tile_t *tile = mb64_e2e_find_focus_tile(target);
+    if (tile != NULL) {
+        f32 focusX = mb64_e2e_grid_x(tile->x) + 75.0f;
+        f32 focusY = mb64_e2e_grid_y(tile->y) + 120.0f;
+        f32 focusZ = mb64_e2e_grid_z(tile->z) + 75.0f;
+        f32 x = focusX + 650.0f;
+        f32 y = mb64_e2e_grid_y(tile->y) + 350.0f;
+        f32 z = focusZ + 850.0f;
+        vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
+        sMb64E2eFocusMarioActive = true;
+        mb64_e2e_place_mario(sMb64E2eFocusMarioPoint);
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 1350.0f, 900.0f, 1700.0f);
+        sMb64E2eFocusActive = true;
+        printf("[MB64_E2E] focused tile type=%u mat=%u rot=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
+               tile->type, tile->mat, tile->rot, tile->x, tile->y, tile->z,
+               (double)x, (double)y, (double)z,
+               (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
+
     const mb64_obj_t *focus = mb64_e2e_find_focus_object(target);
     if (focus == NULL) { return; }
 
@@ -277,6 +314,7 @@ static void mb64_e2e_focus_object(void) {
         mb64_e2e_place_mario(sMb64E2eFocusMarioPoint);
         focusY = mb64_e2e_object_y(focus->y) + 35.0f;
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 450.0f, 650.0f, 850.0f);
         sMb64E2eFocusActive = true;
         printf("[MB64_E2E] focused switch object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
@@ -295,6 +333,7 @@ static void mb64_e2e_focus_object(void) {
     gMarioObject->oPosZ = z;
     vec3f_set(gMarioObject->header.gfx.pos, x, y, z);
     vec3f_set(sMb64E2eFocusPoint, (focusX + x) * 0.5f, focusY, (focusZ + z) * 0.5f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 450.0f, 650.0f, 850.0f);
     sMb64E2eFocusActive = true;
     printf("[MB64_E2E] focused object type=%u bparam=%u grid=(%u,%u,%u) world=(%.1f,%.1f,%.1f)\n",
            focus->type, focus->bparam, focus->x, focus->y, focus->z,
