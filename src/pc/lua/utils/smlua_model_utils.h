@@ -168,6 +168,8 @@ enum ModelExtendedId {
     E_MODEL_MR_I,
     E_MODEL_DORRIE,
     E_MODEL_SNUFIT,
+    E_MODEL_MAKER_POKEY_BODY,
+    E_MODEL_MAKER_POKEY_HEAD,
     E_MODEL_ERROR_MODEL,
 
     // level

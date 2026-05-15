@@ -458,6 +458,8 @@ extern const BehaviorScript bhvKoopaRaceEndpoint[];
 extern const BehaviorScript bhvKoopaFlag[];
 extern const BehaviorScript bhvPokey[];
 extern const BehaviorScript bhvPokeyBodyPart[];
+extern const BehaviorScript bhvMb64Pokey[];
+extern const BehaviorScript bhvMb64PokeyBodyPart[];
 extern const BehaviorScript bhvSwoop[];
 extern const BehaviorScript bhvFlyGuy[];
 extern const BehaviorScript bhvGoomba[];

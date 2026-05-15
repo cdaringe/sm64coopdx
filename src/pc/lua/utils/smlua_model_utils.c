@@ -237,6 +237,8 @@ struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO(E_MODEL_MR_I,                    mr_i_geo),
     MODEL_UTIL_GEO(E_MODEL_DORRIE,                  dorrie_geo),
     MODEL_UTIL_GEO(E_MODEL_SNUFIT,                  snufit_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_POKEY_BODY,        pokey_body_part_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_POKEY_HEAD,        pokey_head_geo),
     MODEL_UTIL_GEO(E_MODEL_ERROR_MODEL,             error_model_geo),
 
     // level

@@ -214,6 +214,8 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *nearSpawnPalm = NULL;
     const mb64_obj_t *firstBully = NULL;
     const mb64_obj_t *firstFlyGuy = NULL;
+    const mb64_obj_t *firstPokey = NULL;
+    const mb64_obj_t *highPokey = NULL;
     const mb64_obj_t *blueSwitch = NULL;
     const mb64_obj_t *firstSwitch = NULL;
     if (gMb64Level == NULL || gMb64Level->objects == NULL) { return NULL; }
@@ -224,6 +226,12 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
         if (obj->type == 55 && firstFlyGuy == NULL) {
             firstFlyGuy = obj;
+        }
+        if (obj->type == 72 && firstPokey == NULL) {
+            firstPokey = obj;
+        }
+        if (obj->type == 72 && obj->y >= 9 && highPokey == NULL) {
+            highPokey = obj;
         }
         if (obj->type == 24 && firstTree == NULL) {
             firstTree = obj;
@@ -240,6 +248,9 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     }
     if (target != NULL && strcmp(target, "bully") == 0) { return firstBully; }
     if (target != NULL && strcmp(target, "fly_guy") == 0) { return firstFlyGuy; }
+    if (target != NULL && strcmp(target, "pokey") == 0) {
+        return highPokey != NULL ? highPokey : firstPokey;
+    }
     if (target != NULL && strcmp(target, "distant_tree") == 0) {
         return distantTree != NULL ? distantTree : firstTree;
     }
@@ -358,6 +369,31 @@ static void mb64_e2e_focus_object(void) {
         vec3f_set(sMb64E2eFocusCameraOffset, -700.0f, 420.0f, -900.0f);
         sMb64E2eFocusActive = true;
         printf("[MB64_E2E] focused fly_guy object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               (double)x, (double)y, (double)z,
+               (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
+    if (focus->type == 72) {
+        f32 x = focusX + 900.0f;
+        f32 y = mb64_e2e_grid_y(focus->y) + 250.0f;
+        f32 z = focusZ + 900.0f;
+        vec3f_set(gMarioState->pos, x, y, z);
+        vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
+        gMarioState->faceAngle[1] = 0xA000;
+        gMarioObject->oPosX = x;
+        gMarioObject->oPosY = y;
+        gMarioObject->oPosZ = z;
+        vec3f_set(gMarioObject->header.gfx.pos, x, y, z);
+        vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
+        sMb64E2eFocusMarioActive = true;
+        sMb64E2eHideMarioForFocus = true;
+        gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        focusY = mb64_e2e_object_y(focus->y) + 330.0f;
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 900.0f, 420.0f, 1250.0f);
+        sMb64E2eFocusActive = true;
+        printf("[MB64_E2E] focused pokey object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
                (double)focusX, (double)focusY, (double)focusZ);
