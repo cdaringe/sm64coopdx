@@ -122,6 +122,7 @@ static void mb64_e2e_write_state(void) {
 
 static bool sMb64E2eFocusActive = false;
 static bool sMb64E2eFocusMarioActive = false;
+static bool sMb64E2eHideMarioForFocus = false;
 static Vec3f sMb64E2eFocusPoint = { 0.0f, 0.0f, 0.0f };
 static Vec3f sMb64E2eFocusMarioPoint = { 0.0f, 0.0f, 0.0f };
 static Vec3f sMb64E2eFocusCameraOffset = { 450.0f, 650.0f, 850.0f };
@@ -158,6 +159,9 @@ static void mb64_e2e_spin_camera(void) {
     if (sMb64E2eFocusActive) {
         if (sMb64E2eFocusMarioActive) {
             mb64_e2e_place_mario(sMb64E2eFocusMarioPoint);
+            if (sMb64E2eHideMarioForFocus && gMarioObject != NULL) {
+                gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+            }
         }
         vec3f_set(focus, sMb64E2eFocusPoint[0], sMb64E2eFocusPoint[1], sMb64E2eFocusPoint[2]);
         vec3f_set(pos,
@@ -206,8 +210,10 @@ static f32 mb64_e2e_grid_z(u8 gridZ) {
 
 static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstTree = NULL;
+    const mb64_obj_t *distantTree = NULL;
     const mb64_obj_t *nearSpawnPalm = NULL;
     const mb64_obj_t *firstBully = NULL;
+    const mb64_obj_t *firstFlyGuy = NULL;
     const mb64_obj_t *blueSwitch = NULL;
     const mb64_obj_t *firstSwitch = NULL;
     if (gMb64Level == NULL || gMb64Level->objects == NULL) { return NULL; }
@@ -216,8 +222,14 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         if (obj->type == 19 && firstBully == NULL) {
             firstBully = obj;
         }
+        if (obj->type == 55 && firstFlyGuy == NULL) {
+            firstFlyGuy = obj;
+        }
         if (obj->type == 24 && firstTree == NULL) {
             firstTree = obj;
+        }
+        if (obj->type == 24 && obj->x >= 40 && obj->z >= 40 && distantTree == NULL) {
+            distantTree = obj;
         }
         if (obj->type == 24 && obj->bparam == 1 && obj->y == 9 && obj->z <= 20) {
             nearSpawnPalm = obj;
@@ -227,6 +239,10 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
     }
     if (target != NULL && strcmp(target, "bully") == 0) { return firstBully; }
+    if (target != NULL && strcmp(target, "fly_guy") == 0) { return firstFlyGuy; }
+    if (target != NULL && strcmp(target, "distant_tree") == 0) {
+        return distantTree != NULL ? distantTree : firstTree;
+    }
     if (target != NULL && strcmp(target, "tree") == 0) {
         return nearSpawnPalm != NULL ? nearSpawnPalm : firstTree;
     }
@@ -317,6 +333,31 @@ static void mb64_e2e_focus_object(void) {
         vec3f_set(sMb64E2eFocusCameraOffset, 450.0f, 650.0f, 850.0f);
         sMb64E2eFocusActive = true;
         printf("[MB64_E2E] focused switch object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               (double)x, (double)y, (double)z,
+               (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
+    if (focus->type == 55) {
+        f32 x = focusX + 3500.0f;
+        f32 y = mb64_e2e_grid_y(focus->y) + 200.0f;
+        f32 z = focusZ + 3500.0f;
+        vec3f_set(gMarioState->pos, x, y, z);
+        vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
+        gMarioState->faceAngle[1] = 0xA000;
+        gMarioObject->oPosX = x;
+        gMarioObject->oPosY = y;
+        gMarioObject->oPosZ = z;
+        vec3f_set(gMarioObject->header.gfx.pos, x, y, z);
+        vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
+        sMb64E2eFocusMarioActive = true;
+        sMb64E2eHideMarioForFocus = true;
+        gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        focusY = mb64_e2e_object_y(focus->y) + 140.0f;
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, -700.0f, 420.0f, -900.0f);
+        sMb64E2eFocusActive = true;
+        printf("[MB64_E2E] focused fly_guy object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
                (double)focusX, (double)focusY, (double)focusZ);
