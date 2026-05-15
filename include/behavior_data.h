@@ -38,6 +38,7 @@ extern const BehaviorScript bhvUnused05A8[];
 extern const BehaviorScript bhvRotatingPlatform[];
 extern const BehaviorScript bhvTower[];
 extern const BehaviorScript bhvBulletBillCannon[];
+extern const BehaviorScript bhvMb64BulletBillCannon[];
 extern const BehaviorScript bhvWfBreakableWallRight[];
 extern const BehaviorScript bhvWfBreakableWallLeft[];
 extern const BehaviorScript bhvKickableBoard[];

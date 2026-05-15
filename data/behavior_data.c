@@ -499,6 +499,16 @@ const BehaviorScript bhvBulletBillCannon[] = {
     END_LOOP(),
 };
 
+const BehaviorScript bhvMb64BulletBillCannon[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    SET_FLOAT(oCollisionDistance, 128),
+    LOAD_COLLISION_DATA(blaster_collision),
+    BEGIN_LOOP(),
+        CALL_NATIVE(load_object_collision_model),
+    END_LOOP(),
+};
+
 const BehaviorScript bhvWfBreakableWallRight[] = {
     BEGIN(OBJ_LIST_SURFACE),
     ID(id_bhvWfBreakableWallRight),

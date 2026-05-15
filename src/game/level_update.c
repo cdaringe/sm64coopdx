@@ -216,6 +216,8 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstFlyGuy = NULL;
     const mb64_obj_t *firstPokey = NULL;
     const mb64_obj_t *highPokey = NULL;
+    const mb64_obj_t *firstBulletBillMaker = NULL;
+    const mb64_obj_t *firstOnOffBlock = NULL;
     const mb64_obj_t *blueSwitch = NULL;
     const mb64_obj_t *firstSwitch = NULL;
     if (gMb64Level == NULL || gMb64Level->objects == NULL) { return NULL; }
@@ -232,6 +234,12 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
         if (obj->type == 72 && obj->y >= 9 && highPokey == NULL) {
             highPokey = obj;
+        }
+        if (obj->type == 21 && firstBulletBillMaker == NULL) {
+            firstBulletBillMaker = obj;
+        }
+        if (obj->type == 80 && firstOnOffBlock == NULL) {
+            firstOnOffBlock = obj;
         }
         if (obj->type == 24 && firstTree == NULL) {
             firstTree = obj;
@@ -251,6 +259,9 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "pokey") == 0) {
         return highPokey != NULL ? highPokey : firstPokey;
     }
+    if (target != NULL && strcmp(target, "bullet_bill") == 0) { return firstBulletBillMaker; }
+    if (target != NULL && strcmp(target, "bullet_bill_maker") == 0) { return firstBulletBillMaker; }
+    if (target != NULL && strcmp(target, "on_off_block") == 0) { return firstOnOffBlock; }
     if (target != NULL && strcmp(target, "distant_tree") == 0) {
         return distantTree != NULL ? distantTree : firstTree;
     }
@@ -268,6 +279,14 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
     if (gMb64Level == NULL || gMb64Level->tiles == NULL) { return NULL; }
     for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
         const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (strcmp(target, "slope_rot2") == 0 &&
+            (tile->type == 2 || tile->type == 14 || tile->type == 16) &&
+            tile->rot == 2) {
+            return tile;
+        }
+        if (strcmp(target, "fence_rot2") == 0 && tile->type == 23 && tile->rot == 2) {
+            return tile;
+        }
         if (strcmp(target, "slope") == 0 && (tile->type == 2 || tile->type == 14 || tile->type == 16)) {
             return tile;
         }

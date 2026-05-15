@@ -160,6 +160,7 @@ struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO(E_MODEL_MB64_ONOFF_SWITCH,       onoffswitch_geo),
     MODEL_UTIL_GEO(E_MODEL_MB64_ONOFF_BLOCK_OFF,    onoffblock1_geo),
     MODEL_UTIL_GEO(E_MODEL_MB64_ONOFF_BLOCK_ON,     onoffblock2_geo),
+    MODEL_UTIL_GEO(E_MODEL_MB64_BILL_MAKER,         blaster_geo),
     MODEL_UTIL_GEO(E_MODEL_WATER_BOMB,              water_bomb_geo),
     MODEL_UTIL_GEO(E_MODEL_WATER_BOMB_SHADOW,       water_bomb_shadow_geo),
     MODEL_UTIL_GEO(E_MODEL_KING_BOBOMB,             king_bobomb_geo),
