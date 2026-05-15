@@ -52,6 +52,7 @@
 #define MB64_OBJ_BILLBOARD (1u << 0)
 #define MB64_OBJ_TREE_VARIANT (1u << 1)
 #define MB64_OBJ_MAKER_SCALE (1u << 2)
+#define MB64_DRAWDIST_LOW 3500.0f
 
 enum Mb64ObjectSupport {
     MB64_OBJECT_SPAWN,
@@ -365,6 +366,18 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
 #define MB64_POKEY_PART_BP_HEAD 0
 #define MB64_BITMASK(num) ((1 << (num)) - 1)
 
+static struct ObjectHitbox sMb64BulletBillHitbox = {
+    /* interactType:      */ INTERACT_DAMAGE,
+    /* downOffset:        */ 250,
+    /* damageOrCoinValue: */ 2,
+    /* health:            */ 0,
+    /* numLootCoins:      */ 0,
+    /* radius:            */ 200,
+    /* height:            */ 400,
+    /* hurtboxRadius:     */ 0,
+    /* hurtboxHeight:     */ 0,
+};
+
 static struct ObjectHitbox sMb64PokeyBodyPartHitbox = {
     .interactType = INTERACT_BOUNCE_TOP,
     .downOffset = 10,
@@ -423,12 +436,132 @@ static const mb64_object_spec_t *mb64_required_object_spec(u8 type) {
 
 #define o gCurrentObject
 
+void bhv_mb64_bullet_bill_init(void) {
+    o->oIntangibleTimer = -1;
+    o->oBulletBillInitialMoveYaw = o->oMoveAngleYaw;
+}
+
+static void mb64_bullet_bill_act_idle_reset(void) {
+    o->oIntangibleTimer = -1;
+    cur_obj_hide();
+    o->oForwardVel = 0.0f;
+    o->oMoveAngleYaw = o->oBulletBillInitialMoveYaw;
+    o->oFaceAnglePitch = 0;
+    o->oFaceAngleRoll = 0;
+    o->oMoveFlags = 0;
+    cur_obj_set_pos_to_home();
+    o->oAction = 1;
+}
+
+static void mb64_bullet_bill_act_wait_for_player(void) {
+    o->oIntangibleTimer = -1;
+    struct Object *player = nearest_player_to_object(o);
+    s32 distanceToPlayer = player ? dist_between_objects(o, player) : 10000;
+    s32 angleToPlayer = player ? obj_angle_to_object(o, player) : 0;
+
+    if (abs_angle_diff(angleToPlayer, o->oMoveAngleYaw) < 0x2000
+        && 400.0f < distanceToPlayer && distanceToPlayer < 1500.0f) {
+        cur_obj_unhide();
+        o->oAction = 2;
+    }
+}
+
+static void mb64_bullet_bill_act_fire(void) {
+    struct Object *player = nearest_player_to_object(o);
+    s32 distanceToPlayer = player ? dist_between_objects(o, player) : 10000;
+    s32 angleToPlayer = player ? obj_angle_to_object(o, player) : 0;
+
+    if (o->oTimer < 40) {
+        o->oForwardVel = 3.0f;
+    } else if (o->oTimer < 50) {
+        o->oForwardVel = (o->oTimer & 1) ? 3.0f : -3.0f;
+    } else {
+        if (o->oTimer == 50) {
+            cur_obj_become_tangible();
+            cur_obj_play_sound_2(SOUND_OBJ_POUNDING_CANNON);
+            cur_obj_shake_screen(SHAKE_POS_SMALL);
+        }
+
+        spawn_object(o, MODEL_SMOKE, bhvWhitePuffSmoke);
+        o->oForwardVel = 30.0f;
+
+        if (o->oTimer >= 51) {
+            o->oPosY -= 127.0f;
+            o->hitboxDownOffset -= 127.0f;
+            cur_obj_update_floor_and_walls();
+            if (o->oPosY < o->oFloorHeight) {
+                o->oMoveFlags |= OBJ_MOVE_ON_GROUND;
+            }
+            o->oPosY += 127.0f;
+            o->hitboxDownOffset += 127.0f;
+        }
+
+        if (distanceToPlayer > 300.0f) {
+            cur_obj_rotate_yaw_toward(angleToPlayer, 0x100);
+        }
+
+        if (o->oTimer > 150) {
+            o->oAction = 3;
+            spawn_mist_particles();
+        }
+
+        if (o->oMoveFlags & (OBJ_MOVE_HIT_WALL | OBJ_MOVE_ON_GROUND | OBJ_MOVE_HIT_EDGE)) {
+            o->oAction = 4;
+        }
+    }
+}
+
+static void mb64_bullet_bill_act_reset_after_timeout(void) {
+    o->oAction = 0;
+}
+
+static void mb64_bullet_bill_act_explode(void) {
+    if (o->oTimer == 0) {
+        cur_obj_become_intangible();
+        cur_obj_hide();
+        struct Object *explosion = spawn_object(o, MODEL_EXPLOSION, bhvExplosion);
+        if (explosion != NULL) {
+            explosion->oGraphYOffset += 100.0f;
+        }
+    }
+
+    if (o->oTimer > 90) {
+        o->oAction = 0;
+    }
+}
+
+void bhv_mb64_bullet_bill_loop(void) {
+    switch (o->oAction) {
+        case 0:
+            mb64_bullet_bill_act_idle_reset();
+            break;
+        case 1:
+            mb64_bullet_bill_act_wait_for_player();
+            break;
+        case 2:
+            mb64_bullet_bill_act_fire();
+            break;
+        case 3:
+            mb64_bullet_bill_act_reset_after_timeout();
+            break;
+        case 4:
+            mb64_bullet_bill_act_explode();
+            break;
+    }
+
+    obj_set_hitbox(o, &sMb64BulletBillHitbox);
+    if (cur_obj_check_interacted() || obj_attack_collided_from_other_object(o)) {
+        cur_obj_become_intangible();
+        o->oAction = 4;
+    }
+}
+
 void bhv_mb64_pokey_body_part_update(void) {
     s16 offsetAngle;
     f32 baseHeight;
     const s16 bodyStep = 120;
 
-    if (o->parentObj == NULL || o->parentObj->behavior != smlua_override_behavior(bhvMb64Pokey) || o->parentObj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+    if (o->parentObj == NULL || !obj_has_behavior(o->parentObj, bhvMb64Pokey) || o->parentObj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
         if (o->oBehParams2ndByte == MB64_POKEY_PART_BP_HEAD) {
             obj_die_if_health_non_positive();
         } else {
@@ -640,6 +773,9 @@ void bhv_mb64_pokey_update(void) {
 
 void bhv_mb64_onoff_button_loop(void) {
     struct Object *cur = gCurrentObject;
+    const f32 baseScale = cur->header.gfx.scale[0] > 0.0f ? cur->header.gfx.scale[0] : 1.0f;
+    const f32 pressedScale = baseScale * 0.1f;
+    const f32 scaleStep = baseScale * 0.1f;
 
     load_object_collision_model();
 
@@ -648,13 +784,13 @@ void bhv_mb64_onoff_button_loop(void) {
             cur->oAnimState = cur->oBehParams2ndByte != 0;
             cur->oAction = 1;
             if ((cur->oAnimState == 0 && !sMb64PlayOnOff) || (cur->oAnimState != 0 && sMb64PlayOnOff)) {
-                cur->header.gfx.scale[1] = 0.1f;
+                cur->header.gfx.scale[1] = pressedScale;
                 cur->oAction = 2;
             }
             break;
 
         case 1:
-            cur->header.gfx.scale[1] = approach_f32_symmetric(cur->header.gfx.scale[1], 1.0f, 0.1f);
+            cur->header.gfx.scale[1] = approach_f32_symmetric(cur->header.gfx.scale[1], baseScale, scaleStep);
             for (u8 i = 0; i < MAX_PLAYERS; i++) {
                 if (!is_player_active(&gMarioStates[i])) {
                     continue;
@@ -671,7 +807,7 @@ void bhv_mb64_onoff_button_loop(void) {
             break;
 
         case 2:
-            cur->header.gfx.scale[1] = approach_f32_symmetric(cur->header.gfx.scale[1], 0.1f, 0.1f);
+            cur->header.gfx.scale[1] = approach_f32_symmetric(cur->header.gfx.scale[1], pressedScale, scaleStep);
             if ((cur->oBehParams2ndByte == 0 && sMb64PlayOnOff) || (cur->oBehParams2ndByte != 0 && !sMb64PlayOnOff)) {
                 cur->oAction = 1;
             }
@@ -691,6 +827,15 @@ void bhv_mb64_onoff_block_loop(void) {
     if (active) {
         load_object_collision_model();
     }
+}
+
+static void mb64_spawn_bullet_bill_child(struct Object *cannon) {
+    struct Object *child = spawn_object(cannon, MODEL_BULLET_BILL, bhvMb64BulletBill);
+    if (child == NULL) {
+        printf("[MB64_OBJECTS] failed to spawn MB64 Bullet Bill child\n");
+        return;
+    }
+    obj_copy_pos_and_angle(child, cannon);
 }
 
 void mb64_objects_free(void) {
@@ -786,6 +931,9 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
             scale *= MB64_MAKER_MODEL_SCALE;
         }
         obj_scale(obj, scale);
+        if (src->type == OBJECT_TYPE_BULLET_BILL) {
+            mb64_spawn_bullet_bill_child(obj);
+        }
         if (src->type == OBJECT_TYPE_BUTTON || src->type == OBJECT_TYPE_ON_OFF_BLOCK) {
             obj->oAnimState = src->bparam;
         }

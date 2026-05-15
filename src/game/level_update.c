@@ -260,6 +260,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         return highPokey != NULL ? highPokey : firstPokey;
     }
     if (target != NULL && strcmp(target, "bullet_bill") == 0) { return firstBulletBillMaker; }
+    if (target != NULL && strcmp(target, "bullet_bill_projectile") == 0) { return firstBulletBillMaker; }
     if (target != NULL && strcmp(target, "bullet_bill_maker") == 0) { return firstBulletBillMaker; }
     if (target != NULL && strcmp(target, "on_off_block") == 0) { return firstOnOffBlock; }
     if (target != NULL && strcmp(target, "distant_tree") == 0) {
@@ -425,6 +426,32 @@ static void mb64_e2e_focus_object(void) {
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
                (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
+    if (focus->type == 21 && target != NULL && strcmp(target, "bullet_bill_projectile") == 0) {
+        s16 yaw = (s16)(focus->rot * 0x4000);
+        f32 x = focusX + sins(yaw) * 900.0f;
+        f32 y = mb64_e2e_grid_y(focus->y) + 220.0f;
+        f32 z = focusZ + coss(yaw) * 900.0f;
+        vec3f_set(gMarioState->pos, x, y, z);
+        vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
+        gMarioState->faceAngle[1] = yaw + 0x8000;
+        gMarioObject->oPosX = x;
+        gMarioObject->oPosY = y;
+        gMarioObject->oPosZ = z;
+        vec3f_set(gMarioObject->header.gfx.pos, x, y, z);
+        vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
+        sMb64E2eFocusMarioActive = true;
+        sMb64E2eHideMarioForFocus = true;
+        gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        focusY = mb64_e2e_object_y(focus->y) + 130.0f;
+        vec3f_set(sMb64E2eFocusPoint, (focusX + x) * 0.5f, focusY, (focusZ + z) * 0.5f);
+        vec3f_set(sMb64E2eFocusCameraOffset, -750.0f, 520.0f, 1050.0f);
+        sMb64E2eFocusActive = true;
+        printf("[MB64_E2E] focused bullet_bill_projectile object type=%u bparam=%u rot=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->rot, focus->x, focus->y, focus->z,
+               (double)x, (double)y, (double)z,
+               (double)sMb64E2eFocusPoint[0], (double)sMb64E2eFocusPoint[1], (double)sMb64E2eFocusPoint[2]);
         return;
     }
     f32 x = focusX + 650.0f;
