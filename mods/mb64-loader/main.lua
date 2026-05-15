@@ -1,12 +1,11 @@
 -- name: MB64 Level Loader
--- description: Load a Mario Builder 64 (.mb64) level file into sm64coopdx.\nSet the level path in the mod menu below, then press Load.\nThe loaded level data is available to other mods via mb64_get_loaded_info().
+-- description: Load a Mario Builder 64 (.mb64) level file into sm64coopdx.\nSet the level path in the mod menu below, then press Load.\nFor automated runs, set MB64_LEVEL or MB64_LEVEL_PATH before enabling this mod.\nThe loaded level data is available to other mods via mb64_get_loaded_info().
 
--- Default path — override via the mod menu input box.
--- Looks for an .mb64 file next to the executable if the env var MB64_LEVEL is set,
--- otherwise falls back to this default.
 local MB64_DEFAULT_PATH = "assets/Gargamel's Getaway.mb64"
+local gEnvLevelPath = mb64_get_env("MB64_LEVEL_PATH") or mb64_get_env("MB64_LEVEL")
+local gShouldAutoLoad = gEnvLevelPath ~= nil
 
-local gCurrentPath = MB64_DEFAULT_PATH
+local gCurrentPath = gEnvLevelPath or MB64_DEFAULT_PATH
 local gLoadStatus  = "not loaded"
 local gLevelInfo   = nil
 
@@ -34,9 +33,11 @@ hook_mod_menu_button("Load", function()
     do_load()
 end)
 
--- On mods loaded, attempt auto-load with the default path.
+-- On mods loaded, auto-load only when the caller explicitly supplied a level.
 local function on_mods_loaded()
-    do_load()
+    if gShouldAutoLoad then
+        do_load()
+    end
 end
 hook_event(HOOK_ON_MODS_LOADED, on_mods_loaded)
 

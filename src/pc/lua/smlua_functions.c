@@ -2,6 +2,8 @@
 #include "smlua_cobject.h"
 
 #include <PR/gbi.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "game/mb64_integration.h"
 #include "game/level_update.h"
@@ -1016,6 +1018,28 @@ int smlua_func_mb64_load_file(lua_State* L) {
 }
 
 /**
+ * mb64_get_env(name) -> string or nil
+ *
+ * Narrow environment bridge for the MB64 loader mod. Only MB64-prefixed
+ * variables are exposed so ordinary mods do not get a general getenv helper.
+ */
+int smlua_func_mb64_get_env(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
+    const char* name = smlua_to_string(L, 1);
+    if (!gSmLuaConvertSuccess || name == NULL || strncmp(name, "MB64_", 5) != 0) {
+        lua_pushnil(L);
+        return 1;
+    }
+    const char* value = getenv(name);
+    if (value == NULL || value[0] == '\0') {
+        lua_pushnil(L);
+        return 1;
+    }
+    lua_pushstring(L, value);
+    return 1;
+}
+
+/**
  * mb64_get_loaded_info() → table or nil
  *
  * Returns a Lua table with summary fields of the currently loaded level,
@@ -1076,5 +1100,6 @@ void smlua_bind_functions(void) {
 
     // mb64 loader
     smlua_bind_function(L, "mb64_load_file", smlua_func_mb64_load_file);
+    smlua_bind_function(L, "mb64_get_env", smlua_func_mb64_get_env);
     smlua_bind_function(L, "mb64_get_loaded_info", smlua_func_mb64_get_loaded_info);
 }
