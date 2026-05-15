@@ -126,6 +126,15 @@ static Vec3f sMb64E2eFocusPoint = { 0.0f, 0.0f, 0.0f };
 static Vec3f sMb64E2eFocusMarioPoint = { 0.0f, 0.0f, 0.0f };
 static Vec3f sMb64E2eFocusCameraOffset = { 450.0f, 650.0f, 850.0f };
 
+static void mb64_e2e_ack_focus(const char *target) {
+    const char *path = getenv("MB64_E2E_FOCUS_ACK_FILE");
+    if (path == NULL || path[0] == '\0') { return; }
+    FILE *fp = fopen(path, "w");
+    if (fp == NULL) { return; }
+    fprintf(fp, "%s\n", target != NULL ? target : "");
+    fclose(fp);
+}
+
 static void mb64_e2e_place_mario(Vec3f pos) {
     if (gMarioState == NULL || gMarioObject == NULL) { return; }
     vec3f_set(gMarioState->pos, pos[0], pos[1], pos[2]);
@@ -347,6 +356,7 @@ static void mb64_e2e_focus_object(void) {
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
         vec3f_set(sMb64E2eFocusCameraOffset, 1350.0f, 900.0f, 1700.0f);
         sMb64E2eFocusActive = true;
+        mb64_e2e_ack_focus(target);
         printf("[MB64_E2E] focused tile type=%u mat=%u rot=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
                tile->type, tile->mat, tile->rot, tile->x, tile->y, tile->z,
                (double)x, (double)y, (double)z,
@@ -371,6 +381,7 @@ static void mb64_e2e_focus_object(void) {
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
         vec3f_set(sMb64E2eFocusCameraOffset, 450.0f, 650.0f, 850.0f);
         sMb64E2eFocusActive = true;
+        mb64_e2e_ack_focus(target);
         printf("[MB64_E2E] focused switch object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
@@ -396,6 +407,7 @@ static void mb64_e2e_focus_object(void) {
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
         vec3f_set(sMb64E2eFocusCameraOffset, -700.0f, 420.0f, -900.0f);
         sMb64E2eFocusActive = true;
+        mb64_e2e_ack_focus(target);
         printf("[MB64_E2E] focused fly_guy object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
@@ -421,6 +433,7 @@ static void mb64_e2e_focus_object(void) {
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
         vec3f_set(sMb64E2eFocusCameraOffset, 900.0f, 420.0f, 1250.0f);
         sMb64E2eFocusActive = true;
+        mb64_e2e_ack_focus(target);
         printf("[MB64_E2E] focused pokey object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
@@ -429,9 +442,14 @@ static void mb64_e2e_focus_object(void) {
     }
     if (focus->type == 21 && target != NULL && strcmp(target, "bullet_bill_projectile") == 0) {
         s16 yaw = (s16)(focus->rot * 0x4000);
+        const f32 focusDistance = 0.0f;
+        const f32 cameraBackDistance = 2500.0f;
+        const f32 cameraSideDistance = 2500.0f;
         f32 x = focusX + sins(yaw) * 900.0f;
         f32 y = mb64_e2e_grid_y(focus->y) + 220.0f;
         f32 z = focusZ + coss(yaw) * 900.0f;
+        f32 cameraOffsetX = -sins(yaw) * cameraBackDistance + coss(yaw) * cameraSideDistance;
+        f32 cameraOffsetZ = -coss(yaw) * cameraBackDistance - sins(yaw) * cameraSideDistance;
         vec3f_set(gMarioState->pos, x, y, z);
         vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
         gMarioState->faceAngle[1] = yaw + 0x8000;
@@ -444,9 +462,13 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eHideMarioForFocus = true;
         gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         focusY = mb64_e2e_object_y(focus->y) + 130.0f;
-        vec3f_set(sMb64E2eFocusPoint, (focusX + x) * 0.5f, focusY, (focusZ + z) * 0.5f);
-        vec3f_set(sMb64E2eFocusCameraOffset, -750.0f, 520.0f, 1050.0f);
+        vec3f_set(sMb64E2eFocusPoint,
+                  focusX + sins(yaw) * focusDistance,
+                  focusY,
+                  focusZ + coss(yaw) * focusDistance);
+        vec3f_set(sMb64E2eFocusCameraOffset, cameraOffsetX, 1000.0f, cameraOffsetZ);
         sMb64E2eFocusActive = true;
+        mb64_e2e_ack_focus(target);
         printf("[MB64_E2E] focused bullet_bill_projectile object type=%u bparam=%u rot=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->rot, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
@@ -466,6 +488,7 @@ static void mb64_e2e_focus_object(void) {
     vec3f_set(sMb64E2eFocusPoint, (focusX + x) * 0.5f, focusY, (focusZ + z) * 0.5f);
     vec3f_set(sMb64E2eFocusCameraOffset, 450.0f, 650.0f, 850.0f);
     sMb64E2eFocusActive = true;
+    mb64_e2e_ack_focus(target);
     printf("[MB64_E2E] focused object type=%u bparam=%u grid=(%u,%u,%u) world=(%.1f,%.1f,%.1f)\n",
            focus->type, focus->bparam, focus->x, focus->y, focus->z,
            (double)x, (double)y, (double)z);

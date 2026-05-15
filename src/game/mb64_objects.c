@@ -10,6 +10,7 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "sm64.h"
@@ -364,6 +365,7 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
 }
 
 #define MB64_POKEY_PART_BP_HEAD 0
+#define MB64_POKEY_NUM_SEGMENTS 5
 #define MB64_BITMASK(num) ((1 << (num)) - 1)
 
 static struct ObjectHitbox sMb64BulletBillHitbox = {
@@ -420,10 +422,24 @@ static s16 mb64_model_for_token(const char *token) {
     if (strcmp(token, "MODEL_MAKER_POKEY_BODY") == 0) {
         return smlua_model_util_load(E_MODEL_MAKER_POKEY_BODY);
     }
+    if (strcmp(token, "MODEL_BILL_MAKER") == 0) {
+        return smlua_model_util_load(E_MODEL_BULLET_BILL);
+    }
     if (strcmp(token, "MODEL_BILL_MAKER_2") == 0) {
         return smlua_model_util_load(E_MODEL_MB64_BILL_MAKER);
     }
     return MODEL_NONE;
+}
+
+static bool mb64_e2e_debug_bullet(void) {
+    static bool sInitialized = false;
+    static bool sEnabled = false;
+    if (!sInitialized) {
+        const char *enabled = getenv("MB64_E2E_DEBUG_BULLET");
+        sEnabled = enabled != NULL && enabled[0] != '\0' && enabled[0] != '0';
+        sInitialized = true;
+    }
+    return sEnabled;
 }
 
 static const mb64_object_spec_t *mb64_required_object_spec(u8 type) {
@@ -458,11 +474,24 @@ static void mb64_bullet_bill_act_wait_for_player(void) {
     struct Object *player = nearest_player_to_object(o);
     s32 distanceToPlayer = player ? dist_between_objects(o, player) : 10000;
     s32 angleToPlayer = player ? obj_angle_to_object(o, player) : 0;
+    s16 angleDiff = abs_angle_diff(angleToPlayer, o->oMoveAngleYaw);
 
-    if (abs_angle_diff(angleToPlayer, o->oMoveAngleYaw) < 0x2000
+    if (mb64_e2e_debug_bullet() && (gGlobalTimer % 30) == 0) {
+        printf("[MB64_BULLET] wait pos=(%.1f,%.1f,%.1f) yaw=%d angleToPlayer=%d diff=%d dist=%d hidden=%u\n",
+               (double)o->oPosX, (double)o->oPosY, (double)o->oPosZ,
+               o->oMoveAngleYaw, angleToPlayer, angleDiff, distanceToPlayer,
+               (o->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) != 0);
+    }
+
+    if (angleDiff < 0x2000
         && 400.0f < distanceToPlayer && distanceToPlayer < 1500.0f) {
         cur_obj_unhide();
         o->oAction = 2;
+        if (mb64_e2e_debug_bullet()) {
+            printf("[MB64_BULLET] fire-start pos=(%.1f,%.1f,%.1f) yaw=%d dist=%d\n",
+                   (double)o->oPosX, (double)o->oPosY, (double)o->oPosZ,
+                   o->oMoveAngleYaw, distanceToPlayer);
+        }
     }
 }
 
@@ -480,6 +509,11 @@ static void mb64_bullet_bill_act_fire(void) {
             cur_obj_become_tangible();
             cur_obj_play_sound_2(SOUND_OBJ_POUNDING_CANNON);
             cur_obj_shake_screen(SHAKE_POS_SMALL);
+            if (mb64_e2e_debug_bullet()) {
+                printf("[MB64_BULLET] launch pos=(%.1f,%.1f,%.1f) yaw=%d dist=%d\n",
+                       (double)o->oPosX, (double)o->oPosY, (double)o->oPosZ,
+                       o->oMoveAngleYaw, distanceToPlayer);
+            }
         }
 
         spawn_object(o, MODEL_SMOKE, bhvWhitePuffSmoke);
@@ -506,6 +540,11 @@ static void mb64_bullet_bill_act_fire(void) {
         }
 
         if (o->oMoveFlags & (OBJ_MOVE_HIT_WALL | OBJ_MOVE_ON_GROUND | OBJ_MOVE_HIT_EDGE)) {
+            if (mb64_e2e_debug_bullet()) {
+                printf("[MB64_BULLET] collision-reset pos=(%.1f,%.1f,%.1f) flags=0x%x floor=%.1f\n",
+                       (double)o->oPosX, (double)o->oPosY, (double)o->oPosZ,
+                       o->oMoveFlags, (double)o->oFloorHeight);
+            }
             o->oAction = 4;
         }
     }
@@ -640,7 +679,7 @@ static void mb64_pokey_act_uninitialized(void) {
     const mb64_object_spec_t *spec = mb64_required_object_spec(OBJECT_TYPE_POKEY);
     struct Object *bodyPart;
     s32 i;
-    const u8 segmentCount = 5;
+    const u8 segmentCount = MB64_POKEY_NUM_SEGMENTS;
     const s16 bodyStep = 120;
     const s16 headStartY = 480;
     const f32 scale = spec != NULL ? spec->scale : 3.0f;
@@ -649,29 +688,27 @@ static void mb64_pokey_act_uninitialized(void) {
 
     cur_obj_set_model(MODEL_NONE);
 
-    if (o->oDistanceToMario < o->oDrawingDistance) {
-        for (i = 0; i < segmentCount; i++) {
-            bodyPart = spawn_object_relative(i, 0, -i * bodyStep + headStartY, 0, o, partModel, bhvMb64PokeyBodyPart);
+    for (i = 0; i < segmentCount; i++) {
+        bodyPart = spawn_object_relative(i, 0, -i * bodyStep + headStartY, 0, o, partModel, bhvMb64PokeyBodyPart);
 
-            if (bodyPart != NULL) {
-                obj_scale(bodyPart, scale);
-            }
-
-            partModel = bodyModel;
+        if (bodyPart != NULL) {
+            obj_scale(bodyPart, scale);
         }
 
-        o->oPokeyAliveBodyPartFlags = MB64_BITMASK(segmentCount);
-        o->oPokeyNumAliveBodyParts = segmentCount;
-        o->oPokeyBottomBodyPartSize = 1.0f;
-        o->oAction = POKEY_ACT_WANDER;
+        partModel = bodyModel;
     }
+
+    o->oPokeyAliveBodyPartFlags = MB64_BITMASK(segmentCount);
+    o->oPokeyNumAliveBodyParts = segmentCount;
+    o->oPokeyBottomBodyPartSize = 1.0f;
+    o->oAction = POKEY_ACT_WANDER;
 }
 
 static void mb64_pokey_act_wander(void) {
     struct Object* player = nearest_player_to_object(o);
     s32 distanceToPlayer = player ? dist_between_objects(o, player) : 10000;
     s32 angleToPlayer = player ? obj_angle_to_object(o, player) : 0;
-    const u8 segmentCount = 5;
+    const u8 segmentCount = MB64_POKEY_NUM_SEGMENTS;
 
     s32 targetAngleOffset;
     struct Object *bodyPart;
@@ -830,12 +867,22 @@ void bhv_mb64_onoff_block_loop(void) {
 }
 
 static void mb64_spawn_bullet_bill_child(struct Object *cannon) {
-    struct Object *child = spawn_object(cannon, MODEL_BULLET_BILL, bhvMb64BulletBill);
+    struct Object *child = spawn_object(cannon, mb64_model_for_token("MODEL_BILL_MAKER"), bhvMb64BulletBill);
     if (child == NULL) {
         printf("[MB64_OBJECTS] failed to spawn MB64 Bullet Bill child\n");
         return;
     }
     obj_copy_pos_and_angle(child, cannon);
+    child->oHomeX = child->oPosX;
+    child->oHomeY = child->oPosY;
+    child->oHomeZ = child->oPosZ;
+    child->oBulletBillInitialMoveYaw = child->oMoveAngleYaw;
+    if (mb64_e2e_debug_bullet()) {
+        printf("[MB64_BULLET] child-spawn model=%d pos=(%.1f,%.1f,%.1f) yaw=%d\n",
+               child->header.gfx.sharedChild != NULL ? child->header.gfx.sharedChild->type : -1,
+               (double)child->oPosX, (double)child->oPosY, (double)child->oPosZ,
+               child->oMoveAngleYaw);
+    }
 }
 
 void mb64_objects_free(void) {
