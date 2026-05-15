@@ -264,11 +264,20 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
 }
 
 static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
-    if (target == NULL || strcmp(target, "slope") != 0) { return NULL; }
+    if (target == NULL) { return NULL; }
     if (gMb64Level == NULL || gMb64Level->tiles == NULL) { return NULL; }
     for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
         const mb64_tile_t *tile = &gMb64Level->tiles[i];
-        if (tile->type == 2 || tile->type == 14 || tile->type == 16) {
+        if (strcmp(target, "slope") == 0 && (tile->type == 2 || tile->type == 14 || tile->type == 16)) {
+            return tile;
+        }
+        if (strcmp(target, "fence") == 0 && tile->type == 23) {
+            return tile;
+        }
+        if (strcmp(target, "pole") == 0 && tile->type == 24) {
+            return tile;
+        }
+        if (strcmp(target, "bars") == 0 && tile->type == 25) {
             return tile;
         }
     }

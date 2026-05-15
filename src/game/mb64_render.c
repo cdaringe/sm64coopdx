@@ -128,8 +128,68 @@ static const u8 *mb64_material_color(const mb64_level_t *lvl, u8 mat) {
     return sDefaultMatColors[mat];
 }
 
-static Gfx *mb64_material_display_list(u8 resolvedMaterial) {
+#define MB64_RENDER_MATERIAL_FENCE    240
+#define MB64_RENDER_MATERIAL_BARS     241
+#define MB64_RENDER_MATERIAL_BARS_TOP 242
+
+static u8 mb64_theme_fence_index(const mb64_level_t *lvl) {
+    static const u8 sThemeFence[] = {0, 2};
+    if (lvl != NULL && lvl->header.theme == 9) {
+        return lvl->header.custom_theme.fence;
+    }
+    u8 theme = lvl != NULL ? lvl->header.theme : 0;
+    return theme < (u8)(sizeof(sThemeFence) / sizeof(sThemeFence[0])) ? sThemeFence[theme] : sThemeFence[0];
+}
+
+static u8 mb64_theme_bars_index(const mb64_level_t *lvl) {
+    static const u8 sThemeBars[] = {0, 7};
+    if (lvl != NULL && lvl->header.theme == 9) {
+        return lvl->header.custom_theme.bars;
+    }
+    u8 theme = lvl != NULL ? lvl->header.theme : 0;
+    return theme < (u8)(sizeof(sThemeBars) / sizeof(sThemeBars[0])) ? sThemeBars[theme] : sThemeBars[0];
+}
+
+static Gfx *mb64_fence_display_list(const mb64_level_t *lvl) {
+    switch (mb64_theme_fence_index(lvl)) {
+        case 1: return mat_maker_MakerWoodenFence;
+        case 2: return mat_maker_MakerDFence;
+        case 3: return mat_maker_MakerBarbedWire;
+        case 4: return mat_maker_MakerRHRFence;
+        case 5: return mat_maker_MakerHFence;
+        case 6: return mat_maker_MakerCFence;
+        case 7: return mat_maker_MakerVPFence;
+        case 8: return mat_maker_MakerBBHFence;
+        case 9: return mat_maker_MakerJRBFence;
+        case 10: return mat_maker_MakerSnowFence2;
+        case 11: return mat_maker_MakerSnowFence;
+        case 12: return mat_maker_MakerRetroFence;
+        case 13: return mat_maker_MakerMCFence;
+        default: return mat_maker_MakerFence;
+    }
+}
+
+static Gfx *mb64_bars_display_list(const mb64_level_t *lvl, u8 top) {
+    switch (mb64_theme_bars_index(lvl)) {
+        case 1: return top ? mat_maker_MakerChainTop : mat_maker_MakerRHRMesh;
+        case 2: return top ? mat_maker_MakerChainTop : mat_maker_MakerVPMesh;
+        case 3: return top ? mat_maker_MakerHMCTop : mat_maker_MakerHMesh;
+        case 4: return top ? mat_maker_MakerHMCTop : mat_maker_MakerBBHMesh;
+        case 5: return top ? mat_maker_MakerChainTopPink : mat_maker_MakerGratePink;
+        case 6: return top ? mat_maker_MakerTTCGrateTop : mat_maker_MakerTTCGrate;
+        case 7: return top ? mat_maker_MakerDesertMeshTop : mat_maker_MakerDMesh;
+        case 8: return top ? mat_maker_MakerBOBBarsTop : mat_maker_MakerBOBBars;
+        case 9: return top ? mat_maker_MakerRetroMeshTop : mat_maker_MakerRetroMesh;
+        case 10: return top ? mat_maker_MakerMCIronBarsTop : mat_maker_MakerMCIronBars;
+        default: return top ? mat_maker_MakerIronBarsTop : mat_maker_MakerIronBars;
+    }
+}
+
+static Gfx *mb64_material_display_list(const mb64_level_t *lvl, u8 resolvedMaterial) {
     switch (resolvedMaterial) {
+        case MB64_RENDER_MATERIAL_FENCE: return mb64_fence_display_list(lvl);
+        case MB64_RENDER_MATERIAL_BARS: return mb64_bars_display_list(lvl, FALSE);
+        case MB64_RENDER_MATERIAL_BARS_TOP: return mb64_bars_display_list(lvl, TRUE);
         case 0: return mat_maker_MakerGrass;
         case 8: return mat_maker_MakerSand;
         case 10: return mat_maker_MakerSnow;
@@ -247,7 +307,7 @@ void mb64_render_build(const mb64_level_t *lvl) {
     for (u32 i = 0; i < mesh.face_count; i++) {
         const mb64_mesh_face_t *face = &mesh.faces[i];
         if (face->is_water) { continue; }
-        Gfx *materialDl = mb64_material_display_list(face->resolved_material);
+        Gfx *materialDl = mb64_material_display_list(lvl, face->resolved_material);
         const u8 *base = materialDl != NULL ? sTextureShadeBase : mb64_material_color(lvl, face->material);
         u8 top[3], bottom[3], sideA[3], sideB[3];
         shade_color(base, materialDl != NULL ? 0 : 28, top);
