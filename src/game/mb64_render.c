@@ -241,8 +241,8 @@ static void fill_face_vtx(Vtx *v, const mb64_mesh_face_t *face,
         v[i].v.ob[1] = (s16)((s32)face->v[i][1] * MB64_TILE_SCALE / MB64_TILE_SUBUNITS);
         v[i].v.ob[2] = (s16)((s32)face->v[i][2] * MB64_TILE_SCALE / MB64_TILE_SUBUNITS);
         v[i].v.flag  = 0;
-        v[i].v.tc[0] = tc[i][0] + uvSeed;
-        v[i].v.tc[1] = tc[i][1] + uvSeed;
+        v[i].v.tc[0] = face->use_tc ? face->tc[i][0] : tc[i][0] + uvSeed;
+        v[i].v.tc[1] = face->use_tc ? face->tc[i][1] : tc[i][1] + uvSeed;
         v[i].v.cn[0] = color[0];
         v[i].v.cn[1] = color[1];
         v[i].v.cn[2] = color[2];
