@@ -40,7 +40,6 @@ extern const BehaviorScript bhvTower[];
 extern const BehaviorScript bhvBulletBillCannon[];
 extern const BehaviorScript bhvMb64BulletBillCannon[];
 extern const BehaviorScript bhvMb64BulletBill[];
-extern const BehaviorScript bhvMb64BlueCoin[];
 extern const BehaviorScript bhvWfBreakableWallRight[];
 extern const BehaviorScript bhvWfBreakableWallLeft[];
 extern const BehaviorScript bhvKickableBoard[];

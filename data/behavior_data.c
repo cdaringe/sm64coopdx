@@ -524,20 +524,6 @@ const BehaviorScript bhvMb64BulletBill[] = {
     END_LOOP(),
 };
 
-extern void bhv_mb64_blue_coin_init(void);
-extern void bhv_mb64_blue_coin_loop(void);
-const BehaviorScript bhvMb64BlueCoin[] = {
-    BEGIN(OBJ_LIST_LEVEL),
-    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
-    BILLBOARD(),
-    SET_INT(oIntangibleTimer, 0),
-    SET_INT(oAnimState, -1),
-    CALL_NATIVE(bhv_mb64_blue_coin_init),
-    BEGIN_LOOP(),
-        CALL_NATIVE(bhv_mb64_blue_coin_loop),
-    END_LOOP(),
-};
-
 const BehaviorScript bhvWfBreakableWallRight[] = {
     BEGIN(OBJ_LIST_SURFACE),
     ID(id_bhvWfBreakableWallRight),
