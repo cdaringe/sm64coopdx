@@ -150,68 +150,106 @@ static u8 mb64_theme_bars_index(const mb64_level_t *lvl) {
     return theme < (u8)(sizeof(sThemeBars) / sizeof(sThemeBars[0])) ? sThemeBars[theme] : sThemeBars[0];
 }
 
-static Gfx *mb64_fence_display_list(const mb64_level_t *lvl) {
+struct Mb64MaterialDisplayLists {
+    Gfx *setup;
+    Gfx *revert;
+};
+
+static struct Mb64MaterialDisplayLists mb64_fence_display_lists(const mb64_level_t *lvl) {
     switch (mb64_theme_fence_index(lvl)) {
-        case 1: return mat_maker_MakerWoodenFence;
-        case 2: return mat_maker_MakerDFence;
-        case 3: return mat_maker_MakerBarbedWire;
-        case 4: return mat_maker_MakerRHRFence;
-        case 5: return mat_maker_MakerHFence;
-        case 6: return mat_maker_MakerCFence;
-        case 7: return mat_maker_MakerVPFence;
-        case 8: return mat_maker_MakerBBHFence;
-        case 9: return mat_maker_MakerJRBFence;
-        case 10: return mat_maker_MakerSnowFence2;
-        case 11: return mat_maker_MakerSnowFence;
-        case 12: return mat_maker_MakerRetroFence;
-        case 13: return mat_maker_MakerMCFence;
-        default: return mat_maker_MakerFence;
+        case 1: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerWoodenFence, mat_revert_maker_MakerWoodenFence };
+        case 2: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDFence, mat_revert_maker_MakerDFence };
+        case 3: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBarbedWire, mat_revert_maker_MakerBarbedWire };
+        case 4: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRHRFence, mat_revert_maker_MakerRHRFence };
+        case 5: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerHFence, mat_revert_maker_MakerHFence };
+        case 6: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerCFence, mat_revert_maker_MakerCFence };
+        case 7: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerVPFence, mat_revert_maker_MakerVPFence };
+        case 8: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBBHFence, mat_revert_maker_MakerBBHFence };
+        case 9: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerJRBFence, mat_revert_maker_MakerJRBFence };
+        case 10: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowFence2, mat_revert_maker_MakerSnowFence2 };
+        case 11: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowFence, mat_revert_maker_MakerSnowFence };
+        case 12: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRetroFence, mat_revert_maker_MakerRetroFence };
+        case 13: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerMCFence, mat_revert_maker_MakerMCFence };
+        default: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerFence, mat_revert_maker_MakerFence };
     }
 }
 
-static Gfx *mb64_bars_display_list(const mb64_level_t *lvl, u8 top) {
+static struct Mb64MaterialDisplayLists mb64_bars_display_lists(const mb64_level_t *lvl, u8 top) {
     switch (mb64_theme_bars_index(lvl)) {
-        case 1: return top ? mat_maker_MakerChainTop : mat_maker_MakerRHRMesh;
-        case 2: return top ? mat_maker_MakerChainTop : mat_maker_MakerVPMesh;
-        case 3: return top ? mat_maker_MakerHMCTop : mat_maker_MakerHMesh;
-        case 4: return top ? mat_maker_MakerHMCTop : mat_maker_MakerBBHMesh;
-        case 5: return top ? mat_maker_MakerChainTopPink : mat_maker_MakerGratePink;
-        case 6: return top ? mat_maker_MakerTTCGrateTop : mat_maker_MakerTTCGrate;
-        case 7: return top ? mat_maker_MakerDesertMeshTop : mat_maker_MakerDMesh;
-        case 8: return top ? mat_maker_MakerBOBBarsTop : mat_maker_MakerBOBBars;
-        case 9: return top ? mat_maker_MakerRetroMeshTop : mat_maker_MakerRetroMesh;
-        case 10: return top ? mat_maker_MakerMCIronBarsTop : mat_maker_MakerMCIronBars;
-        default: return top ? mat_maker_MakerIronBarsTop : mat_maker_MakerIronBars;
+        case 1:
+            return top
+                ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerChainTop, mat_revert_maker_MakerChainTop }
+                : (struct Mb64MaterialDisplayLists) { mat_maker_MakerRHRMesh, mat_revert_maker_MakerRHRMesh };
+        case 2:
+            return top
+                ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerChainTop, mat_revert_maker_MakerChainTop }
+                : (struct Mb64MaterialDisplayLists) { mat_maker_MakerVPMesh, mat_revert_maker_MakerVPMesh };
+        case 3:
+            return top
+                ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerHMCTop, mat_revert_maker_MakerHMCTop }
+                : (struct Mb64MaterialDisplayLists) { mat_maker_MakerHMesh, mat_revert_maker_MakerHMesh };
+        case 4:
+            return top
+                ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerHMCTop, mat_revert_maker_MakerHMCTop }
+                : (struct Mb64MaterialDisplayLists) { mat_maker_MakerBBHMesh, mat_revert_maker_MakerBBHMesh };
+        case 5:
+            return top
+                ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerChainTopPink, mat_revert_maker_MakerChainTopPink }
+                : (struct Mb64MaterialDisplayLists) { mat_maker_MakerGratePink, mat_revert_maker_MakerGratePink };
+        case 6:
+            return top
+                ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerTTCGrateTop, mat_revert_maker_MakerTTCGrateTop }
+                : (struct Mb64MaterialDisplayLists) { mat_maker_MakerTTCGrate, mat_revert_maker_MakerTTCGrate };
+        case 7:
+            return top
+                ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerDesertMeshTop, mat_revert_maker_MakerDesertMeshTop }
+                : (struct Mb64MaterialDisplayLists) { mat_maker_MakerDMesh, mat_revert_maker_MakerDMesh };
+        case 8:
+            return top
+                ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerBOBBarsTop, mat_revert_maker_MakerBOBBarsTop }
+                : (struct Mb64MaterialDisplayLists) { mat_maker_MakerBOBBars, mat_revert_maker_MakerBOBBars };
+        case 9:
+            return top
+                ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerRetroMeshTop, mat_revert_maker_MakerRetroMeshTop }
+                : (struct Mb64MaterialDisplayLists) { mat_maker_MakerRetroMesh, mat_revert_maker_MakerRetroMesh };
+        case 10:
+            return top
+                ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerMCIronBarsTop, mat_revert_maker_MakerMCIronBarsTop }
+                : (struct Mb64MaterialDisplayLists) { mat_maker_MakerMCIronBars, mat_revert_maker_MakerMCIronBars };
+        default:
+            return top
+                ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerIronBarsTop, mat_revert_maker_MakerIronBarsTop }
+                : (struct Mb64MaterialDisplayLists) { mat_maker_MakerIronBars, mat_revert_maker_MakerIronBars };
     }
 }
 
-static Gfx *mb64_material_display_list(const mb64_level_t *lvl, u8 resolvedMaterial) {
+static struct Mb64MaterialDisplayLists mb64_material_display_lists(const mb64_level_t *lvl, u8 resolvedMaterial) {
     switch (resolvedMaterial) {
-        case MB64_RENDER_MATERIAL_FENCE: return mb64_fence_display_list(lvl);
-        case MB64_RENDER_MATERIAL_BARS: return mb64_bars_display_list(lvl, FALSE);
-        case MB64_RENDER_MATERIAL_BARS_TOP: return mb64_bars_display_list(lvl, TRUE);
-        case 0: return mat_maker_MakerGrass;
-        case 8: return mat_maker_MakerSand;
-        case 10: return mat_maker_MakerSnow;
-        case 12: return mat_maker_MakerDirt;
-        case 13: return mat_maker_MakerSandDirt;
-        case 20: return mat_maker_MakerSnowDirt;
-        case 23: return mat_maker_MakerStoneSide;
-        case 29: return mat_maker_MakerStone;
-        case 41: return mat_maker_MakerDStone;
-        case 44: return mat_maker_MakerBricks;
-        case 45: return mat_maker_MakerDBrick;
-        case 58: return mat_maker_MakerTileBricks;
-        case 59: return mat_maker_MakerTiles;
-        case 61: return mat_maker_MakerDTiles;
-        case 73: return mat_maker_MakerDStoneBlock;
-        case 85: return mat_maker_MakerWood;
-        case 100: return mat_maker_MakerDTiles2;
-        case 102: return mat_maker_MakerRoof;
-        case 116: return mat_maker_MakerLava;
-        case 120: return mat_maker_MakerQuicksand;
-        case 121: return mat_maker_MakerSlowsand;
-        default: return NULL;
+        case MB64_RENDER_MATERIAL_FENCE: return mb64_fence_display_lists(lvl);
+        case MB64_RENDER_MATERIAL_BARS: return mb64_bars_display_lists(lvl, FALSE);
+        case MB64_RENDER_MATERIAL_BARS_TOP: return mb64_bars_display_lists(lvl, TRUE);
+        case 0: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerGrass, mat_revert_maker_MakerGrass };
+        case 8: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSand, mat_revert_maker_MakerSand };
+        case 10: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnow, mat_revert_maker_MakerSnow };
+        case 12: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDirt, mat_revert_maker_MakerDirt };
+        case 13: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSandDirt, mat_revert_maker_MakerSandDirt };
+        case 20: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowDirt, mat_revert_maker_MakerSnowDirt };
+        case 23: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerStoneSide, mat_revert_maker_MakerStoneSide };
+        case 29: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerStone, mat_revert_maker_MakerStone };
+        case 41: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDStone, mat_revert_maker_MakerDStone };
+        case 44: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBricks, mat_revert_maker_MakerBricks };
+        case 45: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDBrick, mat_revert_maker_MakerDBrick };
+        case 58: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerTileBricks, mat_revert_maker_MakerTileBricks };
+        case 59: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerTiles, mat_revert_maker_MakerTiles };
+        case 61: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDTiles, mat_revert_maker_MakerDTiles };
+        case 73: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDStoneBlock, mat_revert_maker_MakerDStoneBlock };
+        case 85: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerWood, mat_revert_maker_MakerWood };
+        case 100: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDTiles2, mat_revert_maker_MakerDTiles2 };
+        case 102: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRoof, mat_revert_maker_MakerRoof };
+        case 116: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerLava, mat_revert_maker_MakerLava };
+        case 120: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerQuicksand, mat_revert_maker_MakerQuicksand };
+        case 121: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSlowsand, mat_revert_maker_MakerSlowsand };
+        default: return (struct Mb64MaterialDisplayLists) { NULL, NULL };
     }
 }
 
@@ -281,7 +319,7 @@ void mb64_render_build(const mb64_level_t *lvl) {
 
     /* One quad owns four verts; one draw pair emits two triangles. */
     sMb64Vtx = (Vtx *) malloc(mesh.face_count * 4 * sizeof(Vtx));
-    u32 gfxCount = 8 + mesh.face_count * 3 + 1;
+    u32 gfxCount = 16 + mesh.face_count * 4 + 1;
     sMb64Gfx = (Gfx *) malloc(gfxCount * sizeof(Gfx));
 
     if (sMb64Vtx == NULL || sMb64Gfx == NULL) {
@@ -307,17 +345,17 @@ void mb64_render_build(const mb64_level_t *lvl) {
     for (u32 i = 0; i < mesh.face_count; i++) {
         const mb64_mesh_face_t *face = &mesh.faces[i];
         if (face->is_water) { continue; }
-        Gfx *materialDl = mb64_material_display_list(lvl, face->resolved_material);
-        const u8 *base = materialDl != NULL ? sTextureShadeBase : mb64_material_color(lvl, face->material);
+        struct Mb64MaterialDisplayLists materialDls = mb64_material_display_lists(lvl, face->resolved_material);
+        const u8 *base = materialDls.setup != NULL ? sTextureShadeBase : mb64_material_color(lvl, face->material);
         u8 top[3], bottom[3], sideA[3], sideB[3];
-        shade_color(base, materialDl != NULL ? 0 : 28, top);
-        shade_color(base, materialDl != NULL ? -75 : -50, bottom);
-        shade_color(base, materialDl != NULL ? -24 : -12, sideA);
-        shade_color(base, materialDl != NULL ? -44 : -30, sideB);
+        shade_color(base, materialDls.setup != NULL ? 0 : 28, top);
+        shade_color(base, materialDls.setup != NULL ? -75 : -50, bottom);
+        shade_color(base, materialDls.setup != NULL ? -24 : -12, sideA);
+        shade_color(base, materialDls.setup != NULL ? -44 : -30, sideB);
         s16 uvSeed = (s16)(((face->v[0][0] * 17 + face->v[0][1] * 5 +
                               face->v[0][2] * 11 + face->resolved_material * 23) & 0x1F) << 5);
-        if (materialDl != NULL) {
-            gSPDisplayList(dl++, materialDl);
+        if (materialDls.setup != NULL) {
+            gSPDisplayList(dl++, materialDls.setup);
         } else {
             gDPSetCombineMode(dl++, G_CC_SHADE, G_CC_SHADE);
             gSPTexture(dl++, 0, 0, 0, 0, FALSE);
@@ -336,6 +374,9 @@ void mb64_render_build(const mb64_level_t *lvl) {
             default:
                 emittedFaces += emit_face(&dl, &vtx, face, sideB, 255, uvSeed);
                 break;
+        }
+        if (materialDls.revert != NULL) {
+            gSPDisplayList(dl++, materialDls.revert);
         }
     }
 

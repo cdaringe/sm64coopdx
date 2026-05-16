@@ -23,6 +23,8 @@
 #include "object_list_processor.h"
 #include "obj_behaviors.h"
 #include "obj_behaviors_2.h"
+#include "behavior_actions.h"
+#include "hardcoded.h"
 #include "interaction.h"
 #include "level_update.h"
 #include "memory.h"
@@ -217,7 +219,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_COIN] = MB64_EXT_MODEL("coin", E_MODEL_YELLOW_COIN, bhvYellowCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
     [OBJECT_TYPE_GREEN_COIN] = MB64_EXT_MODEL("green_coin", E_MODEL_YELLOW_COIN, bhvYellowCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
     [OBJECT_TYPE_RED_COIN] = MB64_EXT_MODEL("red_coin", E_MODEL_RED_COIN, bhvRedCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
-    [OBJECT_TYPE_BLUE_COIN] = MB64_EXT_MODEL("blue_coin", E_MODEL_BLUE_COIN, bhvHiddenBlueCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
+    [OBJECT_TYPE_BLUE_COIN] = MB64_EXT_MODEL("blue_coin", E_MODEL_BLUE_COIN, bhvMb64BlueCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
     [OBJECT_TYPE_BLUE_COIN_SWITCH] = MB64_EXT_MODEL("blue_coin_switch", E_MODEL_BLUE_COIN_SWITCH, bhvBlueCoinSwitch, MB64_Y_OFFSET_NONE, 3.0f, 0),
     [OBJECT_TYPE_NOTEBLOCK] = MB64_UNSUPPORTED_OBJECT("noteblock"),
     [OBJECT_TYPE_BOBOMB] = MB64_EXT_MODEL("bobomb", E_MODEL_BLACK_BOBOMB, bhvBobomb, MB64_Y_OFFSET_NONE, 1.0f, 0),
@@ -949,6 +951,42 @@ void bhv_mb64_onoff_block_loop(void) {
     if (active) {
         load_object_collision_model();
     }
+}
+
+static struct ObjectHitbox sMb64BlueCoinHitbox = {
+    .interactType = INTERACT_COIN,
+    .downOffset = 0,
+    .damageOrCoinValue = 5,
+    .health = 0,
+    .numLootCoins = 0,
+    .radius = 100,
+    .height = 64,
+    .hurtboxRadius = 0,
+    .hurtboxHeight = 0,
+};
+
+void bhv_mb64_blue_coin_init(void) {
+    struct Object *cur = gCurrentObject;
+    obj_set_hitbox(cur, &sMb64BlueCoinHitbox);
+    bhv_init_room();
+    cur_obj_update_floor_height();
+    cur_obj_enable_rendering();
+    cur_obj_become_tangible();
+    if (cur->oFloorHeight < gLevelValues.floorLowerLimitMisc) {
+        obj_mark_for_deletion(cur);
+    }
+}
+
+void bhv_mb64_blue_coin_loop(void) {
+    struct Object *cur = gCurrentObject;
+    cur_obj_enable_rendering();
+    cur_obj_become_tangible();
+    if (cur->oInteractStatus & INT_STATUS_INTERACTED) {
+        spawn_object(cur, MODEL_SPARKLES, bhvGoldenCoinSparkles);
+        obj_mark_for_deletion(cur);
+    }
+    cur->oInteractStatus = 0;
+    cur->oAnimState++;
 }
 
 static void mb64_spawn_bullet_bill_child(struct Object *cannon) {

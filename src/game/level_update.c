@@ -224,6 +224,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstFlyGuy = NULL;
     const mb64_obj_t *firstPokey = NULL;
     const mb64_obj_t *highPokey = NULL;
+    const mb64_obj_t *firstBlueCoin = NULL;
     const mb64_obj_t *firstBulletBillMaker = NULL;
     const mb64_obj_t *firstPlatformTrack = NULL;
     const mb64_obj_t *firstPlatformLooping = NULL;
@@ -247,6 +248,9 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
         if (obj->type == 21 && firstBulletBillMaker == NULL) {
             firstBulletBillMaker = obj;
+        }
+        if (obj->type == 14 && firstBlueCoin == NULL) {
+            firstBlueCoin = obj;
         }
         if (obj->type == 43 && firstPlatformTrack == NULL) {
             firstPlatformTrack = obj;
@@ -278,6 +282,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "bullet_bill") == 0) { return firstBulletBillMaker; }
     if (target != NULL && strcmp(target, "bullet_bill_projectile") == 0) { return firstBulletBillMaker; }
     if (target != NULL && strcmp(target, "bullet_bill_maker") == 0) { return firstBulletBillMaker; }
+    if (target != NULL && strcmp(target, "blue_coin") == 0) { return firstBlueCoin; }
     if (target != NULL && strcmp(target, "platform_looping") == 0) { return firstPlatformLooping; }
     if (target != NULL && strcmp(target, "platform_track") == 0) { return firstPlatformTrack != NULL ? firstPlatformTrack : firstPlatformLooping; }
     if (target != NULL && strcmp(target, "on_off_block") == 0) { return firstOnOffBlock; }
