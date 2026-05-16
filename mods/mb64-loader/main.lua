@@ -1,39 +1,126 @@
 -- name: MB64 Level Loader
--- description: Load a Mario Builder 64 (.mb64) level file into sm64coopdx.\nSet the level path in the mod menu below, then press Load.\nFor automated runs, set MB64_LEVEL or MB64_LEVEL_PATH before enabling this mod.\nThe loaded level data is available to other mods via mb64_get_loaded_info().
+-- description: Load Mario Builder 64 (.mb64) levels into sm64coopdx.\nUse the in-game selector or the mod menu to choose a level. For automated runs, set MB64_LEVEL or MB64_LEVEL_PATH before enabling this mod.\nThe loaded level data is available to other mods via mb64_get_loaded_info().
 
-local MB64_DEFAULT_PATH = "assets/Gargamel's Getaway.mb64"
+local MB64_DEFAULT_DIR = "../../../assets"
+local MB64_DEFAULT_PATH = "../../../assets/Gargamel's Getaway.mb64"
+
 local gEnvLevelPath = mb64_get_env("MB64_LEVEL_PATH") or mb64_get_env("MB64_LEVEL")
+local gPreferredLevelPath = mb64_get_env("MB64_LEVEL_SELECT_PATH")
+local gPreferredLevelName = mb64_get_env("MB64_LEVEL_SELECT_NAME")
+local gLevelDir = mb64_get_env("MB64_LEVEL_DIR") or MB64_DEFAULT_DIR
 local gShouldAutoLoad = gEnvLevelPath ~= nil
+local gSelectorAutoPlay = mb64_get_env("MB64_E2E_LEVEL_SELECTOR_AUTOPLAY") ~= nil
 
+local gLevels = {}
+local gSelectedIndex = 1
 local gCurrentPath = gEnvLevelPath or MB64_DEFAULT_PATH
-local gLoadStatus  = "not loaded"
-local gLevelInfo   = nil
+local gLoadStatus = "not loaded"
+local gLevelInfo = nil
+local gSelectorOpen = not gShouldAutoLoad
+local gFrameCount = 0
 
--- Load the level at gCurrentPath, updating gLoadStatus and gLevelInfo.
+local function basename(path)
+    return (path:gsub("\\", "/"):match("([^/]+)$") or path)
+end
+
+local function level_label(level)
+    local name = level.name or basename(level.path)
+    return (name:gsub("%.mb64$", ""))
+end
+
+local function refresh_levels()
+    gLevels = mb64_list_levels(gLevelDir)
+    table.sort(gLevels, function(a, b) return (a.name or "") < (b.name or "") end)
+    if #gLevels == 0 then
+        gLevels = {
+            { name = basename(MB64_DEFAULT_PATH), path = MB64_DEFAULT_PATH },
+        }
+    end
+    if gSelectedIndex < 1 then gSelectedIndex = 1 end
+    if gSelectedIndex > #gLevels then gSelectedIndex = #gLevels end
+    if gPreferredLevelPath ~= nil or gPreferredLevelName ~= nil then
+        for i = 1, #gLevels do
+            local level = gLevels[i]
+            if level.path == gPreferredLevelPath
+                or level.name == gPreferredLevelName
+                or level_label(level) == gPreferredLevelName then
+                gSelectedIndex = i
+                break
+            end
+        end
+    end
+    if gEnvLevelPath == nil and gLevels[gSelectedIndex] ~= nil then
+        gCurrentPath = gLevels[gSelectedIndex].path
+    end
+end
+
+local function selected_level()
+    return gLevels[gSelectedIndex]
+end
+
+local function select_delta(delta)
+    if #gLevels == 0 then return end
+    gSelectedIndex = gSelectedIndex + delta
+    if gSelectedIndex < 1 then gSelectedIndex = #gLevels end
+    if gSelectedIndex > #gLevels then gSelectedIndex = 1 end
+    local level = selected_level()
+    if level ~= nil then
+        gCurrentPath = level.path
+        gLoadStatus = "selected " .. level_label(level)
+    end
+end
+
 local function do_load()
     local ok = mb64_load_file(gCurrentPath)
     if ok then
-        gLevelInfo   = mb64_get_loaded_info()
-        gLoadStatus  = "loaded"
+        gLevelInfo = mb64_get_loaded_info()
+        gLoadStatus = "loaded " .. basename(gCurrentPath)
+        gSelectorOpen = false
         log_to_console("[MB64] Loaded: " .. gCurrentPath, CONSOLE_MESSAGE_INFO)
     else
-        gLevelInfo  = nil
-        gLoadStatus = "FAILED"
+        gLevelInfo = nil
+        gLoadStatus = "FAILED " .. basename(gCurrentPath)
+        gSelectorOpen = true
         log_to_console("[MB64] FAILED to load: " .. gCurrentPath, CONSOLE_MESSAGE_ERROR)
     end
 end
 
--- Mod-menu: input box to set the file path.
-hook_mod_menu_inputbox("Level path", MB64_DEFAULT_PATH, 256, function(newPath)
+local function load_selected()
+    local level = selected_level()
+    if level ~= nil then
+        gCurrentPath = level.path
+    end
+    do_load()
+end
+
+refresh_levels()
+
+hook_mod_menu_inputbox("Level directory", gLevelDir, 256, function(newDir)
+    gLevelDir = newDir
+    refresh_levels()
+end)
+
+hook_mod_menu_inputbox("Level path", gCurrentPath, 256, function(newPath)
     gCurrentPath = newPath
 end)
 
--- Mod-menu: button to trigger the load.
-hook_mod_menu_button("Load", function()
-    do_load()
+hook_mod_menu_button("Previous MB64 level", function()
+    select_delta(-1)
 end)
 
--- On mods loaded, auto-load only when the caller explicitly supplied a level.
+hook_mod_menu_button("Next MB64 level", function()
+    select_delta(1)
+end)
+
+hook_mod_menu_button("Load selected MB64 level", function()
+    load_selected()
+end)
+
+hook_mod_menu_button("Open MB64 selector", function()
+    refresh_levels()
+    gSelectorOpen = true
+end)
+
 local function on_mods_loaded()
     if gShouldAutoLoad then
         do_load()
@@ -41,13 +128,70 @@ local function on_mods_loaded()
 end
 hook_event(HOOK_ON_MODS_LOADED, on_mods_loaded)
 
--- HUD: overlay load status + summary in top-left corner.
+local function update_selector()
+    gFrameCount = gFrameCount + 1
+    if not gSelectorOpen then return end
+
+    if (djui_hud_get_mouse_buttons_pressed() & L_MOUSE_BUTTON) ~= 0 then
+        load_selected()
+        return
+    end
+
+    local m = gMarioStates[0]
+    if m ~= nil then
+        if (m.controller.buttonPressed & U_JPAD) ~= 0 then
+            select_delta(-1)
+        elseif (m.controller.buttonPressed & D_JPAD) ~= 0 then
+            select_delta(1)
+        elseif (m.controller.buttonPressed & A_BUTTON) ~= 0
+            or (m.controller.buttonPressed & START_BUTTON) ~= 0 then
+            load_selected()
+        end
+    end
+
+    if gSelectorAutoPlay and gFrameCount == 300 then
+        load_selected()
+    end
+end
+hook_event(HOOK_UPDATE, update_selector)
+
+local function render_selector()
+    if not gSelectorOpen then return end
+
+    djui_hud_set_resolution(RESOLUTION_N64)
+    djui_hud_set_font(FONT_NORMAL)
+    djui_hud_set_color(0, 0, 0, 180)
+    djui_hud_render_rect(20, 26, 280, 142)
+    djui_hud_set_color(255, 255, 255, 255)
+    djui_hud_print_text("MB64 LEVEL SELECTOR", 30, 34, 0.55)
+    djui_hud_set_color(180, 210, 255, 220)
+    djui_hud_print_text("A/START load  DPAD choose", 30, 48, 0.38)
+
+    local startIndex = math.max(1, math.min(gSelectedIndex - 2, math.max(1, #gLevels - 4)))
+    for i = startIndex, math.min(#gLevels, startIndex + 4) do
+        local y = 64 + (i - startIndex) * 16
+        if i == gSelectedIndex then
+            djui_hud_set_color(40, 120, 255, 220)
+            djui_hud_render_rect(28, y - 2, 260, 13)
+            djui_hud_set_color(255, 255, 255, 255)
+            djui_hud_print_text("> " .. level_label(gLevels[i]), 34, y, 0.42)
+        else
+            djui_hud_set_color(220, 220, 220, 220)
+            djui_hud_print_text("  " .. level_label(gLevels[i]), 34, y, 0.42)
+        end
+    end
+
+    djui_hud_set_color(220, 220, 220, 180)
+    djui_hud_print_text(string.format("%d level(s) in %s", #gLevels, gLevelDir), 30, 148, 0.35)
+    mb64_e2e_mark_selector_visible(#gLevels, level_label(gLevels[gSelectedIndex]))
+end
+
 local function on_hud_render()
     djui_hud_set_resolution(RESOLUTION_N64)
     djui_hud_set_font(FONT_NORMAL)
 
-    local color = (gLoadStatus == "loaded") and {r=0, g=255, b=0, a=200}
-                                              or {r=255, g=80, b=80, a=200}
+    local color = (gLevelInfo ~= nil) and {r=0, g=255, b=0, a=200}
+                                      or {r=255, g=80, b=80, a=200}
     djui_hud_set_color(color.r, color.g, color.b, color.a)
     djui_hud_print_text("[MB64] " .. gLoadStatus, 4, 4, 0.5)
 
@@ -60,5 +204,7 @@ local function on_hud_render()
             gLevelInfo.author)
         djui_hud_print_text(summary, 4, 14, 0.4)
     end
+
+    render_selector()
 end
 hook_event(HOOK_ON_HUD_RENDER, on_hud_render)
