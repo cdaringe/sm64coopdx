@@ -369,8 +369,14 @@ static void mb64_init_platform_trajectory(struct Object *obj, const mb64_obj_t *
         return;
     }
 
+    u16 params = PLATFORM_ON_TRACK_TYPE_CHECKERED << 4;
+    if (src->type == OBJECT_TYPE_PLATFORM_LOOPING) {
+        params |= PLATFORM_ON_TRACK_BP_RETURN_TO_START | PLATFORM_ON_TRACK_BP_DONT_DISAPPEAR |
+                  PLATFORM_ON_TRACK_BP_MB64_LOOPING;
+    }
+
     obj->oPlatformOnTrackStartWaypoint = path;
-    obj->oBehParams = ((PLATFORM_ON_TRACK_TYPE_CHECKERED << 4) << 16);
+    obj->oBehParams = (u32)params << 16;
     obj->oBehParams2ndByte = src->bparam;
 
     s16 yaw = atan2s(path[1].pos[2] - path[0].pos[2],

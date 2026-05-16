@@ -143,6 +143,12 @@ static void platform_on_track_act_init(void) {
         platform_on_track_update_pos_or_spawn_ball(i, o->oHomeX, o->oHomeY, o->oHomeZ);
     }
 
+    if ((u16)(o->oBehParams >> 16) & PLATFORM_ON_TRACK_BP_MB64_LOOPING) {
+        o->oForwardVel = 15.0f;
+        o->oAction = PLATFORM_ON_TRACK_ACT_MOVE_ALONG_TRACK;
+        return;
+    }
+
     o->oAction = PLATFORM_ON_TRACK_ACT_WAIT_FOR_MARIO;
 }
 
@@ -198,7 +204,9 @@ static void platform_on_track_act_move_along_track(void) {
             }
         } else {
             // The ski lift accelerates, while the others instantly start
-            if (!o->oPlatformOnTrackIsNotSkiLift) {
+            if ((u16)(o->oBehParams >> 16) & PLATFORM_ON_TRACK_BP_MB64_LOOPING) {
+                o->oForwardVel = 15.0f;
+            } else if (!o->oPlatformOnTrackIsNotSkiLift) {
                 obj_forward_vel_approach(10.0, 0.1f);
             } else {
                 o->oForwardVel = 10.0f;
