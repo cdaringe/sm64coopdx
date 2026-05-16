@@ -88,7 +88,6 @@ void bhv_platform_on_track_init(void) {
     }
 
     if (!(o->activeFlags & ACTIVE_FLAG_IN_DIFFERENT_ROOM)) {
-        s16 pathIndex = (u16)(o->oBehParams >> 16) & PLATFORM_ON_TRACK_BP_MASK_PATH;
         o->oPlatformOnTrackType = ((u16)(o->oBehParams >> 16) & PLATFORM_ON_TRACK_BP_MASK_TYPE) >> 4;
 
         o->oPlatformOnTrackIsNotSkiLift = o->oPlatformOnTrackType - PLATFORM_ON_TRACK_TYPE_SKI_LIFT;
@@ -97,11 +96,15 @@ void bhv_platform_on_track_init(void) {
             o->collisionData = segmented_to_virtual(sPlatformOnTrackCollisionModels[o->oPlatformOnTrackType]);
         }
 
-        if (BHV_ARR_CHECK(sPlatformOnTrackPaths, pathIndex, Trajectory**)) {
-            o->oPlatformOnTrackStartWaypoint = segmented_to_virtual(*sPlatformOnTrackPaths[pathIndex]);
+        if (o->oPlatformOnTrackStartWaypoint == NULL) {
+            s16 pathIndex = (u16)(o->oBehParams >> 16) & PLATFORM_ON_TRACK_BP_MASK_PATH;
+            if (BHV_ARR_CHECK(sPlatformOnTrackPaths, pathIndex, Trajectory**)) {
+                o->oPlatformOnTrackStartWaypoint = segmented_to_virtual(*sPlatformOnTrackPaths[pathIndex]);
+            }
+            o->oPlatformOnTrackIsNotHMC = pathIndex - 4;
+        } else {
+            o->oPlatformOnTrackIsNotHMC = TRUE;
         }
-
-        o->oPlatformOnTrackIsNotHMC = pathIndex - 4;
 
         o->oBehParams2ndByte = o->oMoveAngleYaw; // TODO: Weird?
 

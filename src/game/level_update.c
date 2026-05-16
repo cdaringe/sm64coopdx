@@ -225,6 +225,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstPokey = NULL;
     const mb64_obj_t *highPokey = NULL;
     const mb64_obj_t *firstBulletBillMaker = NULL;
+    const mb64_obj_t *firstPlatform = NULL;
     const mb64_obj_t *firstOnOffBlock = NULL;
     const mb64_obj_t *blueSwitch = NULL;
     const mb64_obj_t *firstSwitch = NULL;
@@ -245,6 +246,9 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
         if (obj->type == 21 && firstBulletBillMaker == NULL) {
             firstBulletBillMaker = obj;
+        }
+        if ((obj->type == 43 || obj->type == 44) && firstPlatform == NULL) {
+            firstPlatform = obj;
         }
         if (obj->type == 80 && firstOnOffBlock == NULL) {
             firstOnOffBlock = obj;
@@ -270,6 +274,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "bullet_bill") == 0) { return firstBulletBillMaker; }
     if (target != NULL && strcmp(target, "bullet_bill_projectile") == 0) { return firstBulletBillMaker; }
     if (target != NULL && strcmp(target, "bullet_bill_maker") == 0) { return firstBulletBillMaker; }
+    if (target != NULL && strcmp(target, "platform_track") == 0) { return firstPlatform; }
     if (target != NULL && strcmp(target, "on_off_block") == 0) { return firstOnOffBlock; }
     if (target != NULL && strcmp(target, "distant_tree") == 0) {
         return distantTree != NULL ? distantTree : firstTree;
@@ -366,6 +371,34 @@ static void mb64_e2e_focus_object(void) {
 
     const mb64_obj_t *focus = mb64_e2e_find_focus_object(target);
     if (focus == NULL) { return; }
+
+    if ((focus->type == 43 || focus->type == 44) && focus->bparam < 20) {
+        const mb64_traj_t *traj = &gMb64Level->trajectories[focus->bparam * 50];
+        if (traj[0].t >= 0) {
+            f32 focusX = mb64_e2e_grid_x(traj[0].x) + 75.0f;
+            f32 focusY = mb64_e2e_grid_y(traj[0].y) + 115.0f;
+            f32 focusZ = mb64_e2e_grid_z(traj[0].z) + 75.0f;
+            f32 x = focusX + 850.0f;
+            f32 y = focusY + 520.0f;
+            f32 z = focusZ + 850.0f;
+            vec3f_set(gMarioState[0].pos, x, focusY + 120.0f, z);
+            if (gMarioState[0].marioObj != NULL) {
+                gMarioState[0].marioObj->oPosX = x;
+                gMarioState[0].marioObj->oPosY = focusY + 120.0f;
+                gMarioState[0].marioObj->oPosZ = z;
+                gMarioState[0].marioObj->oFaceAngleYaw = -0x6000;
+            }
+            vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+            vec3f_set(sMb64E2eFocusCameraOffset, x - focusX, y - focusY, z - focusZ);
+            sMb64E2eFocusActive = true;
+            mb64_e2e_ack_focus(target);
+            printf("[MB64_E2E] focused platform object type=%u bparam=%u object_grid=(%u,%u,%u) traj0=(%d,%u,%u,%u) camera_focus=(%.1f,%.1f,%.1f)\n",
+                   focus->type, focus->bparam, focus->x, focus->y, focus->z,
+                   traj[0].t, traj[0].x, traj[0].y, traj[0].z,
+                   (double)focusX, (double)focusY, (double)focusZ);
+            return;
+        }
+    }
 
     f32 focusX = mb64_e2e_grid_x(focus->x) + 75.0f;
     f32 focusY = mb64_e2e_grid_y(focus->y) + 120.0f;

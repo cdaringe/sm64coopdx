@@ -54,6 +54,9 @@
 #define MB64_OBJ_TREE_VARIANT (1u << 1)
 #define MB64_OBJ_MAKER_SCALE (1u << 2)
 #define MB64_DRAWDIST_LOW 3500.0f
+#define MB64_TRAJECTORY_COUNT 20
+#define MB64_TRAJECTORY_LENGTH 50
+#define MB64_TRAJECTORY_WAYPOINTS (MB64_TRAJECTORY_LENGTH + 1)
 
 enum Mb64ObjectSupport {
     MB64_OBJECT_SPAWN,
@@ -195,6 +198,7 @@ struct Mb64ObjectAdapter {
 static struct Object *sSpawnedObjects[MB64_OBJECT_LIMIT];
 static u32 sSpawnedObjectCount = 0;
 static u8 sMb64PlayOnOff = FALSE;
+static struct Waypoint sMb64Trajectories[MB64_TRAJECTORY_COUNT][MB64_TRAJECTORY_WAYPOINTS];
 
 static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_SETTINGS] = MB64_SKIP_OBJECT("settings"),
@@ -309,6 +313,70 @@ static f32 mb64_object_y_offset_from_spec(const mb64_object_spec_t *spec) {
 
 static f32 mb64_object_z(u8 gridZ) {
     return (((s32)gridZ - MB64_GRID_CENTRE) * MB64_TILE_SCALE) + (MB64_TILE_SCALE * 0.5f);
+}
+
+static s16 mb64_traj_coord_xz(u8 grid) {
+    return (s16)((((s32)grid - MB64_GRID_CENTRE) * MB64_TILE_SCALE) + (MB64_TILE_SCALE * 0.5f));
+}
+
+static s16 mb64_traj_coord_y(u8 grid) {
+    return (s16)(((s32)grid * MB64_TILE_SCALE) + (MB64_TILE_SCALE * 0.5f));
+}
+
+static void mb64_prepare_trajectories(const mb64_level_t *lvl) {
+    for (u32 path = 0; path < MB64_TRAJECTORY_COUNT; path++) {
+        for (u32 point = 0; point < MB64_TRAJECTORY_WAYPOINTS; point++) {
+            sMb64Trajectories[path][point].flags = WAYPOINT_FLAGS_END;
+            vec3s_set(sMb64Trajectories[path][point].pos, 0, 0, 0);
+        }
+    }
+
+    if (lvl == NULL) {
+        return;
+    }
+
+    for (u32 path = 0; path < MB64_TRAJECTORY_COUNT; path++) {
+        const mb64_traj_t *src = &lvl->trajectories[path * MB64_TRAJECTORY_LENGTH];
+        u32 out = 0;
+        for (; out < MB64_TRAJECTORY_LENGTH; out++) {
+            if (src[out].t < 0) {
+                break;
+            }
+            sMb64Trajectories[path][out].flags = 0;
+            vec3s_set(sMb64Trajectories[path][out].pos,
+                      mb64_traj_coord_xz(src[out].x),
+                      mb64_traj_coord_y(src[out].y),
+                      mb64_traj_coord_xz(src[out].z));
+        }
+        sMb64Trajectories[path][out].flags = WAYPOINT_FLAGS_END;
+    }
+}
+
+static struct Waypoint *mb64_trajectory_for_object(const mb64_obj_t *src) {
+    if (src == NULL || src->bparam >= MB64_TRAJECTORY_COUNT) {
+        return NULL;
+    }
+    if (sMb64Trajectories[src->bparam][0].flags == WAYPOINT_FLAGS_END ||
+        sMb64Trajectories[src->bparam][1].flags == WAYPOINT_FLAGS_END) {
+        return NULL;
+    }
+    return sMb64Trajectories[src->bparam];
+}
+
+static void mb64_init_platform_trajectory(struct Object *obj, const mb64_obj_t *src) {
+    struct Waypoint *path = mb64_trajectory_for_object(src);
+    if (obj == NULL || path == NULL) {
+        return;
+    }
+
+    obj->oPlatformOnTrackStartWaypoint = path;
+    obj->oBehParams = ((PLATFORM_ON_TRACK_TYPE_CHECKERED << 4) << 16);
+    obj->oBehParams2ndByte = src->bparam;
+
+    s16 yaw = atan2s(path[1].pos[2] - path[0].pos[2],
+                     path[1].pos[0] - path[0].pos[0]);
+    obj->oFaceAngleYaw = (s16)(yaw + 0x4000);
+    obj->oMoveAngleYaw = obj->oFaceAngleYaw;
 }
 
 static enum ModelExtendedId mb64_tree_model_for_param(u8 bparam) {
@@ -917,6 +985,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     u32 failed = 0;
 
     mb64_objects_free();
+    mb64_prepare_trajectories(lvl);
 
     if (lvl == NULL || lvl->objects == NULL || lvl->header.object_count == 0 || gMarioObject == NULL) {
         return;
@@ -983,6 +1052,9 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         }
         if (src->type == OBJECT_TYPE_BUTTON || src->type == OBJECT_TYPE_ON_OFF_BLOCK) {
             obj->oAnimState = src->bparam;
+        }
+        if (src->type == OBJECT_TYPE_PLATFORM_TRACK || src->type == OBJECT_TYPE_PLATFORM_LOOPING) {
+            mb64_init_platform_trajectory(obj, src);
         }
         mb64_attach_native_geo(obj, src, adapter);
 
