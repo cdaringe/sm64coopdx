@@ -224,6 +224,8 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstFlyGuy = NULL;
     const mb64_obj_t *firstPokey = NULL;
     const mb64_obj_t *highPokey = NULL;
+    const mb64_obj_t *firstPiranha = NULL;
+    const mb64_obj_t *firstFirePiranha = NULL;
     const mb64_obj_t *firstBlueCoin = NULL;
     const mb64_obj_t *firstBulletBillMaker = NULL;
     const mb64_obj_t *firstPlatformTrack = NULL;
@@ -239,6 +241,12 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
         if (obj->type == 55 && firstFlyGuy == NULL) {
             firstFlyGuy = obj;
+        }
+        if (obj->type == 7 && firstPiranha == NULL) {
+            firstPiranha = obj;
+        }
+        if ((obj->type == 8 || obj->type == 9) && firstFirePiranha == NULL) {
+            firstFirePiranha = obj;
         }
         if (obj->type == 72 && firstPokey == NULL) {
             firstPokey = obj;
@@ -276,6 +284,10 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     }
     if (target != NULL && strcmp(target, "bully") == 0) { return firstBully; }
     if (target != NULL && strcmp(target, "fly_guy") == 0) { return firstFlyGuy; }
+    if (target != NULL && strcmp(target, "piranha") == 0) {
+        return firstFirePiranha != NULL ? firstFirePiranha : firstPiranha;
+    }
+    if (target != NULL && strcmp(target, "fire_piranha") == 0) { return firstFirePiranha; }
     if (target != NULL && strcmp(target, "pokey") == 0) {
         return highPokey != NULL ? highPokey : firstPokey;
     }
@@ -452,6 +464,32 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eFocusActive = true;
         mb64_e2e_ack_focus(target);
         printf("[MB64_E2E] focused fly_guy object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               (double)x, (double)y, (double)z,
+               (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
+    if (focus->type == 8 || focus->type == 9) {
+        f32 x = focusX + 1800.0f;
+        f32 y = mb64_e2e_grid_y(focus->y) + 260.0f;
+        f32 z = focusZ + 1800.0f;
+        vec3f_set(gMarioState->pos, x, y, z);
+        vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
+        gMarioState->faceAngle[1] = 0xA000;
+        gMarioObject->oPosX = x;
+        gMarioObject->oPosY = y;
+        gMarioObject->oPosZ = z;
+        vec3f_set(gMarioObject->header.gfx.pos, x, y, z);
+        vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
+        sMb64E2eFocusMarioActive = true;
+        sMb64E2eHideMarioForFocus = true;
+        gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        focusY = mb64_e2e_object_y(focus->y) + 65.0f;
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, -450.0f, 320.0f, 560.0f);
+        sMb64E2eFocusActive = true;
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused hidden piranha object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
                (double)focusX, (double)focusY, (double)focusZ);

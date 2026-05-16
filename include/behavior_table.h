@@ -545,6 +545,7 @@ enum BehaviorId {
     id_bhvStarNumber,
     id_bhvAmbientLight,
     id_bhvPointLight,
+    id_bhvFirePiranhaPlantBig,
 
     id_bhv_max_count // must be the last in the list
 };

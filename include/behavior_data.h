@@ -516,6 +516,7 @@ extern const BehaviorScript bhvBookendSpawn[];
 extern const BehaviorScript bhvHauntedBookshelfManager[];
 extern const BehaviorScript bhvBookSwitch[];
 extern const BehaviorScript bhvFirePiranhaPlant[];
+extern const BehaviorScript bhvFirePiranhaPlantBig[];
 extern const BehaviorScript bhvSmallPiranhaFlame[];
 extern const BehaviorScript bhvFireSpitter[];
 extern const BehaviorScript bhvFlyguyFlame[];

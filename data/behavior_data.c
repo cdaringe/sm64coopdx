@@ -6134,6 +6134,14 @@ const BehaviorScript bhvFirePiranhaPlant[] = {
     END_LOOP(),
 };
 
+const BehaviorScript bhvFirePiranhaPlantBig[] = {
+    BEGIN(OBJ_LIST_GENACTOR),
+    ID(id_bhvFirePiranhaPlantBig),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    SET_INT(oBehParams, 0x00010000),
+    GOTO(bhvFirePiranhaPlant + 1 + 1 + 1 + 1),
+};
+
 const BehaviorScript bhvSmallPiranhaFlame[] = {
     BEGIN(OBJ_LIST_GENACTOR),
     ID(id_bhvSmallPiranhaFlame),
