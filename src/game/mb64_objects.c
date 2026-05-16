@@ -35,6 +35,8 @@
 #include "pc/lua/smlua_hooks.h"
 #include "pc/lua/utils/smlua_model_utils.h"
 #include "actors/onoffbutton/geo_header.h"
+#include "actors/loopingp/geo_header.h"
+#include "actors/loopingp/collision_header.h"
 
 #include "mb64_objects.h"
 
@@ -245,7 +247,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_WIGGLER] = MB64_EXT_MODEL("wiggler", E_MODEL_WIGGLER_HEAD, bhvWigglerHead, MB64_Y_OFFSET_NONE, 4.0f, 0),
     [OBJECT_TYPE_BOWSER] = MB64_EXT_MODEL("bowser", E_MODEL_BOWSER, bhvBowser, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_PLATFORM_TRACK] = MB64_EXT_MODEL("platform_track", E_MODEL_CHECKERBOARD_PLATFORM, bhvPlatformOnTrack, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
-    [OBJECT_TYPE_PLATFORM_LOOPING] = MB64_EXT_MODEL("platform_looping", E_MODEL_CHECKERBOARD_PLATFORM, bhvPlatformOnTrack, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [OBJECT_TYPE_PLATFORM_LOOPING] = MB64_NATIVE_GEO("platform_looping", bhvPlatformOnTrack, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [OBJECT_TYPE_BOWLING_BALL] = MB64_EXT_MODEL("bowling_ball", E_MODEL_BOWLING_BALL, bhvBowlingBall, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
     [OBJECT_TYPE_KOOPA_THE_QUICK] = MB64_EXT_MODEL("koopa_the_quick", E_MODEL_KOOPA_WITH_SHELL, bhvKoopa, MB64_Y_OFFSET_NONE, 3.0f, 0),
     [OBJECT_TYPE_PURPLE_SWITCH] = MB64_EXT_MODEL("purple_switch", E_MODEL_PURPLE_SWITCH, bhvFloorSwitchHiddenObjects, MB64_Y_OFFSET_NONE, 1.28f, 0),
@@ -371,8 +373,10 @@ static void mb64_init_platform_trajectory(struct Object *obj, const mb64_obj_t *
 
     u16 params = PLATFORM_ON_TRACK_TYPE_CHECKERED << 4;
     if (src->type == OBJECT_TYPE_PLATFORM_LOOPING) {
+        params = PLATFORM_ON_TRACK_TYPE_MB64_LOOPING << 4;
         params |= PLATFORM_ON_TRACK_BP_RETURN_TO_START | PLATFORM_ON_TRACK_BP_DONT_DISAPPEAR |
                   PLATFORM_ON_TRACK_BP_MB64_LOOPING;
+        obj->collisionData = segmented_to_virtual(loopingp_collision);
     }
 
     obj->oPlatformOnTrackStartWaypoint = path;
@@ -429,6 +433,13 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
             obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
                 src->bparam != 0 ? onoffbutton_000_displaylist_mesh_layer_1_mat_override_blueswitch_0
                                  : onoffbutton_000_displaylist_mesh_layer_1);
+            obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            break;
+
+        case OBJECT_TYPE_PLATFORM_LOOPING:
+            obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
+                loopingp_blaster_001_mesh_layer_1);
             obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
             obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
             break;
@@ -963,7 +974,7 @@ void mb64_objects_free(void) {
     for (u32 i = 0; i < sSpawnedObjectCount; i++) {
         struct Object *obj = sSpawnedObjects[i];
         if (obj != NULL && obj->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
-            obj_mark_for_deletion(obj);
+            unload_object(obj);
         }
         sSpawnedObjects[i] = NULL;
     }

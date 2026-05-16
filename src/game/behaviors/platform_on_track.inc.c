@@ -8,11 +8,14 @@
 /**
  * Collision models for the different types of platforms.
  */
+extern const Collision loopingp_collision[];
+
 static void const *sPlatformOnTrackCollisionModels[] = {
     /* PLATFORM_ON_TRACK_TYPE_CARPET    */ rr_seg7_collision_07029038,
     /* PLATFORM_ON_TRACK_TYPE_SKI_LIFT  */ ccm_seg7_collision_070163F8,
     /* PLATFORM_ON_TRACK_TYPE_CHECKERED */ checkerboard_platform_seg8_collision_0800D710,
     /* PLATFORM_ON_TRACK_TYPE_GRATE     */ bitfs_seg7_collision_070157E0,
+    /* PLATFORM_ON_TRACK_TYPE_MB64_LOOPING */ loopingp_collision,
 };
 
 /**

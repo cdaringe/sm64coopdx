@@ -13,4 +13,5 @@
 #include "onoffblock2/geo.inc.c"
 #include "onoffbutton/geo.inc.c"
 #include "blaster/geo.inc.c"
+#include "loopingp/geo.inc.c"
 #include "blargg/geo.inc.c"

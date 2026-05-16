@@ -37,5 +37,7 @@ extern const struct AnimationTable bully_seg5_anims_0500470C;
 #include "onoffblock/collision_header.h"
 #include "blaster/geo_header.h"
 #include "blaster/collision_header.h"
+#include "loopingp/geo_header.h"
+#include "loopingp/collision_header.h"
 
 #endif

@@ -735,6 +735,7 @@
     #define PLATFORM_ON_TRACK_TYPE_SKI_LIFT  1
     #define PLATFORM_ON_TRACK_TYPE_CHECKERED 2
     #define PLATFORM_ON_TRACK_TYPE_GRATE     3
+    #define PLATFORM_ON_TRACK_TYPE_MB64_LOOPING 4
 
 /* Purple switch */
     #define PURPLE_SWITCH_IDLE                      0

@@ -225,7 +225,8 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstPokey = NULL;
     const mb64_obj_t *highPokey = NULL;
     const mb64_obj_t *firstBulletBillMaker = NULL;
-    const mb64_obj_t *firstPlatform = NULL;
+    const mb64_obj_t *firstPlatformTrack = NULL;
+    const mb64_obj_t *firstPlatformLooping = NULL;
     const mb64_obj_t *firstOnOffBlock = NULL;
     const mb64_obj_t *blueSwitch = NULL;
     const mb64_obj_t *firstSwitch = NULL;
@@ -247,8 +248,11 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         if (obj->type == 21 && firstBulletBillMaker == NULL) {
             firstBulletBillMaker = obj;
         }
-        if ((obj->type == 43 || obj->type == 44) && firstPlatform == NULL) {
-            firstPlatform = obj;
+        if (obj->type == 43 && firstPlatformTrack == NULL) {
+            firstPlatformTrack = obj;
+        }
+        if (obj->type == 44 && firstPlatformLooping == NULL) {
+            firstPlatformLooping = obj;
         }
         if (obj->type == 80 && firstOnOffBlock == NULL) {
             firstOnOffBlock = obj;
@@ -274,7 +278,8 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "bullet_bill") == 0) { return firstBulletBillMaker; }
     if (target != NULL && strcmp(target, "bullet_bill_projectile") == 0) { return firstBulletBillMaker; }
     if (target != NULL && strcmp(target, "bullet_bill_maker") == 0) { return firstBulletBillMaker; }
-    if (target != NULL && strcmp(target, "platform_track") == 0) { return firstPlatform; }
+    if (target != NULL && strcmp(target, "platform_looping") == 0) { return firstPlatformLooping; }
+    if (target != NULL && strcmp(target, "platform_track") == 0) { return firstPlatformTrack != NULL ? firstPlatformTrack : firstPlatformLooping; }
     if (target != NULL && strcmp(target, "on_off_block") == 0) { return firstOnOffBlock; }
     if (target != NULL && strcmp(target, "distant_tree") == 0) {
         return distantTree != NULL ? distantTree : firstTree;
