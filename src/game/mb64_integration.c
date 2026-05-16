@@ -101,6 +101,7 @@ int mb64_integration_load(const char *path) {
      * When called during level init, level_update.c re-calls mb64_collision_load
      * after load_area() has reset the surface partition. */
     if (gCurrentArea != NULL) {
+        mb64_render_on_level_init();
         mb64_collision_load(gMb64Level);
         mb64_collision_set_spawn(gMb64Level);
         mb64_objects_spawn(gMb64Level);
