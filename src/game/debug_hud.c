@@ -39,6 +39,7 @@ s32   gMb64DebugHudEnabled = 1;
 #define HUD_LINE_H   12.0f
 #define HUD_SCALE    0.6f
 #define HUD_STAMP_Y  224.0f
+#define HUD_TEST_Y   200.0f
 
 /* Emit a single line of text at (HUD_X, y) and advance y by HUD_LINE_H. */
 static void hud_print_line(const char *msg, f32 *y) {
@@ -48,12 +49,38 @@ static void hud_print_line(const char *msg, f32 *y) {
 
 static void render_mb64_e2e_stamp(void) {
     const char *stamp = getenv("MB64_E2E_BUILD_ID");
-    if (stamp == NULL || stamp[0] == '\0' || gDjuiInMainMenu) { return; }
+    const char *focusEnabled = getenv("MB64_E2E_FOCUS_OBJECTS");
+    const char *focusTarget = getenv("MB64_E2E_FOCUS_TARGET");
+    const char *focusFile = getenv("MB64_E2E_FOCUS_FILE");
+    char fileTarget[32] = { 0 };
+    bool focusActive = focusEnabled != NULL && focusEnabled[0] != '\0' && focusEnabled[0] != '0';
+    if (!focusActive && focusFile != NULL && focusFile[0] != '\0') {
+        FILE *fp = fopen(focusFile, "r");
+        if (fp != NULL) {
+            if (fgets(fileTarget, sizeof(fileTarget), fp) != NULL) {
+                fileTarget[strcspn(fileTarget, "\r\n\t ")] = '\0';
+                focusActive = fileTarget[0] != '\0';
+            }
+            fclose(fp);
+        }
+    }
+    if (((stamp == NULL || stamp[0] == '\0') && !focusActive) || gDjuiInMainMenu) { return; }
 
     djui_hud_set_resolution(RESOLUTION_N64);
     djui_hud_set_font(FONT_NORMAL);
-    djui_hud_set_color(255, 255, 255, 190);
-    djui_hud_print_text(stamp, HUD_X, HUD_STAMP_Y, 0.32f);
+    if (focusActive) {
+        char label[64];
+        const char *target = fileTarget[0] != '\0' ? fileTarget : focusTarget;
+        snprintf(label, sizeof(label), "TEST:%s", target != NULL && target[0] != '\0' ? target : "focus");
+        djui_hud_set_color(0, 0, 0, 220);
+        djui_hud_print_text(label, HUD_X + 1.0f, HUD_TEST_Y + 1.0f, 0.42f);
+        djui_hud_set_color(255, 240, 0, 235);
+        djui_hud_print_text(label, HUD_X, HUD_TEST_Y, 0.42f);
+    }
+    if (stamp != NULL && stamp[0] != '\0') {
+        djui_hud_set_color(255, 255, 255, 190);
+        djui_hud_print_text(stamp, HUD_X, HUD_STAMP_Y, 0.32f);
+    }
 }
 
 void render_mb64_debug_hud(void) {

@@ -87,9 +87,44 @@ static const u8 sTextureShadeBase[3] = {255, 255, 255};
 /* ── Static geometry buffers (heap-allocated by mb64_render_build) ────── */
 static Vtx  *sMb64Vtx   = NULL;
 static Gfx  *sMb64Gfx   = NULL;
+static u32   sMb64GfxCmdCount = 0;
+static u32   sMb64VtxCount = 0;
+static Vtx  *sMb64FrameVtx[2] = { NULL, NULL };
+static Gfx  *sMb64FrameGfx[2] = { NULL, NULL };
 int          gMb64RenderReady = 0;
 static Vtx  *sMb64WaterVtx = NULL;
 static u32   sMb64WaterVtxCount = 0;
+
+struct Mb64AnimatedMaterial {
+    Gfx *setup;
+    mb64_material_texture_animation_t animation;
+    u16 baseS0;
+    u16 baseT0;
+    u16 baseS1;
+    u16 baseT1;
+};
+
+static struct Mb64AnimatedMaterial sMb64AnimatedMaterials[8];
+static u32 sMb64AnimatedMaterialCount = 0;
+
+struct Mb64AnimatedFace {
+    u32 vtxOffset;
+    mb64_material_texture_animation_t animation;
+    s16 baseTc[4][2];
+};
+
+static struct Mb64AnimatedFace *sMb64AnimatedFaces = NULL;
+static u32 sMb64AnimatedFaceCount = 0;
+static u32 sMb64AnimatedFaceCapacity = 0;
+
+struct Mb64VertexCommand {
+    u32 gfxIndex;
+    u32 vtxOffset;
+};
+
+static struct Mb64VertexCommand *sMb64VertexCommands = NULL;
+static u32 sMb64VertexCommandCount = 0;
+static u32 sMb64VertexCommandCapacity = 0;
 
 /* ── Geo node (static; re-used across level changes) ─────────────────── */
 static struct GraphNodeGenerated sMb64GeoNode;
@@ -101,6 +136,50 @@ static int  sMb64Injected    = 0;  /* 1 once node is in current area tree */
 Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED void *mtxf) {
     if (callContext != GEO_CONTEXT_RENDER) { return NULL; }
     if (!gMb64RenderReady)               { return NULL; }
+
+    for (u32 i = 0; i < sMb64AnimatedMaterialCount; i++) {
+        struct Mb64AnimatedMaterial *entry = &sMb64AnimatedMaterials[i];
+        const u32 tick = (entry->animation.interval > 1)
+            ? (gGlobalTimer / entry->animation.interval)
+            : gGlobalTimer;
+        const u16 s = (u16)(tick * entry->animation.step_s);
+        const u16 t = (u16)(tick * entry->animation.step_t);
+        gDPSetTileSize(
+            &entry->setup[entry->animation.tile_size_cmd],
+            G_TX_RENDERTILE,
+            (entry->baseS0 + s) & 0x0FFF,
+            (entry->baseT0 + t) & 0x0FFF,
+            (entry->baseS1 + s) & 0x0FFF,
+            (entry->baseT1 + t) & 0x0FFF
+        );
+    }
+
+    Vtx *frameVtx = sMb64FrameVtx[gGlobalTimer & 1];
+    Gfx *frameGfx = sMb64FrameGfx[gGlobalTimer & 1];
+    if (frameVtx == NULL || frameGfx == NULL) {
+        return NULL;
+    }
+    memcpy(frameVtx, sMb64Vtx, sMb64VtxCount * sizeof(Vtx));
+    memcpy(frameGfx, sMb64Gfx, sMb64GfxCmdCount * sizeof(Gfx));
+
+    for (u32 i = 0; i < sMb64AnimatedFaceCount; i++) {
+        struct Mb64AnimatedFace *entry = &sMb64AnimatedFaces[i];
+        const u32 tick = (entry->animation.interval > 1)
+            ? (gGlobalTimer / entry->animation.interval)
+            : gGlobalTimer;
+        const s16 s = (s16)(tick * entry->animation.step_s * 64);
+        const s16 t = (s16)(tick * entry->animation.step_t * 64);
+        Vtx *verts = &frameVtx[entry->vtxOffset];
+        for (int j = 0; j < 4; j++) {
+            verts[j].v.tc[0] = entry->baseTc[j][0] + s;
+            verts[j].v.tc[1] = entry->baseTc[j][1] + t;
+        }
+    }
+
+    for (u32 i = 0; i < sMb64VertexCommandCount; i++) {
+        const struct Mb64VertexCommand *cmd = &sMb64VertexCommands[i];
+        gSPVertexNonGlobal(&frameGfx[cmd->gfxIndex], &frameVtx[cmd->vtxOffset], 4, 0);
+    }
 
     if (sMb64WaterVtx != NULL) {
         for (u32 i = 0; i < sMb64WaterVtxCount; i++) {
@@ -115,7 +194,7 @@ Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED void *mtxf) {
 
     /* Route to LAYER_OPAQUE so geo_append_display_list queues correctly. */
     node->flags = (node->flags & 0xFF) | (LAYER_OPAQUE << 8);
-    return sMb64Gfx;
+    return frameGfx;
 }
 
 /* ── Vertex helpers ───────────────────────────────────────────────────── */
@@ -260,6 +339,51 @@ static Gfx *mb64_water_display_list(const mb64_level_t *lvl) {
     return mat_maker_MakerWater;
 }
 
+static void mb64_register_animated_material(Gfx *setup, mb64_material_texture_animation_t animation) {
+    if (setup == NULL || !animation.animated || animation.tile_size_cmd == 0) {
+        return;
+    }
+    for (u32 i = 0; i < sMb64AnimatedMaterialCount; i++) {
+        if (sMb64AnimatedMaterials[i].setup == setup) {
+            return;
+        }
+    }
+    if (sMb64AnimatedMaterialCount >= (u32)(sizeof(sMb64AnimatedMaterials) / sizeof(sMb64AnimatedMaterials[0]))) {
+        printf("[MB64_RENDER] WARNING: animated material registry full\n");
+        return;
+    }
+    Gfx *cmd = &setup[animation.tile_size_cmd];
+    struct Mb64AnimatedMaterial *entry = &sMb64AnimatedMaterials[sMb64AnimatedMaterialCount++];
+    entry->setup = setup;
+    entry->animation = animation;
+    entry->baseS0 = (u16)((cmd->words.w0 >> 12) & 0x0FFF);
+    entry->baseT0 = (u16)(cmd->words.w0 & 0x0FFF);
+    entry->baseS1 = (u16)((cmd->words.w1 >> 12) & 0x0FFF);
+    entry->baseT1 = (u16)(cmd->words.w1 & 0x0FFF);
+}
+
+static void mb64_register_animated_face(Vtx *verts, mb64_material_texture_animation_t animation) {
+    if (verts == NULL || !animation.animated || sMb64AnimatedFaceCount >= sMb64AnimatedFaceCapacity) {
+        return;
+    }
+    struct Mb64AnimatedFace *entry = &sMb64AnimatedFaces[sMb64AnimatedFaceCount++];
+    entry->vtxOffset = (u32)(verts - sMb64Vtx);
+    entry->animation = animation;
+    for (int i = 0; i < 4; i++) {
+        entry->baseTc[i][0] = verts[i].v.tc[0];
+        entry->baseTc[i][1] = verts[i].v.tc[1];
+    }
+}
+
+static void mb64_register_vertex_command(Gfx *cmd, Vtx *verts) {
+    if (cmd == NULL || verts == NULL || sMb64VertexCommandCount >= sMb64VertexCommandCapacity) {
+        return;
+    }
+    struct Mb64VertexCommand *entry = &sMb64VertexCommands[sMb64VertexCommandCount++];
+    entry->gfxIndex = (u32)(cmd - sMb64Gfx);
+    entry->vtxOffset = (u32)(verts - sMb64Vtx);
+}
+
 static void shade_color(const u8 *base, int delta, u8 out[3]) {
     for (int i = 0; i < 3; i++) {
         int v = (int)base[i] + delta;
@@ -289,9 +413,12 @@ static void fill_face_vtx(Vtx *v, const mb64_mesh_face_t *face,
 }
 
 static u32 emit_face(Gfx **dl, Vtx **vtx, const mb64_mesh_face_t *face,
-                     const u8 color[3], u8 alpha, s16 uvSeed) {
+                     const u8 color[3], u8 alpha, s16 uvSeed,
+                     mb64_material_texture_animation_t animation) {
     fill_face_vtx(*vtx, face, color, alpha, uvSeed);
-    gSPVertex((*dl)++, *vtx, 4, 0);
+    mb64_register_animated_face(*vtx, animation);
+    mb64_register_vertex_command(*dl, *vtx);
+    gSPVertexNonGlobal((*dl)++, *vtx, 4, 0);
     if (face->vertex_count == 3) {
         gSP1Triangle((*dl)++, 0, 1, 2, 0);
     } else {
@@ -321,8 +448,12 @@ void mb64_render_build(const mb64_level_t *lvl) {
     sMb64Vtx = (Vtx *) malloc(mesh.face_count * 4 * sizeof(Vtx));
     u32 gfxCount = 16 + mesh.face_count * 4 + 1;
     sMb64Gfx = (Gfx *) malloc(gfxCount * sizeof(Gfx));
+    sMb64AnimatedFaces = (struct Mb64AnimatedFace *) malloc(mesh.face_count * sizeof(struct Mb64AnimatedFace));
+    sMb64AnimatedFaceCapacity = mesh.face_count;
+    sMb64VertexCommands = (struct Mb64VertexCommand *) malloc(mesh.face_count * sizeof(struct Mb64VertexCommand));
+    sMb64VertexCommandCapacity = mesh.face_count;
 
-    if (sMb64Vtx == NULL || sMb64Gfx == NULL) {
+    if (sMb64Vtx == NULL || sMb64Gfx == NULL || sMb64AnimatedFaces == NULL || sMb64VertexCommands == NULL) {
         printf("[MB64_RENDER] ERROR: malloc failed (faces=%u gfxCount=%u)\n",
                mesh.face_count, gfxCount);
         mb64_free_render_mesh(&mesh);
@@ -334,6 +465,9 @@ void mb64_render_build(const mb64_level_t *lvl) {
     Gfx *dl = sMb64Gfx;
     Vtx *vtx = sMb64Vtx;
     u32 emittedFaces = 0;
+    sMb64AnimatedMaterialCount = 0;
+    sMb64AnimatedFaceCount = 0;
+    sMb64VertexCommandCount = 0;
 
     /* Setup: material display lists enable their own texture state per face. */
     gDPPipeSync(dl++);
@@ -346,6 +480,12 @@ void mb64_render_build(const mb64_level_t *lvl) {
         const mb64_mesh_face_t *face = &mesh.faces[i];
         if (face->is_water) { continue; }
         struct Mb64MaterialDisplayLists materialDls = mb64_material_display_lists(lvl, face->resolved_material);
+        mb64_material_texture_animation_t animation =
+            mb64_texture_animation_for_material(face->resolved_material);
+        mb64_register_animated_material(
+            materialDls.setup,
+            animation
+        );
         const u8 *base = materialDls.setup != NULL ? sTextureShadeBase : mb64_material_color(lvl, face->material);
         u8 top[3], bottom[3], sideA[3], sideB[3];
         shade_color(base, materialDls.setup != NULL ? 0 : 28, top);
@@ -362,17 +502,17 @@ void mb64_render_build(const mb64_level_t *lvl) {
         }
         switch (face->direction) {
             case MB64_MESH_FACE_TOP:
-                emittedFaces += emit_face(&dl, &vtx, face, top, 255, uvSeed);
+                emittedFaces += emit_face(&dl, &vtx, face, top, 255, uvSeed, animation);
                 break;
             case MB64_MESH_FACE_BOTTOM:
-                emittedFaces += emit_face(&dl, &vtx, face, bottom, 255, uvSeed);
+                emittedFaces += emit_face(&dl, &vtx, face, bottom, 255, uvSeed, animation);
                 break;
             case MB64_MESH_FACE_NEG_X:
             case MB64_MESH_FACE_POS_X:
-                emittedFaces += emit_face(&dl, &vtx, face, sideA, 255, uvSeed);
+                emittedFaces += emit_face(&dl, &vtx, face, sideA, 255, uvSeed, animation);
                 break;
             default:
-                emittedFaces += emit_face(&dl, &vtx, face, sideB, 255, uvSeed);
+                emittedFaces += emit_face(&dl, &vtx, face, sideB, 255, uvSeed, animation);
                 break;
         }
         if (materialDls.revert != NULL) {
@@ -383,6 +523,8 @@ void mb64_render_build(const mb64_level_t *lvl) {
     if (mesh.water_tile_count > 0) {
         u8 waterColor[3] = {74, 148, 132};
         Gfx *waterDl = mb64_water_display_list(lvl);
+        mb64_material_texture_animation_t waterAnimation = mb64_texture_animation_for_water(lvl);
+        mb64_register_animated_material(waterDl, waterAnimation);
         sMb64WaterVtx = vtx;
         gDPPipeSync(dl++);
         gDPSetRenderMode(dl++, G_RM_AA_ZB_XLU_SURF, G_RM_AA_ZB_XLU_SURF2);
@@ -391,15 +533,30 @@ void mb64_render_build(const mb64_level_t *lvl) {
             const mb64_mesh_face_t *face = &mesh.faces[i];
             if (!face->is_water) { continue; }
             s16 uvSeed = (s16)(((face->v[0][0] * 13 + face->v[0][2] * 19) & 0x1F) << 5);
-            emittedFaces += emit_face(&dl, &vtx, face, waterColor, 160, uvSeed);
+            emittedFaces += emit_face(&dl, &vtx, face, waterColor, 160, uvSeed, waterAnimation);
         }
         sMb64WaterVtxCount = (u32)(vtx - sMb64WaterVtx);
     }
     gSPEndDisplayList(dl++);
+    sMb64GfxCmdCount = (u32)(dl - sMb64Gfx);
+    sMb64VtxCount = (u32)(vtx - sMb64Vtx);
+    for (int i = 0; i < 2; i++) {
+        sMb64FrameVtx[i] = (Vtx *) malloc(sMb64VtxCount * sizeof(Vtx));
+        sMb64FrameGfx[i] = (Gfx *) malloc(sMb64GfxCmdCount * sizeof(Gfx));
+        if (sMb64FrameVtx[i] == NULL || sMb64FrameGfx[i] == NULL) {
+            printf("[MB64_RENDER] ERROR: frame buffer malloc failed (vtx=%u gfx=%u)\n",
+                   sMb64VtxCount, sMb64GfxCmdCount);
+            mb64_free_render_mesh(&mesh);
+            mb64_render_free();
+            return;
+        }
+    }
 
     gMb64RenderReady = 1;
-    printf("[MB64_RENDER] built display list: solid_tiles=%u water_tiles=%u faces=%u emitted_faces=%u gfx_cmds=%u\n",
-           mesh.solid_tile_count, mesh.water_tile_count, mesh.face_count, emittedFaces, gfxCount);
+    printf("[MB64_RENDER] built display list: solid_tiles=%u water_tiles=%u faces=%u emitted_faces=%u gfx_cmds=%u/%u vtx=%u animated_materials=%u animated_faces=%u vertex_cmds=%u\n",
+           mesh.solid_tile_count, mesh.water_tile_count, mesh.face_count, emittedFaces,
+           sMb64GfxCmdCount, gfxCount, sMb64VtxCount, sMb64AnimatedMaterialCount,
+           sMb64AnimatedFaceCount, sMb64VertexCommandCount);
     mb64_free_render_mesh(&mesh);
     fflush(stdout);
 }
@@ -409,8 +566,21 @@ void mb64_render_build(const mb64_level_t *lvl) {
 void mb64_render_free(void) {
     if (sMb64Vtx) { free(sMb64Vtx); sMb64Vtx = NULL; }
     if (sMb64Gfx) { free(sMb64Gfx); sMb64Gfx = NULL; }
+    for (int i = 0; i < 2; i++) {
+        if (sMb64FrameVtx[i]) { free(sMb64FrameVtx[i]); sMb64FrameVtx[i] = NULL; }
+        if (sMb64FrameGfx[i]) { free(sMb64FrameGfx[i]); sMb64FrameGfx[i] = NULL; }
+    }
+    sMb64GfxCmdCount = 0;
+    sMb64VtxCount = 0;
+    if (sMb64AnimatedFaces) { free(sMb64AnimatedFaces); sMb64AnimatedFaces = NULL; }
+    if (sMb64VertexCommands) { free(sMb64VertexCommands); sMb64VertexCommands = NULL; }
     sMb64WaterVtx = NULL;
     sMb64WaterVtxCount = 0;
+    sMb64AnimatedMaterialCount = 0;
+    sMb64AnimatedFaceCount = 0;
+    sMb64AnimatedFaceCapacity = 0;
+    sMb64VertexCommandCount = 0;
+    sMb64VertexCommandCapacity = 0;
     gMb64RenderReady = 0;
     sMb64Injected    = 0;
 }

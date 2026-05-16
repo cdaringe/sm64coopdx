@@ -510,6 +510,23 @@ u16 smlua_model_util_load(enum ModelExtendedId extId) {
     return (u16)id;
 }
 
+u16 smlua_model_util_load_fresh(enum ModelExtendedId extId) {
+    if (extId == E_MODEL_NONE) { return MODEL_NONE; }
+    if (!extId || (u32)extId >= (u32)E_MODEL_MAX + (u32)sCustomModelsCount) { extId = E_MODEL_ERROR_MODEL; }
+
+    struct ModelUtilsInfo* info = (extId < E_MODEL_MAX)
+        ? &sModels[extId]
+        : &sCustomModels[extId - E_MODEL_MAX];
+
+    u32 id = UNLOADED_ID;
+    if (info->isDisplayList) {
+        dynos_model_load_dl(&id, MODEL_POOL_SESSION, info->layer, (void*)info->asset);
+    } else {
+        dynos_model_load_geo(&id, MODEL_POOL_SESSION, (void*)info->asset, false);
+    }
+    return (u16)id;
+}
+
 static void smlua_model_util_unregister_model_id(u32 id, struct ModelUtilsInfo *models, u32 count) {
     for (u32 i = 0; i < count; i++) {
         struct ModelUtilsInfo *m = &models[i];

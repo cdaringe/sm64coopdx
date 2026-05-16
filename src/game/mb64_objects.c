@@ -202,6 +202,8 @@ struct Mb64ObjectAdapter {
 static struct Object *sSpawnedObjects[MB64_OBJECT_LIMIT];
 static u32 sSpawnedObjectCount = 0;
 static u8 sMb64PlayOnOff = FALSE;
+static u16 sMb64PokeyHeadModel = MODEL_NONE;
+static u16 sMb64PokeyBodyModel = MODEL_NONE;
 static struct Waypoint sMb64Trajectories[MB64_TRAJECTORY_COUNT][MB64_TRAJECTORY_WAYPOINTS];
 
 static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
@@ -499,15 +501,21 @@ extern void obj_die_if_health_non_positive(void);
 extern void obj_update_blinking(s32 *blinkTimer, s16 baseCycleLength, s16 cycleLengthRange, s16 blinkLength);
 extern void treat_far_home_as_mario(f32 threshold, s32 *distanceToPlayer, s32 *angleToPlayer);
 
-static s16 mb64_model_for_token(const char *token) {
+static u16 mb64_model_for_token(const char *token) {
     if (token == NULL) {
         return MODEL_NONE;
     }
     if (strcmp(token, "MODEL_MAKER_POKEY_HEAD") == 0) {
-        return smlua_model_util_load(E_MODEL_MAKER_POKEY_HEAD);
+        if (sMb64PokeyHeadModel == MODEL_NONE) {
+            sMb64PokeyHeadModel = smlua_model_util_load_fresh(E_MODEL_MAKER_POKEY_HEAD);
+        }
+        return sMb64PokeyHeadModel;
     }
     if (strcmp(token, "MODEL_MAKER_POKEY_BODY") == 0) {
-        return smlua_model_util_load(E_MODEL_MAKER_POKEY_BODY);
+        if (sMb64PokeyBodyModel == MODEL_NONE) {
+            sMb64PokeyBodyModel = smlua_model_util_load_fresh(E_MODEL_MAKER_POKEY_BODY);
+        }
+        return sMb64PokeyBodyModel;
     }
     if (strcmp(token, "MODEL_BILL_MAKER") == 0) {
         return smlua_model_util_load(E_MODEL_BULLET_BILL);
@@ -523,6 +531,17 @@ static bool mb64_e2e_debug_bullet(void) {
     static bool sEnabled = false;
     if (!sInitialized) {
         const char *enabled = getenv("MB64_E2E_DEBUG_BULLET");
+        sEnabled = enabled != NULL && enabled[0] != '\0' && enabled[0] != '0';
+        sInitialized = true;
+    }
+    return sEnabled;
+}
+
+static bool mb64_e2e_debug_pokey(void) {
+    static bool sInitialized = false;
+    static bool sEnabled = false;
+    if (!sInitialized) {
+        const char *enabled = getenv("MB64_E2E_DEBUG_POKEY");
         sEnabled = enabled != NULL && enabled[0] != '\0' && enabled[0] != '0';
         sInitialized = true;
     }
@@ -687,7 +706,19 @@ void bhv_mb64_pokey_body_part_update(void) {
     f32 baseHeight;
     const s16 bodyStep = 120;
 
+    o->header.gfx.node.flags |= GRAPH_RENDER_BILLBOARD;
+    if (o->header.gfx.sharedChild != NULL) {
+        o->header.gfx.sharedChild->extraFlags &= ~GRAPH_EXTRA_FORCE_3D;
+    }
+
     if (o->parentObj == NULL || !obj_has_behavior(o->parentObj, bhvMb64Pokey) || o->parentObj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        if (mb64_e2e_debug_pokey()) {
+            printf("[MB64_POKEY] orphan part=%d parent=%p parent_active=%d parent_bhv_ok=%d pos=(%.1f,%.1f,%.1f)\n",
+                   o->oBehParams2ndByte, (void *)o->parentObj,
+                   o->parentObj != NULL ? o->parentObj->activeFlags : -1,
+                   o->parentObj != NULL ? obj_has_behavior(o->parentObj, bhvMb64Pokey) : 0,
+                   (double)o->oPosX, (double)o->oPosY, (double)o->oPosZ);
+        }
         if (o->oBehParams2ndByte == MB64_POKEY_PART_BP_HEAD) {
             obj_die_if_health_non_positive();
         } else {
@@ -731,6 +762,16 @@ void bhv_mb64_pokey_body_part_update(void) {
                 o->oVelY = 0.0f;
             }
 
+            if (mb64_e2e_debug_pokey() && (gGlobalTimer % 30) == 0) {
+                printf("[MB64_POKEY] part=%d model_node=%p pos=(%.1f,%.1f,%.1f) base=%.1f scale=(%.2f,%.2f,%.2f) parent_parts=%d flags=0x%x invisible=%d\n",
+                       o->oBehParams2ndByte,
+                       (void *)o->header.gfx.sharedChild,
+                       (double)o->oPosX, (double)o->oPosY, (double)o->oPosZ, (double)baseHeight,
+                       (double)o->header.gfx.scale[0], (double)o->header.gfx.scale[1], (double)o->header.gfx.scale[2],
+                       o->parentObj->oPokeyNumAliveBodyParts, o->parentObj->oPokeyAliveBodyPartFlags,
+                       (o->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) != 0);
+            }
+
             o->oNumLootCoins = (o->oBehParams2ndByte == MB64_POKEY_PART_BP_HEAD) ? -1 : 0;
 
             if (obj_handle_attacks(&sMb64PokeyBodyPartHitbox, o->oAction, sMb64PokeyBodyPartAttackHandlers)) {
@@ -770,16 +811,35 @@ static void mb64_pokey_act_uninitialized(void) {
     const s16 bodyStep = 120;
     const s16 headStartY = 480;
     const f32 scale = spec != NULL ? spec->scale : 3.0f;
-    s16 partModel = spec != NULL ? mb64_model_for_token(spec->model_token) : smlua_model_util_load(E_MODEL_MAKER_POKEY_HEAD);
-    s16 bodyModel = mb64_model_for_token("MODEL_MAKER_POKEY_BODY");
+    u16 partModel = spec != NULL ? mb64_model_for_token(spec->model_token) : smlua_model_util_load(E_MODEL_MAKER_POKEY_HEAD);
+    u16 bodyModel = mb64_model_for_token("MODEL_MAKER_POKEY_BODY");
 
     cur_obj_set_model(MODEL_NONE);
+    if (o->oDistanceToMario >= o->oDrawingDistance) {
+        return;
+    }
+
+    if (mb64_e2e_debug_pokey()) {
+        printf("[MB64_POKEY] init parent=%p pos=(%.1f,%.1f,%.1f) dist=%.1f draw=%.1f head_model=%u body_model=%u\n",
+               (void *)o, (double)o->oPosX, (double)o->oPosY, (double)o->oPosZ,
+               (double)o->oDistanceToMario, (double)o->oDrawingDistance, partModel, bodyModel);
+    }
 
     for (i = 0; i < segmentCount; i++) {
         bodyPart = spawn_object_relative(i, 0, -i * bodyStep + headStartY, 0, o, partModel, bhvMb64PokeyBodyPart);
 
         if (bodyPart != NULL) {
             obj_scale(bodyPart, scale);
+            bodyPart->header.gfx.node.flags |= GRAPH_RENDER_BILLBOARD;
+            if (bodyPart->header.gfx.sharedChild != NULL) {
+                bodyPart->header.gfx.sharedChild->extraFlags &= ~GRAPH_EXTRA_FORCE_3D;
+            }
+            if (mb64_e2e_debug_pokey()) {
+                printf("[MB64_POKEY] spawned part=%d model=%u node=%p pos=(%.1f,%.1f,%.1f) scale=%.2f\n",
+                       i, partModel, (void *)bodyPart->header.gfx.sharedChild,
+                       (double)bodyPart->oPosX, (double)bodyPart->oPosY, (double)bodyPart->oPosZ,
+                       (double)scale);
+            }
         }
 
         partModel = bodyModel;
@@ -982,6 +1042,8 @@ void mb64_objects_free(void) {
     }
     sSpawnedObjectCount = 0;
     sMb64PlayOnOff = FALSE;
+    sMb64PokeyHeadModel = MODEL_NONE;
+    sMb64PokeyBodyModel = MODEL_NONE;
 }
 
 int mb64_objects_is_spawned(const struct Object *obj) {
@@ -994,6 +1056,52 @@ int mb64_objects_is_spawned(const struct Object *obj) {
         }
     }
     return FALSE;
+}
+
+struct Object *mb64_objects_find_nearest_pokey(f32 x, f32 y, f32 z) {
+    struct Object *nearest = NULL;
+    f32 nearestDist = 0.0f;
+
+    for (u32 i = 0; i < sSpawnedObjectCount; i++) {
+        struct Object *obj = sSpawnedObjects[i];
+        if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED || !obj_has_behavior(obj, bhvMb64Pokey)) {
+            continue;
+        }
+
+        f32 dx = obj->oPosX - x;
+        f32 dy = obj->oPosY - y;
+        f32 dz = obj->oPosZ - z;
+        f32 dist = dx * dx + dy * dy + dz * dz;
+        if (nearest == NULL || dist < nearestDist) {
+            nearest = obj;
+            nearestDist = dist;
+        }
+    }
+
+    return nearest;
+}
+
+struct Object *mb64_objects_find_nearest_pokey_part(f32 x, f32 y, f32 z) {
+    struct ObjectNode *listHead = &gObjectLists[get_object_list_from_behavior(segmented_to_virtual(bhvMb64PokeyBodyPart))];
+    struct Object *obj = (struct Object *) listHead->next;
+    struct Object *nearest = NULL;
+    f32 nearestDist = 0.0f;
+
+    while (obj != (struct Object *) listHead) {
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, bhvMb64PokeyBodyPart)) {
+            f32 dx = obj->oPosX - x;
+            f32 dy = obj->oPosY - y;
+            f32 dz = obj->oPosZ - z;
+            f32 dist = dx * dx + dy * dy + dz * dz;
+            if (nearest == NULL || dist < nearestDist) {
+                nearest = obj;
+                nearestDist = dist;
+            }
+        }
+        obj = (struct Object *) obj->header.next;
+    }
+
+    return nearest;
 }
 
 void mb64_objects_spawn(const mb64_level_t *lvl) {
@@ -1054,6 +1162,9 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         obj->oPosX = mb64_object_x(src->x);
         obj->oPosY = mb64_object_y(src->y, mb64_object_y_offset_from_spec(spec));
         obj->oPosZ = mb64_object_z(src->z);
+        obj->oHomeX = obj->oPosX;
+        obj->oHomeY = obj->oPosY;
+        obj->oHomeZ = obj->oPosZ;
         obj->oFaceAngleYaw = (s16)(src->rot * 0x4000);
         obj->oMoveAngleYaw = (s16)(src->rot * 0x4000);
         obj->oBehParams2ndByte = src->bparam;
