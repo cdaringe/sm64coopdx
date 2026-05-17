@@ -10,6 +10,7 @@ local gPreferredLevelName = mb64_get_env("MB64_LEVEL_SELECT_NAME")
 local gLevelDir = mb64_get_env("MB64_LEVEL_DIR") or MB64_DEFAULT_DIR
 local gShouldAutoLoad = gEnvLevelPath ~= nil
 local gSelectorAutoPlay = mb64_get_env("MB64_E2E_LEVEL_SELECTOR_AUTOPLAY") ~= nil
+local gE2eGodMode = mb64_get_env("MB64_E2E_GOD_MODE") ~= nil
 
 local gLevels = {}
 local gSelectedIndex = 1
@@ -122,11 +123,23 @@ hook_mod_menu_button("Open MB64 selector", function()
 end)
 
 local function on_mods_loaded()
+    if gE2eGodMode and gPlayerSyncTable[0] ~= nil then
+        gPlayerSyncTable[0].godMode = true
+        gPlayerSyncTable[0].infiniteLives = true
+        log_to_console("[MB64_E2E] enabled Cheats godMode/infiniteLives", CONSOLE_MESSAGE_INFO)
+    end
     if gShouldAutoLoad then
         do_load()
     end
 end
 hook_event(HOOK_ON_MODS_LOADED, on_mods_loaded)
+
+local function keep_e2e_cheats_enabled()
+    if not gE2eGodMode or gPlayerSyncTable[0] == nil then return end
+    gPlayerSyncTable[0].godMode = true
+    gPlayerSyncTable[0].infiniteLives = true
+end
+hook_event(HOOK_UPDATE, keep_e2e_cheats_enabled)
 
 local function update_selector()
     gFrameCount = gFrameCount + 1
@@ -163,9 +176,9 @@ local function render_selector()
     djui_hud_set_color(0, 0, 0, 180)
     djui_hud_render_rect(20, 26, 280, 142)
     djui_hud_set_color(255, 255, 255, 255)
-    djui_hud_print_text("MB64 LEVEL SELECTOR", 30, 34, 0.55)
+    djui_hud_print_text("MB64 Level Selector", 30, 34, 0.55)
     djui_hud_set_color(180, 210, 255, 220)
-    djui_hud_print_text("A/START load  DPAD choose", 30, 48, 0.38)
+    djui_hud_print_text("A/Start load  D-Pad choose", 30, 48, 0.38)
 
     local startIndex = math.max(1, math.min(gSelectedIndex - 2, math.max(1, #gLevels - 4)))
     for i = startIndex, math.min(#gLevels, startIndex + 4) do
@@ -197,11 +210,12 @@ local function on_hud_render()
 
     if gLevelInfo ~= nil then
         djui_hud_set_color(220, 220, 220, 180)
-        local summary = string.format("tiles=%d objs=%d theme=%d author=%s",
+        local summary = string.format("tiles=%d objs=%d theme=%d author=%s%s",
             gLevelInfo.tile_count,
             gLevelInfo.object_count,
             gLevelInfo.theme,
-            gLevelInfo.author)
+            gLevelInfo.author,
+            gE2eGodMode and " god=on" or "")
         djui_hud_print_text(summary, 4, 14, 0.4)
     end
 
