@@ -332,6 +332,12 @@ static struct Mb64MaterialDisplayLists mb64_material_display_lists(const mb64_le
     }
 }
 
+static u8 mb64_material_is_cutout(u8 resolvedMaterial) {
+    return resolvedMaterial == MB64_RENDER_MATERIAL_FENCE ||
+           resolvedMaterial == MB64_RENDER_MATERIAL_BARS ||
+           resolvedMaterial == MB64_RENDER_MATERIAL_BARS_TOP;
+}
+
 static Gfx *mb64_water_display_list(const mb64_level_t *lvl) {
     if (lvl != NULL && lvl->header.theme == 1) {
         return mat_maker_MakerGreenWater;
@@ -446,7 +452,7 @@ void mb64_render_build(const mb64_level_t *lvl) {
 
     /* One quad owns four verts; one draw pair emits two triangles. */
     sMb64Vtx = (Vtx *) malloc(mesh.face_count * 4 * sizeof(Vtx));
-    u32 gfxCount = 16 + mesh.face_count * 4 + 1;
+    u32 gfxCount = 16 + mesh.face_count * 6 + 1;
     sMb64Gfx = (Gfx *) malloc(gfxCount * sizeof(Gfx));
     sMb64AnimatedFaces = (struct Mb64AnimatedFace *) malloc(mesh.face_count * sizeof(struct Mb64AnimatedFace));
     sMb64AnimatedFaceCapacity = mesh.face_count;
@@ -480,6 +486,7 @@ void mb64_render_build(const mb64_level_t *lvl) {
         const mb64_mesh_face_t *face = &mesh.faces[i];
         if (face->is_water) { continue; }
         struct Mb64MaterialDisplayLists materialDls = mb64_material_display_lists(lvl, face->resolved_material);
+        u8 cutoutMaterial = mb64_material_is_cutout(face->resolved_material);
         mb64_material_texture_animation_t animation =
             mb64_texture_animation_for_material(face->resolved_material);
         mb64_register_animated_material(
@@ -495,6 +502,10 @@ void mb64_render_build(const mb64_level_t *lvl) {
         s16 uvSeed = (s16)(((face->v[0][0] * 17 + face->v[0][1] * 5 +
                               face->v[0][2] * 11 + face->resolved_material * 23) & 0x1F) << 5);
         if (materialDls.setup != NULL) {
+            if (cutoutMaterial) {
+                gDPPipeSync(dl++);
+                gDPSetRenderMode(dl++, G_RM_AA_ZB_TEX_EDGE, G_RM_AA_ZB_TEX_EDGE2);
+            }
             gSPDisplayList(dl++, materialDls.setup);
         } else {
             gDPSetCombineMode(dl++, G_CC_SHADE, G_CC_SHADE);
@@ -517,6 +528,10 @@ void mb64_render_build(const mb64_level_t *lvl) {
         }
         if (materialDls.revert != NULL) {
             gSPDisplayList(dl++, materialDls.revert);
+        }
+        if (cutoutMaterial) {
+            gDPPipeSync(dl++);
+            gDPSetRenderMode(dl++, G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2);
         }
     }
 
