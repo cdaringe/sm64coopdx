@@ -312,6 +312,8 @@ static struct Mb64MaterialDisplayLists mb64_material_display_lists(const mb64_le
         case MB64_RENDER_MATERIAL_FENCE: return mb64_fence_display_lists(lvl);
         case MB64_RENDER_MATERIAL_BARS: return mb64_bars_display_lists(lvl, FALSE);
         case MB64_RENDER_MATERIAL_BARS_TOP: return mb64_bars_display_lists(lvl, TRUE);
+        case MB64_RENDER_MATERIAL_TTC_GRATE_TOP:
+            return (struct Mb64MaterialDisplayLists) { mat_maker_MakerTTCGrateTop, mat_revert_maker_MakerTTCGrateTop };
         case 0: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerGrass, mat_revert_maker_MakerGrass };
         case 7: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerPurpleGrass, mat_revert_maker_MakerPurpleGrass };
         case 8: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSand, mat_revert_maker_MakerSand };

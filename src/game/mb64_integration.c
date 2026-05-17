@@ -36,7 +36,7 @@ static const s8 sMb64SkyboxMap[] = {
     BACKGROUND_DESERT,          /* Desert Pyramids */
     BACKGROUND_UNDERWATER_CITY, /* Underwater City */
     BACKGROUND_PURPLE_SKY,      /* Pink Sky */
-    -1,                         /* None */
+    BACKGROUND_OVERRIDE_BLACK,   /* None */
 };
 
 static const s32 sMb64EnvFxMap[] = {
@@ -48,7 +48,7 @@ static const s32 sMb64EnvFxMap[] = {
 };
 
 static void mb64_integration_apply_theme(const mb64_level_t *lvl) {
-    gOverrideBackground = -1;
+    gOverrideBackground = BACKGROUND_OVERRIDE_NONE;
     gOverrideEnvFx = ENVFX_MODE_NO_OVERRIDE;
 
     if (lvl == NULL) {

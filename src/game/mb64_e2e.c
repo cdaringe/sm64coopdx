@@ -279,6 +279,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstOnOffBlock = NULL;
     const mb64_obj_t *blueSwitch = NULL;
     const mb64_obj_t *firstSwitch = NULL;
+    const mb64_obj_t *chateauOnOffCapBlock = NULL;
     if (gMb64Level == NULL || gMb64Level->objects == NULL) { return NULL; }
     for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
         const mb64_obj_t *obj = &gMb64Level->objects[i];
@@ -321,6 +322,15 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         if (obj->type == 80 && firstOnOffBlock == NULL) {
             firstOnOffBlock = obj;
         }
+        if (obj->type == 80 && chateauOnOffCapBlock == NULL) {
+            for (u32 j = 0; j < gMb64Level->header.object_count; j++) {
+                const mb64_obj_t *other = &gMb64Level->objects[j];
+                if (other->type == 25 && other->x == obj->x && other->y == obj->y && other->z == obj->z) {
+                    chateauOnOffCapBlock = obj;
+                    break;
+                }
+            }
+        }
         if (obj->type == 24 && firstTree == NULL) {
             firstTree = obj;
         }
@@ -360,6 +370,9 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "platform_looping") == 0) { return firstPlatformLooping; }
     if (target != NULL && strcmp(target, "platform_track") == 0) { return firstPlatformTrack != NULL ? firstPlatformTrack : firstPlatformLooping; }
     if (target != NULL && strcmp(target, "on_off_block") == 0) { return firstOnOffBlock; }
+    if (target != NULL && strcmp(target, "chateau_on_off_block") == 0) {
+        return chateauOnOffCapBlock != NULL ? chateauOnOffCapBlock : firstOnOffBlock;
+    }
     if (target != NULL && strcmp(target, "distant_tree") == 0) {
         return distantTree != NULL ? distantTree : firstTree;
     }
@@ -398,6 +411,22 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
             }
         }
         return best;
+    }
+    if (strcmp(target, "chateau_slope_gap") == 0) {
+        const mb64_tile_t *fallback = NULL;
+        for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+            const mb64_tile_t *tile = &gMb64Level->tiles[i];
+            if (tile->x == 22 && tile->y == 36 && tile->z == 32 && tile->type == 17) {
+                return tile;
+            }
+            if (fallback == NULL && tile->mat == 7 &&
+                (tile->type == 17 || tile->type == 20 || tile->type == 5) &&
+                tile->x >= 20 && tile->x <= 25 && tile->y >= 34 && tile->y <= 38 &&
+                tile->z >= 30 && tile->z <= 34) {
+                fallback = tile;
+            }
+        }
+        return fallback;
     }
     for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
         const mb64_tile_t *tile = &gMb64Level->tiles[i];
@@ -528,6 +557,8 @@ static void mb64_e2e_focus_object(void) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 1350.0f, 900.0f, 1700.0f);
             } else if (target != NULL && strcmp(target, "fence_rot2") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 420.0f, 360.0f, 620.0f);
+            } else if (target != NULL && strcmp(target, "chateau_slope_gap") == 0) {
+                vec3f_set(sMb64E2eFocusCameraOffset, 950.0f, 560.0f, 1020.0f);
             } else if (target != NULL && strcmp(target, "chateau_ground") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 950.0f, 620.0f, 1150.0f);
             } else if (target != NULL && strcmp(target, "slope") == 0) {
