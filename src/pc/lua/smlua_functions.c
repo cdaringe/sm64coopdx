@@ -1118,6 +1118,41 @@ int smlua_func_mb64_e2e_mark_selector_visible(lua_State* L) {
 }
 
 /**
+ * mb64_e2e_read_command() -> string or nil
+ *
+ * Test-only command bridge used by the MB64 E2E harness. The source is
+ * restricted to MB64_E2E_COMMAND_FILE so normal mods do not get a general
+ * file-read primitive.
+ */
+int smlua_func_mb64_e2e_read_command(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+
+    const char* path = getenv("MB64_E2E_COMMAND_FILE");
+    if (path == NULL || path[0] == '\0') {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    FILE* fp = fopen(path, "r");
+    if (fp == NULL) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    char command[SYS_MAX_PATH + 16];
+    size_t read = fread(command, 1, sizeof(command) - 1, fp);
+    fclose(fp);
+    command[read] = '\0';
+    if (read == 0) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_pushstring(L, command);
+    return 1;
+}
+
+/**
  * mb64_get_loaded_info() → table or nil
  *
  * Returns a Lua table with summary fields of the currently loaded level,
@@ -1181,5 +1216,6 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_get_env", smlua_func_mb64_get_env);
     smlua_bind_function(L, "mb64_list_levels", smlua_func_mb64_list_levels);
     smlua_bind_function(L, "mb64_e2e_mark_selector_visible", smlua_func_mb64_e2e_mark_selector_visible);
+    smlua_bind_function(L, "mb64_e2e_read_command", smlua_func_mb64_e2e_read_command);
     smlua_bind_function(L, "mb64_get_loaded_info", smlua_func_mb64_get_loaded_info);
 }

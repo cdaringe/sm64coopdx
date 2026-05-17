@@ -131,6 +131,10 @@ static struct GraphNodeGenerated sMb64GeoNode;
 static int  sMb64NeedsInject = 0;  /* set by mb64_render_on_level_init()  */
 static int  sMb64Injected    = 0;  /* 1 once node is in current area tree */
 
+static struct GraphNode *find_node_by_type(struct GraphNode *node, u16 type,
+                                            int depth);
+static int mb64_render_geo_node_linked_to_current_camera(void);
+
 /* ── Geo callback ─────────────────────────────────────────────────────── */
 
 Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED void *mtxf) {
@@ -210,10 +214,11 @@ static const u8 *mb64_material_color(const mb64_level_t *lvl, u8 mat) {
 #define MB64_RENDER_MATERIAL_FENCE    240
 #define MB64_RENDER_MATERIAL_BARS     241
 #define MB64_RENDER_MATERIAL_BARS_TOP 242
+#define MB64_THEME_CUSTOM             10
 
 static u8 mb64_theme_fence_index(const mb64_level_t *lvl) {
     static const u8 sThemeFence[] = {0, 2};
-    if (lvl != NULL && lvl->header.theme == 9) {
+    if (lvl != NULL && lvl->header.theme == MB64_THEME_CUSTOM) {
         return lvl->header.custom_theme.fence;
     }
     u8 theme = lvl != NULL ? lvl->header.theme : 0;
@@ -222,7 +227,7 @@ static u8 mb64_theme_fence_index(const mb64_level_t *lvl) {
 
 static u8 mb64_theme_bars_index(const mb64_level_t *lvl) {
     static const u8 sThemeBars[] = {0, 7};
-    if (lvl != NULL && lvl->header.theme == 9) {
+    if (lvl != NULL && lvl->header.theme == MB64_THEME_CUSTOM) {
         return lvl->header.custom_theme.bars;
     }
     u8 theme = lvl != NULL ? lvl->header.theme : 0;
@@ -308,6 +313,7 @@ static struct Mb64MaterialDisplayLists mb64_material_display_lists(const mb64_le
         case MB64_RENDER_MATERIAL_BARS: return mb64_bars_display_lists(lvl, FALSE);
         case MB64_RENDER_MATERIAL_BARS_TOP: return mb64_bars_display_lists(lvl, TRUE);
         case 0: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerGrass, mat_revert_maker_MakerGrass };
+        case 7: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerPurpleGrass, mat_revert_maker_MakerPurpleGrass };
         case 8: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSand, mat_revert_maker_MakerSand };
         case 10: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnow, mat_revert_maker_MakerSnow };
         case 12: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDirt, mat_revert_maker_MakerDirt };
@@ -315,19 +321,35 @@ static struct Mb64MaterialDisplayLists mb64_material_display_lists(const mb64_le
         case 20: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowDirt, mat_revert_maker_MakerSnowDirt };
         case 23: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerStoneSide, mat_revert_maker_MakerStoneSide };
         case 29: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerStone, mat_revert_maker_MakerStone };
+        case 39: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowRock, mat_revert_maker_MakerSnowRock };
         case 41: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDStone, mat_revert_maker_MakerDStone };
         case 44: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBricks, mat_revert_maker_MakerBricks };
         case 45: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDBrick, mat_revert_maker_MakerDBrick };
+        case 54: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerCOutsideBricks, mat_revert_maker_MakerCOutsideBricks };
+        case 55: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowBricks, mat_revert_maker_MakerSnowBricks };
+        case 57: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowTileSide, mat_revert_maker_MakerSnowTileSide };
         case 58: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerTileBricks, mat_revert_maker_MakerTileBricks };
         case 59: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerTiles, mat_revert_maker_MakerTiles };
         case 61: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDTiles, mat_revert_maker_MakerDTiles };
+        case 63: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowTiles, mat_revert_maker_MakerSnowTiles };
+        case 72: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowBrickTiles, mat_revert_maker_MakerSnowBrickTiles };
         case 73: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDStoneBlock, mat_revert_maker_MakerDStoneBlock };
         case 85: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerWood, mat_revert_maker_MakerWood };
         case 100: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDTiles2, mat_revert_maker_MakerDTiles2 };
-        case 102: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRoof, mat_revert_maker_MakerRoof };
+        case 102: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerCCarpet, mat_revert_maker_MakerCCarpet };
+        case 104: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRoof, mat_revert_maker_MakerRoof };
+        case 106: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowRoof, mat_revert_maker_MakerSnowRoof };
+        case 110: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRRBlocks, mat_revert_maker_MakerRRBlocks };
         case 116: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerLava, mat_revert_maker_MakerLava };
+        case 118: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerServerAcid, mat_revert_maker_MakerServerAcid };
+        case 119: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBurningIce, mat_revert_maker_MakerBurningIce };
         case 120: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerQuicksand, mat_revert_maker_MakerQuicksand };
         case 121: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSlowsand, mat_revert_maker_MakerSlowsand };
+        case 122: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerVoid, mat_revert_maker_MakerVoid };
+        case 123: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRHRMesh, mat_revert_maker_MakerRHRMesh };
+        case 128: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerTTCGrate, mat_revert_maker_MakerTTCGrate };
+        case 129: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerIce, mat_revert_maker_MakerIce };
+        case 130: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerCrystal, mat_revert_maker_MakerCrystal };
         default: return (struct Mb64MaterialDisplayLists) { NULL, NULL };
     }
 }
@@ -579,6 +601,15 @@ void mb64_render_build(const mb64_level_t *lvl) {
 /* ── Free ─────────────────────────────────────────────────────────────── */
 
 void mb64_render_free(void) {
+    if (sMb64Injected && sMb64GeoNode.fnNode.node.parent != NULL) {
+        geo_remove_child(&sMb64GeoNode.fnNode.node);
+        sMb64GeoNode.fnNode.node.parent = NULL;
+        sMb64GeoNode.fnNode.node.prev = NULL;
+        sMb64GeoNode.fnNode.node.next = NULL;
+    }
+    sMb64Injected = 0;
+    sMb64NeedsInject = 0;
+
     if (sMb64Vtx) { free(sMb64Vtx); sMb64Vtx = NULL; }
     if (sMb64Gfx) { free(sMb64Gfx); sMb64Gfx = NULL; }
     for (int i = 0; i < 2; i++) {
@@ -597,12 +628,16 @@ void mb64_render_free(void) {
     sMb64VertexCommandCount = 0;
     sMb64VertexCommandCapacity = 0;
     gMb64RenderReady = 0;
-    sMb64Injected    = 0;
 }
 
 /* ── Level-init hook ──────────────────────────────────────────────────── */
 
 void mb64_render_on_level_init(void) {
+    if (sMb64Injected && mb64_render_geo_node_linked_to_current_camera()) {
+        sMb64NeedsInject = 0;
+        return;
+    }
+
     sMb64Injected    = 0;
     sMb64NeedsInject = 1;
 }
@@ -624,6 +659,29 @@ static struct GraphNode *find_node_by_type(struct GraphNode *node, u16 type,
         } while (c != node->children);
     }
     return NULL;
+}
+
+static int mb64_render_geo_node_linked_to_current_camera(void) {
+    if (gCurrentArea == NULL || gCurrentArea->root == NULL) {
+        return FALSE;
+    }
+
+    struct GraphNode *camera =
+        find_node_by_type(&gCurrentArea->root->node,
+                          GRAPH_NODE_TYPE_CAMERA, 0);
+    if (camera == NULL || camera->children == NULL) {
+        return FALSE;
+    }
+
+    struct GraphNode *child = camera->children;
+    do {
+        if (child == &sMb64GeoNode.fnNode.node) {
+            return TRUE;
+        }
+        child = child->next;
+    } while (child != camera->children);
+
+    return FALSE;
 }
 
 /* ── Geo node injection ───────────────────────────────────────────────── */

@@ -8,6 +8,7 @@ local gEnvLevelPath = mb64_get_env("MB64_LEVEL_PATH") or mb64_get_env("MB64_LEVE
 local gPreferredLevelPath = mb64_get_env("MB64_LEVEL_SELECT_PATH")
 local gPreferredLevelName = mb64_get_env("MB64_LEVEL_SELECT_NAME")
 local gLevelDir = mb64_get_env("MB64_LEVEL_DIR") or MB64_DEFAULT_DIR
+local gE2eCommandFile = mb64_get_env("MB64_E2E_COMMAND_FILE")
 local gShouldAutoLoad = gEnvLevelPath ~= nil
 local gSelectorAutoPlay = mb64_get_env("MB64_E2E_LEVEL_SELECTOR_AUTOPLAY") ~= nil
 local gE2eGodMode = mb64_get_env("MB64_E2E_GOD_MODE") ~= nil
@@ -19,6 +20,8 @@ local gLoadStatus = "not loaded"
 local gLevelInfo = nil
 local gSelectorOpen = not gShouldAutoLoad
 local gFrameCount = 0
+local gSelectorOpenedFrame = 0
+local gLastE2eCommand = ""
 
 local function basename(path)
     return (path:gsub("\\", "/"):match("([^/]+)$") or path)
@@ -53,6 +56,12 @@ local function refresh_levels()
     if gEnvLevelPath == nil and gLevels[gSelectedIndex] ~= nil then
         gCurrentPath = gLevels[gSelectedIndex].path
     end
+end
+
+local function open_selector()
+    refresh_levels()
+    gSelectorOpen = true
+    gSelectorOpenedFrame = gFrameCount
 end
 
 local function selected_level()
@@ -118,8 +127,7 @@ hook_mod_menu_button("Load selected MB64 level", function()
 end)
 
 hook_mod_menu_button("Open MB64 selector", function()
-    refresh_levels()
-    gSelectorOpen = true
+    open_selector()
 end)
 
 local function on_mods_loaded()
@@ -143,6 +151,22 @@ hook_event(HOOK_UPDATE, keep_e2e_cheats_enabled)
 
 local function update_selector()
     gFrameCount = gFrameCount + 1
+    if gE2eCommandFile ~= nil and mb64_e2e_read_command ~= nil then
+        local command = mb64_e2e_read_command()
+        if command ~= nil then
+            command = command:gsub("^%s+", ""):gsub("%s+$", "")
+            if command ~= "" and command ~= gLastE2eCommand then
+                gLastE2eCommand = command
+                local path = command:match("^load:(.+)$")
+                if path ~= nil and path ~= "" then
+                    gCurrentPath = path
+                    do_load()
+                elseif command == "selector" then
+                    open_selector()
+                end
+            end
+        end
+    end
     if not gSelectorOpen then return end
 
     if (djui_hud_get_mouse_buttons_pressed() & L_MOUSE_BUTTON) ~= 0 then
@@ -162,7 +186,7 @@ local function update_selector()
         end
     end
 
-    if gSelectorAutoPlay and gFrameCount == 300 then
+    if gSelectorAutoPlay and (gFrameCount - gSelectorOpenedFrame) >= 180 then
         load_selected()
     end
 end
