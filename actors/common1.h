@@ -206,6 +206,7 @@ extern const Gfx tree_seg3_dl_03030FA0[];
 extern const Gfx tree_seg3_dl_03032088[];
 extern const Gfx tree_seg3_dl_03032170[];
 extern const Gfx tree_seg3_dl_03033258[];
+extern const Gfx tree_seg3_dl_mb64_palm_transparent[];
 
 // warp_collision
 extern const Collision door_seg3_collision_0301CE78[];

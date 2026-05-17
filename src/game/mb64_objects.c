@@ -36,6 +36,7 @@
 #include "engine/surface_load.h"
 #include "pc/lua/smlua_hooks.h"
 #include "pc/lua/utils/smlua_model_utils.h"
+#include "actors/common1.h"
 #include "actors/onoffbutton/geo_header.h"
 #include "actors/loopingp/geo_header.h"
 #include "actors/loopingp/collision_header.h"
@@ -415,20 +416,39 @@ static u16 mb64_resolve_model(const mb64_obj_t *src, const struct Mb64ObjectAdap
         : smlua_model_util_load((enum ModelExtendedId) adapter->model);
 }
 
-static struct GraphNodeDisplayList *mb64_native_display_list_node(Gfx *displayList) {
+static struct GraphNodeDisplayList *mb64_native_display_list_node(Gfx *displayList, u8 layer) {
     struct GraphNodeDisplayList *node = dynamic_pool_alloc(gGraphNodePool, sizeof(struct GraphNodeDisplayList));
     if (node == NULL) {
         return NULL;
     }
 
     init_scene_graph_node_links(&node->node, GRAPH_NODE_TYPE_DISPLAY_LIST);
-    node->node.flags = (LAYER_OPAQUE << 8) | (node->node.flags & 0xFF);
+    node->node.flags = (layer << 8) | (node->node.flags & 0xFF);
     node->displayList = displayList;
     return node;
 }
 
+static struct GraphNodeDisplayList *mb64_tree_display_list_node(const mb64_obj_t *src) {
+    if (src == NULL || src->bparam != 1) {
+        return NULL;
+    }
+    return mb64_native_display_list_node((Gfx *) tree_seg3_dl_mb64_palm_transparent, LAYER_TRANSPARENT_INTER);
+}
+
 static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, const struct Mb64ObjectAdapter *adapter) {
-    if (adapter->modelSource != MB64_MODEL_NATIVE_GEO || obj == NULL || src == NULL) {
+    if (obj == NULL || src == NULL) {
+        return;
+    }
+    if (src->type == OBJECT_TYPE_TREE) {
+        struct GraphNodeDisplayList *node = mb64_tree_display_list_node(src);
+        if (node != NULL) {
+            obj->header.gfx.sharedChild = (struct GraphNode *) node;
+            obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        }
+        return;
+    }
+    if (adapter->modelSource != MB64_MODEL_NATIVE_GEO) {
         return;
     }
 
@@ -436,14 +456,16 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
         case OBJECT_TYPE_BUTTON:
             obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
                 src->bparam != 0 ? onoffbutton_000_displaylist_mesh_layer_1_mat_override_blueswitch_0
-                                 : onoffbutton_000_displaylist_mesh_layer_1);
+                                 : onoffbutton_000_displaylist_mesh_layer_1,
+                LAYER_OPAQUE);
             obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
             obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
             break;
 
         case OBJECT_TYPE_PLATFORM_LOOPING:
             obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
-                loopingp_blaster_001_mesh_layer_1);
+                loopingp_blaster_001_mesh_layer_1,
+                LAYER_OPAQUE);
             obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
             obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
             break;

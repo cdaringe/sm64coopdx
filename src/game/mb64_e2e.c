@@ -248,10 +248,22 @@ static f32 mb64_e2e_grid_z(u8 gridZ) {
     return ((s32)gridZ - 32) * 150.0f;
 }
 
+static const mb64_tile_t *mb64_e2e_tile_at(u8 x, int y, u8 z) {
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL || y < 0 || y >= 64) { return NULL; }
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (tile->x == x && tile->y == (u8)y && tile->z == z) {
+            return tile;
+        }
+    }
+    return NULL;
+}
+
 static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstTree = NULL;
     const mb64_obj_t *distantTree = NULL;
     const mb64_obj_t *nearSpawnPalm = NULL;
+    const mb64_obj_t *stoneTree = NULL;
     const mb64_obj_t *firstBully = NULL;
     const mb64_obj_t *firstFlyGuy = NULL;
     const mb64_obj_t *firstPokey = NULL;
@@ -315,6 +327,15 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         if (obj->type == 24 && obj->x >= 40 && obj->z >= 40 && distantTree == NULL) {
             distantTree = obj;
         }
+        if (obj->type == 24 && stoneTree == NULL) {
+            const mb64_tile_t *under = mb64_e2e_tile_at(obj->x, obj->y - 1, obj->z);
+            if (under == NULL) {
+                under = mb64_e2e_tile_at(obj->x, obj->y, obj->z);
+            }
+            if (under != NULL && under->mat == 2) {
+                stoneTree = obj;
+            }
+        }
         if (obj->type == 24 && obj->bparam == 1 && obj->y == 9 && obj->z <= 20) {
             nearSpawnPalm = obj;
         } else if (obj->type == 79) {
@@ -342,6 +363,9 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "distant_tree") == 0) {
         return distantTree != NULL ? distantTree : firstTree;
     }
+    if (target != NULL && strcmp(target, "stone_tree") == 0) {
+        return stoneTree != NULL ? stoneTree : (distantTree != NULL ? distantTree : firstTree);
+    }
     if (target != NULL && strcmp(target, "tree") == 0) {
         return nearSpawnPalm != NULL ? nearSpawnPalm : firstTree;
     }
@@ -352,19 +376,29 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
 }
 
 static bool mb64_e2e_collision_tile_at(u8 x, int y, u8 z) {
-    if (gMb64Level == NULL || gMb64Level->tiles == NULL || y < 0 || y >= 64) { return false; }
-    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
-        const mb64_tile_t *tile = &gMb64Level->tiles[i];
-        if (tile->x == x && tile->y == (u8)y && tile->z == z && mb64_tile_has_collision(tile)) {
-            return true;
-        }
-    }
-    return false;
+    const mb64_tile_t *tile = mb64_e2e_tile_at(x, y, z);
+    return tile != NULL && mb64_tile_has_collision(tile);
 }
 
 static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
     if (target == NULL) { return NULL; }
     if (gMb64Level == NULL || gMb64Level->tiles == NULL) { return NULL; }
+    if (strcmp(target, "chateau_ground") == 0) {
+        const mb64_tile_t *best = NULL;
+        s32 bestScore = 0x7fffffff;
+        for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+            const mb64_tile_t *tile = &gMb64Level->tiles[i];
+            if (!mb64_tile_has_collision(tile) || tile->type == 0 || tile->y < 35) {
+                continue;
+            }
+            s32 score = ABS((s32)tile->x - 25) * 4 + ABS((s32)tile->z - 32) * 4 + ABS((s32)tile->y - 39);
+            if (best == NULL || score < bestScore) {
+                best = tile;
+                bestScore = score;
+            }
+        }
+        return best;
+    }
     for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
         const mb64_tile_t *tile = &gMb64Level->tiles[i];
         if (strcmp(target, "slope_rot2") == 0 &&
@@ -494,6 +528,8 @@ static void mb64_e2e_focus_object(void) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 1350.0f, 900.0f, 1700.0f);
             } else if (target != NULL && strcmp(target, "fence_rot2") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 420.0f, 360.0f, 620.0f);
+            } else if (target != NULL && strcmp(target, "chateau_ground") == 0) {
+                vec3f_set(sMb64E2eFocusCameraOffset, 950.0f, 620.0f, 1150.0f);
             } else if (target != NULL && strcmp(target, "slope") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 700.0f, 420.0f, 900.0f);
             } else {
@@ -673,6 +709,24 @@ static void mb64_e2e_focus_object(void) {
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                livePokey != NULL,
                (double)x, (double)y, (double)z,
+               (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
+    if (target != NULL && strcmp(target, "stone_tree") == 0) {
+        f32 x = focusX - 900.0f;
+        f32 y = mb64_e2e_grid_y(focus->y) + 420.0f;
+        f32 z = focusZ + 720.0f;
+        vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = false;
+        focusY = mb64_e2e_object_y(focus->y) + 260.0f;
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, -900.0f, 520.0f, 720.0f);
+        sMb64E2eFocusActive = true;
+        snprintf(sActiveTarget, sizeof(sActiveTarget), "%s", target);
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused stone tree object type=%u bparam=%u grid=(%u,%u,%u) camera_focus=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)focusX, (double)focusY, (double)focusZ);
         return;
     }
