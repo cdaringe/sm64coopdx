@@ -92,7 +92,7 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_THWOMP": ExceptionSpec(frozenset({"model"}), "maker Thwomp model not exported through MB64 model path yet"),
     "OBJECT_TYPE_BBOX_CRAZY": ExceptionSpec(frozenset({"model"}), "uses small box model with MB64 scale until maker model export is unified"),
     "OBJECT_TYPE_BUTTON": ExceptionSpec(frozenset({"behavior", "model"}), "uses native geo/behavior wrapper for MB64 on/off switch mesh/state"),
-    "OBJECT_TYPE_ON_OFF_BLOCK": ExceptionSpec(frozenset({"behavior", "model"}), "temporary wrapper for MB64 on/off block state and maker textures"),
+    "OBJECT_TYPE_ON_OFF_BLOCK": ExceptionSpec(frozenset({"behavior", "model", "scale"}), "temporary wrapper for MB64 on/off block state and maker textures; visual scale contains colocated full-tile MB64 inner objects such as purple switches"),
     "OBJECT_TYPE_TOAD": ExceptionSpec(frozenset({"behavior", "model"}), "static placeholder until MB64 Toad behavior/model is exported"),
     "OBJECT_TYPE_TUXIE": ExceptionSpec(frozenset({"behavior", "model"}), "static placeholder until MB64 Tuxie behavior/model is exported"),
     "OBJECT_TYPE_UKIKI": ExceptionSpec(frozenset({"behavior", "model"}), "static placeholder until MB64 Ukiki behavior/model is exported"),

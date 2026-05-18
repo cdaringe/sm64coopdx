@@ -278,6 +278,8 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstPlatformTrack = NULL;
     const mb64_obj_t *firstPlatformLooping = NULL;
     const mb64_obj_t *firstOnOffBlock = NULL;
+    const mb64_obj_t *firstPurpleSwitch = NULL;
+    const mb64_obj_t *chateauPurpleSwitchBlock = NULL;
     const mb64_obj_t *blueSwitch = NULL;
     const mb64_obj_t *firstSwitch = NULL;
     const mb64_obj_t *chateauOnOffCapBlock = NULL;
@@ -326,6 +328,19 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
         if (obj->type == 80 && firstOnOffBlock == NULL) {
             firstOnOffBlock = obj;
+        }
+        if (obj->type == 47 && firstPurpleSwitch == NULL) {
+            firstPurpleSwitch = obj;
+        }
+        if (obj->type == 80 && obj->bparam == 0 && chateauPurpleSwitchBlock == NULL) {
+            for (u32 j = 0; j < gMb64Level->header.object_count; j++) {
+                const mb64_obj_t *other = &gMb64Level->objects[j];
+                if (other->type == 47 &&
+                    other->x == obj->x && other->y == obj->y && other->z == obj->z) {
+                    chateauPurpleSwitchBlock = obj;
+                    break;
+                }
+            }
         }
         if (obj->type == 80 && chateauOnOffCapBlock == NULL) {
             for (u32 j = 0; j < gMb64Level->header.object_count; j++) {
@@ -386,6 +401,9 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "platform_looping") == 0) { return firstPlatformLooping; }
     if (target != NULL && strcmp(target, "platform_track") == 0) { return firstPlatformTrack != NULL ? firstPlatformTrack : firstPlatformLooping; }
     if (target != NULL && strcmp(target, "on_off_block") == 0) { return firstOnOffBlock; }
+    if (target != NULL && strcmp(target, "purple_switch") == 0) {
+        return chateauPurpleSwitchBlock != NULL ? chateauPurpleSwitchBlock : firstPurpleSwitch;
+    }
     if (target != NULL && strcmp(target, "chateau_on_off_block") == 0) {
         return chateauOnOffCapBlock != NULL ? chateauOnOffCapBlock : firstOnOffBlock;
     }
@@ -652,6 +670,25 @@ static void mb64_e2e_focus_object(void) {
         snprintf(sActiveTarget, sizeof(sActiveTarget), "%s", target);
         mb64_e2e_ack_focus(target);
         printf("[MB64_E2E] focused chateau on/off coin box type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               (double)x, (double)y, (double)z,
+               (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
+    if (target != NULL && strcmp(target, "purple_switch") == 0) {
+        f32 x = focusX + 700.0f;
+        f32 y = mb64_e2e_object_y(focus->y) + 280.0f;
+        f32 z = focusZ + 760.0f;
+        vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = false;
+        focusY = mb64_e2e_object_y(focus->y) + 65.0f;
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 700.0f, 330.0f, 760.0f);
+        sMb64E2eFocusActive = true;
+        snprintf(sActiveTarget, sizeof(sActiveTarget), "%s", target);
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused purple switch block type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
                (double)focusX, (double)focusY, (double)focusZ);

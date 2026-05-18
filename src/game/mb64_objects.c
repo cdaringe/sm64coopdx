@@ -38,7 +38,7 @@
 #include "pc/lua/utils/smlua_model_utils.h"
 #include "actors/common1.h"
 #include "actors/group2.h"
-#include "actors/onoffbutton/geo_header.h"
+#include "actors/onoffswitch/geo_header.h"
 #include "actors/loopingp/geo_header.h"
 #include "actors/loopingp/collision_header.h"
 
@@ -55,6 +55,7 @@
 #define MB64_Y_OFFSET_90        ((90.0f / 256.0f) * MB64_TILE_SCALE)
 #define MB64_Y_OFFSET_65        ((65.0f / 256.0f) * MB64_TILE_SCALE)
 #define MB64_MAKER_MODEL_SCALE  (MB64_TILE_SCALE / 256.0f)
+#define MB64_ON_OFF_BLOCK_SCALE 1.03f
 
 #define MB64_OBJ_BILLBOARD (1u << 0)
 #define MB64_OBJ_TREE_VARIANT (1u << 1)
@@ -258,7 +259,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_PLATFORM_LOOPING] = MB64_NATIVE_GEO("platform_looping", bhvPlatformOnTrack, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [OBJECT_TYPE_BOWLING_BALL] = MB64_EXT_MODEL("bowling_ball", E_MODEL_BOWLING_BALL, bhvBowlingBall, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
     [OBJECT_TYPE_KOOPA_THE_QUICK] = MB64_EXT_MODEL("koopa_the_quick", E_MODEL_KOOPA_WITH_SHELL, bhvKoopa, MB64_Y_OFFSET_NONE, 3.0f, 0),
-    [OBJECT_TYPE_PURPLE_SWITCH] = MB64_EXT_MODEL("purple_switch", E_MODEL_PURPLE_SWITCH, bhvFloorSwitchHiddenObjects, MB64_Y_OFFSET_NONE, 1.28f, 0),
+    [OBJECT_TYPE_PURPLE_SWITCH] = MB64_EXT_MODEL("purple_switch", E_MODEL_PURPLE_SWITCH, bhvFloorSwitchHiddenObjects, MB64_Y_OFFSET_NONE, 1.28f, MB64_OBJ_MAKER_SCALE),
     [OBJECT_TYPE_TIMED_BOX] = MB64_EXT_MODEL("timed_box", E_MODEL_BREAKABLE_BOX, bhvHiddenObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_RECOVERY_HEART] = MB64_EXT_MODEL("recovery_heart", E_MODEL_HEART, bhvRecoveryHeart, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [OBJECT_TYPE_TEST_MARIO] = MB64_SKIP_OBJECT("test_mario"),
@@ -291,7 +292,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_SIGN] = MB64_EXT_MODEL("sign", E_MODEL_WOODEN_SIGNPOST, bhvMessagePanel, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_BUDDY] = MB64_EXT_MODEL("bobomb_buddy", E_MODEL_BOBOMB_BUDDY, bhvBobombBuddy, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_BUTTON] = MB64_NATIVE_GEO("on_off_button", bhvMb64OnOffButton, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
-    [OBJECT_TYPE_ON_OFF_BLOCK] = MB64_EXT_MODEL("on_off_block", E_MODEL_MB64_ONOFF_BLOCK_OFF, bhvMb64OnOffBlock, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
+    [OBJECT_TYPE_ON_OFF_BLOCK] = MB64_EXT_MODEL("on_off_block", E_MODEL_MB64_ONOFF_BLOCK_OFF, bhvMb64OnOffBlock, MB64_Y_OFFSET_NONE, MB64_ON_OFF_BLOCK_SCALE, MB64_OBJ_MAKER_SCALE),
     [OBJECT_TYPE_WOODPLAT] = MB64_UNSUPPORTED_OBJECT("wood_platform_mb64_model_missing"),
     [OBJECT_TYPE_RFBOX] = MB64_UNSUPPORTED_OBJECT("reinforced_box_mb64_model_missing"),
     [OBJECT_TYPE_CULL_PREVIEW] = MB64_SKIP_OBJECT("cull_preview"),
@@ -602,8 +603,8 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
 
         case OBJECT_TYPE_BUTTON:
             obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
-                src->bparam != 0 ? onoffbutton_000_displaylist_mesh_layer_1_mat_override_blueswitch_0
-                                 : onoffbutton_000_displaylist_mesh_layer_1,
+                src->bparam != 0 ? (Gfx *) onoffswitch_000_displaylist_mesh_layer_1_mat_override_blueswitch_0
+                                 : (Gfx *) onoffswitch_000_displaylist_mesh_layer_1,
                 LAYER_OPAQUE);
             obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
             obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
