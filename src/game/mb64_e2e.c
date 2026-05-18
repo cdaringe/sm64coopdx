@@ -364,7 +364,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         if (obj->type == 24 && firstTree == NULL) {
             firstTree = obj;
         }
-        if (obj->type == 24 && obj->x >= 40 && obj->z >= 40 && distantTree == NULL) {
+        if (obj->type == 24 && obj->y >= 15 && distantTree == NULL) {
             distantTree = obj;
         }
         if (obj->type == 24 && stoneTree == NULL) {
@@ -472,7 +472,7 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
             tile->rot == 2) {
             return tile;
         }
-        if (strcmp(target, "fence_rot2") == 0 && tile->type == 23 && tile->rot == 2) {
+        if (strcmp(target, "fence_rotated") == 0 && tile->type == 23 && tile->rot != 0) {
             return tile;
         }
         if (strcmp(target, "slope") == 0 && (tile->type == 2 || tile->type == 14 || tile->type == 16)) {
@@ -595,8 +595,8 @@ static void mb64_e2e_focus_object(void) {
         } else {
             if (target != NULL && strcmp(target, "fence") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 1350.0f, 900.0f, 1700.0f);
-            } else if (target != NULL && strcmp(target, "fence_rot2") == 0) {
-                vec3f_set(sMb64E2eFocusCameraOffset, 420.0f, 360.0f, 620.0f);
+            } else if (target != NULL && strcmp(target, "fence_rotated") == 0) {
+                vec3f_set(sMb64E2eFocusCameraOffset, 1350.0f, 900.0f, 1700.0f);
             } else if (target != NULL && strcmp(target, "chateau_slope_gap") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 950.0f, 560.0f, 1020.0f);
             } else if (target != NULL && strcmp(target, "chateau_ground") == 0) {
@@ -695,15 +695,15 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
     if (focus->type == 79) {
-        f32 x = focusX - 700.0f;
-        f32 y = mb64_e2e_object_y(focus->y) + 300.0f;
-        f32 z = focusZ - 700.0f;
+        f32 x = focusX - 420.0f;
+        f32 y = mb64_e2e_object_y(focus->y) + 220.0f;
+        f32 z = focusZ - 460.0f;
         vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
         sMb64E2eFocusMarioActive = false;
         sMb64E2eHideMarioForFocus = false;
         focusY = mb64_e2e_object_y(focus->y) + 35.0f;
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        vec3f_set(sMb64E2eFocusCameraOffset, -850.0f, 420.0f, -950.0f);
+        vec3f_set(sMb64E2eFocusCameraOffset, -520.0f, 300.0f, -620.0f);
         sMb64E2eFocusActive = true;
         snprintf(sActiveTarget, sizeof(sActiveTarget), "%s", target != NULL ? target : "");
         mb64_e2e_ack_focus(target);

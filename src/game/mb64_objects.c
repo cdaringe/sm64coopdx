@@ -40,7 +40,7 @@
 #include "pc/lua/utils/smlua_model_utils.h"
 #include "actors/common1.h"
 #include "actors/group2.h"
-#include "actors/onoffswitch/geo_header.h"
+#include "actors/onoffbutton/geo_header.h"
 #include "actors/loopingp/geo_header.h"
 #include "actors/loopingp/collision_header.h"
 
@@ -606,8 +606,8 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
 
         case OBJECT_TYPE_BUTTON:
             obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
-                src->bparam != 0 ? (Gfx *) onoffswitch_000_displaylist_mesh_layer_1_mat_override_blueswitch_0
-                                 : (Gfx *) onoffswitch_000_displaylist_mesh_layer_1,
+                src->bparam != 0 ? onoffbutton_000_displaylist_mesh_layer_1_mat_override_blueswitch_0
+                                 : onoffbutton_000_displaylist_mesh_layer_1,
                 LAYER_OPAQUE);
             obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
             obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
