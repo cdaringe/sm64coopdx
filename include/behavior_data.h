@@ -220,6 +220,7 @@ extern const BehaviorScript bhvChirpChirp[];
 extern const BehaviorScript bhvChirpChirpUnused[];
 extern const BehaviorScript bhvBub[];
 extern const BehaviorScript bhvExclamationBox[];
+extern const BehaviorScript bhvMb64ExclamationBox[];
 extern const BehaviorScript bhvRotatingExclamationMark[];
 extern const BehaviorScript bhvSoundSpawner[];
 extern const BehaviorScript bhvRockSolid[];

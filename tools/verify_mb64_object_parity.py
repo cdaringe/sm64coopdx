@@ -77,7 +77,7 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_MR_BLIZZARD": ExceptionSpec(frozenset({"model"}), "maker Mr. Blizzard model not exported through MB64 model path yet"),
     "OBJECT_TYPE_MR_I": ExceptionSpec(frozenset({"model"}), "maker Mr. I model not exported through MB64 model path yet"),
     "OBJECT_TYPE_TREE": ExceptionSpec(frozenset({"model"}), "adapter selects tree model by bparam variant"),
-    "OBJECT_TYPE_EXCL_BOX": ExceptionSpec(frozenset({"model"}), "uses MB64 vanilla exclamation-box display lists through native geo binding so it fits maker on/off blocks"),
+    "OBJECT_TYPE_EXCL_BOX": ExceptionSpec(frozenset({"behavior", "model"}), "wrapper delegates to bhvExclamationBox and reapplies MB64 maker scale/native display binding after coopdx resets scale"),
     "OBJECT_TYPE_WARP_PIPE": ExceptionSpec(frozenset({"model"}), "maker pipe model not exported through MB64 model path yet"),
     "OBJECT_TYPE_KING_BOBOMB": ExceptionSpec(frozenset({"model"}), "maker King Bob-omb model not exported through MB64 model path yet"),
     "OBJECT_TYPE_KING_WHOMP": ExceptionSpec(frozenset({"model"}), "maker Whomp King model not exported through MB64 model path yet"),

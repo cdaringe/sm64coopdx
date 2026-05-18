@@ -236,7 +236,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_HEAVE_HO] = MB64_EXT_MODEL("heave_ho", E_MODEL_HEAVE_HO, bhvHeaveHo, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [OBJECT_TYPE_MOTOS] = MB64_UNSUPPORTED_OBJECT("motos"),
     [OBJECT_TYPE_TREE] = MB64_EXT_MODEL("tree", E_MODEL_PALM_TREE, bhvTree, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD | MB64_OBJ_TREE_VARIANT),
-    [OBJECT_TYPE_EXCL_BOX] = MB64_NATIVE_GEO("exclamation_box", bhvExclamationBox, MB64_Y_OFFSET_HALF_TILE, 2.0f, MB64_OBJ_MAKER_SCALE),
+    [OBJECT_TYPE_EXCL_BOX] = MB64_NATIVE_GEO("exclamation_box", bhvMb64ExclamationBox, MB64_Y_OFFSET_HALF_TILE, 2.0f, MB64_OBJ_MAKER_SCALE),
     [OBJECT_TYPE_MARIO_SPAWN] = MB64_SKIP_OBJECT("mario_spawn"),
     [OBJECT_TYPE_REX] = MB64_UNSUPPORTED_OBJECT("rex"),
     [OBJECT_TYPE_PODOBOO] = MB64_UNSUPPORTED_OBJECT("podoboo"),
@@ -534,18 +534,45 @@ static struct GraphNodeDisplayList *mb64_tree_display_list_node(const mb64_obj_t
     return mb64_native_display_list_node((Gfx *) tree_seg3_dl_mb64_palm_transparent, LAYER_TRANSPARENT_INTER);
 }
 
-static struct GraphNodeDisplayList *mb64_exclamation_box_display_list_node(const mb64_obj_t *src) {
+static u8 mb64_exclamation_box_anim_state(u8 bparam) {
+    return bparam < 3 ? bparam : 3;
+}
+
+static struct GraphNodeDisplayList *mb64_exclamation_box_display_list_node_for_param(u8 bparam) {
     static const Gfx *const sVanillaBoxDisplayLists[] = {
         vexclamation_box_seg8_dl_08019318,
         vexclamation_box_seg8_dl_08019378,
         vexclamation_box_seg8_dl_080193D8,
         vexclamation_box_seg8_dl_08019438,
     };
-    u8 animState = 3;
-    if (src != NULL && src->bparam < 3) {
-        animState = src->bparam;
+    static struct GraphNodeDisplayList sNodes[ARRAY_COUNT(sVanillaBoxDisplayLists)];
+    static bool sInitialized = false;
+    if (!sInitialized) {
+        for (u32 i = 0; i < ARRAY_COUNT(sVanillaBoxDisplayLists); i++) {
+            init_scene_graph_node_links(&sNodes[i].node, GRAPH_NODE_TYPE_DISPLAY_LIST);
+            sNodes[i].node.flags = (LAYER_OPAQUE << 8) | (sNodes[i].node.flags & 0xFF);
+            sNodes[i].displayList = (Gfx *) sVanillaBoxDisplayLists[i];
+        }
+        sInitialized = true;
     }
-    return mb64_native_display_list_node((Gfx *) sVanillaBoxDisplayLists[animState], LAYER_OPAQUE);
+    return &sNodes[mb64_exclamation_box_anim_state(bparam)];
+}
+
+static struct GraphNodeDisplayList *mb64_exclamation_box_display_list_node(const mb64_obj_t *src) {
+    return mb64_exclamation_box_display_list_node_for_param(src != NULL ? src->bparam : 0);
+}
+
+static void mb64_apply_exclamation_box_visual(struct Object *obj) {
+    if (obj == NULL) {
+        return;
+    }
+    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_exclamation_box_display_list_node_for_param(obj->oBehParams2ndByte);
+    obj->oAnimState = mb64_exclamation_box_anim_state(obj->oBehParams2ndByte);
+    obj->header.gfx.scale[0] *= MB64_MAKER_MODEL_SCALE;
+    obj->header.gfx.scale[1] *= MB64_MAKER_MODEL_SCALE;
+    obj->header.gfx.scale[2] *= MB64_MAKER_MODEL_SCALE;
+    obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
 static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, const struct Mb64ObjectAdapter *adapter) {
@@ -568,7 +595,7 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
     switch (src->type) {
         case OBJECT_TYPE_EXCL_BOX:
             obj->header.gfx.sharedChild = (struct GraphNode *) mb64_exclamation_box_display_list_node(src);
-            obj->oAnimState = src->bparam < 3 ? src->bparam : 3;
+            obj->oAnimState = mb64_exclamation_box_anim_state(src->bparam);
             obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
             obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
             break;
@@ -593,6 +620,16 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
         default:
             break;
     }
+}
+
+void bhv_mb64_exclamation_box_init(void) {
+    bhv_exclamation_box_init();
+    mb64_apply_exclamation_box_visual(o);
+}
+
+void bhv_mb64_exclamation_box_loop(void) {
+    bhv_exclamation_box_loop();
+    mb64_apply_exclamation_box_visual(o);
 }
 
 #define MB64_POKEY_PART_BP_HEAD 0

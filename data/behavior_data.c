@@ -2626,6 +2626,22 @@ const BehaviorScript bhvExclamationBox[] = {
     END_LOOP(),
 };
 
+extern void bhv_mb64_exclamation_box_init(void);
+extern void bhv_mb64_exclamation_box_loop(void);
+const BehaviorScript bhvMb64ExclamationBox[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    ID(id_bhvExclamationBox),
+    OR_INT(oFlags, (OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    LOAD_COLLISION_DATA(exclamation_box_outline_seg8_collision_08025F78),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    SET_FLOAT(oCollisionDistance, 300),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_exclamation_box_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_exclamation_box_loop),
+    END_LOOP(),
+};
+
 const BehaviorScript bhvRotatingExclamationMark[] = {
     BEGIN(OBJ_LIST_DEFAULT),
     ID(id_bhvRotatingExclamationMark),
