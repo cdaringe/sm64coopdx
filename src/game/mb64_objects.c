@@ -55,7 +55,7 @@
 #define MB64_Y_OFFSET_90        ((90.0f / 256.0f) * MB64_TILE_SCALE)
 #define MB64_Y_OFFSET_65        ((65.0f / 256.0f) * MB64_TILE_SCALE)
 #define MB64_MAKER_MODEL_SCALE  (MB64_TILE_SCALE / 256.0f)
-#define MB64_ON_OFF_BLOCK_SCALE 1.03f
+#define MB64_ON_OFF_BLOCK_SCALE 1.45f
 
 #define MB64_OBJ_BILLBOARD (1u << 0)
 #define MB64_OBJ_TREE_VARIANT (1u << 1)
@@ -1354,7 +1354,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         if (src->type == OBJECT_TYPE_EXCL_BOX) {
             obj->oBehParams |= (1u << 24);
         }
-        f32 scale = spec->scale;
+        f32 scale = adapter->scale;
         if ((adapter->flags & MB64_OBJ_MAKER_SCALE) != 0) {
             scale *= MB64_MAKER_MODEL_SCALE;
         }
