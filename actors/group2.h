@@ -40,4 +40,9 @@ extern const struct AnimationTable bully_seg5_anims_0500470C;
 #include "loopingp/geo_header.h"
 #include "loopingp/collision_header.h"
 
+extern const Gfx vexclamation_box_seg8_dl_08019318[];
+extern const Gfx vexclamation_box_seg8_dl_08019378[];
+extern const Gfx vexclamation_box_seg8_dl_080193D8[];
+extern const Gfx vexclamation_box_seg8_dl_08019438[];
+
 #endif

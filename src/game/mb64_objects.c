@@ -37,6 +37,7 @@
 #include "pc/lua/smlua_hooks.h"
 #include "pc/lua/utils/smlua_model_utils.h"
 #include "actors/common1.h"
+#include "actors/group2.h"
 #include "actors/onoffbutton/geo_header.h"
 #include "actors/loopingp/geo_header.h"
 #include "actors/loopingp/collision_header.h"
@@ -235,7 +236,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_HEAVE_HO] = MB64_EXT_MODEL("heave_ho", E_MODEL_HEAVE_HO, bhvHeaveHo, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [OBJECT_TYPE_MOTOS] = MB64_UNSUPPORTED_OBJECT("motos"),
     [OBJECT_TYPE_TREE] = MB64_EXT_MODEL("tree", E_MODEL_PALM_TREE, bhvTree, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD | MB64_OBJ_TREE_VARIANT),
-    [OBJECT_TYPE_EXCL_BOX] = MB64_EXT_MODEL("exclamation_box", E_MODEL_EXCLAMATION_BOX, bhvExclamationBox, MB64_Y_OFFSET_HALF_TILE, 2.0f, MB64_OBJ_MAKER_SCALE),
+    [OBJECT_TYPE_EXCL_BOX] = MB64_NATIVE_GEO("exclamation_box", bhvExclamationBox, MB64_Y_OFFSET_HALF_TILE, 2.0f, MB64_OBJ_MAKER_SCALE),
     [OBJECT_TYPE_MARIO_SPAWN] = MB64_SKIP_OBJECT("mario_spawn"),
     [OBJECT_TYPE_REX] = MB64_UNSUPPORTED_OBJECT("rex"),
     [OBJECT_TYPE_PODOBOO] = MB64_UNSUPPORTED_OBJECT("podoboo"),
@@ -533,6 +534,20 @@ static struct GraphNodeDisplayList *mb64_tree_display_list_node(const mb64_obj_t
     return mb64_native_display_list_node((Gfx *) tree_seg3_dl_mb64_palm_transparent, LAYER_TRANSPARENT_INTER);
 }
 
+static struct GraphNodeDisplayList *mb64_exclamation_box_display_list_node(const mb64_obj_t *src) {
+    static const Gfx *const sVanillaBoxDisplayLists[] = {
+        vexclamation_box_seg8_dl_08019318,
+        vexclamation_box_seg8_dl_08019378,
+        vexclamation_box_seg8_dl_080193D8,
+        vexclamation_box_seg8_dl_08019438,
+    };
+    u8 animState = 3;
+    if (src != NULL && src->bparam < 3) {
+        animState = src->bparam;
+    }
+    return mb64_native_display_list_node((Gfx *) sVanillaBoxDisplayLists[animState], LAYER_OPAQUE);
+}
+
 static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, const struct Mb64ObjectAdapter *adapter) {
     if (obj == NULL || src == NULL) {
         return;
@@ -551,6 +566,13 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
     }
 
     switch (src->type) {
+        case OBJECT_TYPE_EXCL_BOX:
+            obj->header.gfx.sharedChild = (struct GraphNode *) mb64_exclamation_box_display_list_node(src);
+            obj->oAnimState = src->bparam < 3 ? src->bparam : 3;
+            obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            break;
+
         case OBJECT_TYPE_BUTTON:
             obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
                 src->bparam != 0 ? onoffbutton_000_displaylist_mesh_layer_1_mat_override_blueswitch_0
