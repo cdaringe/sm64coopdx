@@ -30,6 +30,8 @@
 #include "memory.h"
 #include "spawn_object.h"
 #include "spawn_sound.h"
+#include "rumble_init.h"
+#include "audio/external.h"
 #include "engine/geo_layout.h"
 #include "engine/graph_node.h"
 #include "engine/math_util.h"
@@ -55,7 +57,8 @@
 #define MB64_Y_OFFSET_90        ((90.0f / 256.0f) * MB64_TILE_SCALE)
 #define MB64_Y_OFFSET_65        ((65.0f / 256.0f) * MB64_TILE_SCALE)
 #define MB64_MAKER_MODEL_SCALE  (MB64_TILE_SCALE / 256.0f)
-#define MB64_ON_OFF_BLOCK_SCALE 1.80f
+#define MB64_PURPLE_SWITCH_SCALE (1.28f * MB64_MAKER_MODEL_SCALE)
+#define MB64_PURPLE_SWITCH_PRESSED_SCALE (0.2f * MB64_MAKER_MODEL_SCALE)
 
 #define MB64_OBJ_BILLBOARD (1u << 0)
 #define MB64_OBJ_TREE_VARIANT (1u << 1)
@@ -259,7 +262,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_PLATFORM_LOOPING] = MB64_NATIVE_GEO("platform_looping", bhvPlatformOnTrack, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [OBJECT_TYPE_BOWLING_BALL] = MB64_EXT_MODEL("bowling_ball", E_MODEL_BOWLING_BALL, bhvBowlingBall, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
     [OBJECT_TYPE_KOOPA_THE_QUICK] = MB64_EXT_MODEL("koopa_the_quick", E_MODEL_KOOPA_WITH_SHELL, bhvKoopa, MB64_Y_OFFSET_NONE, 3.0f, 0),
-    [OBJECT_TYPE_PURPLE_SWITCH] = MB64_EXT_MODEL("purple_switch", E_MODEL_PURPLE_SWITCH, bhvFloorSwitchHiddenObjects, MB64_Y_OFFSET_NONE, 1.28f, MB64_OBJ_MAKER_SCALE),
+    [OBJECT_TYPE_PURPLE_SWITCH] = MB64_EXT_MODEL("purple_switch", E_MODEL_PURPLE_SWITCH, bhvMb64FloorSwitchHiddenObjects, MB64_Y_OFFSET_NONE, 1.28f, MB64_OBJ_MAKER_SCALE),
     [OBJECT_TYPE_TIMED_BOX] = MB64_EXT_MODEL("timed_box", E_MODEL_BREAKABLE_BOX, bhvHiddenObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_RECOVERY_HEART] = MB64_EXT_MODEL("recovery_heart", E_MODEL_HEART, bhvRecoveryHeart, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [OBJECT_TYPE_TEST_MARIO] = MB64_SKIP_OBJECT("test_mario"),
@@ -292,7 +295,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_SIGN] = MB64_EXT_MODEL("sign", E_MODEL_WOODEN_SIGNPOST, bhvMessagePanel, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_BUDDY] = MB64_EXT_MODEL("bobomb_buddy", E_MODEL_BOBOMB_BUDDY, bhvBobombBuddy, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_BUTTON] = MB64_NATIVE_GEO("on_off_button", bhvMb64OnOffButton, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
-    [OBJECT_TYPE_ON_OFF_BLOCK] = MB64_EXT_MODEL("on_off_block", E_MODEL_MB64_ONOFF_BLOCK_OFF, bhvMb64OnOffBlock, MB64_Y_OFFSET_NONE, MB64_ON_OFF_BLOCK_SCALE, MB64_OBJ_MAKER_SCALE),
+    [OBJECT_TYPE_ON_OFF_BLOCK] = MB64_EXT_MODEL("on_off_block", E_MODEL_MB64_ONOFF_BLOCK_OFF, bhvMb64OnOffBlock, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [OBJECT_TYPE_WOODPLAT] = MB64_UNSUPPORTED_OBJECT("wood_platform_mb64_model_missing"),
     [OBJECT_TYPE_RFBOX] = MB64_UNSUPPORTED_OBJECT("reinforced_box_mb64_model_missing"),
     [OBJECT_TYPE_CULL_PREVIEW] = MB64_SKIP_OBJECT("cull_preview"),
@@ -1188,6 +1191,81 @@ void bhv_mb64_onoff_block_loop(void) {
     cur_obj_set_model(smlua_model_util_load(active ? E_MODEL_MB64_ONOFF_BLOCK_ON : E_MODEL_MB64_ONOFF_BLOCK_OFF));
     if (active) {
         load_object_collision_model();
+    }
+}
+
+void bhv_mb64_floor_switch_hidden_objects_loop(void) {
+    struct Object *cur = gCurrentObject;
+    u8 anyPlayerOnPlatform = FALSE;
+
+    if (!sync_object_is_initialized(cur->oSyncID)) {
+        sync_object_init(cur, SYNC_DISTANCE_ONLY_EVENTS);
+        sync_object_init_field(cur, &cur->oAction);
+        sync_object_init_field(cur, &cur->oTimer);
+    }
+
+    for (s32 i = 0; i < MAX_PLAYERS; i++) {
+        if (!is_player_active(&gMarioStates[i])) {
+            continue;
+        }
+        if (gMarioStates[i].marioObj != NULL && gMarioStates[i].marioObj->platform == cur) {
+            anyPlayerOnPlatform = TRUE;
+            break;
+        }
+    }
+
+    switch (cur->oAction) {
+        case PURPLE_SWITCH_IDLE:
+            cur_obj_set_model(smlua_model_util_load(E_MODEL_PURPLE_SWITCH));
+            cur_obj_scale(MB64_PURPLE_SWITCH_SCALE);
+            if (gMarioObject != NULL && gMarioObject->platform == cur && !(gMarioStates[0].action & MARIO_UNKNOWN_13)) {
+                if (lateral_dist_between_objects(cur, gMarioObject) < 127.5f * MB64_MAKER_MODEL_SCALE) {
+                    cur->oAction = PURPLE_SWITCH_PRESSED;
+                    network_send_object(cur);
+                }
+            }
+            break;
+
+        case PURPLE_SWITCH_PRESSED:
+            cur_obj_scale_over_time(2, 3, MB64_PURPLE_SWITCH_SCALE, MB64_PURPLE_SWITCH_PRESSED_SCALE);
+            if (cur->oTimer >= 3) {
+                cur_obj_play_sound_2(SOUND_GENERAL2_PURPLE_SWITCH);
+                cur->oAction = PURPLE_SWITCH_TICKING;
+                cur_obj_shake_screen(SHAKE_POS_SMALL);
+                queue_rumble_data_object(cur, 5, 80);
+            }
+            break;
+
+        case PURPLE_SWITCH_TICKING:
+            if (cur->oBehParams2ndByte != 0) {
+                if (cur->oBehParams2ndByte == 1 && !anyPlayerOnPlatform) {
+                    cur->oAction++;
+                } else {
+                    if (cur->oTimer < 360) {
+                        play_sound(SOUND_GENERAL2_SWITCH_TICK_FAST, gGlobalSoundSource);
+                    } else {
+                        play_sound(SOUND_GENERAL2_SWITCH_TICK_SLOW, gGlobalSoundSource);
+                    }
+                    if (cur->oTimer > 400) {
+                        cur->oAction = PURPLE_SWITCH_WAIT_FOR_MARIO_TO_GET_OFF;
+                    }
+                }
+            }
+            break;
+
+        case PURPLE_SWITCH_UNPRESSED:
+            cur_obj_scale_over_time(2, 3, MB64_PURPLE_SWITCH_PRESSED_SCALE, MB64_PURPLE_SWITCH_SCALE);
+            if (cur->oTimer == 3) {
+                cur->oAction = PURPLE_SWITCH_IDLE;
+                network_send_object(cur);
+            }
+            break;
+
+        case PURPLE_SWITCH_WAIT_FOR_MARIO_TO_GET_OFF:
+            if (!anyPlayerOnPlatform) {
+                cur->oAction = PURPLE_SWITCH_UNPRESSED;
+            }
+            break;
     }
 }
 

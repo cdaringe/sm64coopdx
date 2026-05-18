@@ -1632,6 +1632,18 @@ const BehaviorScript bhvFloorSwitchHiddenObjects[] = {
     GOTO(bhvFloorSwitchHardcodedModel + 1 + 1),
 };
 
+extern void bhv_mb64_floor_switch_hidden_objects_loop(void);
+const BehaviorScript bhvMb64FloorSwitchHiddenObjects[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    LOAD_COLLISION_DATA(purple_switch_seg8_collision_0800C7A8),
+    SET_INT(oBehParams2ndByte, 2),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_floor_switch_hidden_objects_loop),
+        CALL_NATIVE(load_object_collision_model),
+    END_LOOP(),
+};
+
 const BehaviorScript bhvHiddenObject[] = {
     BEGIN(OBJ_LIST_SURFACE),
     ID(id_bhvHiddenObject),
