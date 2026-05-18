@@ -272,6 +272,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstFirePiranha = NULL;
     const mb64_obj_t *firstYellowCoin = NULL;
     const mb64_obj_t *highYellowCoin = NULL;
+    const mb64_obj_t *firstCoinFormation = NULL;
     const mb64_obj_t *firstBlueCoin = NULL;
     const mb64_obj_t *firstBulletBillMaker = NULL;
     const mb64_obj_t *firstPlatformTrack = NULL;
@@ -312,6 +313,9 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
         if (obj->type == 14 && firstBlueCoin == NULL) {
             firstBlueCoin = obj;
+        }
+        if (obj->type == 63 && firstCoinFormation == NULL) {
+            firstCoinFormation = obj;
         }
         if (obj->type == 43 && firstPlatformTrack == NULL) {
             firstPlatformTrack = obj;
@@ -366,6 +370,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "bullet_bill_projectile") == 0) { return firstBulletBillMaker; }
     if (target != NULL && strcmp(target, "bullet_bill_maker") == 0) { return firstBulletBillMaker; }
     if (target != NULL && strcmp(target, "yellow_coin") == 0) { return highYellowCoin != NULL ? highYellowCoin : firstYellowCoin; }
+    if (target != NULL && strcmp(target, "coin_formation") == 0) { return firstCoinFormation; }
     if (target != NULL && strcmp(target, "blue_coin") == 0) { return firstBlueCoin; }
     if (target != NULL && strcmp(target, "platform_looping") == 0) { return firstPlatformLooping; }
     if (target != NULL && strcmp(target, "platform_track") == 0) { return firstPlatformTrack != NULL ? firstPlatformTrack : firstPlatformLooping; }
@@ -528,6 +533,9 @@ static void mb64_e2e_focus_object(void) {
         sReleasedGameplay = false;
         sGameplayReleaseFrames = 0;
     }
+    if (sMb64E2eFocusActive && target != NULL && target[0] != '\0') {
+        mb64_e2e_ack_focus(target);
+    }
     if ((!sEnvEnabled && !fileEnabled) || sMb64E2eFocusActive ||
         gMarioState == NULL || gMarioObject == NULL) {
         return;
@@ -654,6 +662,32 @@ static void mb64_e2e_focus_object(void) {
                (double)focusX, (double)focusY, (double)focusZ);
         return;
     }
+    if (focus->type == 63) {
+        f32 x = focusX + 180.0f;
+        f32 y = mb64_e2e_object_y(focus->y) + 140.0f;
+        f32 z = focusZ + 180.0f;
+        vec3f_set(gMarioState->pos, x, y, z);
+        vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
+        gMarioObject->oPosX = x;
+        gMarioObject->oPosY = y;
+        gMarioObject->oPosZ = z;
+        vec3f_set(gMarioObject->header.gfx.pos, x, y, z);
+        vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
+        sMb64E2eFocusMarioActive = true;
+        sMb64E2eHideMarioForFocus = true;
+        gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        focusY = mb64_e2e_object_y(focus->y) + 90.0f;
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 460.0f, 300.0f, 620.0f);
+        sMb64E2eFocusActive = true;
+        snprintf(sActiveTarget, sizeof(sActiveTarget), "%s", target != NULL ? target : "");
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused coin formation object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               (double)x, (double)y, (double)z,
+               (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
     if (focus->type == 55) {
         f32 x = focusX + 3500.0f;
         f32 y = mb64_e2e_grid_y(focus->y) + 200.0f;
@@ -761,6 +795,24 @@ static void mb64_e2e_focus_object(void) {
                (double)focusX, (double)focusY, (double)focusZ);
         return;
     }
+    if (target != NULL && strcmp(target, "distant_tree") == 0) {
+        f32 x = focusX;
+        f32 y = mb64_e2e_grid_y(focus->y) + 520.0f;
+        f32 z = focusZ - 1050.0f;
+        vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = false;
+        focusY = mb64_e2e_object_y(focus->y) + 300.0f;
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 650.0f, -1150.0f);
+        sMb64E2eFocusActive = true;
+        snprintf(sActiveTarget, sizeof(sActiveTarget), "%s", target);
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused distant tree object type=%u bparam=%u grid=(%u,%u,%u) camera_focus=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
     if (focus->type == 21 && target != NULL && strcmp(target, "bullet_bill_projectile") == 0) {
         s16 yaw = (s16)(focus->rot * 0x4000);
         const f32 focusDistance = 220.0f;
@@ -817,6 +869,12 @@ static void mb64_e2e_focus_object(void) {
 
 void mb64_e2e_before_area_update(void) {
     mb64_e2e_apply_god_mode();
+    if (sMb64E2eFocusActive && sMb64E2eFocusMarioActive) {
+        mb64_e2e_place_mario(sMb64E2eFocusMarioPoint);
+        if (sMb64E2eHideMarioForFocus && gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+    }
 }
 
 void mb64_e2e_after_area_update(void) {

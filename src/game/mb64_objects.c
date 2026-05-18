@@ -174,6 +174,8 @@ enum Mb64ObjectType {
     OBJECT_TYPE_TRIGGER_STAR = 95,
 };
 
+#define o gCurrentObject
+
 struct Mb64ObjectAdapter {
     const char *name;
     enum Mb64ObjectSupport support;
@@ -233,7 +235,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_HEAVE_HO] = MB64_EXT_MODEL("heave_ho", E_MODEL_HEAVE_HO, bhvHeaveHo, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [OBJECT_TYPE_MOTOS] = MB64_UNSUPPORTED_OBJECT("motos"),
     [OBJECT_TYPE_TREE] = MB64_EXT_MODEL("tree", E_MODEL_PALM_TREE, bhvTree, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD | MB64_OBJ_TREE_VARIANT),
-    [OBJECT_TYPE_EXCL_BOX] = MB64_EXT_MODEL("exclamation_box", E_MODEL_EXCLAMATION_BOX, bhvExclamationBox, MB64_Y_OFFSET_HALF_TILE, 2.0f, 0),
+    [OBJECT_TYPE_EXCL_BOX] = MB64_EXT_MODEL("exclamation_box", E_MODEL_EXCLAMATION_BOX, bhvExclamationBox, MB64_Y_OFFSET_HALF_TILE, 2.0f, MB64_OBJ_MAKER_SCALE),
     [OBJECT_TYPE_MARIO_SPAWN] = MB64_SKIP_OBJECT("mario_spawn"),
     [OBJECT_TYPE_REX] = MB64_UNSUPPORTED_OBJECT("rex"),
     [OBJECT_TYPE_PODOBOO] = MB64_UNSUPPORTED_OBJECT("podoboo"),
@@ -271,7 +273,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_SCUTTLEBUG] = MB64_EXT_MODEL("scuttlebug", E_MODEL_SCUTTLEBUG, bhvScuttlebug, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_BOWSER_BOMB] = MB64_EXT_MODEL("bowser_bomb", E_MODEL_BOWSER_BOMB, bhvBowserBomb, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [OBJECT_TYPE_FIRE_SPINNER] = MB64_EXT_MODEL("fire_spinner", E_MODEL_NONE, bhvLllRotatingBlockWithFireBars, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [OBJECT_TYPE_COIN_FORMATION] = MB64_EXT_MODEL("coin_formation", E_MODEL_NONE, bhvCoinFormation, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [OBJECT_TYPE_COIN_FORMATION] = MB64_SKIP_OBJECT("coin_formation"),
     [OBJECT_TYPE_RED_FLAME] = MB64_EXT_MODEL("red_flame", E_MODEL_RED_FLAME, bhvFlame, MB64_Y_OFFSET_90, 7.0f, MB64_OBJ_BILLBOARD),
     [OBJECT_TYPE_BLUE_FLAME] = MB64_EXT_MODEL("blue_flame", E_MODEL_BLUE_FLAME, bhvFlame, MB64_Y_OFFSET_90, 7.0f, MB64_OBJ_BILLBOARD),
     [OBJECT_TYPE_FIRE_SPITTER] = MB64_EXT_MODEL("fire_spitter", E_MODEL_BOWLING_BALL, bhvFireSpitter, MB64_Y_OFFSET_HALF_TILE, 0.2f, MB64_OBJ_BILLBOARD),
@@ -306,6 +308,8 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_TRIGGER_STAR] = MB64_EXT_MODEL("trigger_star", E_MODEL_TRANSPARENT_STAR, bhvHiddenStar, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
 };
 
+static u16 mb64_resolve_model(const mb64_obj_t *src, const struct Mb64ObjectAdapter *adapter);
+
 static f32 mb64_object_x(u8 gridX) {
     return (((s32)gridX - MB64_GRID_CENTRE) * MB64_TILE_SCALE) + (MB64_TILE_SCALE * 0.5f);
 }
@@ -328,6 +332,100 @@ static s16 mb64_traj_coord_xz(u8 grid) {
 
 static s16 mb64_traj_coord_y(u8 grid) {
     return (s16)(((s32)grid * MB64_TILE_SCALE) + (MB64_TILE_SCALE * 0.5f));
+}
+
+static const s16 sMb64CoinArrowPositions[][2] = {
+    { 0, -150 }, { 0, -50 },  { 0, 50 },  { 0, 150 },
+    { -50, 100 }, { -100, 50 }, { 50, 100 }, { 100, 50 },
+};
+
+static const s16 sMb64CoinReservoirPositions[][2] = {
+    { -200, 0 }, { 200, 0 }, { 0, 200 }, { 0, -200 },
+    { -100, 0 }, { 100, 0 }, { 0, 100 }, { 0, -100 },
+};
+
+static s16 mb64_coin_offset(f32 offset) {
+    return (s16)(offset * MB64_MAKER_MODEL_SCALE);
+}
+
+static bool mb64_coin_formation_offset(s32 index, s32 shape, Vec3i pos) {
+    pos[0] = 0;
+    pos[1] = 0;
+    pos[2] = 0;
+    bool spawnCoin = true;
+
+    switch (shape & 0x07) {
+        case COIN_FORMATION_FLAG_VERTICAL:
+            pos[1] = mb64_coin_offset(index << 7);
+            if (index > 4) { spawnCoin = false; }
+            break;
+        case COIN_FORMATION_FLAG_RING:
+            pos[0] = mb64_coin_offset(sins(index << 13) * 300.0f);
+            pos[2] = mb64_coin_offset(coss(index << 13) * 300.0f);
+            break;
+        case COIN_FORMATION_FLAG_RING | COIN_FORMATION_FLAG_VERTICAL:
+            pos[0] = mb64_coin_offset(coss(index << 13) * 200.0f);
+            pos[1] = mb64_coin_offset(sins(index << 13) * 200.0f + 256.0f);
+            break;
+        case COIN_FORMATION_FLAG_ARROW:
+            pos[0] = mb64_coin_offset(sMb64CoinArrowPositions[index][0]);
+            pos[2] = mb64_coin_offset(sMb64CoinArrowPositions[index][1]);
+            break;
+        case 5:
+            pos[0] = mb64_coin_offset(sMb64CoinReservoirPositions[index][0]);
+            pos[2] = mb64_coin_offset(sMb64CoinReservoirPositions[index][1]);
+            break;
+        case 0:
+        default:
+            pos[2] = mb64_coin_offset(160.0f * (index - 2));
+            if (index > 4) { spawnCoin = false; }
+            break;
+    }
+
+    return spawnCoin;
+}
+
+static u32 mb64_expand_coin_formation(const mb64_obj_t *src, u32 *failed, u32 *dropped) {
+    const struct Mb64ObjectAdapter *coinAdapter = &sAdapters[OBJECT_TYPE_COIN];
+    u16 model = mb64_resolve_model(src, coinAdapter);
+    if (model == MODEL_ERROR_MODEL) {
+        if (failed != NULL) { (*failed)++; }
+        return 0;
+    }
+
+    u32 spawned = 0;
+    for (s32 index = 0; index < 8; index++) {
+        Vec3i rel;
+        if (!mb64_coin_formation_offset(index, src->bparam, rel)) {
+            continue;
+        }
+        if (sSpawnedObjectCount >= MB64_OBJECT_LIMIT) {
+            if (dropped != NULL) { (*dropped)++; }
+            continue;
+        }
+
+        struct Object *coin = spawn_object(gMarioObject, model, coinAdapter->behavior);
+        if (coin != NULL) {
+            coin->oBehParams2ndByte = index;
+            coin->oBehParams = ((u32)index << 16);
+            coin->oPosX = mb64_object_x(src->x) + rel[0];
+            coin->oPosY = mb64_object_y(src->y, 0.0f) + rel[1];
+            coin->oPosZ = mb64_object_z(src->z) + rel[2];
+            coin->oHomeX = coin->oPosX;
+            coin->oHomeY = coin->oPosY;
+            coin->oHomeZ = coin->oPosZ;
+            coin->oFaceAngleYaw = (s16)(src->rot * 0x4000);
+            coin->oMoveAngleYaw = (s16)(src->rot * 0x4000);
+            vec3f_set(coin->header.gfx.pos, coin->oPosX, coin->oPosY, coin->oPosZ);
+            obj_scale(coin, coinAdapter->scale);
+            obj_set_billboard(coin);
+            sSpawnedObjects[sSpawnedObjectCount++] = coin;
+            spawned++;
+        } else if (failed != NULL) {
+            (*failed)++;
+        }
+    }
+    return spawned;
 }
 
 static void mb64_prepare_trajectories(const mb64_level_t *lvl) {
@@ -577,8 +675,6 @@ static const mb64_object_spec_t *mb64_required_object_spec(u8 type) {
     }
     return spec;
 }
-
-#define o gCurrentObject
 
 void bhv_mb64_bullet_bill_init(void) {
     o->oIntangibleTimer = -1;
@@ -1154,6 +1250,10 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
             continue;
         }
 
+        if (src->type == OBJECT_TYPE_COIN_FORMATION) {
+            mb64_expand_coin_formation(src, &failed, &dropped);
+            continue;
+        }
         if (adapter->support == MB64_OBJECT_SKIP) {
             skipped++;
             continue;
