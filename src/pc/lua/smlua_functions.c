@@ -1020,6 +1020,27 @@ int smlua_func_mb64_load_file(lua_State* L) {
 }
 
 /**
+ * mb64_request_load_file(path) -> bool
+ *
+ * Lua callable: queue an .mb64 level file load for the MB64 integration hook.
+ * This is intended for in-session reloads, where loading directly from a Lua
+ * update callback can race the active area/object update.
+ */
+int smlua_func_mb64_request_load_file(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
+    const char* path = smlua_to_string(L, 1);
+    if (!gSmLuaConvertSuccess || path == NULL) {
+        LOG_LUA("mb64_request_load_file: invalid path argument");
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+    int ok = mb64_integration_request_load(path);
+    LOG_INFO("MB64 mod: mb64_request_load_file(\"%s\") -> %s", path, ok ? "queued" : "fail");
+    lua_pushboolean(L, ok);
+    return 1;
+}
+
+/**
  * mb64_get_env(name) -> string or nil
  *
  * Narrow environment bridge for the MB64 loader mod. Only MB64-prefixed
@@ -1213,6 +1234,7 @@ void smlua_bind_functions(void) {
 
     // mb64 loader
     smlua_bind_function(L, "mb64_load_file", smlua_func_mb64_load_file);
+    smlua_bind_function(L, "mb64_request_load_file", smlua_func_mb64_request_load_file);
     smlua_bind_function(L, "mb64_get_env", smlua_func_mb64_get_env);
     smlua_bind_function(L, "mb64_list_levels", smlua_func_mb64_list_levels);
     smlua_bind_function(L, "mb64_e2e_mark_selector_visible", smlua_func_mb64_e2e_mark_selector_visible);

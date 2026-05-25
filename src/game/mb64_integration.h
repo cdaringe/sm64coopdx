@@ -9,6 +9,9 @@ extern mb64_level_t *gMb64Level;
 /* Load an .mb64 file; returns 1 on success, 0 on failure. */
 int mb64_integration_load(const char *path);
 
+/* Queue an .mb64 load for the next MB64 integration update. */
+int mb64_integration_request_load(const char *path);
+
 /* Apply a pending active-area MB64 reload outside Lua callbacks. */
 int mb64_integration_update(void);
 

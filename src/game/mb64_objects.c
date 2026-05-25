@@ -1382,12 +1382,33 @@ static void mb64_spawn_bullet_bill_child(struct Object *cannon) {
     }
 }
 
-void mb64_objects_free(void) {
-    for (u32 i = 0; i < sSpawnedObjectCount; i++) {
-        struct Object *obj = sSpawnedObjects[i];
-        if (obj != NULL && obj->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+static void mb64_objects_unload_active(struct Object *obj) {
+    if (obj != NULL && obj->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+        unload_object(obj);
+    }
+}
+
+static void mb64_objects_unload_behavior(const BehaviorScript *behavior) {
+    struct ObjectNode *listHead = &gObjectLists[get_object_list_from_behavior(segmented_to_virtual(behavior))];
+    struct Object *obj = (struct Object *) listHead->next;
+    while (obj != (struct Object *) listHead) {
+        struct Object *next = (struct Object *) obj->header.next;
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, behavior)) {
             unload_object(obj);
         }
+        obj = next;
+    }
+}
+
+void mb64_objects_free(void) {
+    mb64_objects_unload_behavior(bhvMb64BulletBill);
+    mb64_objects_unload_active(sMb64E2eBulletBillDisplay);
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eBulletBillCompare); i++) {
+        mb64_objects_unload_active(sMb64E2eBulletBillCompare[i]);
+    }
+    for (u32 i = 0; i < sSpawnedObjectCount; i++) {
+        struct Object *obj = sSpawnedObjects[i];
+        mb64_objects_unload_active(obj);
         sSpawnedObjects[i] = NULL;
     }
     sSpawnedObjectCount = 0;

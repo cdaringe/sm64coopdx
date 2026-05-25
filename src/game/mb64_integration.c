@@ -26,6 +26,8 @@
 /* Currently loaded level; NULL until mb64_integration_load() succeeds. */
 mb64_level_t *gMb64Level = NULL;
 static int sMb64PendingActiveAreaApply = 0;
+static int sMb64PendingLoad = 0;
+static char sMb64PendingLoadPath[4096] = { 0 };
 
 static const s8 sMb64SkyboxMap[] = {
     BACKGROUND_OCEAN_SKY,       /* Ocean Hills */
@@ -94,25 +96,47 @@ int mb64_integration_load(const char *path) {
     snprintf(gMb64LevelName, MB64_LEVEL_NAME_MAX, "%.*s", 31,
              gMb64Level->header.author);
 
-    /* Build 3-D geometry display list (scenario 11). */
-    mb64_integration_apply_theme(gMb64Level);
-    mb64_render_build(gMb64Level);
-
     /* Defer active-area application out of Lua callbacks. Chained MB64 loads can
-     * arrive from HOOK_UPDATE while objects are being processed. */
-    if (gCurrentArea != NULL) {
-        sMb64PendingActiveAreaApply = 1;
-    }
+     * arrive from HOOK_UPDATE while objects are being processed. Mark the apply
+     * before render build so the post-build path stays minimal during reloads. */
+    sMb64PendingActiveAreaApply = 1;
 
-    printf("[MB64_INTEGRATION] loaded %s tiles=%u objs=%u render_ready=%d\n",
+    mb64_integration_apply_theme(gMb64Level);
+
+    printf("[MB64_INTEGRATION] loaded %s tiles=%u objs=%u render_build=starting\n",
            path, gMb64Level->header.tile_count,
-           gMb64Level->header.object_count, gMb64RenderReady);
+           gMb64Level->header.object_count);
+
+    /* Build 3-D geometry display list (scenario 11). */
+    mb64_render_build(gMb64Level);
+    return 1;
+}
+
+int mb64_integration_request_load(const char *path) {
+    if (path == NULL || path[0] == '\0') {
+        return 0;
+    }
+    snprintf(sMb64PendingLoadPath, sizeof(sMb64PendingLoadPath), "%s", path);
+    sMb64PendingLoad = 1;
+    printf("[MB64_INTEGRATION] queued load %s\n", sMb64PendingLoadPath);
     return 1;
 }
 
 int mb64_integration_update(void) {
+    int changed = 0;
+    if (sMb64PendingLoad) {
+        char path[sizeof(sMb64PendingLoadPath)];
+        snprintf(path, sizeof(path), "%s", sMb64PendingLoadPath);
+        sMb64PendingLoad = 0;
+        sMb64PendingLoadPath[0] = '\0';
+        if (!mb64_integration_load(path)) {
+            return 0;
+        }
+        changed = 1;
+    }
+
     if (!sMb64PendingActiveAreaApply || gMb64Level == NULL || gCurrentArea == NULL) {
-        return 0;
+        return changed;
     }
 
     sMb64PendingActiveAreaApply = 0;
@@ -137,6 +161,8 @@ void mb64_integration_free(void) {
     mb64_integration_apply_theme(NULL);
     gMb64Level       = NULL;
     sMb64PendingActiveAreaApply = 0;
+    sMb64PendingLoad = 0;
+    sMb64PendingLoadPath[0] = '\0';
     gMb64TileCount   = 0;
     gMb64ObjectCount = 0;
     gMb64LevelName[0] = '\0';

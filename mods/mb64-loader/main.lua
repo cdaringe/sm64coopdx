@@ -160,7 +160,18 @@ local function update_selector()
                 local path = command:match("^load:(.+)$")
                 if path ~= nil and path ~= "" then
                     gCurrentPath = path
-                    do_load()
+                    if mb64_request_load_file ~= nil then
+                        local ok = mb64_request_load_file(gCurrentPath)
+                        if ok then
+                            gLoadStatus = "queued " .. basename(gCurrentPath)
+                            gSelectorOpen = false
+                        else
+                            gLoadStatus = "FAILED " .. basename(gCurrentPath)
+                            gSelectorOpen = true
+                        end
+                    else
+                        do_load()
+                    end
                 elseif command == "selector" then
                     open_selector()
                 end
