@@ -1204,6 +1204,9 @@ void update_hud_values(void) {
  * warp twice.
  */
 void basic_update(UNUSED s16 *arg) {
+    if (mb64_integration_update()) {
+        mb64_e2e_on_level_init();
+    }
     mb64_e2e_before_area_update();
     area_update_objects();
     mb64_e2e_after_area_update();
@@ -1322,6 +1325,9 @@ s32 play_mode_normal(void) {
         }
     }
 
+    if (mb64_integration_update()) {
+        mb64_e2e_on_level_init();
+    }
     mb64_e2e_before_area_update();
     area_update_objects();
     mb64_e2e_after_area_update();

@@ -25,6 +25,7 @@
 
 /* Currently loaded level; NULL until mb64_integration_load() succeeds. */
 mb64_level_t *gMb64Level = NULL;
+static int sMb64PendingActiveAreaApply = 0;
 
 static const s8 sMb64SkyboxMap[] = {
     BACKGROUND_OCEAN_SKY,       /* Ocean Hills */
@@ -97,19 +98,31 @@ int mb64_integration_load(const char *path) {
     mb64_integration_apply_theme(gMb64Level);
     mb64_render_build(gMb64Level);
 
-    /* Update collision terrain if an area is already active (Lua-trigger path).
-     * When called during level init, level_update.c re-calls mb64_collision_load
-     * after load_area() has reset the surface partition. */
+    /* Defer active-area application out of Lua callbacks. Chained MB64 loads can
+     * arrive from HOOK_UPDATE while objects are being processed. */
     if (gCurrentArea != NULL) {
-        mb64_render_on_level_init();
-        mb64_collision_load(gMb64Level);
-        mb64_collision_set_spawn(gMb64Level);
-        mb64_objects_spawn(gMb64Level);
+        sMb64PendingActiveAreaApply = 1;
     }
 
     printf("[MB64_INTEGRATION] loaded %s tiles=%u objs=%u render_ready=%d\n",
            path, gMb64Level->header.tile_count,
            gMb64Level->header.object_count, gMb64RenderReady);
+    return 1;
+}
+
+int mb64_integration_update(void) {
+    if (!sMb64PendingActiveAreaApply || gMb64Level == NULL || gCurrentArea == NULL) {
+        return 0;
+    }
+
+    sMb64PendingActiveAreaApply = 0;
+    mb64_render_on_level_init();
+    mb64_collision_load(gMb64Level);
+    mb64_collision_set_spawn(gMb64Level);
+    mb64_objects_spawn(gMb64Level);
+
+    printf("[MB64_INTEGRATION] active area applied tiles=%u objs=%u\n",
+           gMb64Level->header.tile_count, gMb64Level->header.object_count);
     return 1;
 }
 
@@ -123,6 +136,7 @@ void mb64_integration_free(void) {
     mb64_free(gMb64Level);
     mb64_integration_apply_theme(NULL);
     gMb64Level       = NULL;
+    sMb64PendingActiveAreaApply = 0;
     gMb64TileCount   = 0;
     gMb64ObjectCount = 0;
     gMb64LevelName[0] = '\0';

@@ -149,6 +149,7 @@ struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO(E_MODEL_CHUCKYA,                 chuckya_geo),
     MODEL_UTIL_GEO(E_MODEL_TRAJECTORY_MARKER_BALL,  bowling_ball_track_geo),
     MODEL_UTIL_GEO(E_MODEL_BULLET_BILL,             bullet_bill_geo),
+    MODEL_UTIL_DL (E_MODEL_MB64_BULLET_BILL,        bullet_bill_seg5_dl_0500E8A8, LAYER_OPAQUE),
     MODEL_UTIL_GEO(E_MODEL_YELLOW_SPHERE,           yellow_sphere_geo),
     MODEL_UTIL_GEO(E_MODEL_HOOT,                    hoot_geo),
     MODEL_UTIL_GEO(E_MODEL_YOSHI_EGG,               yoshi_egg_geo),

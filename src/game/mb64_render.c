@@ -476,7 +476,7 @@ void mb64_render_build(const mb64_level_t *lvl) {
 
     /* One quad owns four verts; one draw pair emits two triangles. */
     sMb64Vtx = (Vtx *) malloc(mesh.face_count * 4 * sizeof(Vtx));
-    u32 gfxCount = 16 + mesh.face_count * 6 + 1;
+    u32 gfxCount = 32 + mesh.face_count * 6 + 1;
     sMb64Gfx = (Gfx *) malloc(gfxCount * sizeof(Gfx));
     sMb64AnimatedFaces = (struct Mb64AnimatedFace *) malloc(mesh.face_count * sizeof(struct Mb64AnimatedFace));
     sMb64AnimatedFaceCapacity = mesh.face_count;
@@ -576,6 +576,13 @@ void mb64_render_build(const mb64_level_t *lvl) {
         }
         sMb64WaterVtxCount = (u32)(vtx - sMb64WaterVtx);
     }
+    gDPPipeSync(dl++);
+    gSPClearGeometryMode(dl++, G_TEXTURE_GEN | G_TEXTURE_GEN_LINEAR | G_CULL_BOTH | G_FOG);
+    gSPSetGeometryMode(dl++, G_SHADE | G_SHADING_SMOOTH | G_CULL_BACK | G_LIGHTING | G_ZBUFFER);
+    gDPSetCombineMode(dl++, G_CC_SHADE, G_CC_SHADE);
+    gSPTexture(dl++, 0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_OFF);
+    gDPSetEnvColor(dl++, 0xFF, 0xFF, 0xFF, 0xFF);
+    gDPSetPrimColor(dl++, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF);
     gSPEndDisplayList(dl++);
     sMb64GfxCmdCount = (u32)(dl - sMb64Gfx);
     sMb64VtxCount = (u32)(vtx - sMb64Vtx);
@@ -597,7 +604,6 @@ void mb64_render_build(const mb64_level_t *lvl) {
            sMb64GfxCmdCount, gfxCount, sMb64VtxCount, sMb64AnimatedMaterialCount,
            sMb64AnimatedFaceCount, sMb64VertexCommandCount);
     mb64_free_render_mesh(&mesh);
-    fflush(stdout);
 }
 
 /* ── Free ─────────────────────────────────────────────────────────────── */

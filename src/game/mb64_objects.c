@@ -32,7 +32,6 @@
 #include "spawn_sound.h"
 #include "rumble_init.h"
 #include "audio/external.h"
-#include "engine/geo_layout.h"
 #include "engine/graph_node.h"
 #include "engine/math_util.h"
 #include "engine/surface_load.h"
@@ -210,8 +209,11 @@ struct Mb64ObjectAdapter {
 static struct Object *sSpawnedObjects[MB64_OBJECT_LIMIT];
 static u32 sSpawnedObjectCount = 0;
 static u8 sMb64PlayOnOff = FALSE;
+static u16 sMb64BulletBillModel = MODEL_NONE;
 static u16 sMb64PokeyHeadModel = MODEL_NONE;
 static u16 sMb64PokeyBodyModel = MODEL_NONE;
+static struct Object *sMb64E2eBulletBillDisplay = NULL;
+static struct Object *sMb64E2eBulletBillCompare[4] = { NULL };
 static struct Waypoint sMb64Trajectories[MB64_TRAJECTORY_COUNT][MB64_TRAJECTORY_WAYPOINTS];
 
 static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
@@ -684,6 +686,10 @@ extern void obj_die_if_health_non_positive(void);
 extern void obj_update_blinking(s32 *blinkTimer, s16 baseCycleLength, s16 cycleLengthRange, s16 blinkLength);
 extern void treat_far_home_as_mario(f32 threshold, s32 *distanceToPlayer, s32 *angleToPlayer);
 
+static bool mb64_e2e_debug_bullet(void);
+static s32 mb64_e2e_bullet_model(void);
+static bool mb64_e2e_compare_contains(struct Object *candidate);
+
 static u16 mb64_model_for_token(const char *token) {
     if (token == NULL) {
         return MODEL_NONE;
@@ -701,7 +707,7 @@ static u16 mb64_model_for_token(const char *token) {
         return sMb64PokeyBodyModel;
     }
     if (strcmp(token, "MODEL_BILL_MAKER") == 0) {
-        return smlua_model_util_load(E_MODEL_BULLET_BILL);
+        return mb64_e2e_bullet_model();
     }
     if (strcmp(token, "MODEL_BILL_MAKER_2") == 0) {
         return smlua_model_util_load(E_MODEL_MB64_BILL_MAKER);
@@ -718,6 +724,90 @@ static bool mb64_e2e_debug_bullet(void) {
         sInitialized = true;
     }
     return sEnabled;
+}
+
+static f32 mb64_bullet_bill_launch_speed(void) {
+    static bool sInitialized = false;
+    static f32 sSpeed = 30.0f;
+    if (!sInitialized) {
+        const char *value = getenv("MB64_E2E_BULLET_SPEED");
+        if (value != NULL && value[0] != '\0') {
+            f32 parsed = (f32)atof(value);
+            if (parsed > 0.0f) {
+                sSpeed = parsed;
+            }
+        }
+        sInitialized = true;
+    }
+    return sSpeed;
+}
+
+static const char *mb64_e2e_env(const char *name) {
+    const char *value = getenv(name);
+    return value != NULL && value[0] != '\0' ? value : NULL;
+}
+
+static f32 mb64_e2e_env_f32(const char *name, f32 fallback) {
+    const char *value = mb64_e2e_env(name);
+    return value != NULL ? (f32)atof(value) : fallback;
+}
+
+static s16 mb64_e2e_env_s16(const char *name, s16 fallback) {
+    const char *value = mb64_e2e_env(name);
+    return value != NULL ? (s16)strtol(value, NULL, 0) : fallback;
+}
+
+static s32 mb64_e2e_bullet_model(void) {
+    const char *value = mb64_e2e_env("MB64_E2E_BULLET_MODEL");
+    if (value != NULL && strcmp(value, "raw") == 0) {
+        return MODEL_BULLET_BILL;
+    }
+    if (value == NULL || strcmp(value, "geo") == 0 || strcmp(value, "stock") == 0) {
+        if (sMb64BulletBillModel == MODEL_NONE) {
+            sMb64BulletBillModel = smlua_model_util_load_fresh(E_MODEL_BULLET_BILL);
+        }
+        return sMb64BulletBillModel;
+    }
+    if (value != NULL && strcmp(value, "geo_cached") == 0) {
+        if (sMb64BulletBillModel == MODEL_NONE) {
+            sMb64BulletBillModel = smlua_model_util_load(E_MODEL_BULLET_BILL);
+        }
+        return sMb64BulletBillModel;
+    }
+    if (sMb64BulletBillModel == MODEL_NONE) {
+        sMb64BulletBillModel = smlua_model_util_load(E_MODEL_BULLET_BILL);
+    }
+    return sMb64BulletBillModel;
+}
+
+static u16 mb64_bullet_bill_model_for_mode(const char *mode) {
+    if (mode == NULL || strcmp(mode, "raw") == 0) {
+        return MODEL_BULLET_BILL;
+    }
+    if (strcmp(mode, "geo") == 0) {
+        return smlua_model_util_load_fresh(E_MODEL_BULLET_BILL);
+    }
+    if (strcmp(mode, "geo_cached") == 0) {
+        return smlua_model_util_load(E_MODEL_BULLET_BILL);
+    }
+    if (strcmp(mode, "mb64_ext") == 0) {
+        return smlua_model_util_load_fresh(E_MODEL_MB64_BULLET_BILL);
+    }
+    return MODEL_NONE;
+}
+
+static const BehaviorScript *mb64_bullet_bill_behavior_for_mode(const char *mode) {
+    if (mode != NULL && strcmp(mode, "bullet") == 0) {
+        return bhvBulletBill;
+    }
+    if (mode != NULL && strcmp(mode, "mb64") == 0) {
+        return bhvMb64BulletBill;
+    }
+    return bhvStaticObject;
+}
+
+static s16 mb64_e2e_bullet_yaw(s16 fallback) {
+    return mb64_e2e_env_s16("MB64_E2E_BULLET_YAW", fallback);
 }
 
 static bool mb64_e2e_debug_pokey(void) {
@@ -804,7 +894,7 @@ static void mb64_bullet_bill_act_fire(void) {
         }
 
         spawn_object(o, MODEL_SMOKE, bhvWhitePuffSmoke);
-        o->oForwardVel = 30.0f;
+        o->oForwardVel = mb64_bullet_bill_launch_speed();
 
         if (o->oTimer >= 51) {
             o->oPosY -= 127.0f;
@@ -1270,11 +1360,15 @@ void bhv_mb64_floor_switch_hidden_objects_loop(void) {
 }
 
 static void mb64_spawn_bullet_bill_child(struct Object *cannon) {
-    struct Object *child = spawn_object(cannon, mb64_model_for_token("MODEL_BILL_MAKER"), bhvMb64BulletBill);
+    if (sMb64BulletBillModel == MODEL_NONE) {
+        sMb64BulletBillModel = smlua_model_util_load_fresh(E_MODEL_BULLET_BILL);
+    }
+    struct Object *child = spawn_object(cannon, sMb64BulletBillModel, bhvMb64BulletBill);
     if (child == NULL) {
         printf("[MB64_OBJECTS] failed to spawn MB64 Bullet Bill child\n");
         return;
     }
+    child->coopFlags = COOP_OBJ_FLAG_LUA | COOP_OBJ_FLAG_NON_SYNC | (child->coopFlags & COOP_OBJ_FLAG_INITIALIZED);
     obj_copy_pos_and_angle(child, cannon);
     child->oHomeX = child->oPosX;
     child->oHomeY = child->oPosY;
@@ -1298,13 +1392,24 @@ void mb64_objects_free(void) {
     }
     sSpawnedObjectCount = 0;
     sMb64PlayOnOff = FALSE;
+    sMb64BulletBillModel = MODEL_NONE;
     sMb64PokeyHeadModel = MODEL_NONE;
     sMb64PokeyBodyModel = MODEL_NONE;
+    sMb64E2eBulletBillDisplay = NULL;
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eBulletBillCompare); i++) {
+        sMb64E2eBulletBillCompare[i] = NULL;
+    }
 }
 
 int mb64_objects_is_spawned(const struct Object *obj) {
     if (obj == NULL) {
         return FALSE;
+    }
+    if (obj == sMb64E2eBulletBillDisplay || mb64_e2e_compare_contains((struct Object *)obj)) {
+        return TRUE;
+    }
+    if (obj_has_behavior((struct Object *)obj, bhvMb64BulletBill)) {
+        return TRUE;
     }
     for (u32 i = 0; i < sSpawnedObjectCount; i++) {
         if (sSpawnedObjects[i] == obj) {
@@ -1358,6 +1463,305 @@ struct Object *mb64_objects_find_nearest_pokey_part(f32 x, f32 y, f32 z) {
     }
 
     return nearest;
+}
+
+struct Object *mb64_objects_find_nearest_bullet_bill(f32 x, f32 y, f32 z) {
+    struct ObjectNode *listHead = &gObjectLists[get_object_list_from_behavior(segmented_to_virtual(bhvMb64BulletBill))];
+    struct Object *obj = (struct Object *) listHead->next;
+    struct Object *nearest = NULL;
+    f32 nearestDist = 0.0f;
+
+    while (obj != (struct Object *) listHead) {
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj_has_behavior(obj, bhvMb64BulletBill)) {
+            f32 dx = obj->oPosX - x;
+            f32 dy = obj->oPosY - y;
+            f32 dz = obj->oPosZ - z;
+            f32 dist = dx * dx + dy * dy + dz * dz;
+            if (nearest == NULL || dist < nearestDist) {
+                nearest = obj;
+                nearestDist = dist;
+            }
+        }
+        obj = (struct Object *) obj->header.next;
+    }
+
+    return nearest;
+}
+
+struct Object *mb64_objects_find_nearest_fire_piranha(f32 x, f32 y, f32 z) {
+    const BehaviorScript *behaviors[] = {
+        bhvFirePiranhaPlant,
+        bhvFirePiranhaPlantBig,
+    };
+    struct Object *nearest = NULL;
+    f32 nearestDist = 0.0f;
+
+    for (u32 i = 0; i < ARRAY_COUNT(behaviors); i++) {
+        struct ObjectNode *listHead = &gObjectLists[get_object_list_from_behavior(segmented_to_virtual(behaviors[i]))];
+        struct Object *obj = (struct Object *) listHead->next;
+        while (obj != (struct Object *) listHead) {
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, behaviors[i])) {
+                f32 dx = obj->oPosX - x;
+                f32 dy = obj->oPosY - y;
+                f32 dz = obj->oPosZ - z;
+                f32 dist = dx * dx + dy * dy + dz * dz;
+                if (nearest == NULL || dist < nearestDist) {
+                    nearest = obj;
+                    nearestDist = dist;
+                }
+            }
+            obj = (struct Object *) obj->header.next;
+        }
+    }
+
+    return nearest;
+}
+
+void mb64_objects_prime_fire_piranha_for_e2e(f32 x, f32 y, f32 z) {
+    struct Object *obj = mb64_objects_find_nearest_fire_piranha(x, y, z);
+    if (obj == NULL) {
+        return;
+    }
+    obj->oAction = FIRE_PIRANHA_PLANT_ACT_GROW;
+    obj->oTimer = 30;
+    obj->oFirePiranhaPlantActive = TRUE;
+    if (obj->oFirePiranhaPlantNeutralScale <= 0.0f) {
+        obj->oFirePiranhaPlantNeutralScale = obj_has_behavior(obj, bhvFirePiranhaPlantBig) ? 2.0f : 0.5f;
+    }
+    obj->oFirePiranhaPlantScale = obj->oFirePiranhaPlantNeutralScale;
+    obj->oIntangibleTimer = 0;
+    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    obj_scale(obj, obj->oFirePiranhaPlantNeutralScale);
+}
+
+void mb64_objects_set_e2e_visibility(struct Object *visibleObject) {
+    for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
+        struct ObjectNode *listHead = &gObjectLists[list];
+        struct Object *obj = (struct Object *) listHead->next;
+        while (obj != (struct Object *) listHead) {
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj != visibleObject) {
+                obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+            }
+            obj = (struct Object *) obj->header.next;
+        }
+    }
+
+    for (u32 i = 0; i < sSpawnedObjectCount; i++) {
+        struct Object *obj = sSpawnedObjects[i];
+        if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+            continue;
+        }
+        if (visibleObject == NULL || obj == visibleObject) {
+            obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        } else {
+            obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+    }
+}
+
+void mb64_objects_restore_e2e_visibility(void) {
+    for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
+        struct ObjectNode *listHead = &gObjectLists[list];
+        struct Object *obj = (struct Object *) listHead->next;
+        while (obj != (struct Object *) listHead) {
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+                obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            }
+            obj = (struct Object *) obj->header.next;
+        }
+    }
+    if (sMb64E2eBulletBillDisplay != NULL &&
+        sMb64E2eBulletBillDisplay->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+        sMb64E2eBulletBillDisplay->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+    }
+}
+
+static bool mb64_e2e_compare_contains(struct Object *candidate) {
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eBulletBillCompare); i++) {
+        if (sMb64E2eBulletBillCompare[i] == candidate) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void mb64_objects_set_e2e_compare_visibility(void) {
+    for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
+        struct ObjectNode *listHead = &gObjectLists[list];
+        struct Object *obj = (struct Object *) listHead->next;
+        while (obj != (struct Object *) listHead) {
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+                if (mb64_e2e_compare_contains(obj)) {
+                    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+                } else {
+                    obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+                }
+            }
+            obj = (struct Object *) obj->header.next;
+        }
+    }
+}
+
+static struct Object *mb64_e2e_spawn_compare_object(u32 index, u16 model, const BehaviorScript *behavior) {
+    if (index >= ARRAY_COUNT(sMb64E2eBulletBillCompare) || gMarioObject == NULL) {
+        return NULL;
+    }
+    struct Object *obj = sMb64E2eBulletBillCompare[index];
+    if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        obj = spawn_object(gMarioObject, model, behavior);
+        sMb64E2eBulletBillCompare[index] = obj;
+    }
+    return obj;
+}
+
+static void mb64_e2e_place_compare_object(struct Object *obj, f32 x, f32 y, f32 z, s16 yaw, f32 scale) {
+    if (obj == NULL) {
+        return;
+    }
+    obj->oPosX = x;
+    obj->oPosY = y;
+    obj->oPosZ = z;
+    obj->oHomeX = x;
+    obj->oHomeY = y;
+    obj->oHomeZ = z;
+    obj->oMoveAngleYaw = yaw;
+    obj->oFaceAngleYaw = yaw;
+    obj->oFaceAnglePitch = mb64_e2e_env_s16("MB64_E2E_BULLET_PITCH", 0);
+    obj->oFaceAngleRoll = mb64_e2e_env_s16("MB64_E2E_BULLET_ROLL", 0);
+    obj->oBulletBillInitialMoveYaw = yaw;
+    obj->oAction = mb64_e2e_env_s16("MB64_E2E_BULLET_ACTION", 2);
+    obj->oTimer = mb64_e2e_env_s16("MB64_E2E_BULLET_TIMER", 80);
+    obj->oForwardVel = mb64_e2e_env_f32("MB64_E2E_BULLET_SPEED", 0.0f);
+    obj->oMoveFlags = 0;
+    obj->oIntangibleTimer = -1;
+    obj_scale(obj, scale);
+    vec3f_set(obj->header.gfx.pos, x, y, z);
+    obj->header.gfx.angle[0] = obj->oFaceAnglePitch;
+    obj->header.gfx.angle[1] = yaw;
+    obj->header.gfx.angle[2] = obj->oFaceAngleRoll;
+    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+}
+
+static void mb64_e2e_apply_bullet_visual(struct Object *obj, const char *mode) {
+    if (obj == NULL) {
+        return;
+    }
+    obj_set_model(obj, mb64_bullet_bill_model_for_mode(mode));
+}
+
+struct Object *mb64_objects_stage_bullet_bill_comparison_for_e2e(f32 x, f32 y, f32 z, s16 yaw) {
+    yaw = mb64_e2e_bullet_yaw(yaw);
+    x += mb64_e2e_env_f32("MB64_E2E_BULLET_OFFSET_X", 0.0f);
+    y += mb64_e2e_env_f32("MB64_E2E_BULLET_OFFSET_Y", 0.0f);
+    z += mb64_e2e_env_f32("MB64_E2E_BULLET_OFFSET_Z", 0.0f);
+
+    const char *mb64Mode = mb64_e2e_env("MB64_E2E_COMPARE_MB64_MODE");
+    const char *coopMode = mb64_e2e_env("MB64_E2E_COMPARE_COOP_MODE");
+    const char *behaviorMode = mb64_e2e_env("MB64_E2E_COMPARE_BEHAVIOR");
+    const BehaviorScript *behavior = mb64_bullet_bill_behavior_for_mode(behaviorMode);
+    f32 spacing = mb64_e2e_env_f32("MB64_E2E_COMPARE_SPACING", 700.0f);
+    f32 scale = mb64_e2e_env_f32("MB64_E2E_BULLET_SCALE", 0.4f);
+
+    struct Object *mb64Bullet = mb64_e2e_spawn_compare_object(0, mb64_bullet_bill_model_for_mode(mb64Mode), behavior);
+    struct Object *coopBullet = mb64_e2e_spawn_compare_object(1, mb64_bullet_bill_model_for_mode(coopMode), behavior);
+    struct Object *mb64Marker = mb64_e2e_spawn_compare_object(2, MODEL_GOOMBA, bhvStaticObject);
+    struct Object *coopMarker = mb64_e2e_spawn_compare_object(3, MODEL_GOOMBA, bhvStaticObject);
+
+    mb64_e2e_apply_bullet_visual(mb64Bullet, mb64Mode);
+    mb64_e2e_apply_bullet_visual(coopBullet, coopMode);
+    obj_set_model(mb64Marker, MODEL_GOOMBA);
+    obj_set_model(coopMarker, MODEL_GOOMBA);
+
+    mb64_e2e_place_compare_object(mb64Bullet, x - spacing * 0.5f, y, z, yaw, scale);
+    mb64_e2e_place_compare_object(coopBullet, x + spacing * 0.5f, y, z, yaw, scale);
+    mb64_e2e_place_compare_object(mb64Marker, x - spacing * 0.5f, y + 260.0f, z + 260.0f, yaw, 4.0f);
+    mb64_e2e_place_compare_object(coopMarker, x + spacing * 0.5f, y + 260.0f, z + 260.0f, yaw, 4.0f);
+    mb64_objects_set_e2e_compare_visibility();
+
+    if (mb64_e2e_debug_bullet()) {
+        printf("[MB64_BULLET_COMPARE] mb64_mode=%s coop_mode=%s behavior=%s mb64_shared=%p coop_shared=%p pos=(%.1f,%.1f,%.1f)\n",
+               mb64Mode != NULL ? mb64Mode : "geo",
+               coopMode != NULL ? coopMode : "raw",
+               behaviorMode != NULL ? behaviorMode : "static",
+               mb64Bullet != NULL ? (void *)mb64Bullet->header.gfx.sharedChild : NULL,
+               coopBullet != NULL ? (void *)coopBullet->header.gfx.sharedChild : NULL,
+               (double)x, (double)y, (double)z);
+    }
+    return mb64Bullet;
+}
+
+struct Object *mb64_objects_stage_bullet_bill_for_e2e(f32 x, f32 y, f32 z, s16 yaw) {
+    yaw = mb64_e2e_bullet_yaw(yaw);
+    x += mb64_e2e_env_f32("MB64_E2E_BULLET_OFFSET_X", 0.0f);
+    y += mb64_e2e_env_f32("MB64_E2E_BULLET_OFFSET_Y", 0.0f);
+    z += mb64_e2e_env_f32("MB64_E2E_BULLET_OFFSET_Z", 0.0f);
+    if (gMarioObject == NULL) { return NULL; }
+    if (sMb64E2eBulletBillDisplay == NULL ||
+        sMb64E2eBulletBillDisplay->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        const BehaviorScript *behavior = mb64_bullet_bill_behavior_for_mode(mb64_e2e_env("MB64_E2E_BULLET_BEHAVIOR"));
+        sMb64E2eBulletBillDisplay = spawn_object(gMarioObject, mb64_e2e_bullet_model(), behavior);
+        if (sMb64E2eBulletBillDisplay == NULL) { return NULL; }
+        sMb64E2eBulletBillDisplay->parentObj = sMb64E2eBulletBillDisplay;
+        sMb64E2eBulletBillDisplay->coopFlags = COOP_OBJ_FLAG_LUA | COOP_OBJ_FLAG_NON_SYNC | (sMb64E2eBulletBillDisplay->coopFlags & COOP_OBJ_FLAG_INITIALIZED);
+    }
+    struct Object *bullet = sMb64E2eBulletBillDisplay;
+    const char *visualMode = mb64_e2e_env("MB64_E2E_BULLET_MODEL");
+
+    struct ObjectNode *listHead = &gObjectLists[get_object_list_from_behavior(segmented_to_virtual(bhvMb64BulletBill))];
+    struct Object *obj = (struct Object *) listHead->next;
+    while (obj != (struct Object *) listHead) {
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, bhvMb64BulletBill) && obj != bullet) {
+            obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+        obj = (struct Object *) obj->header.next;
+    }
+
+    listHead = &gObjectLists[get_object_list_from_behavior(segmented_to_virtual(bhvMb64BulletBillCannon))];
+    obj = (struct Object *) listHead->next;
+    while (obj != (struct Object *) listHead) {
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, bhvMb64BulletBillCannon)) {
+            obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+        obj = (struct Object *) obj->header.next;
+    }
+
+    mb64_objects_set_e2e_visibility(bullet);
+    if (bullet->header.gfx.sharedChild == NULL || visualMode != NULL) {
+        obj_set_model(bullet, mb64_e2e_bullet_model());
+    }
+    obj_scale(bullet, mb64_e2e_env_f32("MB64_E2E_BULLET_SCALE", 0.4f));
+    bullet->oPosX = x;
+    bullet->oPosY = y;
+    bullet->oPosZ = z;
+    bullet->oHomeX = x;
+    bullet->oHomeY = y;
+    bullet->oHomeZ = z;
+    bullet->oMoveAngleYaw = yaw;
+    bullet->oFaceAngleYaw = yaw;
+    bullet->oFaceAnglePitch = mb64_e2e_env_s16("MB64_E2E_BULLET_PITCH", 0);
+    bullet->oFaceAngleRoll = mb64_e2e_env_s16("MB64_E2E_BULLET_ROLL", 0);
+    bullet->oBulletBillInitialMoveYaw = yaw;
+    bullet->oAction = 2;
+    bullet->oTimer = 45;
+    bullet->oForwardVel = 0.0f;
+    bullet->oMoveFlags = 0;
+    bullet->oIntangibleTimer = -1;
+    vec3f_set(bullet->header.gfx.pos, x, y, z);
+    bullet->header.gfx.angle[0] = bullet->oFaceAnglePitch;
+    bullet->header.gfx.angle[1] = yaw;
+    bullet->header.gfx.angle[2] = bullet->oFaceAngleRoll;
+    bullet->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    if (mb64_e2e_debug_bullet() && (gGlobalTimer % 30) == 0) {
+        printf("[MB64_BULLET_E2E] stock-stage model=%d shared=%p pos=(%.1f,%.1f,%.1f) gfx=(%.1f,%.1f,%.1f) scale=(%.2f,%.2f,%.2f) action=%d timer=%d flags=0x%x\n",
+               mb64_e2e_bullet_model(),
+               (void *)bullet->header.gfx.sharedChild,
+               (double)bullet->oPosX, (double)bullet->oPosY, (double)bullet->oPosZ,
+               (double)bullet->header.gfx.pos[0], (double)bullet->header.gfx.pos[1], (double)bullet->header.gfx.pos[2],
+               (double)bullet->header.gfx.scale[0], (double)bullet->header.gfx.scale[1], (double)bullet->header.gfx.scale[2],
+               bullet->oAction, bullet->oTimer, bullet->header.gfx.node.flags);
+    }
+    return bullet;
 }
 
 void mb64_objects_spawn(const mb64_level_t *lvl) {
