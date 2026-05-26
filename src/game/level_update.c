@@ -1878,16 +1878,7 @@ s32 init_level(void) {
     }
     smlua_call_event_hooks(HOOK_ON_LEVEL_INIT, sWarpDest.type, sWarpDest.levelNum, sWarpDest.areaIdx, sWarpDest.nodeId, sWarpDest.arg);
 
-    if (gMb64Level != NULL) {
-        mb64_render_on_level_init();
-
-        if (gMb64Level != NULL && gCurrentArea != NULL) {
-            mb64_collision_load(gMb64Level);
-            mb64_collision_set_spawn(gMb64Level);
-            mb64_objects_spawn(gMb64Level);
-            mb64_e2e_on_level_init();
-        }
-    }
+    mb64_integration_on_level_init();
 
     // clear texture 1 on level init -- can linger and corrupt textures otherwise
     extern u8 gGfxPcResetTex1;

@@ -524,6 +524,58 @@ const BehaviorScript bhvMb64BulletBill[] = {
     END_LOOP(),
 };
 
+extern void bhv_mb64_woodplat_init(void);
+const BehaviorScript bhvMb64WoodPlat[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    LOAD_COLLISION_DATA(woodplat_collision),
+    SET_FLOAT(oCollisionDistance, 1024),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_woodplat_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(load_object_collision_model),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_noteblock_init(void);
+const BehaviorScript bhvMb64Noteblock[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW),
+    LOAD_COLLISION_DATA(noteblock_collision),
+    SET_FLOAT(oCollisionDistance, 128),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_noteblock_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(load_object_collision_model),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_conveyor_init(void);
+const BehaviorScript bhvMb64Conveyor[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    LOAD_COLLISION_DATA(conveyor_half_collision),
+    SET_FLOAT(oCollisionDistance, 128),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_conveyor_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(load_object_collision_model),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_timed_block_init(void);
+const BehaviorScript bhvMb64TimedBlock[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    LOAD_COLLISION_DATA(onoffblock_collision),
+    SET_FLOAT(oCollisionDistance, 128),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_timed_block_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(load_object_collision_model),
+    END_LOOP(),
+};
+
 const BehaviorScript bhvWfBreakableWallRight[] = {
     BEGIN(OBJ_LIST_SURFACE),
     ID(id_bhvWfBreakableWallRight),

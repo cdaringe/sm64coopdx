@@ -363,6 +363,8 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *nearSpawnPalm = NULL;
     const mb64_obj_t *stoneTree = NULL;
     const mb64_obj_t *firstBully = NULL;
+    const mb64_obj_t *firstThwomp = NULL;
+    const mb64_obj_t *firstWhomp = NULL;
     const mb64_obj_t *firstFlyGuy = NULL;
     const mb64_obj_t *firstPokey = NULL;
     const mb64_obj_t *highPokey = NULL;
@@ -375,6 +377,8 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstBulletBillMaker = NULL;
     const mb64_obj_t *firstPlatformTrack = NULL;
     const mb64_obj_t *firstPlatformLooping = NULL;
+    const mb64_obj_t *firstWoodPlat = NULL;
+    const mb64_obj_t *firstFatWoodPlat = NULL;
     const mb64_obj_t *firstOnOffBlock = NULL;
     const mb64_obj_t *firstPurpleSwitch = NULL;
     const mb64_obj_t *chateauPurpleSwitchBlock = NULL;
@@ -387,6 +391,12 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         const mb64_obj_t *obj = &gMb64Level->objects[i];
         if (obj->type == 19 && firstBully == NULL) {
             firstBully = obj;
+        }
+        if (obj->type == 51 && firstThwomp == NULL) {
+            firstThwomp = obj;
+        }
+        if (obj->type == 52 && firstWhomp == NULL) {
+            firstWhomp = obj;
         }
         if (obj->type == 55 && firstFlyGuy == NULL) {
             firstFlyGuy = obj;
@@ -423,6 +433,12 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
         if (obj->type == 44 && firstPlatformLooping == NULL) {
             firstPlatformLooping = obj;
+        }
+        if (obj->type == 81 && firstWoodPlat == NULL) {
+            firstWoodPlat = obj;
+        }
+        if (obj->type == 81 && obj->bparam == 1 && firstFatWoodPlat == NULL) {
+            firstFatWoodPlat = obj;
         }
         if (obj->type == 80 && firstOnOffBlock == NULL) {
             firstOnOffBlock = obj;
@@ -482,6 +498,9 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
     }
     if (target != NULL && strcmp(target, "bully") == 0) { return firstBully; }
+    if (target != NULL && strcmp(target, "thwomp") == 0) {
+        return firstThwomp != NULL ? firstThwomp : firstWhomp;
+    }
     if (target != NULL && strcmp(target, "fly_guy") == 0) { return firstFlyGuy; }
     if (target != NULL && strcmp(target, "piranha") == 0) {
         return firstFirePiranha != NULL ? firstFirePiranha : firstPiranha;
@@ -498,6 +517,9 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "blue_coin") == 0) { return firstBlueCoin; }
     if (target != NULL && strcmp(target, "platform_looping") == 0) { return firstPlatformLooping; }
     if (target != NULL && strcmp(target, "platform_track") == 0) { return firstPlatformTrack != NULL ? firstPlatformTrack : firstPlatformLooping; }
+    if (target != NULL && (strcmp(target, "wooden_platform") == 0 || strcmp(target, "woodplat") == 0)) {
+        return firstFatWoodPlat != NULL ? firstFatWoodPlat : firstWoodPlat;
+    }
     if (target != NULL && strcmp(target, "on_off_block") == 0) { return firstOnOffBlock; }
     if (target != NULL && strcmp(target, "purple_switch") == 0) {
         return chateauPurpleSwitchBlock != NULL ? chateauPurpleSwitchBlock : firstPurpleSwitch;
@@ -756,6 +778,24 @@ static void mb64_e2e_focus_object(void) {
     f32 focusX = mb64_e2e_grid_x(focus->x) + 75.0f;
     f32 focusY = mb64_e2e_grid_y(focus->y) + 120.0f;
     f32 focusZ = mb64_e2e_grid_z(focus->z) + 75.0f;
+    if (focus->type == 81) {
+        f32 x = focusX + 620.0f;
+        f32 y = mb64_e2e_object_y(focus->y) + 360.0f;
+        f32 z = focusZ + 760.0f;
+        vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = false;
+        focusY = mb64_e2e_object_y(focus->y) + (focus->bparam == 1 ? 115.0f : 45.0f);
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 620.0f, 460.0f, 760.0f);
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused wooden platform object type=%u bparam=%u grid=(%u,%u,%u) camera_focus=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
     if (target != NULL && strcmp(target, "chateau_on_off_coin_box") == 0) {
         f32 x = focusX + 650.0f;
         f32 y = mb64_e2e_object_y(focus->y) + 300.0f;

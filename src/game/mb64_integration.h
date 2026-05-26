@@ -15,6 +15,9 @@ int mb64_integration_request_load(const char *path);
 /* Apply a pending active-area MB64 reload outside Lua callbacks. */
 int mb64_integration_update(void);
 
+/* Re-apply the loaded MB64 level after a CoopDx level transition. */
+void mb64_integration_on_level_init(void);
+
 /* Free the currently loaded level. */
 void mb64_integration_free(void);
 

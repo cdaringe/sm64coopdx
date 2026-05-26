@@ -150,6 +150,12 @@ int mb64_integration_update(void) {
     return 1;
 }
 
+void mb64_integration_on_level_init(void) {
+    if (gMb64Level != NULL) {
+        sMb64PendingActiveAreaApply = 1;
+    }
+}
+
 /**
  * mb64_integration_free() — Release the currently loaded level.
  */
