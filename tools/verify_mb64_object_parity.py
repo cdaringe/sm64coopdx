@@ -107,7 +107,7 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_CHICKEN": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvChicken can be shared"),
     "OBJECT_TYPE_PHANTASM": ExceptionSpec(frozenset({"behavior"}), "MB64 uses Mario model; static behavior until bhvPhantasm can be shared"),
     "OBJECT_TYPE_BADGE": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvBadge can be shared"),
-    "OBJECT_TYPE_RFBOX": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvBreakableBoxRF can be shared"),
+    "OBJECT_TYPE_RFBOX": ExceptionSpec(frozenset({"behavior", "model"}), "native display-list adapter attaches exact MB64 reinforced-box mesh/textures and a CoopDx shim preserves bhvBreakableBoxRF rules until direct behavior sharing is possible"),
     "OBJECT_TYPE_SHOWRUNNER": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvShowrunner can be shared"),
     "OBJECT_TYPE_CROWBAR": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvCrowbarPower can be shared"),
     "OBJECT_TYPE_MASK": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvBMask can be shared"),

@@ -43,6 +43,7 @@
 #include "actors/onoffbutton/geo_header.h"
 #include "actors/loopingp/geo_header.h"
 #include "actors/loopingp/collision_header.h"
+#include "actors/rfbox/geo_header.h"
 
 #include "mb64_objects.h"
 
@@ -338,7 +339,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_BUTTON] = MB64_NATIVE_GEO("on_off_button", bhvMb64OnOffButton, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [OBJECT_TYPE_ON_OFF_BLOCK] = MB64_EXT_MODEL("on_off_block", E_MODEL_MB64_ONOFF_BLOCK_OFF, bhvMb64OnOffBlock, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [OBJECT_TYPE_WOODPLAT] = MB64_NATIVE_GEO("wooden_platform", bhvMb64WoodPlat, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
-    [OBJECT_TYPE_RFBOX] = MB64_UNSUPPORTED_OBJECT("reinforced_box"),
+    [OBJECT_TYPE_RFBOX] = MB64_NATIVE_GEO("reinforced_box", bhvMb64BreakableBoxRf, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [OBJECT_TYPE_CULL_PREVIEW] = MB64_SKIP_OBJECT("cull_preview"),
     [OBJECT_TYPE_SHOWRUNNER] = MB64_EXT_MODEL("showrunner", E_MODEL_MAKER_SHOWRUNNER, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_CROWBAR] = MB64_EXT_MODEL("crowbar", E_MODEL_MAKER_CROWBAR, bhvStaticObject, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
@@ -627,6 +628,12 @@ static struct GraphNodeDisplayList *mb64_native_display_list_node(Gfx *displayLi
     return node;
 }
 
+static Gfx sMb64RfboxDisplayList[] = {
+    gsSPDisplayList(rfbox_blaster_004_mesh_layer_1),
+    gsSPDisplayList(rfbox_material_revert_render_settings),
+    gsSPEndDisplayList(),
+};
+
 static struct GraphNodeDisplayList *mb64_tree_display_list_node(const mb64_obj_t *src) {
     if (src == NULL || src->bparam != 1) {
         return NULL;
@@ -751,6 +758,17 @@ static void mb64_apply_timed_block_visual(struct Object *obj) {
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
+static void mb64_apply_rfbox_visual(struct Object *obj) {
+    if (obj == NULL) {
+        return;
+    }
+    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
+        sMb64RfboxDisplayList,
+        LAYER_OPAQUE);
+    obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+}
+
 static void mb64_apply_exclamation_box_visual(struct Object *obj) {
     if (obj == NULL) {
         return;
@@ -824,6 +842,10 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
             mb64_apply_timed_block_visual(obj);
             break;
 
+        case OBJECT_TYPE_RFBOX:
+            mb64_apply_rfbox_visual(obj);
+            break;
+
         default:
             break;
     }
@@ -867,6 +889,18 @@ static struct ObjectHitbox sMb64PokeyBodyPartHitbox = {
     .hurtboxHeight = 20,
 };
 
+static struct ObjectHitbox sMb64RfboxHitbox = {
+    .interactType = INTERACT_BREAKABLE,
+    .downOffset = 20,
+    .damageOrCoinValue = 0,
+    .health = 1,
+    .numLootCoins = 0,
+    .radius = 150,
+    .height = 200,
+    .hurtboxRadius = 150,
+    .hurtboxHeight = 200,
+};
+
 static u8 sMb64PokeyBodyPartAttackHandlers[] = {
     /* ATTACK_PUNCH:                 */ ATTACK_HANDLER_KNOCKBACK,
     /* ATTACK_KICK_OR_TRIP:          */ ATTACK_HANDLER_KNOCKBACK,
@@ -886,6 +920,7 @@ extern s32 obj_update_standard_actions(f32 scale);
 extern void obj_die_if_health_non_positive(void);
 extern void obj_update_blinking(s32 *blinkTimer, s16 baseCycleLength, s16 cycleLengthRange, s16 blinkLength);
 extern void treat_far_home_as_mario(f32 threshold, s32 *distanceToPlayer, s32 *angleToPlayer);
+extern void breakable_box_init(void);
 
 static bool mb64_e2e_debug_bullet(void);
 static s32 mb64_e2e_bullet_model(void);
@@ -1077,6 +1112,55 @@ void bhv_mb64_conveyor_init(void) {
 
 void bhv_mb64_timed_block_init(void) {
     mb64_apply_timed_block_visual(o);
+}
+
+static s32 mb64_cur_obj_was_attacked_not_by_mario(void) {
+    if ((o->oInteractStatus & INT_STATUS_INTERACTED)
+        && (o->oInteractStatus & INT_STATUS_WAS_ATTACKED)
+        && gMarioState->interactObj != o) {
+        return TRUE;
+    }
+
+    return FALSE;
+}
+
+void bhv_mb64_breakable_box_rf_init(void) {
+    breakable_box_init();
+    o->oNumLootCoins = 0;
+    o->oTimer = 15;
+    mb64_apply_rfbox_visual(o);
+}
+
+void bhv_mb64_breakable_box_rf_loop(void) {
+    obj_set_hitbox(o, &sMb64RfboxHitbox);
+
+    if (mb64_cur_obj_was_attacked_not_by_mario()) {
+        create_sound_spawner(SOUND_OBJ_POUNDING_LOUD);
+        obj_explode_and_spawn_coins(46.0f, 1);
+    } else if (cur_obj_was_attacked_or_ground_pounded()) {
+        if (o->oTimer > 15) {
+            create_sound_spawner(SOUND_OBJ_BULLY_METAL);
+            o->oTimer = 1;
+            o->oIntangibleTimer = -1;
+        }
+    }
+
+    o->oPosX = o->oHomeX;
+    o->oPosY = o->oHomeY;
+    o->oPosZ = o->oHomeZ;
+    if (o->oTimer < 10) {
+        o->oPosX += random_float() * 6.0f - 3.0f;
+        o->oPosY += random_float() * 6.0f - 3.0f;
+        o->oPosZ += random_float() * 6.0f - 3.0f;
+    } else {
+        o->oIntangibleTimer = 0;
+    }
+
+    if (gMarioState->interactObj == o) {
+        gMarioState->interactObj = NULL;
+    }
+
+    o->oInteractStatus = 0;
 }
 
 static void mb64_bullet_bill_act_idle_reset(void) {

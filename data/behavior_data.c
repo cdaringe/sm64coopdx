@@ -576,6 +576,21 @@ const BehaviorScript bhvMb64TimedBlock[] = {
     END_LOOP(),
 };
 
+extern void bhv_mb64_breakable_box_rf_init(void);
+extern void bhv_mb64_breakable_box_rf_loop(void);
+const BehaviorScript bhvMb64BreakableBoxRf[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    LOAD_COLLISION_DATA(breakable_box_seg8_collision_08012D70),
+    SET_FLOAT(oCollisionDistance, 128),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_breakable_box_rf_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(load_object_collision_model),
+        CALL_NATIVE(bhv_mb64_breakable_box_rf_loop),
+    END_LOOP(),
+};
+
 const BehaviorScript bhvWfBreakableWallRight[] = {
     BEGIN(OBJ_LIST_SURFACE),
     ID(id_bhvWfBreakableWallRight),
