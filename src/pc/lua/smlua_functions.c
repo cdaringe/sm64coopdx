@@ -1062,6 +1062,47 @@ int smlua_func_mb64_get_env(lua_State* L) {
     return 1;
 }
 
+int smlua_func_mb64_active_mod_file_path(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
+    const char* relativePath = smlua_to_string(L, 1);
+    if (!gSmLuaConvertSuccess || relativePath == NULL || gLuaActiveMod == NULL) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    char normPath[SYS_MAX_PATH] = { 0 };
+    if (snprintf(normPath, sizeof(normPath), "%s", relativePath) < 0) {
+        lua_pushnil(L);
+        return 1;
+    }
+    normalize_path(normPath);
+
+    for (s32 i = 0; i < gLuaActiveMod->fileCount; i++) {
+        struct ModFile* file = &gLuaActiveMod->files[i];
+        char normRelative[SYS_MAX_PATH] = { 0 };
+        if (snprintf(normRelative, sizeof(normRelative), "%s", file->relativePath) < 0) {
+            continue;
+        }
+        normalize_path(normRelative);
+        if (strcmp(normRelative, normPath) != 0) { continue; }
+        if (file->cachedPath != NULL && file->cachedPath[0] != '\0') {
+            lua_pushstring(L, file->cachedPath);
+            return 1;
+        }
+
+        char fullPath[SYS_MAX_PATH] = { 0 };
+        if (!concat_path(fullPath, gLuaActiveMod->basePath, file->relativePath)) {
+            lua_pushnil(L);
+            return 1;
+        }
+        lua_pushstring(L, fullPath);
+        return 1;
+    }
+
+    lua_pushnil(L);
+    return 1;
+}
+
 static bool mb64_level_filename_matches(const char* name) {
     if (name == NULL) { return false; }
     size_t len = strlen(name);
@@ -1236,6 +1277,7 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_load_file", smlua_func_mb64_load_file);
     smlua_bind_function(L, "mb64_request_load_file", smlua_func_mb64_request_load_file);
     smlua_bind_function(L, "mb64_get_env", smlua_func_mb64_get_env);
+    smlua_bind_function(L, "mb64_active_mod_file_path", smlua_func_mb64_active_mod_file_path);
     smlua_bind_function(L, "mb64_list_levels", smlua_func_mb64_list_levels);
     smlua_bind_function(L, "mb64_e2e_mark_selector_visible", smlua_func_mb64_e2e_mark_selector_visible);
     smlua_bind_function(L, "mb64_e2e_read_command", smlua_func_mb64_e2e_read_command);

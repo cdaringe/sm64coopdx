@@ -1045,6 +1045,20 @@ static const mb64_object_spec_t *mb64_required_object_spec(u8 type) {
 void bhv_mb64_bullet_bill_init(void) {
     o->oIntangibleTimer = -1;
     o->oBulletBillInitialMoveYaw = o->oMoveAngleYaw;
+    if (!sync_object_is_initialized(o->oSyncID)) {
+        sync_object_init(o, 4000.0f);
+        sync_object_init_field(o, &o->oAction);
+        sync_object_init_field(o, &o->oTimer);
+        sync_object_init_field(o, &o->oPosX);
+        sync_object_init_field(o, &o->oPosY);
+        sync_object_init_field(o, &o->oPosZ);
+        sync_object_init_field(o, &o->oMoveAngleYaw);
+        sync_object_init_field(o, &o->oFaceAngleYaw);
+        sync_object_init_field(o, &o->oFaceAnglePitch);
+        sync_object_init_field(o, &o->oFaceAngleRoll);
+        sync_object_init_field(o, &o->oForwardVel);
+        sync_object_init_field(o, &o->oMoveFlags);
+    }
 }
 
 void bhv_mb64_woodplat_init(void) {
@@ -1599,7 +1613,7 @@ static void mb64_spawn_bullet_bill_child(struct Object *cannon) {
         printf("[MB64_OBJECTS] failed to spawn MB64 Bullet Bill child\n");
         return;
     }
-    child->coopFlags = COOP_OBJ_FLAG_LUA | COOP_OBJ_FLAG_NON_SYNC | (child->coopFlags & COOP_OBJ_FLAG_INITIALIZED);
+    child->coopFlags = COOP_OBJ_FLAG_LUA | (child->coopFlags & COOP_OBJ_FLAG_INITIALIZED);
     obj_copy_pos_and_angle(child, cannon);
     child->oHomeX = child->oPosX;
     child->oHomeY = child->oPosY;
@@ -1688,6 +1702,80 @@ int mb64_objects_is_spawned(const struct Object *obj) {
         }
     }
     return FALSE;
+}
+
+static bool mb64_object_is_active(const struct Object *obj) {
+    return obj != NULL && obj->activeFlags != ACTIVE_FLAG_DEACTIVATED;
+}
+
+static bool mb64_object_is_synced(const struct Object *obj) {
+    return mb64_object_is_active(obj) && obj->oSyncID != 0;
+}
+
+static bool mb64_object_is_dynamic_for_network(const struct Object *obj) {
+    if (!mb64_object_is_active(obj)) {
+        return false;
+    }
+    return obj_has_behavior((struct Object *) obj, bhvSmallBully) ||
+           obj_has_behavior((struct Object *) obj, bhvBigBully) ||
+           obj_has_behavior((struct Object *) obj, bhvThwomp) ||
+           obj_has_behavior((struct Object *) obj, bhvGrindel) ||
+           obj_has_behavior((struct Object *) obj, bhvMb64BulletBill);
+}
+
+void mb64_objects_get_network_diagnostics(struct Mb64ObjectNetworkDiagnostics *diag) {
+    if (diag == NULL) {
+        return;
+    }
+    memset(diag, 0, sizeof(*diag));
+
+    for (u32 i = 0; i < sSpawnedObjectCount; i++) {
+        struct Object *obj = sSpawnedObjects[i];
+        if (!mb64_object_is_active(obj)) {
+            continue;
+        }
+        diag->active++;
+        if (mb64_object_is_synced(obj)) {
+            diag->synced++;
+        }
+        if (mb64_object_is_dynamic_for_network(obj)) {
+            diag->dynamic++;
+            if (mb64_object_is_synced(obj)) {
+                diag->dynamicSynced++;
+            }
+        }
+        if (obj_has_behavior(obj, bhvSmallBully) || obj_has_behavior(obj, bhvBigBully)) {
+            diag->bully++;
+            if (mb64_object_is_synced(obj)) {
+                diag->bullySynced++;
+            }
+        }
+        if (obj_has_behavior(obj, bhvThwomp) || obj_has_behavior(obj, bhvGrindel)) {
+            diag->thwomp++;
+            if (mb64_object_is_synced(obj)) {
+                diag->thwompSynced++;
+            }
+        }
+    }
+
+    struct ObjectNode *listHead = mb64_objects_list_for_behavior(bhvMb64BulletBill);
+    if (listHead == NULL || listHead->next == NULL) {
+        return;
+    }
+    struct Object *obj = (struct Object *) listHead->next;
+    while (obj != (struct Object *) listHead) {
+        if (mb64_object_is_active(obj) && obj_has_behavior(obj, bhvMb64BulletBill)) {
+            diag->active++;
+            diag->dynamic++;
+            diag->bulletBill++;
+            if (mb64_object_is_synced(obj)) {
+                diag->synced++;
+                diag->dynamicSynced++;
+                diag->bulletBillSynced++;
+            }
+        }
+        obj = (struct Object *) obj->header.next;
+    }
 }
 
 struct Object *mb64_objects_find_nearest_pokey(f32 x, f32 y, f32 z) {

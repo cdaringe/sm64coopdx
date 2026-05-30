@@ -5,9 +5,23 @@
 
 struct Object;
 
+struct Mb64ObjectNetworkDiagnostics {
+    u32 active;
+    u32 synced;
+    u32 dynamic;
+    u32 dynamicSynced;
+    u32 bully;
+    u32 bullySynced;
+    u32 thwomp;
+    u32 thwompSynced;
+    u32 bulletBill;
+    u32 bulletBillSynced;
+};
+
 void mb64_objects_spawn(const mb64_level_t *lvl);
 void mb64_objects_free(void);
 int mb64_objects_is_spawned(const struct Object *obj);
+void mb64_objects_get_network_diagnostics(struct Mb64ObjectNetworkDiagnostics *diag);
 struct Object *mb64_objects_find_nearest_pokey(f32 x, f32 y, f32 z);
 struct Object *mb64_objects_find_nearest_pokey_part(f32 x, f32 y, f32 z);
 struct Object *mb64_objects_find_nearest_bullet_bill(f32 x, f32 y, f32 z);

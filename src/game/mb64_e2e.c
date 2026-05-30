@@ -21,6 +21,8 @@
 #include "mb64_collision.h"
 #include "mb64_objects.h"
 #include "mb64_e2e.h"
+#include "pc/network/network.h"
+#include "pc/network/network_player.h"
 
 #define MB64_E2E_TILE_TROLL 22
 
@@ -82,6 +84,9 @@ void mb64_e2e_write_state(void) {
     }
     if ((sFrameSkip++ % 5) != 0) { return; }
 
+    struct Mb64ObjectNetworkDiagnostics objectDiag;
+    mb64_objects_get_network_diagnostics(&objectDiag);
+
     FILE *fp = fopen(path, "w");
     if (fp == NULL) { return; }
     fprintf(fp,
@@ -94,7 +99,19 @@ void mb64_e2e_write_state(void) {
             "non_collision_tile_top %.3f\n"
             "non_collision_floor_y %.3f\n"
             "level %d\n"
-            "area %d\n",
+            "area %d\n"
+            "network_type %d\n"
+            "network_players %u\n"
+            "mb64_objects_active %u\n"
+            "mb64_objects_synced %u\n"
+            "mb64_dynamic_objects %u\n"
+            "mb64_dynamic_objects_synced %u\n"
+            "mb64_bullies %u\n"
+            "mb64_bullies_synced %u\n"
+            "mb64_thwomps %u\n"
+            "mb64_thwomps_synced %u\n"
+            "mb64_bullet_bills %u\n"
+            "mb64_bullet_bills_synced %u\n",
             (double)stateX,
             (double)stateY,
             (double)stateZ,
@@ -104,7 +121,19 @@ void mb64_e2e_write_state(void) {
             (double)sMb64E2eNonCollisionTileTop,
             (double)sMb64E2eNonCollisionFloorY,
             (int)gCurrLevelNum,
-            (int)gCurrAreaIndex);
+            (int)gCurrAreaIndex,
+            (int)gNetworkType,
+            (unsigned int)network_player_connected_count(),
+            objectDiag.active,
+            objectDiag.synced,
+            objectDiag.dynamic,
+            objectDiag.dynamicSynced,
+            objectDiag.bully,
+            objectDiag.bullySynced,
+            objectDiag.thwomp,
+            objectDiag.thwompSynced,
+            objectDiag.bulletBill,
+            objectDiag.bulletBillSynced);
     fclose(fp);
 }
 
@@ -550,9 +579,77 @@ static bool mb64_e2e_collision_tile_at(u8 x, int y, u8 z) {
     return tile != NULL && mb64_tile_has_collision(tile);
 }
 
+static bool mb64_e2e_is_section_target(const char *target) {
+    return target != NULL &&
+        (strcmp(target, "section_start") == 0 ||
+         strcmp(target, "section_mid") == 0 ||
+         strcmp(target, "section_far") == 0);
+}
+
+static const mb64_tile_t *mb64_e2e_find_section_tile(const char *target) {
+    if (!mb64_e2e_is_section_target(target) || gMb64Level == NULL || gMb64Level->tiles == NULL) {
+        return NULL;
+    }
+
+    s32 minX = 64;
+    s32 maxX = 0;
+    s32 minZ = 64;
+    s32 maxZ = 0;
+    s32 minY = 64;
+    s32 maxY = 0;
+    bool any = false;
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (!mb64_tile_has_collision(tile) || tile->type == 0) {
+            continue;
+        }
+        if (tile->x < minX) { minX = tile->x; }
+        if (tile->x > maxX) { maxX = tile->x; }
+        if (tile->z < minZ) { minZ = tile->z; }
+        if (tile->z > maxZ) { maxZ = tile->z; }
+        if (tile->y < minY) { minY = tile->y; }
+        if (tile->y > maxY) { maxY = tile->y; }
+        any = true;
+    }
+    if (!any) { return NULL; }
+
+    s32 targetX = minX;
+    s32 targetZ = minZ;
+    s32 targetY = (minY + maxY) / 2;
+    if (strcmp(target, "section_mid") == 0) {
+        targetX = (minX + maxX) / 2;
+        targetZ = (minZ + maxZ) / 2;
+    } else if (strcmp(target, "section_far") == 0) {
+        targetX = maxX;
+        targetZ = maxZ;
+    }
+
+    const mb64_tile_t *best = NULL;
+    s32 bestScore = 0x7fffffff;
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (!mb64_tile_has_collision(tile) || tile->type == 0) {
+            continue;
+        }
+        s32 dx = (s32)tile->x - targetX;
+        s32 dz = (s32)tile->z - targetZ;
+        s32 dy = (s32)tile->y - targetY;
+        s32 score = dx * dx * 4 + dz * dz * 4 + dy * dy;
+        if (best == NULL || score < bestScore) {
+            best = tile;
+            bestScore = score;
+        }
+    }
+    return best;
+}
+
 static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
     if (target == NULL) { return NULL; }
     if (gMb64Level == NULL || gMb64Level->tiles == NULL) { return NULL; }
+    const mb64_tile_t *sectionTile = mb64_e2e_find_section_tile(target);
+    if (sectionTile != NULL) {
+        return sectionTile;
+    }
     if (strcmp(target, "chateau_ground") == 0) {
         const mb64_tile_t *best = NULL;
         s32 bestScore = 0x7fffffff;

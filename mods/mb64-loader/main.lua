@@ -3,19 +3,33 @@
 
 local MB64_DEFAULT_DIR = "../../../assets"
 local MB64_DEFAULT_PATH = "../../../assets/Gargamel's Getaway.mb64"
+local MB64_PACKAGED_LEVEL_PATH = "levels/e2e.mb64"
+
+local function packaged_level_path()
+    if mb64_active_mod_file_path ~= nil then
+        local path = mb64_active_mod_file_path(MB64_PACKAGED_LEVEL_PATH)
+        if path ~= nil then return path end
+    end
+    if get_active_mod == nil then return nil end
+    local mod = get_active_mod()
+    if mod == nil or mod.basePath == nil then return nil end
+    return mod.basePath .. "/" .. MB64_PACKAGED_LEVEL_PATH
+end
 
 local gEnvLevelPath = mb64_get_env("MB64_LEVEL_PATH") or mb64_get_env("MB64_LEVEL")
 local gPreferredLevelPath = mb64_get_env("MB64_LEVEL_SELECT_PATH")
 local gPreferredLevelName = mb64_get_env("MB64_LEVEL_SELECT_NAME")
 local gLevelDir = mb64_get_env("MB64_LEVEL_DIR") or MB64_DEFAULT_DIR
 local gE2eCommandFile = mb64_get_env("MB64_E2E_COMMAND_FILE")
+local gPackagedLevelPath = nil
+local gPackagedAutoload = mb64_get_env("MB64_E2E_PACKAGED_AUTOLOAD") ~= nil
 local gShouldAutoLoad = gEnvLevelPath ~= nil
 local gSelectorAutoPlay = mb64_get_env("MB64_E2E_LEVEL_SELECTOR_AUTOPLAY") ~= nil
 local gE2eGodMode = mb64_get_env("MB64_E2E_GOD_MODE") ~= nil
 
 local gLevels = {}
 local gSelectedIndex = 1
-local gCurrentPath = gEnvLevelPath or MB64_DEFAULT_PATH
+local gCurrentPath = gEnvLevelPath or gPackagedLevelPath or MB64_DEFAULT_PATH
 local gLoadStatus = "not loaded"
 local gLevelInfo = nil
 local gSelectorOpen = not gShouldAutoLoad
@@ -131,6 +145,13 @@ hook_mod_menu_button("Open MB64 selector", function()
 end)
 
 local function on_mods_loaded()
+    if gPackagedLevelPath == nil then
+        gPackagedLevelPath = packaged_level_path()
+    end
+    if gPackagedAutoload and gEnvLevelPath == nil and gPackagedLevelPath ~= nil then
+        gCurrentPath = gPackagedLevelPath
+        gShouldAutoLoad = true
+    end
     if gE2eGodMode and gPlayerSyncTable[0] ~= nil then
         gPlayerSyncTable[0].godMode = true
         gPlayerSyncTable[0].infiniteLives = true
