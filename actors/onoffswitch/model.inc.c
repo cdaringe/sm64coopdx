@@ -1,6 +1,6 @@
 
 
-const Gfx onoffswitch_redswitch_ci8_aligner[] = {gsSPEndDisplayList()};
+Gfx onoffswitch_redswitch_ci8_aligner[] = {gsSPEndDisplayList()};
 u8 onoffswitch_redswitch_ci8[] = {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
@@ -133,7 +133,7 @@ u8 onoffswitch_redswitch_ci8[] = {
 	
 };
 
-const Gfx onoffswitch_redswitch_ci8_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
+Gfx onoffswitch_redswitch_ci8_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
 u8 onoffswitch_redswitch_ci8_pal_rgba16[] = {
 	0x9b, 0x01, 0xf5, 0x47, 0xf5, 0x49, 0xf5, 0x8b, 
 	0xf5, 0xcf, 0xf6, 0x11, 0xf6, 0x55, 0xf6, 0x59, 
@@ -176,7 +176,7 @@ u8 onoffswitch_redswitch_ci8_pal_rgba16[] = {
 	0xf3, 0x1d, 
 };
 
-const Gfx onoffswitch_blueswitch_ci8_aligner[] = {gsSPEndDisplayList()};
+Gfx onoffswitch_blueswitch_ci8_aligner[] = {gsSPEndDisplayList()};
 u8 onoffswitch_blueswitch_ci8[] = {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 
@@ -309,7 +309,7 @@ u8 onoffswitch_blueswitch_ci8[] = {
 	
 };
 
-const Gfx onoffswitch_blueswitch_ci8_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
+Gfx onoffswitch_blueswitch_ci8_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
 u8 onoffswitch_blueswitch_ci8_pal_rgba16[] = {
 	0x9b, 0x01, 0xf5, 0x47, 0xf5, 0x49, 0xf5, 0x8b, 
 	0xf5, 0xcf, 0xf6, 0x11, 0xf6, 0x55, 0xf6, 0x59, 
@@ -393,7 +393,7 @@ Vtx onoffswitch_000_displaylist_mesh_layer_1_vtx_0[40] = {
 	{{ {50, 73, 50}, 0, {1508, 865}, {83, 48, 83, 255} }},
 };
 
-const Gfx onoffswitch_000_displaylist_mesh_layer_1_tri_0[] = {
+Gfx onoffswitch_000_displaylist_mesh_layer_1_tri_0[] = {
 	gsSPVertex(onoffswitch_000_displaylist_mesh_layer_1_vtx_0 + 0, 32, 0),
 	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
 	gsSP2Triangles(4, 5, 6, 0, 4, 7, 5, 0),
@@ -421,7 +421,7 @@ const Gfx onoffswitch_000_displaylist_mesh_layer_1_tri_0[] = {
 };
 
 
-const Gfx mat_onoffswitch_redswitch[] = {
+Gfx mat_onoffswitch_redswitch[] = {
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, ENVIRONMENT, TEXEL0, 0, SHADE, 0, 0, 0, 0, ENVIRONMENT),
 	gsSPTexture(65535, 65535, 0, 0, 1),
@@ -435,18 +435,18 @@ const Gfx mat_onoffswitch_redswitch[] = {
 	gsDPLoadBlock(7, 0, 0, 511, 512),
 	gsDPSetTile(G_IM_FMT_CI, G_IM_SIZ_8b, 4, 0, 0, 0, G_TX_WRAP | G_TX_NOMIRROR, 5, 0, G_TX_WRAP | G_TX_NOMIRROR, 5, 0),
 	gsDPSetTileSize(0, 0, 0, 124, 124),
-	gsSPLightColor(LIGHT_1, 0xffffffff),
-	gsSPLightColor(LIGHT_2, 0x7f7f7fff),
+    gsSPLightColor(LIGHT_1, 0xffffffff),
+    gsSPLightColor(LIGHT_2, 0x7f7f7fff),
 	gsSPEndDisplayList(),
 };
 
-const Gfx mat_revert_onoffswitch_redswitch[] = {
+Gfx mat_revert_onoffswitch_redswitch[] = {
 	gsDPPipeSync(),
 	gsDPSetTextureLUT(G_TT_NONE),
 	gsSPEndDisplayList(),
 };
 
-const Gfx mat_onoffswitch_blueswitch[] = {
+Gfx mat_onoffswitch_blueswitch[] = {
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, ENVIRONMENT, TEXEL0, 0, SHADE, 0, 0, 0, 0, ENVIRONMENT),
 	gsSPTexture(65535, 65535, 0, 0, 1),
@@ -460,32 +460,32 @@ const Gfx mat_onoffswitch_blueswitch[] = {
 	gsDPLoadBlock(7, 0, 0, 511, 512),
 	gsDPSetTile(G_IM_FMT_CI, G_IM_SIZ_8b, 4, 0, 0, 0, G_TX_WRAP | G_TX_NOMIRROR, 5, 0, G_TX_WRAP | G_TX_NOMIRROR, 5, 0),
 	gsDPSetTileSize(0, 0, 0, 124, 124),
-	gsSPLightColor(LIGHT_1, 0xffffffff),
-	gsSPLightColor(LIGHT_2, 0x7f7f7fff),
+    gsSPLightColor(LIGHT_1, 0xffffffff),
+    gsSPLightColor(LIGHT_2, 0x7f7f7fff),
 	gsSPEndDisplayList(),
 };
 
-const Gfx mat_revert_onoffswitch_blueswitch[] = {
+Gfx mat_revert_onoffswitch_blueswitch[] = {
 	gsDPPipeSync(),
 	gsDPSetTextureLUT(G_TT_NONE),
 	gsSPEndDisplayList(),
 };
 
-const Gfx onoffswitch_000_displaylist_mesh_layer_1[] = {
+Gfx onoffswitch_000_displaylist_mesh_layer_1[] = {
 	gsSPDisplayList(mat_onoffswitch_redswitch),
 	gsSPDisplayList(onoffswitch_000_displaylist_mesh_layer_1_tri_0),
 	gsSPDisplayList(mat_revert_onoffswitch_redswitch),
 	gsSPEndDisplayList(),
 };
 
-const Gfx onoffswitch_000_displaylist_mesh_layer_1_mat_override_blueswitch_0[] = {
+Gfx onoffswitch_000_displaylist_mesh_layer_1_mat_override_blueswitch_0[] = {
 	gsSPDisplayList(mat_onoffswitch_blueswitch),
 	gsSPDisplayList(onoffswitch_000_displaylist_mesh_layer_1_tri_0),
 	gsSPDisplayList(mat_revert_onoffswitch_blueswitch),
 	gsSPEndDisplayList(),
 };
 
-const Gfx onoffswitch_material_revert_render_settings[] = {
+Gfx onoffswitch_material_revert_render_settings[] = {
 	gsDPPipeSync(),
 	gsSPSetGeometryMode(G_LIGHTING),
 	gsSPClearGeometryMode(G_TEXTURE_GEN),

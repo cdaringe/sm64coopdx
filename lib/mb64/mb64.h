@@ -92,6 +92,15 @@ typedef struct {
     /* pad byte skipped */
 } mb64_obj_t;
 
+typedef enum {
+    MB64_ENVFX_NONE = 0,
+    MB64_ENVFX_ASHES,
+    MB64_ENVFX_SNOW,
+    MB64_ENVFX_RAIN,
+    MB64_ENVFX_SANDSTORM,
+    MB64_ENVFX_COUNT,
+} mb64_envfx_t;
+
 /* ── Parsed level — five first-class fields per scenario 7 ───────── */
 typedef struct {
     mb64_header_t  header;                         /* metadata; theme at header.theme */

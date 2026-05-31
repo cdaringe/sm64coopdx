@@ -13,15 +13,15 @@ enum Mb64ObjectNetworkDiagnosticKind {
 };
 
 struct Mb64ObjectNetworkDiagnosticCount {
-    u32 active;
-    u32 synced;
+    u32 liveObjectCount;
+    u32 syncedObjectCount;
 };
 
 struct Mb64ObjectNetworkDiagnostics {
-    u32 active;
-    u32 synced;
-    u32 dynamic;
-    u32 dynamicSynced;
+    u32 liveObjectCount;
+    u32 syncedObjectCount;
+    u32 liveDynamicObjectCount;
+    u32 syncedDynamicObjectCount;
     struct Mb64ObjectNetworkDiagnosticCount categories[MB64_OBJECT_NETWORK_DIAG_COUNT];
 };
 

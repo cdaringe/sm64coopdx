@@ -1,7 +1,7 @@
 
 
 
-const Gfx onoffblock1_redbox_ci8_aligner[] = {gsSPEndDisplayList()};
+Gfx onoffblock1_redbox_ci8_aligner[] = {gsSPEndDisplayList()};
 u8 onoffblock1_redbox_ci8[] = {
 	0x00, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 
 	0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x07, 
@@ -134,7 +134,7 @@ u8 onoffblock1_redbox_ci8[] = {
 	
 };
 
-const Gfx onoffblock1_redbox_ci8_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
+Gfx onoffblock1_redbox_ci8_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
 u8 onoffblock1_redbox_ci8_pal_rgba16[] = {
 	0x9b, 0x01, 0xb3, 0xc3, 0xb3, 0xc5, 0xb3, 0xc7, 
 	0xb4, 0x07, 0xb4, 0x09, 0xac, 0x0b, 0xac, 0x4d, 
@@ -159,7 +159,7 @@ u8 onoffblock1_redbox_ci8_pal_rgba16[] = {
 	
 };
 
-const Gfx onoffblock1_bluebox_ci8_aligner[] = {gsSPEndDisplayList()};
+Gfx onoffblock1_bluebox_ci8_aligner[] = {gsSPEndDisplayList()};
 u8 onoffblock1_bluebox_ci8[] = {
 	0x00, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 
 	0x01, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 
@@ -292,7 +292,7 @@ u8 onoffblock1_bluebox_ci8[] = {
 	
 };
 
-const Gfx onoffblock1_bluebox_ci8_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
+Gfx onoffblock1_bluebox_ci8_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
 u8 onoffblock1_bluebox_ci8_pal_rgba16[] = {
 	0x9b, 0x01, 0xb3, 0xc3, 0xb3, 0xc5, 0xb4, 0x07, 
 	0xb4, 0x09, 0xb4, 0x0b, 0xb4, 0x4b, 0xb4, 0x4d, 
@@ -317,7 +317,7 @@ u8 onoffblock1_bluebox_ci8_pal_rgba16[] = {
 	0x00, 0xa1, 0x00, 0x19, 
 };
 
-const Gfx onoffblock1_yellowbox_ci8_aligner[] = {gsSPEndDisplayList()};
+Gfx onoffblock1_yellowbox_ci8_aligner[] = {gsSPEndDisplayList()};
 u8 onoffblock1_yellowbox_ci8[] = {
 	0x00, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 
 	0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x07, 
@@ -450,7 +450,7 @@ u8 onoffblock1_yellowbox_ci8[] = {
 	
 };
 
-const Gfx onoffblock1_yellowbox_ci8_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
+Gfx onoffblock1_yellowbox_ci8_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
 u8 onoffblock1_yellowbox_ci8_pal_rgba16[] = {
 	0x9b, 0x01, 0xb3, 0xc3, 0xb3, 0xc5, 0xb3, 0xc7, 
 	0xb4, 0x07, 0xb4, 0x09, 0xac, 0x0b, 0xac, 0x4d, 
@@ -636,7 +636,7 @@ Vtx onoffblock1_000_displaylist_mesh_layer_1_vtx_0[158] = {
 	{{ {-128, 257, -128}, 0, {-16, -16}, {0, 127, 0, 255} }},
 };
 
-const Gfx onoffblock1_000_displaylist_mesh_layer_1_tri_0[] = {
+Gfx onoffblock1_000_displaylist_mesh_layer_1_tri_0[] = {
 	gsSPVertex(onoffblock1_000_displaylist_mesh_layer_1_vtx_0 + 0, 32, 0),
 	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
 	gsSP2Triangles(4, 5, 6, 0, 4, 6, 7, 0),
@@ -694,7 +694,7 @@ const Gfx onoffblock1_000_displaylist_mesh_layer_1_tri_0[] = {
 };
 
 
-const Gfx mat_onoffblock1_redblock[] = {
+Gfx mat_onoffblock1_redblock[] = {
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, ENVIRONMENT, TEXEL0, 0, SHADE, 0, 0, 0, 0, ENVIRONMENT),
 	gsSPTexture(65535, 65535, 0, 0, 1),
@@ -713,13 +713,13 @@ const Gfx mat_onoffblock1_redblock[] = {
 	gsSPEndDisplayList(),
 };
 
-const Gfx mat_revert_onoffblock1_redblock[] = {
+Gfx mat_revert_onoffblock1_redblock[] = {
 	gsDPPipeSync(),
 	gsDPSetTextureLUT(G_TT_NONE),
 	gsSPEndDisplayList(),
 };
 
-const Gfx mat_onoffblock1_blueblock[] = {
+Gfx mat_onoffblock1_blueblock[] = {
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, ENVIRONMENT, TEXEL0, 0, SHADE, 0, 0, 0, 0, ENVIRONMENT),
 	gsSPTexture(65535, 65535, 0, 0, 1),
@@ -738,13 +738,13 @@ const Gfx mat_onoffblock1_blueblock[] = {
 	gsSPEndDisplayList(),
 };
 
-const Gfx mat_revert_onoffblock1_blueblock[] = {
+Gfx mat_revert_onoffblock1_blueblock[] = {
 	gsDPPipeSync(),
 	gsDPSetTextureLUT(G_TT_NONE),
 	gsSPEndDisplayList(),
 };
 
-const Gfx mat_onoffblock1_yellowblock[] = {
+Gfx mat_onoffblock1_yellowblock[] = {
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, ENVIRONMENT, TEXEL0, 0, SHADE, 0, 0, 0, 0, ENVIRONMENT),
 	gsSPTexture(65535, 65535, 0, 0, 1),
@@ -763,34 +763,34 @@ const Gfx mat_onoffblock1_yellowblock[] = {
 	gsSPEndDisplayList(),
 };
 
-const Gfx mat_revert_onoffblock1_yellowblock[] = {
+Gfx mat_revert_onoffblock1_yellowblock[] = {
 	gsDPPipeSync(),
 	gsDPSetTextureLUT(G_TT_NONE),
 	gsSPEndDisplayList(),
 };
 
-const Gfx onoffblock1_000_displaylist_mesh_layer_1[] = {
+Gfx onoffblock1_000_displaylist_mesh_layer_1[] = {
 	gsSPDisplayList(mat_onoffblock1_redblock),
 	gsSPDisplayList(onoffblock1_000_displaylist_mesh_layer_1_tri_0),
 	gsSPDisplayList(mat_revert_onoffblock1_redblock),
 	gsSPEndDisplayList(),
 };
 
-const Gfx onoffblock1_000_displaylist_mesh_layer_1_mat_override_blueblock_0[] = {
+Gfx onoffblock1_000_displaylist_mesh_layer_1_mat_override_blueblock_0[] = {
 	gsSPDisplayList(mat_onoffblock1_blueblock),
 	gsSPDisplayList(onoffblock1_000_displaylist_mesh_layer_1_tri_0),
 	gsSPDisplayList(mat_revert_onoffblock1_blueblock),
 	gsSPEndDisplayList(),
 };
 
-const Gfx onoffblock1_000_displaylist_mesh_layer_1_mat_override_yellowblock_1[] = {
+Gfx onoffblock1_000_displaylist_mesh_layer_1_mat_override_yellowblock_1[] = {
 	gsSPDisplayList(mat_onoffblock1_yellowblock),
 	gsSPDisplayList(onoffblock1_000_displaylist_mesh_layer_1_tri_0),
 	gsSPDisplayList(mat_revert_onoffblock1_yellowblock),
 	gsSPEndDisplayList(),
 };
 
-const Gfx onoffblock1_material_revert_render_settings[] = {
+Gfx onoffblock1_material_revert_render_settings[] = {
 	gsDPPipeSync(),
 	gsSPSetGeometryMode(G_LIGHTING),
 	gsSPClearGeometryMode(G_TEXTURE_GEN),

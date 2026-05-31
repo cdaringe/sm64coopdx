@@ -1,6 +1,6 @@
 
 
-const Gfx blaster_bullet2_ci8_aligner[] = {gsSPEndDisplayList()};
+Gfx blaster_bullet2_ci8_aligner[] = {gsSPEndDisplayList()};
 u8 blaster_bullet2_ci8[] = {
 	0x00, 0x00, 0x00, 0x01, 0x01, 0x01, 0x01, 0x01, 
 	0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 
@@ -133,7 +133,7 @@ u8 blaster_bullet2_ci8[] = {
 	
 };
 
-const Gfx blaster_bullet2_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
+Gfx blaster_bullet2_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
 u8 blaster_bullet2_pal_rgba16[] = {
 	0xac, 0xa5, 0x83, 0x59, 0xa4, 0xa5, 0xa4, 0xa3, 
 	0x9c, 0xa3, 0x9c, 0x61, 0x72, 0xd5, 0x6a, 0xd5, 
@@ -159,7 +159,7 @@ u8 blaster_bullet2_pal_rgba16[] = {
 	0x8b, 0xdf, 0xa5, 0x27, 0x7b, 0xdd, 
 };
 
-const Gfx blaster_bullet1_ci8_aligner[] = {gsSPEndDisplayList()};
+Gfx blaster_bullet1_ci8_aligner[] = {gsSPEndDisplayList()};
 u8 blaster_bullet1_ci8[] = {
 	0x00, 0x00, 0x00, 0x01, 0x01, 0x01, 0x01, 0x01, 
 	0x01, 0x01, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 
@@ -292,7 +292,7 @@ u8 blaster_bullet1_ci8[] = {
 	
 };
 
-const Gfx blaster_bullet1_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
+Gfx blaster_bullet1_pal_rgba16_aligner[] = {gsSPEndDisplayList()};
 u8 blaster_bullet1_pal_rgba16[] = {
 	0xac, 0xa5, 0x83, 0x59, 0xa4, 0xa5, 0xa4, 0xa3, 
 	0x9c, 0xa3, 0x9c, 0x61, 0x72, 0xd5, 0x6a, 0xd5, 
@@ -338,7 +338,7 @@ Vtx blaster_blaster_mesh_layer_1_vtx_0[20] = {
 	{{ {128, 128, 128}, 0, {1008, 1008}, {0, 127, 0, 255} }},
 };
 
-const Gfx blaster_blaster_mesh_layer_1_tri_0[] = {
+Gfx blaster_blaster_mesh_layer_1_tri_0[] = {
 	gsSPVertex(blaster_blaster_mesh_layer_1_vtx_0 + 0, 20, 0),
 	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
 	gsSP2Triangles(4, 5, 6, 0, 4, 6, 7, 0),
@@ -355,14 +355,14 @@ Vtx blaster_blaster_mesh_layer_1_vtx_1[4] = {
 	{{ {-128, -128, 128}, 0, {-16, 1008}, {0, 0, 127, 255} }},
 };
 
-const Gfx blaster_blaster_mesh_layer_1_tri_1[] = {
+Gfx blaster_blaster_mesh_layer_1_tri_1[] = {
 	gsSPVertex(blaster_blaster_mesh_layer_1_vtx_1 + 0, 4, 0),
 	gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0),
 	gsSPEndDisplayList(),
 };
 
 
-const Gfx mat_blaster_bullet2[] = {
+Gfx mat_blaster_bullet2[] = {
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, ENVIRONMENT, TEXEL0, 0, SHADE, 0, 0, 0, 0, ENVIRONMENT),
 	gsDPSetTextureLUT(G_TT_RGBA16),
@@ -380,13 +380,13 @@ const Gfx mat_blaster_bullet2[] = {
 	gsSPEndDisplayList(),
 };
 
-const Gfx mat_revert_blaster_bullet2[] = {
+Gfx mat_revert_blaster_bullet2[] = {
 	gsDPPipeSync(),
 	gsDPSetTextureLUT(G_TT_NONE),
 	gsSPEndDisplayList(),
 };
 
-const Gfx mat_blaster_bullet1[] = {
+Gfx mat_blaster_bullet1[] = {
 	gsDPPipeSync(),
 	gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, 0, 0, 0, ENVIRONMENT, TEXEL0, 0, SHADE, 0, 0, 0, 0, ENVIRONMENT),
 	gsDPSetTextureLUT(G_TT_RGBA16),
@@ -404,13 +404,13 @@ const Gfx mat_blaster_bullet1[] = {
 	gsSPEndDisplayList(),
 };
 
-const Gfx mat_revert_blaster_bullet1[] = {
+Gfx mat_revert_blaster_bullet1[] = {
 	gsDPPipeSync(),
 	gsDPSetTextureLUT(G_TT_NONE),
 	gsSPEndDisplayList(),
 };
 
-const Gfx blaster_blaster_mesh_layer_1[] = {
+Gfx blaster_blaster_mesh_layer_1[] = {
 	gsSPDisplayList(mat_blaster_bullet2),
 	gsSPDisplayList(blaster_blaster_mesh_layer_1_tri_0),
 	gsSPDisplayList(mat_revert_blaster_bullet2),
@@ -420,7 +420,7 @@ const Gfx blaster_blaster_mesh_layer_1[] = {
 	gsSPEndDisplayList(),
 };
 
-const Gfx blaster_material_revert_render_settings[] = {
+Gfx blaster_material_revert_render_settings[] = {
 	gsDPPipeSync(),
 	gsSPSetGeometryMode(G_LIGHTING),
 	gsSPClearGeometryMode(G_TEXTURE_GEN),

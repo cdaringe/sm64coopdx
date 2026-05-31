@@ -11,10 +11,10 @@
  *
  * Rendering pipeline
  * ------------------
- *  mb64_render_build() allocates two heap buffers:
- *    sMb64Vtx[solid_tiles * 8]  — one box = 8 vertices (floats, vertex-colour)
- *    sMb64Gfx[...]              — GBI display list: clear lighting, set combine
- *                                 mode, then for each tile: gSPVertex + 6×gSP2Triangles
+ *  mb64_render_build() asks libmb64 for an mb64_mesh_t. That library owns the
+ *  MB64 tile shape, material resolution, water merge, occlusion, UV, and texture
+ *  animation rules. This module converts that library mesh into sm64coopdx GBI
+ *  commands and plugs the resulting display list into the active area's geo tree.
  *
  *  mb64_render_inject_geo() attaches a static GraphNodeGenerated to the
  *  GraphNodeMasterList found in gCurrentArea's geo tree.  geo_mb64_main()
@@ -43,7 +43,9 @@
 #define MB64_TILE_SCALE  150     /* SM64 units per MB64 grid step         */
 #define MB64_TILE_SUBUNITS 16
 
-/* ── Material colour tables (16 entries, RGB) ─────────────────────────── */
+/* Fallback vertex colours used only when a resolved MB64 material has no
+ * sm64coopdx display-list mapping yet. Normal textured materials come from
+ * actors/maker, with material IDs resolved by libmb64. */
 static const u8 sDefaultMatColors[16][3] = {
     {160,  90,  30},  /* 0  dirt / default     */
     { 60, 160,  40},  /* 1  grass              */
@@ -96,6 +98,7 @@ static Vtx  *sMb64WaterVtx = NULL;
 static u32   sMb64WaterVtxCount = 0;
 
 struct Mb64AnimatedMaterial {
+    /* Display-list material setup patched each frame for scrolling textures. */
     Gfx *setup;
     mb64_material_texture_animation_t animation;
     u16 baseS0;
@@ -108,6 +111,7 @@ static struct Mb64AnimatedMaterial sMb64AnimatedMaterials[8];
 static u32 sMb64AnimatedMaterialCount = 0;
 
 struct Mb64AnimatedFace {
+    /* Vertex texture coordinates patched each frame for fallback faces. */
     u32 vtxOffset;
     mb64_material_texture_animation_t animation;
     s16 baseTc[4][2];
@@ -118,6 +122,7 @@ static u32 sMb64AnimatedFaceCount = 0;
 static u32 sMb64AnimatedFaceCapacity = 0;
 
 struct Mb64VertexCommand {
+    /* gSPVertex command location rewritten to point at the current frame buffer. */
     u32 gfxIndex;
     u32 vtxOffset;
 };
@@ -576,7 +581,7 @@ static void mb64_register_vertex_command(Gfx *cmd, Vtx *verts) {
     entry->vtxOffset = (u32)(verts - sMb64Vtx);
 }
 
-static void shade_color(const u8 *base, int delta, u8 out[3]) {
+static void mb64_fallback_shade_color(const u8 *base, int delta, u8 out[3]) {
     for (int i = 0; i < 3; i++) {
         int v = (int)base[i] + delta;
         if (v < 0) { v = 0; }
@@ -690,10 +695,14 @@ void mb64_render_build(const mb64_level_t *lvl) {
         );
         const u8 *base = materialDls.setup != NULL ? sTextureShadeBase : mb64_material_color(lvl, face->material);
         u8 top[3], bottom[3], sideA[3], sideB[3];
-        shade_color(base, materialDls.setup != NULL ? 0 : 28, top);
-        shade_color(base, materialDls.setup != NULL ? -75 : -50, bottom);
-        shade_color(base, materialDls.setup != NULL ? -24 : -12, sideA);
-        shade_color(base, materialDls.setup != NULL ? -44 : -30, sideB);
+        /* Textured MB64 materials carry their own lighting/look in the material
+         * display list. The deltas below are only a vertex-colour fallback for
+         * unresolved materials, preserving face direction readability until the
+         * missing material has an actors/maker display-list mapping. */
+        mb64_fallback_shade_color(base, materialDls.setup != NULL ? 0 : 28, top);
+        mb64_fallback_shade_color(base, materialDls.setup != NULL ? -75 : -50, bottom);
+        mb64_fallback_shade_color(base, materialDls.setup != NULL ? -24 : -12, sideA);
+        mb64_fallback_shade_color(base, materialDls.setup != NULL ? -44 : -30, sideB);
         s16 uvSeed = (s16)(((face->v[0][0] * 17 + face->v[0][1] * 5 +
                               face->v[0][2] * 11 + face->resolved_material * 23) & 0x1F) << 5);
         if (materialDls.setup != NULL) {

@@ -130,16 +130,16 @@ void mb64_e2e_write_state(void) {
             (int)gCurrAreaIndex,
             (int)gNetworkType,
             (unsigned int)network_player_connected_count(),
-            objectDiag.active,
-            objectDiag.synced,
-            objectDiag.dynamic,
-            objectDiag.dynamicSynced,
-            bullyDiag->active,
-            bullyDiag->synced,
-            thwompDiag->active,
-            thwompDiag->synced,
-            bulletBillDiag->active,
-            bulletBillDiag->synced);
+            objectDiag.liveObjectCount,
+            objectDiag.syncedObjectCount,
+            objectDiag.liveDynamicObjectCount,
+            objectDiag.syncedDynamicObjectCount,
+            bullyDiag->liveObjectCount,
+            bullyDiag->syncedObjectCount,
+            thwompDiag->liveObjectCount,
+            thwompDiag->syncedObjectCount,
+            bulletBillDiag->liveObjectCount,
+            bulletBillDiag->syncedObjectCount);
     fclose(fp);
 }
 

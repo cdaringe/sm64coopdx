@@ -42,12 +42,12 @@ static const s8 sMb64SkyboxMap[] = {
     BACKGROUND_OVERRIDE_BLACK,   /* None */
 };
 
-static const s32 sMb64EnvFxMap[] = {
-    ENVFX_MODE_NONE,
-    ENVFX_ASHES,
-    ENVFX_SNOW_NORMAL,
-    ENVFX_RAIN,
-    ENVFX_SANDSTORM,
+static const s32 sMb64EnvFxMap[MB64_ENVFX_COUNT] = {
+    [MB64_ENVFX_NONE] = ENVFX_MODE_NONE,
+    [MB64_ENVFX_ASHES] = ENVFX_ASHES,
+    [MB64_ENVFX_SNOW] = ENVFX_SNOW_NORMAL,
+    [MB64_ENVFX_RAIN] = ENVFX_RAIN,
+    [MB64_ENVFX_SANDSTORM] = ENVFX_SANDSTORM,
 };
 
 static void mb64_integration_apply_theme(const mb64_level_t *lvl) {
