@@ -292,12 +292,14 @@ def parse_mb64_specs(path: Path) -> dict[str, Mb64ObjectSpec]:
 
 def parse_coop_adapters(path: Path) -> dict[str, CoopAdapterSpec]:
     adapters: dict[str, CoopAdapterSpec] = {}
-    pattern = re.compile(r"\[(OBJECT_TYPE_[A-Z0-9_]+)\]\s*=\s*(MB64_[A-Z_]+)\((.*)\),")
+    pattern = re.compile(r"\[((?:MB64_)?OBJECT_TYPE_[A-Z0-9_]+)\]\s*=\s*(MB64_[A-Z_]+)\((.*)\),")
     for line in path.read_text().splitlines():
         m = pattern.search(line)
         if not m:
             continue
         type_name, macro, body = m.groups()
+        if type_name.startswith("MB64_OBJECT_TYPE_"):
+            type_name = "OBJECT_TYPE_" + type_name[len("MB64_OBJECT_TYPE_"):]
         fields = split_fields(body)
         support = "spawn"
         behavior = model = y_offset = scale = None

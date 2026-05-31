@@ -262,10 +262,6 @@ static f32 mb64_object_y(u8 gridY, f32 yOffset) {
     return ((s32)gridY * MB64_TILE_SCALE) + yOffset;
 }
 
-static f32 mb64_object_y_offset_from_spec(const mb64_object_spec_t *spec) {
-    return spec != NULL ? ((f32)spec->y_offset / 256.0f) * MB64_TILE_SCALE : 0.0f;
-}
-
 static f32 mb64_object_z(u8 gridZ) {
     return (((s32)gridZ - MB64_GRID_CENTRE) * MB64_TILE_SCALE) + (MB64_TILE_SCALE * 0.5f);
 }
@@ -966,14 +962,6 @@ static bool mb64_e2e_debug_pokey(void) {
     return sEnabled;
 }
 
-static const mb64_object_spec_t *mb64_required_object_spec(u8 type) {
-    const mb64_object_spec_t *spec = mb64_object_spec_for_type(type);
-    if (spec == NULL) {
-        printf("[MB64_OBJECTS] missing libmb64 object spec for type=%u\n", type);
-    }
-    return spec;
-}
-
 void bhv_mb64_bullet_bill_init(void) {
     o->oIntangibleTimer = -1;
     o->oBulletBillInitialMoveYaw = o->oMoveAngleYaw;
@@ -1301,14 +1289,14 @@ void bhv_mb64_pokey_body_part_update(void) {
 }
 
 static void mb64_pokey_act_uninitialized(void) {
-    const mb64_object_spec_t *spec = mb64_required_object_spec(MB64_OBJECT_TYPE_POKEY);
+    const struct Mb64ObjectAdapter *adapter = &sAdapters[MB64_OBJECT_TYPE_POKEY];
     struct Object *bodyPart;
     s32 i;
     const u8 segmentCount = MB64_POKEY_NUM_SEGMENTS;
     const s16 bodyStep = 120;
     const s16 headStartY = 480;
-    const f32 scale = spec != NULL ? spec->scale : 3.0f;
-    u16 partModel = spec != NULL ? mb64_model_for_token(spec->model_token) : smlua_model_util_load(E_MODEL_MAKER_POKEY_HEAD);
+    const f32 scale = adapter->scale;
+    u16 partModel = mb64_resolve_model(NULL, adapter);
     u16 bodyModel = mb64_model_for_token("MODEL_MAKER_POKEY_BODY");
 
     cur_obj_set_model(MODEL_NONE);
@@ -2197,17 +2185,8 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
                    src->type, src->x, src->y, src->z);
             continue;
         }
-        const mb64_object_spec_t *spec = mb64_object_spec_for_type(src->type);
         const struct Mb64ObjectAdapter *adapter = &sAdapters[src->type];
-        const char *name = spec != NULL && spec->name != NULL ? spec->name : adapter->name;
-
-        if (spec == NULL) {
-            unsupported[src->type]++;
-            unsupportedCount++;
-            printf("[MB64_OBJECTS] missing libmb64 object spec type=%u grid=(%u,%u,%u)\n",
-                   src->type, src->x, src->y, src->z);
-            continue;
-        }
+        const char *name = adapter->name != NULL ? adapter->name : "unknown";
 
         if (src->type == MB64_OBJECT_TYPE_COIN_FORMATION) {
             mb64_expand_coin_formation(src, &failed, &dropped);
@@ -2241,7 +2220,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         }
 
         obj->oPosX = mb64_object_x(src->x);
-        obj->oPosY = mb64_object_y(src->y, mb64_object_y_offset_from_spec(spec));
+        obj->oPosY = mb64_object_y(src->y, adapter->yOffset);
         obj->oPosZ = mb64_object_z(src->z);
         obj->oHomeX = obj->oPosX;
         obj->oHomeY = obj->oPosY;
@@ -2269,7 +2248,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         }
         mb64_attach_native_geo(obj, src, adapter);
 
-        if ((spec->flags & MB64_OBJECT_FLAG_BILLBOARD) != 0) {
+        if ((adapter->flags & MB64_OBJ_BILLBOARD) != 0) {
             obj->header.gfx.node.flags |= GRAPH_RENDER_BILLBOARD;
         }
 
@@ -2284,10 +2263,6 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     for (u32 type = 0; type < MB64_OBJECT_TYPE_COUNT; type++) {
         if (unsupported[type] != 0) {
             const char *name = sAdapters[type].name != NULL ? sAdapters[type].name : "unknown";
-            const mb64_object_spec_t *spec = mb64_object_spec_for_type(type);
-            if (spec != NULL && spec->name != NULL) {
-                name = spec->name;
-            }
             printf("[MB64_OBJECTS] unsupported type=%u name=%s count=%u\n", type, name, unsupported[type]);
         }
     }
