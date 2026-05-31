@@ -5,23 +5,33 @@
 
 struct Object;
 
+enum Mb64ObjectNetworkDiagnosticKind {
+    MB64_OBJECT_NETWORK_DIAG_BULLY,
+    MB64_OBJECT_NETWORK_DIAG_THWOMP,
+    MB64_OBJECT_NETWORK_DIAG_BULLET_BILL,
+    MB64_OBJECT_NETWORK_DIAG_COUNT,
+};
+
+struct Mb64ObjectNetworkDiagnosticCount {
+    u32 active;
+    u32 synced;
+};
+
 struct Mb64ObjectNetworkDiagnostics {
     u32 active;
     u32 synced;
     u32 dynamic;
     u32 dynamicSynced;
-    u32 bully;
-    u32 bullySynced;
-    u32 thwomp;
-    u32 thwompSynced;
-    u32 bulletBill;
-    u32 bulletBillSynced;
+    struct Mb64ObjectNetworkDiagnosticCount categories[MB64_OBJECT_NETWORK_DIAG_COUNT];
 };
 
 void mb64_objects_spawn(const mb64_level_t *lvl);
 void mb64_objects_free(void);
 int mb64_objects_is_spawned(const struct Object *obj);
 void mb64_objects_get_network_diagnostics(struct Mb64ObjectNetworkDiagnostics *diag);
+const struct Mb64ObjectNetworkDiagnosticCount *mb64_objects_network_diagnostic(
+    const struct Mb64ObjectNetworkDiagnostics *diag,
+    enum Mb64ObjectNetworkDiagnosticKind kind);
 struct Object *mb64_objects_find_nearest_pokey(f32 x, f32 y, f32 z);
 struct Object *mb64_objects_find_nearest_pokey_part(f32 x, f32 y, f32 z);
 struct Object *mb64_objects_find_nearest_bullet_bill(f32 x, f32 y, f32 z);

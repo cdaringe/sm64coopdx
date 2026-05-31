@@ -1835,6 +1835,25 @@ static bool mb64_object_is_dynamic_for_network(const struct Object *obj) {
            obj_has_behavior((struct Object *) obj, bhvMb64BulletBill);
 }
 
+static void mb64_objects_add_network_category(struct Mb64ObjectNetworkDiagnostics *diag,
+                                              enum Mb64ObjectNetworkDiagnosticKind kind,
+                                              const struct Object *obj) {
+    diag->categories[kind].active++;
+    if (mb64_object_is_synced(obj)) {
+        diag->categories[kind].synced++;
+    }
+}
+
+const struct Mb64ObjectNetworkDiagnosticCount *mb64_objects_network_diagnostic(
+    const struct Mb64ObjectNetworkDiagnostics *diag,
+    enum Mb64ObjectNetworkDiagnosticKind kind) {
+    static const struct Mb64ObjectNetworkDiagnosticCount sEmpty = { 0 };
+    if (diag == NULL || kind >= MB64_OBJECT_NETWORK_DIAG_COUNT) {
+        return &sEmpty;
+    }
+    return &diag->categories[kind];
+}
+
 void mb64_objects_get_network_diagnostics(struct Mb64ObjectNetworkDiagnostics *diag) {
     if (diag == NULL) {
         return;
@@ -1857,16 +1876,10 @@ void mb64_objects_get_network_diagnostics(struct Mb64ObjectNetworkDiagnostics *d
             }
         }
         if (obj_has_behavior(obj, bhvSmallBully) || obj_has_behavior(obj, bhvBigBully)) {
-            diag->bully++;
-            if (mb64_object_is_synced(obj)) {
-                diag->bullySynced++;
-            }
+            mb64_objects_add_network_category(diag, MB64_OBJECT_NETWORK_DIAG_BULLY, obj);
         }
         if (obj_has_behavior(obj, bhvThwomp) || obj_has_behavior(obj, bhvGrindel)) {
-            diag->thwomp++;
-            if (mb64_object_is_synced(obj)) {
-                diag->thwompSynced++;
-            }
+            mb64_objects_add_network_category(diag, MB64_OBJECT_NETWORK_DIAG_THWOMP, obj);
         }
     }
 
@@ -1879,11 +1892,10 @@ void mb64_objects_get_network_diagnostics(struct Mb64ObjectNetworkDiagnostics *d
         if (mb64_object_is_active(obj) && obj_has_behavior(obj, bhvMb64BulletBill)) {
             diag->active++;
             diag->dynamic++;
-            diag->bulletBill++;
+            mb64_objects_add_network_category(diag, MB64_OBJECT_NETWORK_DIAG_BULLET_BILL, obj);
             if (mb64_object_is_synced(obj)) {
                 diag->synced++;
                 diag->dynamicSynced++;
-                diag->bulletBillSynced++;
             }
         }
         obj = (struct Object *) obj->header.next;

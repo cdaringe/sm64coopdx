@@ -86,6 +86,12 @@ void mb64_e2e_write_state(void) {
 
     struct Mb64ObjectNetworkDiagnostics objectDiag;
     mb64_objects_get_network_diagnostics(&objectDiag);
+    const struct Mb64ObjectNetworkDiagnosticCount *bullyDiag =
+        mb64_objects_network_diagnostic(&objectDiag, MB64_OBJECT_NETWORK_DIAG_BULLY);
+    const struct Mb64ObjectNetworkDiagnosticCount *thwompDiag =
+        mb64_objects_network_diagnostic(&objectDiag, MB64_OBJECT_NETWORK_DIAG_THWOMP);
+    const struct Mb64ObjectNetworkDiagnosticCount *bulletBillDiag =
+        mb64_objects_network_diagnostic(&objectDiag, MB64_OBJECT_NETWORK_DIAG_BULLET_BILL);
 
     FILE *fp = fopen(path, "w");
     if (fp == NULL) { return; }
@@ -128,12 +134,12 @@ void mb64_e2e_write_state(void) {
             objectDiag.synced,
             objectDiag.dynamic,
             objectDiag.dynamicSynced,
-            objectDiag.bully,
-            objectDiag.bullySynced,
-            objectDiag.thwomp,
-            objectDiag.thwompSynced,
-            objectDiag.bulletBill,
-            objectDiag.bulletBillSynced);
+            bullyDiag->active,
+            bullyDiag->synced,
+            thwompDiag->active,
+            thwompDiag->synced,
+            bulletBillDiag->active,
+            bulletBillDiag->synced);
     fclose(fp);
 }
 
