@@ -1737,6 +1737,37 @@ static void mb64_objects_unload_behavior(const BehaviorScript *behavior) {
     }
 }
 
+static bool mb64_object_is_player_object(const struct Object *obj) {
+    if (obj == NULL) {
+        return false;
+    }
+    for (u8 i = 0; i < MAX_PLAYERS; i++) {
+        if (gMarioStates[i].marioObj == obj) {
+            return true;
+        }
+    }
+    return obj == gMarioObject;
+}
+
+static u32 mb64_objects_unload_vanilla_level_objects(void) {
+    u32 removed = 0;
+    for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
+        struct ObjectNode *listHead = &gObjectLists[list];
+        struct Object *obj = (struct Object *) listHead->next;
+        while (obj != (struct Object *) listHead) {
+            struct Object *next = (struct Object *) obj->header.next;
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+                !mb64_object_is_player_object(obj) &&
+                !mb64_objects_is_spawned(obj)) {
+                unload_object(obj);
+                removed++;
+            }
+            obj = next;
+        }
+    }
+    return removed;
+}
+
 void mb64_objects_free(void) {
     if (gCurrentArea != NULL) {
         mb64_objects_unload_behavior(bhvMb64BulletBill);
@@ -2009,12 +2040,27 @@ void mb64_objects_set_e2e_visibility(struct Object *visibleObject) {
     }
 }
 
+void mb64_objects_set_e2e_terrain_visibility(void) {
+    for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
+        struct ObjectNode *listHead = &gObjectLists[list];
+        struct Object *obj = (struct Object *) listHead->next;
+        while (obj != (struct Object *) listHead) {
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+                !mb64_object_is_player_object(obj)) {
+                obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+            }
+            obj = (struct Object *) obj->header.next;
+        }
+    }
+}
+
 void mb64_objects_restore_e2e_visibility(void) {
     for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
         struct ObjectNode *listHead = &gObjectLists[list];
         struct Object *obj = (struct Object *) listHead->next;
         while (obj != (struct Object *) listHead) {
-            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+                !mb64_object_is_player_object(obj)) {
                 obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
             }
             obj = (struct Object *) obj->header.next;
@@ -2312,8 +2358,11 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         sSpawnedObjects[sSpawnedObjectCount++] = obj;
     }
 
-    printf("[MB64_OBJECTS] spawned=%u unsupported=%u skipped=%u failed=%u dropped=%u total=%u\n",
-           sSpawnedObjectCount, unsupportedCount, skipped, failed, dropped, lvl->header.object_count);
+    u32 vanillaRemoved = mb64_objects_unload_vanilla_level_objects();
+
+    printf("[MB64_OBJECTS] spawned=%u unsupported=%u skipped=%u failed=%u dropped=%u vanilla_removed=%u total=%u\n",
+           sSpawnedObjectCount, unsupportedCount, skipped, failed, dropped,
+           vanillaRemoved, lvl->header.object_count);
     for (u32 type = 0; type < MB64_OBJECT_TYPE_MAX; type++) {
         if (unsupported[type] != 0) {
             const char *name = sAdapters[type].name != NULL ? sAdapters[type].name : "unknown";

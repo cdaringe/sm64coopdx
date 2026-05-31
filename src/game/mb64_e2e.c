@@ -326,9 +326,9 @@ static void mb64_e2e_spin_camera(void) {
         }
         if (sMb64E2eFocusMarioActive) {
             mb64_e2e_place_mario(sMb64E2eFocusMarioPoint);
-            if (sMb64E2eHideMarioForFocus && gMarioObject != NULL) {
-                gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
-            }
+        }
+        if (sMb64E2eHideMarioForFocus && gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
         vec3f_set(focus, sMb64E2eFocusPoint[0], sMb64E2eFocusPoint[1], sMb64E2eFocusPoint[2]);
         vec3f_set(pos,
@@ -793,6 +793,7 @@ static void mb64_e2e_focus_object(void) {
 
     const mb64_tile_t *tile = mb64_e2e_find_focus_tile(target);
     if (tile != NULL) {
+        bool sectionTarget = mb64_e2e_is_section_target(target);
         f32 focusX = mb64_e2e_grid_x(tile->x) + 75.0f;
         f32 focusY = mb64_e2e_grid_y(tile->y) + 120.0f;
         f32 focusZ = mb64_e2e_grid_z(tile->z) + 75.0f;
@@ -825,7 +826,10 @@ static void mb64_e2e_focus_object(void) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 1350.0f, 900.0f, 1700.0f);
             }
             sMb64E2eFocusMarioActive = false;
-            sMb64E2eHideMarioForFocus = false;
+            sMb64E2eHideMarioForFocus = sectionTarget;
+            if (sectionTarget) {
+                mb64_objects_set_e2e_terrain_visibility();
+            }
         }
         vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
         if (target != NULL && strcmp(target, "non_collision_block") == 0) {
