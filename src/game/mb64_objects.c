@@ -232,9 +232,6 @@ struct Mb64ObjectAdapter {
 #define MB64_EXT_MODEL(name, model, behavior, yOffset, scale, flags) \
     { name, MB64_OBJECT_SPAWN, model, MB64_MODEL_EXTENDED, behavior, yOffset, scale, flags }
 
-#define MB64_LEVEL_MODEL(name, model, behavior, yOffset, scale, flags) \
-    { name, MB64_OBJECT_SPAWN, model, MB64_MODEL_LEVEL_SCRIPT, behavior, yOffset, scale, flags }
-
 #define MB64_NATIVE_GEO(name, behavior, yOffset, scale, flags) \
     { name, MB64_OBJECT_SPAWN, MODEL_NONE, MB64_MODEL_NATIVE_GEO, behavior, yOffset, scale, flags }
 
@@ -312,7 +309,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_MAX] = {
     [OBJECT_TYPE_WHOMP] = MB64_EXT_MODEL("whomp", E_MODEL_WHOMP, bhvSmallWhomp, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_GRINDEL] = MB64_EXT_MODEL("grindel", E_MODEL_THWOMP, bhvGrindel, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [OBJECT_TYPE_LAKITU] = MB64_EXT_MODEL("lakitu", E_MODEL_ENEMY_LAKITU, bhvEnemyLakitu, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
-    [OBJECT_TYPE_FLY_GUY] = MB64_LEVEL_MODEL("fly_guy", MODEL_FLYGUY, bhvFlyGuy, MB64_Y_OFFSET_HALF_TILE, 1.5f, 0),
+    [OBJECT_TYPE_FLY_GUY] = MB64_EXT_MODEL("fly_guy", E_MODEL_FLYGUY, bhvFlyGuy, MB64_Y_OFFSET_HALF_TILE, 1.5f, 0),
     [OBJECT_TYPE_SNUFIT] = MB64_EXT_MODEL("snufit", E_MODEL_SNUFIT, bhvSnufit, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [OBJECT_TYPE_AMP] = MB64_EXT_MODEL("amp", E_MODEL_AMP, bhvCirclingAmp, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [OBJECT_TYPE_BOO] = MB64_EXT_MODEL("boo", E_MODEL_BOO, bhvBoo, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),

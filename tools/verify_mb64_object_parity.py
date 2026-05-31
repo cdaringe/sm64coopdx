@@ -302,7 +302,12 @@ def parse_coop_adapters(path: Path) -> dict[str, CoopAdapterSpec]:
         support = "spawn"
         behavior = model = y_offset = scale = None
         billboard = False
-        if macro in {"MB64_EXT_MODEL", "MB64_LEVEL_MODEL"}:
+        if macro == "MB64_LEVEL_MODEL":
+            raise ValueError(
+                f"{type_name}: MB64 adapter must not use level-local MODEL_* ids; "
+                "bind a stable E_MODEL_* or MB64-owned generated model instead"
+            )
+        if macro == "MB64_EXT_MODEL":
             if len(fields) != 6:
                 raise ValueError(f"{type_name}: expected 6 adapter fields, got {len(fields)}")
             model = fields[1]
