@@ -211,27 +211,47 @@ static const u8 *mb64_material_color(const mb64_level_t *lvl, u8 mat) {
     return sDefaultMatColors[mat];
 }
 
-#define MB64_RENDER_MATERIAL_FENCE    240
-#define MB64_RENDER_MATERIAL_BARS     241
-#define MB64_RENDER_MATERIAL_BARS_TOP 242
-#define MB64_THEME_CUSTOM             10
+#define MB64_THEME_CUSTOM 10
 
-static u8 mb64_theme_fence_index(const mb64_level_t *lvl) {
-    static const u8 sThemeFence[] = {0, 2};
-    if (lvl != NULL && lvl->header.theme == MB64_THEME_CUSTOM) {
-        return lvl->header.custom_theme.fence;
-    }
-    u8 theme = lvl != NULL ? lvl->header.theme : 0;
-    return theme < (u8)(sizeof(sThemeFence) / sizeof(sThemeFence[0])) ? sThemeFence[theme] : sThemeFence[0];
-}
+struct Mb64ThemeSpecial {
+    u8 fence;
+    u8 pole;
+    u8 bars;
+    u8 water;
+};
 
-static u8 mb64_theme_bars_index(const mb64_level_t *lvl) {
-    static const u8 sThemeBars[] = {0, 7};
-    if (lvl != NULL && lvl->header.theme == MB64_THEME_CUSTOM) {
-        return lvl->header.custom_theme.bars;
+static const struct Mb64ThemeSpecial *mb64_theme_specials(const mb64_level_t *lvl) {
+    static const struct Mb64ThemeSpecial sThemeSpecials[] = {
+        {0, 23, 0, 0},   /* generic */
+        {2, 100, 7, 1},  /* desert */
+        {4, 84, 4, 0},   /* lava */
+        {5, 22, 5, 1},   /* cave */
+        {6, 81, 7, 0},   /* castle */
+        {7, 109, 7, 0},  /* virtuaplex */
+        {11, 57, 0, 0},  /* snow */
+        {8, 52, 8, 0},   /* mansion */
+        {9, 109, 5, 0},  /* ocean */
+        {12, 133, 12, 2},/* retro */
+        {0, 0, 0, 0},    /* custom placeholder */
+        {13, 148, 10, 3},/* minecraft */
+    };
+    static struct Mb64ThemeSpecial custom;
+    static const struct Mb64ThemeSpecial fallback = {0, 23, 0, 0};
+    if (lvl == NULL) {
+        return &fallback;
     }
-    u8 theme = lvl != NULL ? lvl->header.theme : 0;
-    return theme < (u8)(sizeof(sThemeBars) / sizeof(sThemeBars[0])) ? sThemeBars[theme] : sThemeBars[0];
+    if (lvl->header.theme == MB64_THEME_CUSTOM) {
+        custom.fence = lvl->header.custom_theme.fence;
+        custom.pole = lvl->header.custom_theme.pole;
+        custom.bars = lvl->header.custom_theme.bars;
+        custom.water = lvl->header.custom_theme.water;
+        return &custom;
+    }
+    u8 theme = lvl->header.theme;
+    if (theme >= (u8)(sizeof(sThemeSpecials) / sizeof(sThemeSpecials[0]))) {
+        return &fallback;
+    }
+    return &sThemeSpecials[theme];
 }
 
 struct Mb64MaterialDisplayLists {
@@ -239,8 +259,170 @@ struct Mb64MaterialDisplayLists {
     Gfx *revert;
 };
 
+#define MB64_MAT_ENTRY(name) { mat_maker_Maker##name, mat_revert_maker_Maker##name }
+#define MB64_MAT_ENTRY_NO_REVERT(name) { mat_maker_Maker##name, NULL }
+
+static const struct Mb64MaterialDisplayLists sMb64MaterialDisplayLists[] = {
+    MB64_MAT_ENTRY(Grass),            /* 0 */
+    MB64_MAT_ENTRY(VanillaGrass),
+    MB64_MAT_ENTRY(CartoonGrass),
+    MB64_MAT_ENTRY(DarkGrass),
+    MB64_MAT_ENTRY(HGrass),
+    MB64_MAT_ENTRY(OrangeGrass),
+    MB64_MAT_ENTRY(RedGrass),
+    MB64_MAT_ENTRY(PurpleGrass),
+    MB64_MAT_ENTRY(Sand),
+    MB64_MAT_ENTRY(JRBSand),
+    MB64_MAT_ENTRY(Snow),
+    MB64_MAT_ENTRY(VanillaSnow),
+    MB64_MAT_ENTRY(Dirt),
+    MB64_MAT_ENTRY(SandDirt),
+    MB64_MAT_ENTRY(LightDirt),
+    MB64_MAT_ENTRY(HDirt),
+    MB64_MAT_ENTRY(RockyDirt),
+    MB64_MAT_ENTRY(VanillaDirt),
+    MB64_MAT_ENTRY(WavyDirt),
+    MB64_MAT_ENTRY(WavyDirtBlue),
+    MB64_MAT_ENTRY(SnowDirt),
+    MB64_MAT_ENTRY(PurpleDirt),
+    MB64_MAT_ENTRY(HLakewall),
+    MB64_MAT_ENTRY(StoneSide),        /* 23 */
+    MB64_MAT_ENTRY(HStone),
+    MB64_MAT_ENTRY(HMazefloor),
+    MB64_MAT_ENTRY(CCMWall),
+    MB64_MAT_ENTRY(MountainFloor),
+    MB64_MAT_ENTRY(MountainRock),
+    MB64_MAT_ENTRY(Stone),
+    MB64_MAT_ENTRY(JRBWall),
+    MB64_MAT_ENTRY(BlackStone),
+    MB64_MAT_ENTRY(RHRStone),
+    MB64_MAT_ENTRY(LavaRock),
+    MB64_MAT_ENTRY(VolcanicRock),
+    MB64_MAT_ENTRY(RHRBasalt),
+    MB64_MAT_ENTRY(Obsidian),
+    MB64_MAT_ENTRY(CastleCobble),
+    MB64_MAT_ENTRY(JRBUnderwater),
+    MB64_MAT_ENTRY(SnowRock),
+    MB64_MAT_ENTRY(IcyRock),
+    MB64_MAT_ENTRY(DStone),
+    MB64_MAT_ENTRY(RHRObsidian),
+    MB64_MAT_ENTRY(JRBStone),
+    MB64_MAT_ENTRY(Bricks),           /* 44 */
+    MB64_MAT_ENTRY(DBrick),
+    MB64_MAT_ENTRY(RHRBrick),
+    MB64_MAT_ENTRY(HBrick),
+    MB64_MAT_ENTRY(LightBrownBricks),
+    MB64_MAT_ENTRY(BrownBricks),
+    MB64_MAT_ENTRY(TTMBricks),
+    MB64_MAT_ENTRY(CBrick),
+    MB64_MAT_ENTRY(BBHBricks),
+    MB64_MAT_ENTRY(RoofBricks),
+    MB64_MAT_ENTRY(COutsideBricks),
+    MB64_MAT_ENTRY(SnowBricks),
+    MB64_MAT_ENTRY(JRBBricks),
+    MB64_MAT_ENTRY(SnowTileSide),
+    MB64_MAT_ENTRY(TileBricks),
+    MB64_MAT_ENTRY(Tiles),            /* 59 */
+    MB64_MAT_ENTRY(CTiles),
+    MB64_MAT_ENTRY(DTiles),
+    MB64_MAT_ENTRY(VBlueTiles),
+    MB64_MAT_ENTRY(SnowTiles),
+    MB64_MAT_ENTRY(JRBTileTop),
+    MB64_MAT_ENTRY(JRBTileSide),
+    MB64_MAT_ENTRY(HTileTop),
+    MB64_MAT_ENTRY(GraniteTiles),
+    MB64_MAT_ENTRY(RHRTiles),
+    MB64_MAT_ENTRY(VTiles),
+    MB64_MAT_ENTRY(DiamondPattern),
+    MB64_MAT_ENTRY(CStone),
+    MB64_MAT_ENTRY(SnowBrickTiles),
+    MB64_MAT_ENTRY(DStoneBlock),      /* 73 */
+    MB64_MAT_ENTRY(VBlock),
+    MB64_MAT_ENTRY(BBHWall),
+    MB64_MAT_ENTRY(BBHStonePattern),
+    MB64_MAT_ENTRY(LauncherTex),
+    MB64_MAT_ENTRY(HTileSide),
+    MB64_MAT_ENTRY(RHRPattern),
+    MB64_MAT_ENTRY(GraniteBlock),
+    MB64_MAT_ENTRY(CStoneSide),
+    MB64_MAT_ENTRY(CPillar),
+    MB64_MAT_ENTRY(BBHPillar),
+    MB64_MAT_ENTRY(RHRPillar),
+    MB64_MAT_ENTRY(Wood),             /* 85 */
+    MB64_MAT_ENTRY(BBHWoodFloor),
+    MB64_MAT_ENTRY(BBHWoodWall),
+    MB64_MAT_ENTRY(CWood),
+    MB64_MAT_ENTRY(JRBWood),
+    MB64_MAT_ENTRY(JRBShipSide),
+    MB64_MAT_ENTRY(JRBShipTop),
+    MB64_MAT_ENTRY(BBHHauntedPlanks),
+    MB64_MAT_ENTRY(BBHRoof),
+    MB64_MAT_ENTRY(SolidWood),
+    MB64_MAT_ENTRY(RHRWood),
+    MB64_MAT_ENTRY(BBHMetal),         /* 96 */
+    MB64_MAT_ENTRY(JRBMetalSide),
+    MB64_MAT_ENTRY(JRBMetal),
+    MB64_MAT_ENTRY(CBasementWall),
+    MB64_MAT_ENTRY(DTiles2),
+    MB64_MAT_ENTRY(VRustyBlock),
+    MB64_MAT_ENTRY(CCarpet),          /* 102 */
+    MB64_MAT_ENTRY(CWall),
+    MB64_MAT_ENTRY(Roof),
+    MB64_MAT_ENTRY(CRoof),
+    MB64_MAT_ENTRY(SnowRoof),
+    MB64_MAT_ENTRY(BBHWindow),
+    MB64_MAT_ENTRY(HLight),
+    MB64_MAT_ENTRY(Caution),
+    MB64_MAT_ENTRY(RRBlocks),
+    MB64_MAT_ENTRY(StuddedFloor),
+    MB64_MAT_ENTRY(YellowBlock),
+    MB64_MAT_ENTRY(TTCSide),
+    MB64_MAT_ENTRY(TTCWall),
+    MB64_MAT_ENTRY(FlowerTop),
+    MB64_MAT_ENTRY(Lava),             /* 116 */
+    MB64_MAT_ENTRY(VanillaLava),
+    MB64_MAT_ENTRY(ServerAcid),
+    MB64_MAT_ENTRY(BurningIce),
+    MB64_MAT_ENTRY(Quicksand),
+    MB64_MAT_ENTRY(Slowsand),
+    MB64_MAT_ENTRY(Void),
+    MB64_MAT_ENTRY(RHRMesh),          /* 123 */
+    MB64_MAT_ENTRY(VPMesh),
+    MB64_MAT_ENTRY(HMesh),
+    MB64_MAT_ENTRY(BBHMesh),
+    MB64_MAT_ENTRY(GratePink),
+    MB64_MAT_ENTRY(TTCGrate),
+    MB64_MAT_ENTRY(Ice),
+    MB64_MAT_ENTRY(Crystal),
+    MB64_MAT_ENTRY(Screen),
+    MB64_MAT_ENTRY(RetroGround),      /* 132 */
+    MB64_MAT_ENTRY(RetroBrick),
+    MB64_MAT_ENTRY_NO_REVERT(RetroTreeTop),
+    MB64_MAT_ENTRY(RetroTree),
+    MB64_MAT_ENTRY(RetroBlock),
+    MB64_MAT_ENTRY(RetroBGround),
+    MB64_MAT_ENTRY(RetroBBrick),
+    MB64_MAT_ENTRY(RetroBBlock),
+    MB64_MAT_ENTRY(RetroWBrick),
+    MB64_MAT_ENTRY(RetroLava),
+    MB64_MAT_ENTRY(RetroUnderwater),
+    MB64_MAT_ENTRY(MCDirt),           /* 143 */
+    MB64_MAT_ENTRY(MCGrassTop),
+    MB64_MAT_ENTRY(MCCobblestone),
+    MB64_MAT_ENTRY(MCStone),
+    MB64_MAT_ENTRY(MCOakLogTop),
+    MB64_MAT_ENTRY(MCOakLogSide),
+    MB64_MAT_ENTRY(MCOakLeaves),
+    MB64_MAT_ENTRY(MCWoodPlanks),
+    MB64_MAT_ENTRY(MCSand),
+    MB64_MAT_ENTRY(MCBricks),
+    MB64_MAT_ENTRY(Lava),             /* MB64 MC lava texture not present in CoopDx assets yet. */
+    MB64_MAT_ENTRY(Lava),             /* MB64 MC flowing lava texture not present in CoopDx assets yet. */
+    MB64_MAT_ENTRY(MCGlass),
+};
+
 static struct Mb64MaterialDisplayLists mb64_fence_display_lists(const mb64_level_t *lvl) {
-    switch (mb64_theme_fence_index(lvl)) {
+    switch (mb64_theme_specials(lvl)->fence) {
         case 1: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerWoodenFence, mat_revert_maker_MakerWoodenFence };
         case 2: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDFence, mat_revert_maker_MakerDFence };
         case 3: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBarbedWire, mat_revert_maker_MakerBarbedWire };
@@ -259,7 +441,7 @@ static struct Mb64MaterialDisplayLists mb64_fence_display_lists(const mb64_level
 }
 
 static struct Mb64MaterialDisplayLists mb64_bars_display_lists(const mb64_level_t *lvl, u8 top) {
-    switch (mb64_theme_bars_index(lvl)) {
+    switch (mb64_theme_specials(lvl)->bars) {
         case 1:
             return top
                 ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerChainTop, mat_revert_maker_MakerChainTop }
@@ -314,59 +496,39 @@ static struct Mb64MaterialDisplayLists mb64_material_display_lists(const mb64_le
         case MB64_RENDER_MATERIAL_BARS_TOP: return mb64_bars_display_lists(lvl, TRUE);
         case MB64_RENDER_MATERIAL_TTC_GRATE_TOP:
             return (struct Mb64MaterialDisplayLists) { mat_maker_MakerTTCGrateTop, mat_revert_maker_MakerTTCGrateTop };
-        case 0: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerGrass, mat_revert_maker_MakerGrass };
-        case 7: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerPurpleGrass, mat_revert_maker_MakerPurpleGrass };
-        case 8: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSand, mat_revert_maker_MakerSand };
-        case 10: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnow, mat_revert_maker_MakerSnow };
-        case 12: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDirt, mat_revert_maker_MakerDirt };
-        case 13: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSandDirt, mat_revert_maker_MakerSandDirt };
-        case 20: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowDirt, mat_revert_maker_MakerSnowDirt };
-        case 23: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerStoneSide, mat_revert_maker_MakerStoneSide };
-        case 29: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerStone, mat_revert_maker_MakerStone };
-        case 39: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowRock, mat_revert_maker_MakerSnowRock };
-        case 41: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDStone, mat_revert_maker_MakerDStone };
-        case 44: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBricks, mat_revert_maker_MakerBricks };
-        case 45: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDBrick, mat_revert_maker_MakerDBrick };
-        case 54: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerCOutsideBricks, mat_revert_maker_MakerCOutsideBricks };
-        case 55: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowBricks, mat_revert_maker_MakerSnowBricks };
-        case 57: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowTileSide, mat_revert_maker_MakerSnowTileSide };
-        case 58: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerTileBricks, mat_revert_maker_MakerTileBricks };
-        case 59: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerTiles, mat_revert_maker_MakerTiles };
-        case 61: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDTiles, mat_revert_maker_MakerDTiles };
-        case 63: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowTiles, mat_revert_maker_MakerSnowTiles };
-        case 72: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowBrickTiles, mat_revert_maker_MakerSnowBrickTiles };
-        case 73: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDStoneBlock, mat_revert_maker_MakerDStoneBlock };
-        case 85: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerWood, mat_revert_maker_MakerWood };
-        case 100: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDTiles2, mat_revert_maker_MakerDTiles2 };
-        case 102: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerCCarpet, mat_revert_maker_MakerCCarpet };
-        case 104: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRoof, mat_revert_maker_MakerRoof };
-        case 106: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowRoof, mat_revert_maker_MakerSnowRoof };
-        case 110: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRRBlocks, mat_revert_maker_MakerRRBlocks };
-        case 116: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerLava, mat_revert_maker_MakerLava };
-        case 118: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerServerAcid, mat_revert_maker_MakerServerAcid };
-        case 119: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBurningIce, mat_revert_maker_MakerBurningIce };
-        case 120: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerQuicksand, mat_revert_maker_MakerQuicksand };
-        case 121: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSlowsand, mat_revert_maker_MakerSlowsand };
-        case 122: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerVoid, mat_revert_maker_MakerVoid };
-        case 123: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRHRMesh, mat_revert_maker_MakerRHRMesh };
-        case 128: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerTTCGrate, mat_revert_maker_MakerTTCGrate };
-        case 129: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerIce, mat_revert_maker_MakerIce };
-        case 130: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerCrystal, mat_revert_maker_MakerCrystal };
-        default: return (struct Mb64MaterialDisplayLists) { NULL, NULL };
+        default:
+            break;
     }
+    if (resolvedMaterial < (u8)(sizeof(sMb64MaterialDisplayLists) / sizeof(sMb64MaterialDisplayLists[0]))) {
+        return sMb64MaterialDisplayLists[resolvedMaterial];
+    }
+    return (struct Mb64MaterialDisplayLists) { NULL, NULL };
 }
 
 static u8 mb64_material_is_cutout(u8 resolvedMaterial) {
     return resolvedMaterial == MB64_RENDER_MATERIAL_FENCE ||
            resolvedMaterial == MB64_RENDER_MATERIAL_BARS ||
-           resolvedMaterial == MB64_RENDER_MATERIAL_BARS_TOP;
+           resolvedMaterial == MB64_RENDER_MATERIAL_BARS_TOP ||
+           resolvedMaterial == 123 ||
+           resolvedMaterial == 124 ||
+           resolvedMaterial == 125 ||
+           resolvedMaterial == 126 ||
+           resolvedMaterial == 127 ||
+           resolvedMaterial == 128 ||
+           resolvedMaterial == 149 ||
+           resolvedMaterial == 155;
 }
 
 static Gfx *mb64_water_display_list(const mb64_level_t *lvl) {
-    if (lvl != NULL && lvl->header.theme == 1) {
-        return mat_maker_MakerGreenWater;
+    switch (mb64_theme_specials(lvl)->water) {
+        case 1: return mat_maker_MakerGreenWater;
+        case 2: return mat_maker_MakerRetroWater;
+        case 3:
+            printf("[MB64_RENDER] WARNING: MC water texture missing; using default water\n");
+            return mat_maker_MakerWater;
+        default:
+            return mat_maker_MakerWater;
     }
-    return mat_maker_MakerWater;
 }
 
 static void mb64_register_animated_material(Gfx *setup, mb64_material_texture_animation_t animation) {
@@ -476,7 +638,7 @@ void mb64_render_build(const mb64_level_t *lvl) {
 
     /* One quad owns four verts; one draw pair emits two triangles. */
     sMb64Vtx = (Vtx *) malloc(mesh.face_count * 4 * sizeof(Vtx));
-    u32 gfxCount = 32 + mesh.face_count * 6 + 1;
+    u32 gfxCount = 64 + mesh.face_count * 10 + 1;
     sMb64Gfx = (Gfx *) malloc(gfxCount * sizeof(Gfx));
     sMb64AnimatedFaces = (struct Mb64AnimatedFace *) malloc(mesh.face_count * sizeof(struct Mb64AnimatedFace));
     sMb64AnimatedFaceCapacity = mesh.face_count;
@@ -498,6 +660,9 @@ void mb64_render_build(const mb64_level_t *lvl) {
     sMb64AnimatedMaterialCount = 0;
     sMb64AnimatedFaceCount = 0;
     sMb64VertexCommandCount = 0;
+    u8 missingMaterialSeen[256];
+    u32 missingMaterialCount = 0;
+    memset(missingMaterialSeen, 0, sizeof(missingMaterialSeen));
 
     /* Setup: material display lists enable their own texture state per face. */
     gDPPipeSync(dl++);
@@ -513,6 +678,12 @@ void mb64_render_build(const mb64_level_t *lvl) {
         u8 cutoutMaterial = mb64_material_is_cutout(face->resolved_material);
         mb64_material_texture_animation_t animation =
             mb64_texture_animation_for_material(face->resolved_material);
+        if (materialDls.setup == NULL && !missingMaterialSeen[face->resolved_material]) {
+            missingMaterialSeen[face->resolved_material] = TRUE;
+            missingMaterialCount++;
+            printf("[MB64_RENDER] WARNING: missing material mapping resolved=%u raw=%u theme=%u\n",
+                   face->resolved_material, face->material, lvl->header.theme);
+        }
         mb64_register_animated_material(
             materialDls.setup,
             animation
@@ -603,6 +774,10 @@ void mb64_render_build(const mb64_level_t *lvl) {
            mesh.solid_tile_count, mesh.water_tile_count, mesh.face_count, emittedFaces,
            sMb64GfxCmdCount, gfxCount, sMb64VtxCount, sMb64AnimatedMaterialCount,
            sMb64AnimatedFaceCount, sMb64VertexCommandCount);
+    if (missingMaterialCount > 0) {
+        printf("[MB64_RENDER] WARNING: missing_material_ids=%u used vertex-color fallbacks\n",
+               missingMaterialCount);
+    }
     mb64_free_render_mesh(&mesh);
 }
 
