@@ -10,12 +10,16 @@
  */
 extern const Collision loopingp_collision[];
 
+static const Collision *mb64_looping_platform_collision(void) {
+    return loopingp_collision;
+}
+
 static void const *sPlatformOnTrackCollisionModels[] = {
     /* PLATFORM_ON_TRACK_TYPE_CARPET    */ rr_seg7_collision_07029038,
     /* PLATFORM_ON_TRACK_TYPE_SKI_LIFT  */ ccm_seg7_collision_070163F8,
     /* PLATFORM_ON_TRACK_TYPE_CHECKERED */ checkerboard_platform_seg8_collision_0800D710,
     /* PLATFORM_ON_TRACK_TYPE_GRATE     */ bitfs_seg7_collision_070157E0,
-    /* PLATFORM_ON_TRACK_TYPE_MB64_LOOPING */ loopingp_collision,
+    /* PLATFORM_ON_TRACK_TYPE_MB64_LOOPING */ NULL,
 };
 
 /**
@@ -98,6 +102,9 @@ void bhv_platform_on_track_init(void) {
         if (BHV_ARR_CHECK(sPlatformOnTrackCollisionModels, o->oPlatformOnTrackType, void const *)) {
             o->collisionData = segmented_to_virtual(sPlatformOnTrackCollisionModels[o->oPlatformOnTrackType]);
         }
+        if (o->oPlatformOnTrackType == PLATFORM_ON_TRACK_TYPE_MB64_LOOPING) {
+            o->collisionData = segmented_to_virtual(mb64_looping_platform_collision());
+        }
 
         if (o->oPlatformOnTrackStartWaypoint == NULL) {
             s16 pathIndex = (u16)(o->oBehParams >> 16) & PLATFORM_ON_TRACK_BP_MASK_PATH;
@@ -147,6 +154,8 @@ static void platform_on_track_act_init(void) {
     }
 
     if ((u16)(o->oBehParams >> 16) & PLATFORM_ON_TRACK_BP_MB64_LOOPING) {
+        /* MB64 looping platforms are already activated by MB64 placement and
+         * must continue through their imported path without waiting for Mario. */
         o->oForwardVel = 15.0f;
         o->oAction = PLATFORM_ON_TRACK_ACT_MOVE_ALONG_TRACK;
         return;
@@ -208,6 +217,9 @@ static void platform_on_track_act_move_along_track(void) {
         } else {
             // The ski lift accelerates, while the others instantly start
             if ((u16)(o->oBehParams >> 16) & PLATFORM_ON_TRACK_BP_MB64_LOOPING) {
+                /* MB64's looping platform behavior uses a constant maker-path
+                 * speed. Coop keeps the stock platform integrator/network sync
+                 * and only supplies the MB64-specific activation/speed policy. */
                 o->oForwardVel = 15.0f;
             } else if (!o->oPlatformOnTrackIsNotSkiLift) {
                 obj_forward_vel_approach(10.0, 0.1f);
