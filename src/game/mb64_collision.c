@@ -35,6 +35,7 @@
 #define MB64_TILE_SUBUNITS 16
 #define MB64_GRID_CENTRE   32
 #define MB64_GRID_SIZE     64
+#define MB64_TILE_TROLL    22
 
 /* ── Solid-tile presence grid [z][y][x] ──────────────────────────────── */
 static u8 sSolidGrid[MB64_GRID_SIZE][MB64_GRID_SIZE][MB64_GRID_SIZE];
@@ -93,7 +94,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
     u32 tri_count = 0;
     for (u32 i = 0; i < mesh.face_count; i++) {
         const mb64_mesh_face_t *face = &mesh.faces[i];
-        if (face->is_water) {
+        if (face->is_water || face->tile_type == MB64_TILE_TROLL) {
             continue;
         }
         face_count++;
@@ -131,7 +132,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
     u32 emitted_tri_count = 0;
     for (u32 i = 0, emitted = 0; i < mesh.face_count && emitted < face_count; i++) {
         const mb64_mesh_face_t *face = &mesh.faces[i];
-        if (face->is_water) {
+        if (face->is_water || face->tile_type == MB64_TILE_TROLL) {
             continue;
         }
         for (u32 j = 0; j < 4; j++) {
@@ -144,7 +145,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
 
     for (u32 i = 0, emitted = 0; i < mesh.face_count && emitted < face_count; i++) {
         const mb64_mesh_face_t *face = &mesh.faces[i];
-        if (face->is_water) {
+        if (face->is_water || face->tile_type == MB64_TILE_TROLL) {
             continue;
         }
         s16 b = (s16)(emitted * 4);

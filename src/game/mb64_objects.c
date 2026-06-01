@@ -1196,11 +1196,11 @@ void bhv_mb64_pokey_body_part_update(void) {
         o->header.gfx.sharedChild->extraFlags &= ~GRAPH_EXTRA_FORCE_3D;
     }
 
-    if (o->parentObj == NULL || !obj_has_behavior(o->parentObj, bhvMb64Pokey) || o->parentObj->liveObjectCountFlags == ACTIVE_FLAG_DEACTIVATED) {
+    if (o->parentObj == NULL || !obj_has_behavior(o->parentObj, bhvMb64Pokey) || o->parentObj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
         if (mb64_e2e_debug_pokey()) {
             printf("[MB64_POKEY] orphan part=%d parent=%p parent_active=%d parent_bhv_ok=%d pos=(%.1f,%.1f,%.1f)\n",
                    o->oBehParams2ndByte, (void *)o->parentObj,
-                   o->parentObj != NULL ? o->parentObj->liveObjectCountFlags : -1,
+                   o->parentObj != NULL ? o->parentObj->activeFlags : -1,
                    o->parentObj != NULL ? obj_has_behavior(o->parentObj, bhvMb64Pokey) : 0,
                    (double)o->oPosX, (double)o->oPosY, (double)o->oPosZ);
         }
@@ -1597,7 +1597,7 @@ static void mb64_spawn_bullet_bill_child(struct Object *cannon) {
 }
 
 static void mb64_objects_unload_active(struct Object *obj) {
-    if (obj != NULL && obj->liveObjectCountFlags != ACTIVE_FLAG_DEACTIVATED) {
+    if (obj != NULL && obj->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
         unload_object(obj);
     }
 }
@@ -1618,7 +1618,7 @@ static void mb64_objects_unload_behavior(const BehaviorScript *behavior) {
     struct Object *obj = (struct Object *) listHead->next;
     while (obj != (struct Object *) listHead) {
         struct Object *next = (struct Object *) obj->header.next;
-        if (obj->liveObjectCountFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, behavior)) {
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, behavior)) {
             unload_object(obj);
         }
         obj = next;
@@ -1644,7 +1644,7 @@ static u32 mb64_objects_unload_vanilla_level_objects(void) {
         struct Object *obj = (struct Object *) listHead->next;
         while (obj != (struct Object *) listHead) {
             struct Object *next = (struct Object *) obj->header.next;
-            if (obj->liveObjectCountFlags != ACTIVE_FLAG_DEACTIVATED &&
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
                 !mb64_object_is_player_object(obj) &&
                 !mb64_objects_is_spawned(obj)) {
                 unload_object(obj);
@@ -1705,7 +1705,7 @@ int mb64_objects_is_spawned(const struct Object *obj) {
 }
 
 static bool mb64_object_is_active(const struct Object *obj) {
-    return obj != NULL && obj->liveObjectCountFlags != ACTIVE_FLAG_DEACTIVATED;
+    return obj != NULL && obj->activeFlags != ACTIVE_FLAG_DEACTIVATED;
 }
 
 static bool mb64_object_is_synced(const struct Object *obj) {
@@ -1796,7 +1796,7 @@ struct Object *mb64_objects_find_nearest_pokey(f32 x, f32 y, f32 z) {
 
     for (u32 i = 0; i < sSpawnedObjectCount; i++) {
         struct Object *obj = sSpawnedObjects[i];
-        if (obj == NULL || obj->liveObjectCountFlags == ACTIVE_FLAG_DEACTIVATED || !obj_has_behavior(obj, bhvMb64Pokey)) {
+        if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED || !obj_has_behavior(obj, bhvMb64Pokey)) {
             continue;
         }
 
@@ -1823,7 +1823,7 @@ struct Object *mb64_objects_find_nearest_pokey_part(f32 x, f32 y, f32 z) {
     f32 nearestDist = 0.0f;
 
     while (obj != (struct Object *) listHead) {
-        if (obj->liveObjectCountFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, bhvMb64PokeyBodyPart)) {
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, bhvMb64PokeyBodyPart)) {
             f32 dx = obj->oPosX - x;
             f32 dy = obj->oPosY - y;
             f32 dz = obj->oPosZ - z;
@@ -1839,6 +1839,54 @@ struct Object *mb64_objects_find_nearest_pokey_part(f32 x, f32 y, f32 z) {
     return nearest;
 }
 
+struct Object *mb64_objects_find_nearest_bully(f32 x, f32 y, f32 z) {
+    struct Object *nearest = NULL;
+    f32 nearestDist = 0.0f;
+
+    for (u32 i = 0; i < sSpawnedObjectCount; i++) {
+        struct Object *obj = sSpawnedObjects[i];
+        if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            (!obj_has_behavior(obj, bhvSmallBully) && !obj_has_behavior(obj, bhvBigBully))) {
+            continue;
+        }
+
+        f32 dx = obj->oPosX - x;
+        f32 dy = obj->oPosY - y;
+        f32 dz = obj->oPosZ - z;
+        f32 dist = dx * dx + dy * dy + dz * dz;
+        if (nearest == NULL || dist < nearestDist) {
+            nearest = obj;
+            nearestDist = dist;
+        }
+    }
+
+    return nearest;
+}
+
+struct Object *mb64_objects_find_nearest_fly_guy(f32 x, f32 y, f32 z) {
+    struct Object *nearest = NULL;
+    f32 nearestDist = 0.0f;
+
+    for (u32 i = 0; i < sSpawnedObjectCount; i++) {
+        struct Object *obj = sSpawnedObjects[i];
+        if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            !obj_has_behavior(obj, bhvFlyGuy)) {
+            continue;
+        }
+
+        f32 dx = obj->oPosX - x;
+        f32 dy = obj->oPosY - y;
+        f32 dz = obj->oPosZ - z;
+        f32 dist = dx * dx + dy * dy + dz * dz;
+        if (nearest == NULL || dist < nearestDist) {
+            nearest = obj;
+            nearestDist = dist;
+        }
+    }
+
+    return nearest;
+}
+
 struct Object *mb64_objects_find_nearest_bullet_bill(f32 x, f32 y, f32 z) {
     struct ObjectNode *listHead = mb64_objects_list_for_behavior(bhvMb64BulletBill);
     if (listHead == NULL || listHead->next == NULL) {
@@ -1849,7 +1897,7 @@ struct Object *mb64_objects_find_nearest_bullet_bill(f32 x, f32 y, f32 z) {
     f32 nearestDist = 0.0f;
 
     while (obj != (struct Object *) listHead) {
-        if (obj->liveObjectCountFlags != ACTIVE_FLAG_DEACTIVATED &&
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
             obj_has_behavior(obj, bhvMb64BulletBill)) {
             f32 dx = obj->oPosX - x;
             f32 dy = obj->oPosY - y;
@@ -1881,7 +1929,7 @@ struct Object *mb64_objects_find_nearest_fire_piranha(f32 x, f32 y, f32 z) {
         }
         struct Object *obj = (struct Object *) listHead->next;
         while (obj != (struct Object *) listHead) {
-            if (obj->liveObjectCountFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, behaviors[i])) {
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, behaviors[i])) {
                 f32 dx = obj->oPosX - x;
                 f32 dy = obj->oPosY - y;
                 f32 dz = obj->oPosZ - z;
@@ -1920,7 +1968,7 @@ void mb64_objects_set_e2e_visibility(struct Object *visibleObject) {
         struct ObjectNode *listHead = &gObjectLists[list];
         struct Object *obj = (struct Object *) listHead->next;
         while (obj != (struct Object *) listHead) {
-            if (obj->liveObjectCountFlags != ACTIVE_FLAG_DEACTIVATED && obj != visibleObject) {
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj != visibleObject) {
                 obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
             }
             obj = (struct Object *) obj->header.next;
@@ -1929,7 +1977,7 @@ void mb64_objects_set_e2e_visibility(struct Object *visibleObject) {
 
     for (u32 i = 0; i < sSpawnedObjectCount; i++) {
         struct Object *obj = sSpawnedObjects[i];
-        if (obj == NULL || obj->liveObjectCountFlags == ACTIVE_FLAG_DEACTIVATED) {
+        if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
             continue;
         }
         if (visibleObject == NULL || obj == visibleObject) {
@@ -1945,7 +1993,7 @@ void mb64_objects_set_e2e_terrain_visibility(void) {
         struct ObjectNode *listHead = &gObjectLists[list];
         struct Object *obj = (struct Object *) listHead->next;
         while (obj != (struct Object *) listHead) {
-            if (obj->liveObjectCountFlags != ACTIVE_FLAG_DEACTIVATED &&
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
                 !mb64_object_is_player_object(obj)) {
                 obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
             }
@@ -1959,7 +2007,7 @@ void mb64_objects_restore_e2e_visibility(void) {
         struct ObjectNode *listHead = &gObjectLists[list];
         struct Object *obj = (struct Object *) listHead->next;
         while (obj != (struct Object *) listHead) {
-            if (obj->liveObjectCountFlags != ACTIVE_FLAG_DEACTIVATED &&
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
                 !mb64_object_is_player_object(obj)) {
                 obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
             }
@@ -1967,7 +2015,7 @@ void mb64_objects_restore_e2e_visibility(void) {
         }
     }
     if (sMb64E2eBulletBillDisplay != NULL &&
-        sMb64E2eBulletBillDisplay->liveObjectCountFlags != ACTIVE_FLAG_DEACTIVATED) {
+        sMb64E2eBulletBillDisplay->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
         sMb64E2eBulletBillDisplay->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
     }
 }
@@ -1986,7 +2034,7 @@ static void mb64_objects_set_e2e_compare_visibility(void) {
         struct ObjectNode *listHead = &gObjectLists[list];
         struct Object *obj = (struct Object *) listHead->next;
         while (obj != (struct Object *) listHead) {
-            if (obj->liveObjectCountFlags != ACTIVE_FLAG_DEACTIVATED) {
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
                 if (mb64_e2e_compare_contains(obj)) {
                     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
                 } else {
@@ -2003,7 +2051,7 @@ static struct Object *mb64_e2e_spawn_compare_object(u32 index, u16 model, const 
         return NULL;
     }
     struct Object *obj = sMb64E2eBulletBillCompare[index];
-    if (obj == NULL || obj->liveObjectCountFlags == ACTIVE_FLAG_DEACTIVATED) {
+    if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
         obj = spawn_object(gMarioObject, model, behavior);
         sMb64E2eBulletBillCompare[index] = obj;
     }
@@ -2093,7 +2141,7 @@ struct Object *mb64_objects_stage_bullet_bill_for_e2e(f32 x, f32 y, f32 z, s16 y
     z += mb64_e2e_env_f32("MB64_E2E_BULLET_OFFSET_Z", 0.0f);
     if (gMarioObject == NULL) { return NULL; }
     if (sMb64E2eBulletBillDisplay == NULL ||
-        sMb64E2eBulletBillDisplay->liveObjectCountFlags == ACTIVE_FLAG_DEACTIVATED) {
+        sMb64E2eBulletBillDisplay->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
         const BehaviorScript *behavior = mb64_bullet_bill_behavior_for_mode(mb64_e2e_env("MB64_E2E_BULLET_BEHAVIOR"));
         sMb64E2eBulletBillDisplay = spawn_object(gMarioObject, mb64_e2e_bullet_model(), behavior);
         if (sMb64E2eBulletBillDisplay == NULL) { return NULL; }
@@ -2107,7 +2155,7 @@ struct Object *mb64_objects_stage_bullet_bill_for_e2e(f32 x, f32 y, f32 z, s16 y
     struct Object *obj = listHead != NULL ? (struct Object *) listHead->next : NULL;
     if (obj != NULL) {
         while (obj != (struct Object *) listHead) {
-            if (obj->liveObjectCountFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, bhvMb64BulletBill) && obj != bullet) {
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, bhvMb64BulletBill) && obj != bullet) {
                 obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
             }
             obj = (struct Object *) obj->header.next;
@@ -2118,7 +2166,7 @@ struct Object *mb64_objects_stage_bullet_bill_for_e2e(f32 x, f32 y, f32 z, s16 y
     obj = listHead != NULL ? (struct Object *) listHead->next : NULL;
     if (obj != NULL) {
         while (obj != (struct Object *) listHead) {
-            if (obj->liveObjectCountFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, bhvMb64BulletBillCannon)) {
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, bhvMb64BulletBillCannon)) {
                 obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
             }
             obj = (struct Object *) obj->header.next;

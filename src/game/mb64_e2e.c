@@ -592,6 +592,50 @@ static bool mb64_e2e_is_section_target(const char *target) {
          strcmp(target, "section_far") == 0);
 }
 
+static f32 mb64_e2e_grid_x(u8 gridX);
+static f32 mb64_e2e_grid_z(u8 gridZ);
+
+static bool mb64_e2e_focus_basic_ground(const char *target) {
+    if (target == NULL || strcmp(target, "basic_ground") != 0 || gMb64Level == NULL) {
+        return false;
+    }
+
+    s32 minX = 32;
+    s32 maxX = 32;
+    s32 minZ = 32;
+    s32 maxZ = 32;
+    bool any = false;
+    if (gMb64Level->tiles != NULL) {
+        for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+            const mb64_tile_t *tile = &gMb64Level->tiles[i];
+            if (tile->type == 0) {
+                continue;
+            }
+            if (!any || tile->x < minX) { minX = tile->x; }
+            if (!any || tile->x > maxX) { maxX = tile->x; }
+            if (!any || tile->z < minZ) { minZ = tile->z; }
+            if (!any || tile->z > maxZ) { maxZ = tile->z; }
+            any = true;
+        }
+    }
+
+    f32 focusX = mb64_e2e_grid_x((u8)((minX + maxX) / 2)) + 75.0f;
+    f32 focusY = 35.0f;
+    f32 focusZ = mb64_e2e_grid_z((u8)((minZ + maxZ) / 2)) + 75.0f;
+    vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+    vec3f_set(sMb64E2eFocusCameraOffset, 900.0f, 520.0f, 1050.0f);
+    vec3f_set(sMb64E2eFocusMarioPoint, focusX + 250.0f, 160.0f, focusZ + 250.0f);
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = true;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+    mb64_objects_set_e2e_terrain_visibility();
+    mb64_e2e_ack_focus(target);
+    printf("[MB64_E2E] focused basic boundary ground camera_focus=(%.1f,%.1f,%.1f)\n",
+           (double)focusX, (double)focusY, (double)focusZ);
+    return true;
+}
+
 static const mb64_tile_t *mb64_e2e_find_section_tile(const char *target) {
     if (!mb64_e2e_is_section_target(target) || gMb64Level == NULL || gMb64Level->tiles == NULL) {
         return NULL;
@@ -794,6 +838,10 @@ static void mb64_e2e_focus_object(void) {
     }
     if ((!sEnvEnabled && !fileEnabled) || sMb64E2eFocusActive ||
         gMarioState == NULL || gMarioObject == NULL) {
+        return;
+    }
+
+    if (mb64_e2e_focus_basic_ground(target)) {
         return;
     }
 
@@ -1006,9 +1054,17 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
     if (focus->type == 55) {
-        f32 x = focusX + 3500.0f;
-        f32 y = mb64_e2e_grid_y(focus->y) + 200.0f;
-        f32 z = focusZ + 3500.0f;
+        struct Object *liveFlyGuy = mb64_objects_find_nearest_fly_guy(focusX, mb64_e2e_object_y(focus->y), focusZ);
+        if (liveFlyGuy != NULL) {
+            focusX = liveFlyGuy->oPosX;
+            focusY = liveFlyGuy->oPosY + 90.0f;
+            focusZ = liveFlyGuy->oPosZ;
+        } else {
+            focusY = mb64_e2e_object_y(focus->y) + 140.0f;
+        }
+        f32 x = focusX + 420.0f;
+        f32 y = focusY + 220.0f;
+        f32 z = focusZ + 620.0f;
         vec3f_set(gMarioState->pos, x, y, z);
         vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
         gMarioState->faceAngle[1] = 0xA000;
@@ -1020,18 +1076,15 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eFocusMarioActive = true;
         sMb64E2eHideMarioForFocus = true;
         gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
-        focusY = mb64_e2e_object_y(focus->y) + 140.0f;
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        if (target != NULL && strcmp(target, "blue_coin") == 0) {
-            vec3f_set(sMb64E2eFocusCameraOffset, 700.0f, 420.0f, 900.0f);
-        } else {
-            vec3f_set(sMb64E2eFocusCameraOffset, -700.0f, 420.0f, -900.0f);
-        }
+        vec3f_set(sMb64E2eFocusCameraOffset, 420.0f, 260.0f, 620.0f);
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
+        mb64_objects_set_e2e_visibility(liveFlyGuy);
         mb64_e2e_ack_focus(target);
-        printf("[MB64_E2E] focused fly_guy object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
+        printf("[MB64_E2E] focused fly_guy object type=%u bparam=%u grid=(%u,%u,%u) live=%d mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               liveFlyGuy != NULL,
                (double)x, (double)y, (double)z,
                (double)focusX, (double)focusY, (double)focusZ);
         return;
@@ -1095,20 +1148,29 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
     if (target != NULL && strcmp(target, "bully") == 0) {
-        f32 x = focusX - 1700.0f;
-        f32 y = mb64_e2e_object_y(focus->y) + 360.0f;
-        f32 z = focusZ - 2100.0f;
+        struct Object *liveBully = mb64_objects_find_nearest_bully(focusX, mb64_e2e_object_y(focus->y), focusZ);
+        if (liveBully != NULL) {
+            focusX = liveBully->oPosX;
+            focusY = liveBully->oPosY + 95.0f;
+            focusZ = liveBully->oPosZ;
+        } else {
+            focusY = mb64_e2e_object_y(focus->y) + 145.0f;
+        }
+        f32 x = focusX - 650.0f;
+        f32 y = focusY + 260.0f;
+        f32 z = focusZ - 900.0f;
         vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
         sMb64E2eFocusMarioActive = false;
-        sMb64E2eHideMarioForFocus = false;
-        focusY = mb64_e2e_object_y(focus->y) + 145.0f;
+        sMb64E2eHideMarioForFocus = true;
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        vec3f_set(sMb64E2eFocusCameraOffset, -1700.0f, 520.0f, -2100.0f);
+        vec3f_set(sMb64E2eFocusCameraOffset, -650.0f, 260.0f, -900.0f);
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_objects_set_e2e_visibility(liveBully);
         mb64_e2e_ack_focus(target);
-        printf("[MB64_E2E] focused bully object type=%u bparam=%u grid=(%u,%u,%u) camera_focus=(%.1f,%.1f,%.1f) camera_offset=(-1700.0,520.0,-2100.0)\n",
+        printf("[MB64_E2E] focused bully object type=%u bparam=%u grid=(%u,%u,%u) live=%d camera_focus=(%.1f,%.1f,%.1f) camera_offset=(-650.0,260.0,-900.0)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               liveBully != NULL,
                (double)focusX, (double)focusY, (double)focusZ);
         return;
     }

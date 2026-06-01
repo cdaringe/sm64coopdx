@@ -34,6 +34,8 @@ const struct Mb64ObjectNetworkDiagnosticCount *mb64_objects_network_diagnostic(
     enum Mb64ObjectNetworkDiagnosticKind kind);
 struct Object *mb64_objects_find_nearest_pokey(f32 x, f32 y, f32 z);
 struct Object *mb64_objects_find_nearest_pokey_part(f32 x, f32 y, f32 z);
+struct Object *mb64_objects_find_nearest_bully(f32 x, f32 y, f32 z);
+struct Object *mb64_objects_find_nearest_fly_guy(f32 x, f32 y, f32 z);
 struct Object *mb64_objects_find_nearest_bullet_bill(f32 x, f32 y, f32 z);
 struct Object *mb64_objects_find_nearest_fire_piranha(f32 x, f32 y, f32 z);
 void mb64_objects_prime_fire_piranha_for_e2e(f32 x, f32 y, f32 z);
