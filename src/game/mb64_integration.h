@@ -1,6 +1,7 @@
 #ifndef MB64_INTEGRATION_H
 #define MB64_INTEGRATION_H
 
+#include "types.h"
 #include "mb64.h"
 
 /* The currently loaded level (NULL until an .mb64 is loaded). */
@@ -20,5 +21,8 @@ void mb64_integration_on_level_init(void);
 
 /* Free the currently loaded level. */
 void mb64_integration_free(void);
+
+/* E2E-visible mapping from MB64 save-format envfx id to CoopDx runtime mode. */
+int mb64_integration_envfx_mode_for_e2e(u8 mb64EnvFx);
 
 #endif /* MB64_INTEGRATION_H */

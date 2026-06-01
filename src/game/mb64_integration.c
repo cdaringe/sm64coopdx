@@ -18,7 +18,7 @@
 #include "mb64_objects.h"
 #include "area.h"
 #include "debug_hud.h"
-#include "envfx_snow.h"
+#include "envfx.h"
 #include "geo_commands.h"
 #include "level_geo.h"
 #include "skybox.h"
@@ -50,6 +50,14 @@ static const s32 sMb64EnvFxMap[MB64_ENVFX_COUNT] = {
     [MB64_ENVFX_SANDSTORM] = ENVFX_SANDSTORM,
 };
 
+/* Convert libmb64 save-format envfx ids to CoopDx runtime particle modes. */
+int mb64_integration_envfx_mode_for_e2e(u8 mb64EnvFx) {
+    if (mb64EnvFx >= ARRAY_COUNT(sMb64EnvFxMap)) {
+        return ENVFX_MODE_NO_OVERRIDE;
+    }
+    return sMb64EnvFxMap[mb64EnvFx];
+}
+
 static void mb64_integration_apply_theme(const mb64_level_t *lvl) {
     gOverrideBackground = BACKGROUND_OVERRIDE_NONE;
     gOverrideEnvFx = ENVFX_MODE_NO_OVERRIDE;
@@ -62,7 +70,7 @@ static void mb64_integration_apply_theme(const mb64_level_t *lvl) {
         gOverrideBackground = sMb64SkyboxMap[lvl->header.bg];
     }
     if (lvl->header.envfx < ARRAY_COUNT(sMb64EnvFxMap)) {
-        gOverrideEnvFx = sMb64EnvFxMap[lvl->header.envfx];
+        gOverrideEnvFx = mb64_integration_envfx_mode_for_e2e(lvl->header.envfx);
     }
 
     printf("[MB64_THEME] theme=%u bg=%u skybox=%d envfx=%u mode=%d\n",

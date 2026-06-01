@@ -18,6 +18,7 @@
 #include "engine/math_util.h"
 #include "engine/level_script.h"
 #include "pc/djui/djui_hud_utils.h"
+#include "pc/mods/mods_utils.h"
 #include "pc/platform.h"
 #include "pc/utils/misc.h"
 #include "include/level_misc_macros.h"

@@ -43,47 +43,8 @@
 #define MB64_TILE_SCALE  150     /* SM64 units per MB64 grid step         */
 #define MB64_TILE_SUBUNITS 16
 
-/* Fallback vertex colours used only when a resolved MB64 material has no
- * sm64coopdx display-list mapping yet. Normal textured materials come from
- * actors/maker, with material IDs resolved by libmb64. */
-static const u8 sDefaultMatColors[16][3] = {
-    {160,  90,  30},  /* 0  dirt / default     */
-    { 60, 160,  40},  /* 1  grass              */
-    {140, 130, 120},  /* 2  stone              */
-    { 80, 180, 220},  /* 3  water / ice        */
-    {200, 140,  60},  /* 4  sand               */
-    {220,  70,  70},  /* 5  lava / fire        */
-    {240, 210, 100},  /* 6  metal / gold       */
-    {220, 220, 220},  /* 7  marble / white     */
-    {100,  60, 140},  /* 8  shadow / dark      */
-    { 40, 100, 200},  /* 9  deep water         */
-    {140, 180,  80},  /* 10 leaf / plant       */
-    {180,  60,  30},  /* 11 brick              */
-    {240, 240, 240},  /* 12 snow               */
-    {120,  80,  40},  /* 13 wood               */
-    {200, 200,  60},  /* 14 electric           */
-    {100, 180, 140},  /* 15 crystal / teal     */
-};
-
-static const u8 sDesertMatColors[16][3] = {
-    {213, 170,  94},  /* 0  sand / packed dirt  */
-    {178, 108,  49},  /* 1  desert bricks       */
-    {134, 119,  91},  /* 2  desert stone        */
-    {224, 186, 109},  /* 3  desert tiling       */
-    {158, 129,  83},  /* 4  sandstone block     */
-    {154, 100,  45},  /* 5  slow quicksand      */
-    {202, 151,  71},  /* 6  plating / trim      */
-    {135, 124,  59},  /* 7  dry scrub           */
-    {219,  74,  33},  /* 8  lava                */
-    {116,  78,  38},  /* 9  quicksand           */
-    {165, 137,  70},  /* 10 cactus / dry plant  */
-    {179, 102,  48},  /* 11 brick fallback      */
-    {221, 208, 166},  /* 12 pale stone          */
-    {117,  83,  51},  /* 13 wood                */
-    {232, 198,  91},  /* 14 gold/electric       */
-    {112, 157, 145},  /* 15 oasis accent        */
-};
-
+/* Vertex color for textured MB64 faces. CoopDx material display lists own the
+ * visible texture/light setup; vertices stay white so they do not tint assets. */
 static const u8 sTextureShadeBase[3] = {255, 255, 255};
 
 /* ── Static geometry buffers (heap-allocated by mb64_render_build) ────── */
@@ -111,7 +72,7 @@ static struct Mb64AnimatedMaterial sMb64AnimatedMaterials[8];
 static u32 sMb64AnimatedMaterialCount = 0;
 
 struct Mb64AnimatedFace {
-    /* Vertex texture coordinates patched each frame for fallback faces. */
+    /* Vertex texture coordinates patched each frame for animated mesh faces. */
     u32 vtxOffset;
     mb64_material_texture_animation_t animation;
     s16 baseTc[4][2];
@@ -208,14 +169,6 @@ Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED void *mtxf) {
 
 /* ── Vertex helpers ───────────────────────────────────────────────────── */
 
-static const u8 *mb64_material_color(const mb64_level_t *lvl, u8 mat) {
-    mat &= 0xF;
-    if (lvl != NULL && lvl->header.theme == 1) {
-        return sDesertMatColors[mat];
-    }
-    return sDefaultMatColors[mat];
-}
-
 #define MB64_THEME_CUSTOM 10
 
 struct Mb64ThemeSpecial {
@@ -225,6 +178,9 @@ struct Mb64ThemeSpecial {
     u8 water;
 };
 
+/* Return the per-theme special-material ids exported in MB64 level headers.
+ * libmb64 resolves regular tile materials; this adapter exists because CoopDx
+ * must pick concrete actors/maker display lists for fence, pole, bars, water. */
 static const struct Mb64ThemeSpecial *mb64_theme_specials(const mb64_level_t *lvl) {
     static const struct Mb64ThemeSpecial sThemeSpecials[] = {
         {0, 23, 0, 0},   /* generic */
@@ -241,9 +197,9 @@ static const struct Mb64ThemeSpecial *mb64_theme_specials(const mb64_level_t *lv
         {13, 148, 10, 3},/* minecraft */
     };
     static struct Mb64ThemeSpecial custom;
-    static const struct Mb64ThemeSpecial fallback = {0, 23, 0, 0};
+    static const struct Mb64ThemeSpecial defaultSpecials = {0, 23, 0, 0};
     if (lvl == NULL) {
-        return &fallback;
+        return &defaultSpecials;
     }
     if (lvl->header.theme == MB64_THEME_CUSTOM) {
         custom.fence = lvl->header.custom_theme.fence;
@@ -254,7 +210,7 @@ static const struct Mb64ThemeSpecial *mb64_theme_specials(const mb64_level_t *lv
     }
     u8 theme = lvl->header.theme;
     if (theme >= (u8)(sizeof(sThemeSpecials) / sizeof(sThemeSpecials[0]))) {
-        return &fallback;
+        return &defaultSpecials;
     }
     return &sThemeSpecials[theme];
 }
@@ -264,8 +220,12 @@ struct Mb64MaterialDisplayLists {
     Gfx *revert;
 };
 
+/* CoopDx display-list pair for one MB64 material. libmb64 owns material ids and
+ * texture animation metadata; this table maps resolved ids to imported
+ * actors/maker GBI assets that the CoopDx renderer can actually submit. */
 #define MB64_MAT_ENTRY(name) { mat_maker_Maker##name, mat_revert_maker_Maker##name }
 #define MB64_MAT_ENTRY_NO_REVERT(name) { mat_maker_Maker##name, NULL }
+#define MB64_MAT_ENTRY_MISSING() { NULL, NULL }
 
 static const struct Mb64MaterialDisplayLists sMb64MaterialDisplayLists[] = {
     MB64_MAT_ENTRY(Grass),            /* 0 */
@@ -421,11 +381,13 @@ static const struct Mb64MaterialDisplayLists sMb64MaterialDisplayLists[] = {
     MB64_MAT_ENTRY(MCWoodPlanks),
     MB64_MAT_ENTRY(MCSand),
     MB64_MAT_ENTRY(MCBricks),
-    MB64_MAT_ENTRY(Lava),             /* MB64 MC lava texture not present in CoopDx assets yet. */
-    MB64_MAT_ENTRY(Lava),             /* MB64 MC flowing lava texture not present in CoopDx assets yet. */
+    MB64_MAT_ENTRY_MISSING(),         /* MB64 MC lava texture must be added before use. */
+    MB64_MAT_ENTRY_MISSING(),         /* MB64 MC flowing lava texture must be added before use. */
     MB64_MAT_ENTRY(MCGlass),
 };
 
+/* Select the fence material variant for the loaded MB64 theme. This stays in
+ * CoopDx because it returns concrete Gfx symbols, not MB64 save data. */
 static struct Mb64MaterialDisplayLists mb64_fence_display_lists(const mb64_level_t *lvl) {
     switch (mb64_theme_specials(lvl)->fence) {
         case 1: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerWoodenFence, mat_revert_maker_MakerWoodenFence };
@@ -445,6 +407,7 @@ static struct Mb64MaterialDisplayLists mb64_fence_display_lists(const mb64_level
     }
 }
 
+/* Select the bars/mesh material variant for the loaded MB64 theme. */
 static struct Mb64MaterialDisplayLists mb64_bars_display_lists(const mb64_level_t *lvl, u8 top) {
     switch (mb64_theme_specials(lvl)->bars) {
         case 1:
@@ -494,6 +457,8 @@ static struct Mb64MaterialDisplayLists mb64_bars_display_lists(const mb64_level_
     }
 }
 
+/* Map a libmb64-resolved material id to the required CoopDx setup/revert GBI
+ * display lists. Missing entries are invariant violations and abort the build. */
 static struct Mb64MaterialDisplayLists mb64_material_display_lists(const mb64_level_t *lvl, u8 resolvedMaterial) {
     switch (resolvedMaterial) {
         case MB64_RENDER_MATERIAL_FENCE: return mb64_fence_display_lists(lvl);
@@ -510,6 +475,7 @@ static struct Mb64MaterialDisplayLists mb64_material_display_lists(const mb64_le
     return (struct Mb64MaterialDisplayLists) { NULL, NULL };
 }
 
+/* Cutout materials need the edge render mode while their triangles are emitted. */
 static u8 mb64_material_is_cutout(u8 resolvedMaterial) {
     return resolvedMaterial == MB64_RENDER_MATERIAL_FENCE ||
            resolvedMaterial == MB64_RENDER_MATERIAL_BARS ||
@@ -524,18 +490,20 @@ static u8 mb64_material_is_cutout(u8 resolvedMaterial) {
            resolvedMaterial == 155;
 }
 
+/* Select water material for the MB64 theme. Returning NULL means the imported
+ * actors/maker asset is missing and the render build must fail. */
 static Gfx *mb64_water_display_list(const mb64_level_t *lvl) {
     switch (mb64_theme_specials(lvl)->water) {
         case 1: return mat_maker_MakerGreenWater;
         case 2: return mat_maker_MakerRetroWater;
         case 3:
-            printf("[MB64_RENDER] WARNING: MC water texture missing; using default water\n");
-            return mat_maker_MakerWater;
+            return NULL;
         default:
             return mat_maker_MakerWater;
     }
 }
 
+/* Track material display lists whose tile-size command must scroll each frame. */
 static void mb64_register_animated_material(Gfx *setup, mb64_material_texture_animation_t animation) {
     if (setup == NULL || !animation.animated || animation.tile_size_cmd == 0) {
         return;
@@ -559,6 +527,7 @@ static void mb64_register_animated_material(Gfx *setup, mb64_material_texture_an
     entry->baseT1 = (u16)(cmd->words.w1 & 0x0FFF);
 }
 
+/* Track mesh vertices whose texture coordinates must scroll each frame. */
 static void mb64_register_animated_face(Vtx *verts, mb64_material_texture_animation_t animation) {
     if (verts == NULL || !animation.animated || sMb64AnimatedFaceCount >= sMb64AnimatedFaceCapacity) {
         return;
@@ -572,6 +541,7 @@ static void mb64_register_animated_face(Vtx *verts, mb64_material_texture_animat
     }
 }
 
+/* Record gSPVertex commands so double-buffered frame vertices can be patched. */
 static void mb64_register_vertex_command(Gfx *cmd, Vtx *verts) {
     if (cmd == NULL || verts == NULL || sMb64VertexCommandCount >= sMb64VertexCommandCapacity) {
         return;
@@ -579,15 +549,6 @@ static void mb64_register_vertex_command(Gfx *cmd, Vtx *verts) {
     struct Mb64VertexCommand *entry = &sMb64VertexCommands[sMb64VertexCommandCount++];
     entry->gfxIndex = (u32)(cmd - sMb64Gfx);
     entry->vtxOffset = (u32)(verts - sMb64Vtx);
-}
-
-static void mb64_fallback_shade_color(const u8 *base, int delta, u8 out[3]) {
-    for (int i = 0; i < 3; i++) {
-        int v = (int)base[i] + delta;
-        if (v < 0) { v = 0; }
-        if (v > 255) { v = 255; }
-        out[i] = (u8)v;
-    }
 }
 
 static void fill_face_vtx(Vtx *v, const mb64_mesh_face_t *face,
@@ -665,9 +626,6 @@ void mb64_render_build(const mb64_level_t *lvl) {
     sMb64AnimatedMaterialCount = 0;
     sMb64AnimatedFaceCount = 0;
     sMb64VertexCommandCount = 0;
-    u8 missingMaterialSeen[256];
-    u32 missingMaterialCount = 0;
-    memset(missingMaterialSeen, 0, sizeof(missingMaterialSeen));
 
     /* Setup: material display lists enable their own texture state per face. */
     gDPPipeSync(dl++);
@@ -683,51 +641,37 @@ void mb64_render_build(const mb64_level_t *lvl) {
         u8 cutoutMaterial = mb64_material_is_cutout(face->resolved_material);
         mb64_material_texture_animation_t animation =
             mb64_texture_animation_for_material(face->resolved_material);
-        if (materialDls.setup == NULL && !missingMaterialSeen[face->resolved_material]) {
-            missingMaterialSeen[face->resolved_material] = TRUE;
-            missingMaterialCount++;
-            printf("[MB64_RENDER] WARNING: missing material mapping resolved=%u raw=%u theme=%u\n",
+        if (materialDls.setup == NULL) {
+            printf("[MB64_RENDER] ERROR: missing material mapping resolved=%u raw=%u theme=%u\n",
                    face->resolved_material, face->material, lvl->header.theme);
+            mb64_free_render_mesh(&mesh);
+            mb64_render_free();
+            return;
         }
         mb64_register_animated_material(
             materialDls.setup,
             animation
         );
-        const u8 *base = materialDls.setup != NULL ? sTextureShadeBase : mb64_material_color(lvl, face->material);
-        u8 top[3], bottom[3], sideA[3], sideB[3];
-        /* Textured MB64 materials carry their own lighting/look in the material
-         * display list. The deltas below are only a vertex-colour fallback for
-         * unresolved materials, preserving face direction readability until the
-         * missing material has an actors/maker display-list mapping. */
-        mb64_fallback_shade_color(base, materialDls.setup != NULL ? 0 : 28, top);
-        mb64_fallback_shade_color(base, materialDls.setup != NULL ? -75 : -50, bottom);
-        mb64_fallback_shade_color(base, materialDls.setup != NULL ? -24 : -12, sideA);
-        mb64_fallback_shade_color(base, materialDls.setup != NULL ? -44 : -30, sideB);
         s16 uvSeed = (s16)(((face->v[0][0] * 17 + face->v[0][1] * 5 +
                               face->v[0][2] * 11 + face->resolved_material * 23) & 0x1F) << 5);
-        if (materialDls.setup != NULL) {
-            if (cutoutMaterial) {
-                gDPPipeSync(dl++);
-                gDPSetRenderMode(dl++, G_RM_AA_ZB_TEX_EDGE, G_RM_AA_ZB_TEX_EDGE2);
-            }
-            gSPDisplayList(dl++, materialDls.setup);
-        } else {
-            gDPSetCombineMode(dl++, G_CC_SHADE, G_CC_SHADE);
-            gSPTexture(dl++, 0, 0, 0, 0, FALSE);
+        if (cutoutMaterial) {
+            gDPPipeSync(dl++);
+            gDPSetRenderMode(dl++, G_RM_AA_ZB_TEX_EDGE, G_RM_AA_ZB_TEX_EDGE2);
         }
+        gSPDisplayList(dl++, materialDls.setup);
         switch (face->direction) {
             case MB64_MESH_FACE_TOP:
-                emittedFaces += emit_face(&dl, &vtx, face, top, 255, uvSeed, animation);
+                emittedFaces += emit_face(&dl, &vtx, face, sTextureShadeBase, 255, uvSeed, animation);
                 break;
             case MB64_MESH_FACE_BOTTOM:
-                emittedFaces += emit_face(&dl, &vtx, face, bottom, 255, uvSeed, animation);
+                emittedFaces += emit_face(&dl, &vtx, face, sTextureShadeBase, 255, uvSeed, animation);
                 break;
             case MB64_MESH_FACE_NEG_X:
             case MB64_MESH_FACE_POS_X:
-                emittedFaces += emit_face(&dl, &vtx, face, sideA, 255, uvSeed, animation);
+                emittedFaces += emit_face(&dl, &vtx, face, sTextureShadeBase, 255, uvSeed, animation);
                 break;
             default:
-                emittedFaces += emit_face(&dl, &vtx, face, sideB, 255, uvSeed, animation);
+                emittedFaces += emit_face(&dl, &vtx, face, sTextureShadeBase, 255, uvSeed, animation);
                 break;
         }
         if (materialDls.revert != NULL) {
@@ -742,6 +686,13 @@ void mb64_render_build(const mb64_level_t *lvl) {
     if (mesh.water_tile_count > 0) {
         u8 waterColor[3] = {74, 148, 132};
         Gfx *waterDl = mb64_water_display_list(lvl);
+        if (waterDl == NULL) {
+            printf("[MB64_RENDER] ERROR: missing water material mapping theme=%u water=%u\n",
+                   lvl->header.theme, mb64_theme_specials(lvl)->water);
+            mb64_free_render_mesh(&mesh);
+            mb64_render_free();
+            return;
+        }
         mb64_material_texture_animation_t waterAnimation = mb64_texture_animation_for_water(lvl);
         mb64_register_animated_material(waterDl, waterAnimation);
         sMb64WaterVtx = vtx;
@@ -783,10 +734,6 @@ void mb64_render_build(const mb64_level_t *lvl) {
            mesh.solid_tile_count, mesh.water_tile_count, mesh.face_count, emittedFaces,
            sMb64GfxCmdCount, gfxCount, sMb64VtxCount, sMb64AnimatedMaterialCount,
            sMb64AnimatedFaceCount, sMb64VertexCommandCount);
-    if (missingMaterialCount > 0) {
-        printf("[MB64_RENDER] WARNING: missing_material_ids=%u used vertex-color fallbacks\n",
-               missingMaterialCount);
-    }
     mb64_free_render_mesh(&mesh);
 }
 

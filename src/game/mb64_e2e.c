@@ -5,6 +5,7 @@
 
 #include "sm64.h"
 #include "level_update.h"
+#include "level_geo.h"
 #include "engine/math_util.h"
 #include "engine/surface_collision.h"
 #include "engine/graph_node.h"
@@ -117,7 +118,10 @@ void mb64_e2e_write_state(void) {
             "mb64_thwomps %u\n"
             "mb64_thwomps_synced %u\n"
             "mb64_bullet_bills %u\n"
-            "mb64_bullet_bills_synced %u\n",
+            "mb64_bullet_bills_synced %u\n"
+            "mb64_envfx %u\n"
+            "mb64_envfx_expected_mode %d\n"
+            "mb64_envfx_override_mode %d\n",
             (double)stateX,
             (double)stateY,
             (double)stateZ,
@@ -139,7 +143,10 @@ void mb64_e2e_write_state(void) {
             thwompDiag->liveObjectCount,
             thwompDiag->syncedObjectCount,
             bulletBillDiag->liveObjectCount,
-            bulletBillDiag->syncedObjectCount);
+            bulletBillDiag->syncedObjectCount,
+            (unsigned int)gMb64Level->header.envfx,
+            mb64_integration_envfx_mode_for_e2e(gMb64Level->header.envfx),
+            (int)gOverrideEnvFx);
     fclose(fp);
 }
 

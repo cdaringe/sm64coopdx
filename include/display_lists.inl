@@ -1658,6 +1658,8 @@ DISPLAY_LIST(mr_i_iris_seg6_dl_060041D8)
 DISPLAY_LIST(mr_i_iris_seg6_dl_060041F0)
 DISPLAY_LIST(mr_i_iris_seg6_dl_06004208)
 DISPLAY_LIST(mr_i_iris_seg6_dl_06004220)
+
+// MB64 actor display lists staged from Mario-Builder-64 actors/*.
 DISPLAY_LIST(onoffblock1_000_displaylist_mesh_layer_1_tri_0)
 DISPLAY_LIST(mat_onoffblock1_redblock)
 DISPLAY_LIST(mat_revert_onoffblock1_redblock)
@@ -1696,6 +1698,8 @@ DISPLAY_LIST(mat_blaster_bullet1)
 DISPLAY_LIST(mat_revert_blaster_bullet1)
 DISPLAY_LIST(blaster_blaster_mesh_layer_1)
 DISPLAY_LIST(blaster_material_revert_render_settings)
+// End MB64 actor display lists.
+
 DISPLAY_LIST(mushroom_1up_seg3_dl_0302A628)
 DISPLAY_LIST(mushroom_1up_seg3_dl_0302A660)
 DISPLAY_LIST(peach_seg5_dl_05005648)
