@@ -2,6 +2,9 @@
 #include "smlua_cobject.h"
 
 #include <PR/gbi.h>
+#include <dirent.h>
+#include <stdlib.h>
+#include <string.h>
 
 #include "game/mb64_integration.h"
 #include "game/level_update.h"
@@ -15,6 +18,8 @@
 #include "engine/math_util.h"
 #include "engine/level_script.h"
 #include "pc/djui/djui_hud_utils.h"
+#include "pc/mods/mods_utils.h"
+#include "pc/platform.h"
 #include "pc/utils/misc.h"
 #include "include/level_misc_macros.h"
 #include "include/macro_presets.h"
@@ -1016,6 +1021,201 @@ int smlua_func_mb64_load_file(lua_State* L) {
 }
 
 /**
+ * mb64_request_load_file(path) -> bool
+ *
+ * Lua callable: queue an .mb64 level file load for the MB64 integration hook.
+ * This is intended for in-session reloads, where loading directly from a Lua
+ * update callback can race the active area/object update.
+ */
+int smlua_func_mb64_request_load_file(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
+    const char* path = smlua_to_string(L, 1);
+    if (!gSmLuaConvertSuccess || path == NULL) {
+        LOG_LUA("mb64_request_load_file: invalid path argument");
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+    int ok = mb64_integration_request_load(path);
+    LOG_INFO("MB64 mod: mb64_request_load_file(\"%s\") -> %s", path, ok ? "queued" : "fail");
+    lua_pushboolean(L, ok);
+    return 1;
+}
+
+/**
+ * mb64_get_env(name) -> string or nil
+ *
+ * Narrow environment bridge for the MB64 loader mod. Only MB64-prefixed
+ * variables are exposed so ordinary mods do not get a general getenv helper.
+ */
+int smlua_func_mb64_get_env(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
+    const char* name = smlua_to_string(L, 1);
+    if (!gSmLuaConvertSuccess || name == NULL || strncmp(name, "MB64_", 5) != 0) {
+        lua_pushnil(L);
+        return 1;
+    }
+    const char* value = getenv(name);
+    if (value == NULL || value[0] == '\0') {
+        lua_pushnil(L);
+        return 1;
+    }
+    lua_pushstring(L, value);
+    return 1;
+}
+
+int smlua_func_mb64_active_mod_file_path(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
+    const char* relativePath = smlua_to_string(L, 1);
+    if (!gSmLuaConvertSuccess || relativePath == NULL || gLuaActiveMod == NULL) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    char normPath[SYS_MAX_PATH] = { 0 };
+    if (snprintf(normPath, sizeof(normPath), "%s", relativePath) < 0) {
+        lua_pushnil(L);
+        return 1;
+    }
+    normalize_path(normPath);
+
+    for (s32 i = 0; i < gLuaActiveMod->fileCount; i++) {
+        struct ModFile* file = &gLuaActiveMod->files[i];
+        char normRelative[SYS_MAX_PATH] = { 0 };
+        if (snprintf(normRelative, sizeof(normRelative), "%s", file->relativePath) < 0) {
+            continue;
+        }
+        normalize_path(normRelative);
+        if (strcmp(normRelative, normPath) != 0) { continue; }
+        if (file->cachedPath != NULL && file->cachedPath[0] != '\0') {
+            lua_pushstring(L, file->cachedPath);
+            return 1;
+        }
+
+        char fullPath[SYS_MAX_PATH] = { 0 };
+        if (!concat_path(fullPath, gLuaActiveMod->basePath, file->relativePath)) {
+            lua_pushnil(L);
+            return 1;
+        }
+        lua_pushstring(L, fullPath);
+        return 1;
+    }
+
+    lua_pushnil(L);
+    return 1;
+}
+
+static bool mb64_level_filename_matches(const char* name) {
+    if (name == NULL) { return false; }
+    size_t len = strlen(name);
+    if (len <= 5) { return false; }
+    const char* ext = name + len - 5;
+    return ext[0] == '.'
+        && (ext[1] == 'm' || ext[1] == 'M')
+        && (ext[2] == 'b' || ext[2] == 'B')
+        && (ext[3] == '6')
+        && (ext[4] == '4');
+}
+
+/**
+ * mb64_list_levels(dir) -> table
+ *
+ * Narrow directory listing bridge for the MB64 loader mod. It only returns
+ * regular-looking .mb64 filenames from the supplied directory.
+ */
+int smlua_func_mb64_list_levels(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
+    const char* dirPath = smlua_to_string(L, 1);
+    if (!gSmLuaConvertSuccess || dirPath == NULL || dirPath[0] == '\0') {
+        lua_newtable(L);
+        return 1;
+    }
+
+    lua_newtable(L);
+    DIR* dir = opendir(dirPath);
+    if (dir == NULL) {
+        return 1;
+    }
+
+    int outIndex = 1;
+    struct dirent* entry = NULL;
+    while ((entry = readdir(dir)) != NULL) {
+        if (!mb64_level_filename_matches(entry->d_name)) { continue; }
+
+        char path[SYS_MAX_PATH];
+        int written = snprintf(path, sizeof(path), "%s/%s", dirPath, entry->d_name);
+        if (written < 0 || written >= (int) sizeof(path)) { continue; }
+
+        lua_newtable(L);
+        lua_pushstring(L, entry->d_name);
+        lua_setfield(L, -2, "name");
+        lua_pushstring(L, path);
+        lua_setfield(L, -2, "path");
+        lua_rawseti(L, -2, outIndex++);
+    }
+
+    closedir(dir);
+    return 1;
+}
+
+/**
+ * mb64_e2e_mark_selector_visible(count, selected) -> nil
+ *
+ * Test-only acknowledgement used by the MB64 selector E2E. The destination is
+ * restricted to MB64_E2E_SELECTOR_ACK_FILE so normal mods do not get a general
+ * file-write primitive.
+ */
+int smlua_func_mb64_e2e_mark_selector_visible(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 2)) { return 0; }
+    s32 count = smlua_to_integer(L, 1);
+    const char* selected = smlua_to_string(L, 2);
+    if (!gSmLuaConvertSuccess || selected == NULL) { return 0; }
+
+    const char* path = getenv("MB64_E2E_SELECTOR_ACK_FILE");
+    if (path == NULL || path[0] == '\0') { return 0; }
+
+    FILE* fp = fopen(path, "w");
+    if (fp == NULL) { return 0; }
+    fprintf(fp, "visible=1\ncount=%d\nselected=%s\n", count, selected);
+    fclose(fp);
+    return 0;
+}
+
+/**
+ * mb64_e2e_read_command() -> string or nil
+ *
+ * Test-only command bridge used by the MB64 E2E harness. The source is
+ * restricted to MB64_E2E_COMMAND_FILE so normal mods do not get a general
+ * file-read primitive.
+ */
+int smlua_func_mb64_e2e_read_command(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+
+    const char* path = getenv("MB64_E2E_COMMAND_FILE");
+    if (path == NULL || path[0] == '\0') {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    FILE* fp = fopen(path, "r");
+    if (fp == NULL) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    char command[SYS_MAX_PATH + 16];
+    size_t read = fread(command, 1, sizeof(command) - 1, fp);
+    fclose(fp);
+    command[read] = '\0';
+    if (read == 0) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_pushstring(L, command);
+    return 1;
+}
+
+/**
  * mb64_get_loaded_info() → table or nil
  *
  * Returns a Lua table with summary fields of the currently loaded level,
@@ -1076,5 +1276,11 @@ void smlua_bind_functions(void) {
 
     // mb64 loader
     smlua_bind_function(L, "mb64_load_file", smlua_func_mb64_load_file);
+    smlua_bind_function(L, "mb64_request_load_file", smlua_func_mb64_request_load_file);
+    smlua_bind_function(L, "mb64_get_env", smlua_func_mb64_get_env);
+    smlua_bind_function(L, "mb64_active_mod_file_path", smlua_func_mb64_active_mod_file_path);
+    smlua_bind_function(L, "mb64_list_levels", smlua_func_mb64_list_levels);
+    smlua_bind_function(L, "mb64_e2e_mark_selector_visible", smlua_func_mb64_e2e_mark_selector_visible);
+    smlua_bind_function(L, "mb64_e2e_read_command", smlua_func_mb64_e2e_read_command);
     smlua_bind_function(L, "mb64_get_loaded_info", smlua_func_mb64_get_loaded_info);
 }

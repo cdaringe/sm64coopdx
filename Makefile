@@ -459,6 +459,14 @@ TOOLS_DIR := tools
 # in the makefile that we want should cover assets.)
 
 PYTHON := python3
+MB64_SOURCE_DIR ?= ../Mario-Builder-64
+MB64_OBJECT_PARITY_STAMP = $(BUILD_DIR)/mb64_object_parity.stamp
+MB64_ACTOR_ASSET_PARITY_STAMP = $(BUILD_DIR)/mb64_actor_asset_parity.stamp
+MB64_ACTOR_ASSET_DEPS = \
+	$(shell $(PYTHON) tools/verify_mb64_actor_assets.py \
+		--mb64-root $(MB64_SOURCE_DIR) \
+		--coop-root . \
+		--print-deps 2>/dev/null)
 
 ifeq ($(filter clean distclean print-%,$(MAKECMDGOALS)),)
   ifeq ($(WINDOWS_AUTO_BUILDER),0)
@@ -1242,6 +1250,26 @@ endif
 $(BUILD_DIR)/src/game/characters.o:   $(SOUND_SAMPLE_TABLES)
 $(SOUND_BIN_DIR)/sound_data.o:        $(SOUND_BIN_DIR)/sound_data.ctl.inc.c $(SOUND_BIN_DIR)/sound_data.tbl.inc.c $(SOUND_BIN_DIR)/sequences.bin.inc.c $(SOUND_BIN_DIR)/bank_sets.inc.c
 $(BUILD_DIR)/levels/scripts.o:        $(BUILD_DIR)/include/level_headers.h
+
+$(MB64_OBJECT_PARITY_STAMP): tools/verify_mb64_object_parity.py src/game/mb64_objects.c $(MB64_SOURCE_DIR)/src/mb64/data.c
+	@mkdir -p $(@D)
+	$(V)$(PYTHON) tools/verify_mb64_object_parity.py \
+		--mb64-data $(MB64_SOURCE_DIR)/src/mb64/data.c \
+		--coop-adapter src/game/mb64_objects.c
+	@touch $@
+
+$(BUILD_DIR)/src/game/mb64_objects.o: $(MB64_OBJECT_PARITY_STAMP)
+
+$(MB64_ACTOR_ASSET_PARITY_STAMP): tools/verify_mb64_actor_assets.py $(MB64_ACTOR_ASSET_DEPS)
+	@mkdir -p $(@D)
+	$(V)$(PYTHON) tools/verify_mb64_actor_assets.py \
+		--mb64-root $(MB64_SOURCE_DIR) \
+		--coop-root .
+	@touch $@
+
+$(BUILD_DIR)/actors/group2_geo.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
+$(BUILD_DIR)/actors/mb64_maker.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
+$(BUILD_DIR)/src/game/mb64_objects.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
 
 ifeq ($(VERSION),sh)
   $(BUILD_DIR)/src/audio/load.o: $(SOUND_BIN_DIR)/bank_sets.inc.c $(SOUND_BIN_DIR)/sequences_header.inc.c $(SOUND_BIN_DIR)/ctl_header.inc.c $(SOUND_BIN_DIR)/tbl_header.inc.c

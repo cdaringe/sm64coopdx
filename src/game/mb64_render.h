@@ -41,6 +41,6 @@ void mb64_render_on_level_init(void);
 void mb64_render_inject_geo(void);
 
 /** Geo callback — registered on the GraphNodeGenerated node. */
-Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED Mat4 mtxf);
+Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED void *mtxf);
 
 #endif /* MB64_RENDER_H */

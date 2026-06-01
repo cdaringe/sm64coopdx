@@ -1,0 +1,48 @@
+#ifndef MB64_OBJECTS_H
+#define MB64_OBJECTS_H
+
+#include "mb64.h"
+
+struct Object;
+
+enum Mb64ObjectNetworkDiagnosticKind {
+    MB64_OBJECT_NETWORK_DIAG_BULLY,
+    MB64_OBJECT_NETWORK_DIAG_THWOMP,
+    MB64_OBJECT_NETWORK_DIAG_BULLET_BILL,
+    MB64_OBJECT_NETWORK_DIAG_COUNT,
+};
+
+struct Mb64ObjectNetworkDiagnosticCount {
+    u32 liveObjectCount;
+    u32 syncedObjectCount;
+};
+
+struct Mb64ObjectNetworkDiagnostics {
+    u32 liveObjectCount;
+    u32 syncedObjectCount;
+    u32 liveDynamicObjectCount;
+    u32 syncedDynamicObjectCount;
+    struct Mb64ObjectNetworkDiagnosticCount categories[MB64_OBJECT_NETWORK_DIAG_COUNT];
+};
+
+void mb64_objects_spawn(const mb64_level_t *lvl);
+void mb64_objects_free(void);
+int mb64_objects_is_spawned(const struct Object *obj);
+void mb64_objects_get_network_diagnostics(struct Mb64ObjectNetworkDiagnostics *diag);
+const struct Mb64ObjectNetworkDiagnosticCount *mb64_objects_network_diagnostic(
+    const struct Mb64ObjectNetworkDiagnostics *diag,
+    enum Mb64ObjectNetworkDiagnosticKind kind);
+struct Object *mb64_objects_find_nearest_pokey(f32 x, f32 y, f32 z);
+struct Object *mb64_objects_find_nearest_pokey_part(f32 x, f32 y, f32 z);
+struct Object *mb64_objects_find_nearest_bully(f32 x, f32 y, f32 z);
+struct Object *mb64_objects_find_nearest_fly_guy(f32 x, f32 y, f32 z);
+struct Object *mb64_objects_find_nearest_bullet_bill(f32 x, f32 y, f32 z);
+struct Object *mb64_objects_find_nearest_fire_piranha(f32 x, f32 y, f32 z);
+void mb64_objects_prime_fire_piranha_for_e2e(f32 x, f32 y, f32 z);
+struct Object *mb64_objects_stage_bullet_bill_for_e2e(f32 x, f32 y, f32 z, s16 yaw);
+struct Object *mb64_objects_stage_bullet_bill_comparison_for_e2e(f32 x, f32 y, f32 z, s16 yaw);
+void mb64_objects_set_e2e_visibility(struct Object *visibleObject);
+void mb64_objects_set_e2e_terrain_visibility(void);
+void mb64_objects_restore_e2e_visibility(void);
+
+#endif /* MB64_OBJECTS_H */

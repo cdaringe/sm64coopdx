@@ -149,6 +149,7 @@ struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO(E_MODEL_CHUCKYA,                 chuckya_geo),
     MODEL_UTIL_GEO(E_MODEL_TRAJECTORY_MARKER_BALL,  bowling_ball_track_geo),
     MODEL_UTIL_GEO(E_MODEL_BULLET_BILL,             bullet_bill_geo),
+    MODEL_UTIL_DL (E_MODEL_MB64_BULLET_BILL,        bullet_bill_seg5_dl_0500E8A8, LAYER_OPAQUE),
     MODEL_UTIL_GEO(E_MODEL_YELLOW_SPHERE,           yellow_sphere_geo),
     MODEL_UTIL_GEO(E_MODEL_HOOT,                    hoot_geo),
     MODEL_UTIL_GEO(E_MODEL_YOSHI_EGG,               yoshi_egg_geo),
@@ -157,6 +158,10 @@ struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO(E_MODEL_BLARGG,                  blargg_geo),
     MODEL_UTIL_GEO(E_MODEL_BULLY,                   bully_geo),
     MODEL_UTIL_GEO(E_MODEL_BULLY_BOSS,              bully_boss_geo),
+    MODEL_UTIL_GEO(E_MODEL_MB64_ONOFF_SWITCH,       onoffswitch_geo),
+    MODEL_UTIL_GEO(E_MODEL_MB64_ONOFF_BLOCK_OFF,    onoffblock1_geo),
+    MODEL_UTIL_GEO(E_MODEL_MB64_ONOFF_BLOCK_ON,     onoffblock2_geo),
+    MODEL_UTIL_GEO(E_MODEL_MB64_BILL_MAKER,         blaster_geo),
     MODEL_UTIL_GEO(E_MODEL_WATER_BOMB,              water_bomb_geo),
     MODEL_UTIL_GEO(E_MODEL_WATER_BOMB_SHADOW,       water_bomb_shadow_geo),
     MODEL_UTIL_GEO(E_MODEL_KING_BOBOMB,             king_bobomb_geo),
@@ -234,6 +239,8 @@ struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO(E_MODEL_MR_I,                    mr_i_geo),
     MODEL_UTIL_GEO(E_MODEL_DORRIE,                  dorrie_geo),
     MODEL_UTIL_GEO(E_MODEL_SNUFIT,                  snufit_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_POKEY_BODY,        pokey_body_part_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_POKEY_HEAD,        pokey_head_geo),
     MODEL_UTIL_GEO(E_MODEL_ERROR_MODEL,             error_model_geo),
 
     // level
@@ -460,6 +467,21 @@ struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO_PERM(E_MODEL_WARIOS_METAL_CAP,          warios_metal_cap_geo,          MODEL_WARIOS_METAL_CAP),
     MODEL_UTIL_GEO_PERM(E_MODEL_WARIOS_WING_CAP,           warios_wing_cap_geo,           MODEL_WARIOS_WING_CAP),
     MODEL_UTIL_GEO_PERM(E_MODEL_WARIOS_WINGED_METAL_CAP,   warios_winged_metal_cap_geo,   MODEL_WARIOS_WINGED_METAL_CAP),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_WOODPLAT,                 woodplat_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_FATPLAT,                  fatplat_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_MOTOS,                    RCP_HmsEnemymotos_basedata_A),
+    MODEL_UTIL_GEO(E_MODEL_REX,                            rex_geo),
+    MODEL_UTIL_GEO(E_MODEL_PODOBOO,                        podoboo_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_CRABLET,                  crab_geo),
+    MODEL_UTIL_GEO(E_MODEL_HAMMER_BRO,                     HammerBroGeo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_CHICKEN,                  chicken_geo),
+    MODEL_UTIL_GEO(E_MODEL_BADGE,                          badge_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_RFBOX,                    rfbox_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_SHOWRUNNER,               showrunner_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_CROWBAR,                  crowbar_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_MASK,                     billmask_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_MOLEMAN,                  moleman3_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_COBIE,                    cobie2_geo),
 };
 
 #define CUSTOM_MODEL_CHUNK_SIZE 256
@@ -500,6 +522,23 @@ u16 smlua_model_util_load(enum ModelExtendedId extId) {
         dynos_model_load_dl(&id, MODEL_POOL_SESSION, info->layer, (void*)info->asset);
     } else {
         dynos_model_load_geo(&id, MODEL_POOL_SESSION, (void*)info->asset, true);
+    }
+    return (u16)id;
+}
+
+u16 smlua_model_util_load_fresh(enum ModelExtendedId extId) {
+    if (extId == E_MODEL_NONE) { return MODEL_NONE; }
+    if (!extId || (u32)extId >= (u32)E_MODEL_MAX + (u32)sCustomModelsCount) { extId = E_MODEL_ERROR_MODEL; }
+
+    struct ModelUtilsInfo* info = (extId < E_MODEL_MAX)
+        ? &sModels[extId]
+        : &sCustomModels[extId - E_MODEL_MAX];
+
+    u32 id = UNLOADED_ID;
+    if (info->isDisplayList) {
+        dynos_model_load_dl(&id, MODEL_POOL_SESSION, info->layer, (void*)info->asset);
+    } else {
+        dynos_model_load_geo(&id, MODEL_POOL_SESSION, (void*)info->asset, false);
     }
     return (u16)id;
 }

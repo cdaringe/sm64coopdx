@@ -348,7 +348,10 @@ Gfx *create_skybox_facing_camera(s8 player, s8 background, f32 fov,
     }
 
     gReadOnlyBackground = background;
-    background = gOverrideBackground == -1 ? background : gOverrideBackground;
+    background = gOverrideBackground == BACKGROUND_OVERRIDE_NONE ? background : gOverrideBackground;
+    if (background == BACKGROUND_OVERRIDE_BLACK) {
+        return NULL;
+    }
 
     f32 cameraFaceX = focX - posX;
     f32 cameraFaceY = focY - posY;

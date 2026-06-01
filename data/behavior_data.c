@@ -499,6 +499,98 @@ const BehaviorScript bhvBulletBillCannon[] = {
     END_LOOP(),
 };
 
+const BehaviorScript bhvMb64BulletBillCannon[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    SET_FLOAT(oCollisionDistance, 128),
+    LOAD_COLLISION_DATA(blaster_collision),
+    BEGIN_LOOP(),
+        CALL_NATIVE(load_object_collision_model),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_bullet_bill_init(void);
+extern void bhv_mb64_bullet_bill_loop(void);
+const BehaviorScript bhvMb64BulletBill[] = {
+    BEGIN(OBJ_LIST_DESTRUCTIVE),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_MOVE_XZ_USING_FVEL | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    SET_HOME(),
+    SCALE(/*Unused*/ 0, /*Field*/ 40),
+    SET_FLOAT(oDrawingDistance, 3500),
+    SET_OBJ_PHYSICS(/*Wall hitbox radius*/ 50, /*Gravity*/ 0, /*Bounciness*/ 0, /*Drag strength*/ 0, /*Friction*/ 0, /*Buoyancy*/ 0, /*Unused*/ 0, 0),
+    CALL_NATIVE(bhv_mb64_bullet_bill_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_bullet_bill_loop),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_woodplat_init(void);
+const BehaviorScript bhvMb64WoodPlat[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    LOAD_COLLISION_DATA(woodplat_collision),
+    SET_FLOAT(oCollisionDistance, 1024),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_woodplat_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(load_object_collision_model),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_noteblock_init(void);
+const BehaviorScript bhvMb64Noteblock[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW),
+    LOAD_COLLISION_DATA(noteblock_collision),
+    SET_FLOAT(oCollisionDistance, 128),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_noteblock_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(load_object_collision_model),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_conveyor_init(void);
+const BehaviorScript bhvMb64Conveyor[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    LOAD_COLLISION_DATA(conveyor_half_collision),
+    SET_FLOAT(oCollisionDistance, 128),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_conveyor_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(load_object_collision_model),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_timed_block_init(void);
+const BehaviorScript bhvMb64TimedBlock[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    LOAD_COLLISION_DATA(onoffblock_collision),
+    SET_FLOAT(oCollisionDistance, 128),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_timed_block_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(load_object_collision_model),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_breakable_box_rf_init(void);
+extern void bhv_mb64_breakable_box_rf_loop(void);
+const BehaviorScript bhvMb64BreakableBoxRf[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    LOAD_COLLISION_DATA(breakable_box_seg8_collision_08012D70),
+    SET_FLOAT(oCollisionDistance, 128),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_breakable_box_rf_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(load_object_collision_model),
+        CALL_NATIVE(bhv_mb64_breakable_box_rf_loop),
+    END_LOOP(),
+};
+
 const BehaviorScript bhvWfBreakableWallRight[] = {
     BEGIN(OBJ_LIST_SURFACE),
     ID(id_bhvWfBreakableWallRight),
@@ -1607,6 +1699,18 @@ const BehaviorScript bhvFloorSwitchHiddenObjects[] = {
     GOTO(bhvFloorSwitchHardcodedModel + 1 + 1),
 };
 
+extern void bhv_mb64_floor_switch_hidden_objects_loop(void);
+const BehaviorScript bhvMb64FloorSwitchHiddenObjects[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    LOAD_COLLISION_DATA(purple_switch_seg8_collision_0800C7A8),
+    SET_INT(oBehParams2ndByte, 2),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_floor_switch_hidden_objects_loop),
+        CALL_NATIVE(load_object_collision_model),
+    END_LOOP(),
+};
+
 const BehaviorScript bhvHiddenObject[] = {
     BEGIN(OBJ_LIST_SURFACE),
     ID(id_bhvHiddenObject),
@@ -2601,6 +2705,22 @@ const BehaviorScript bhvExclamationBox[] = {
     END_LOOP(),
 };
 
+extern void bhv_mb64_exclamation_box_init(void);
+extern void bhv_mb64_exclamation_box_loop(void);
+const BehaviorScript bhvMb64ExclamationBox[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    ID(id_bhvExclamationBox),
+    OR_INT(oFlags, (OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    LOAD_COLLISION_DATA(exclamation_box_outline_seg8_collision_08025F78),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    SET_FLOAT(oCollisionDistance, 300),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_exclamation_box_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_exclamation_box_loop),
+    END_LOOP(),
+};
+
 const BehaviorScript bhvRotatingExclamationMark[] = {
     BEGIN(OBJ_LIST_DEFAULT),
     ID(id_bhvRotatingExclamationMark),
@@ -3201,6 +3321,32 @@ const BehaviorScript bhvStaticObject[] = {
     ID(id_bhvStaticObject),
     OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
     BREAK(),
+};
+
+extern void bhv_mb64_onoff_button_loop(void);
+const BehaviorScript bhvMb64OnOffButton[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, (OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    LOAD_COLLISION_DATA(onoffbutton_collision),
+    SET_FLOAT(oCollisionDistance, 300),
+    SET_HOME(),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_onoff_button_loop),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_onoff_block_init(void);
+extern void bhv_mb64_onoff_block_loop(void);
+const BehaviorScript bhvMb64OnOffBlock[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    LOAD_COLLISION_DATA(onoffblock_collision),
+    SET_FLOAT(oCollisionDistance, 128),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_onoff_block_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_onoff_block_loop),
+    END_LOOP(),
 };
 
 const BehaviorScript bhvUnused2A54[] = {
@@ -5366,6 +5512,29 @@ const BehaviorScript bhvPokeyBodyPart[] = {
     END_LOOP(),
 };
 
+extern void bhv_mb64_pokey_update(void);
+const BehaviorScript bhvMb64Pokey[] = {
+    BEGIN(OBJ_LIST_GENACTOR),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    DROP_TO_FLOOR(),
+    SET_HOME(),
+    SET_OBJ_PHYSICS(/*Wall hitbox radius*/ 60, /*Gravity*/ -400, /*Bounciness*/ 0, /*Drag strength*/ 1000, /*Friction*/ 1000, /*Buoyancy*/ 200, /*Unused*/ 0, 0),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_pokey_update),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_pokey_body_part_update(void);
+const BehaviorScript bhvMb64PokeyBodyPart[] = {
+    BEGIN(OBJ_LIST_GENACTOR),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    SET_OBJ_PHYSICS(/*Wall hitbox radius*/ 60, /*Gravity*/ -400, /*Bounciness*/ 0, /*Drag strength*/ 1000, /*Friction*/ 1000, /*Buoyancy*/ 200, /*Unused*/ 0, 0),
+    BILLBOARD(),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_pokey_body_part_update),
+    END_LOOP(),
+};
+
 const BehaviorScript bhvSwoop[] = {
     BEGIN(OBJ_LIST_GENACTOR),
     ID(id_bhvSwoop),
@@ -6058,6 +6227,14 @@ const BehaviorScript bhvFirePiranhaPlant[] = {
     BEGIN_LOOP(),
         CALL_NATIVE(bhv_fire_piranha_plant_update),
     END_LOOP(),
+};
+
+const BehaviorScript bhvFirePiranhaPlantBig[] = {
+    BEGIN(OBJ_LIST_GENACTOR),
+    ID(id_bhvFirePiranhaPlantBig),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    SET_INT(oBehParams, 0x00010000),
+    GOTO(bhvFirePiranhaPlant + 1 + 1 + 1 + 1),
 };
 
 const BehaviorScript bhvSmallPiranhaFlame[] = {

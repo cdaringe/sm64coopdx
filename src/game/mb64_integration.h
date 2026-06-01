@@ -1,6 +1,7 @@
 #ifndef MB64_INTEGRATION_H
 #define MB64_INTEGRATION_H
 
+#include "types.h"
 #include "mb64.h"
 
 /* The currently loaded level (NULL until an .mb64 is loaded). */
@@ -9,7 +10,22 @@ extern mb64_level_t *gMb64Level;
 /* Load an .mb64 file; returns 1 on success, 0 on failure. */
 int mb64_integration_load(const char *path);
 
+/* Queue an .mb64 load for the next MB64 integration update. */
+int mb64_integration_request_load(const char *path);
+
+/* Apply a pending active-area MB64 reload outside Lua callbacks. */
+int mb64_integration_update(void);
+
+/* Re-apply the loaded MB64 level after a CoopDx level transition. */
+void mb64_integration_on_level_init(void);
+
 /* Free the currently loaded level. */
 void mb64_integration_free(void);
+
+/* E2E-visible mapping from MB64 save-format envfx id to CoopDx runtime mode. */
+int mb64_integration_envfx_mode_for_e2e(u8 mb64EnvFx);
+
+/* E2E-visible mapping from MB64 music menu index to CoopDx sequence id. */
+u16 mb64_integration_music_sequence_for_e2e(u8 mb64Seq);
 
 #endif /* MB64_INTEGRATION_H */

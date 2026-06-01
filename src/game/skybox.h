@@ -9,6 +9,9 @@ extern s8 gReadOnlyBackground;
 extern s8 gOverrideBackground;
 extern Color gSkyboxColor;
 
+#define BACKGROUND_OVERRIDE_NONE (-1)
+#define BACKGROUND_OVERRIDE_BLACK (-2)
+
 extern Texture* gCustomSkyboxPtrList[];
 
 Gfx *create_skybox_facing_camera(s8 player, s8 background, f32 fov,

@@ -13,6 +13,7 @@
  */
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <PR/ultratypes.h>
@@ -37,6 +38,9 @@ s32   gMb64DebugHudEnabled = 1;
 #define HUD_Y_START  140.0f
 #define HUD_LINE_H   12.0f
 #define HUD_SCALE    0.6f
+#define HUD_STAMP_Y  224.0f
+#define HUD_TEST_Y   200.0f
+#define HUD_TEST_LABEL_MAX 96
 
 /* Emit a single line of text at (HUD_X, y) and advance y by HUD_LINE_H. */
 static void hud_print_line(const char *msg, f32 *y) {
@@ -44,7 +48,62 @@ static void hud_print_line(const char *msg, f32 *y) {
     *y += HUD_LINE_H;
 }
 
+static void render_mb64_e2e_stamp(void) {
+    const char *stamp = getenv("MB64_E2E_BUILD_ID");
+    const char *focusEnabled = getenv("MB64_E2E_FOCUS_OBJECTS");
+    const char *focusTarget = getenv("MB64_E2E_FOCUS_TARGET");
+    const char *focusFile = getenv("MB64_E2E_FOCUS_FILE");
+    const char *testLabelFile = getenv("MB64_E2E_TEST_LABEL_FILE");
+    char fileTarget[32] = { 0 };
+    char testLabel[HUD_TEST_LABEL_MAX] = { 0 };
+    bool focusActive = focusEnabled != NULL && focusEnabled[0] != '\0' && focusEnabled[0] != '0';
+    if (testLabelFile != NULL && testLabelFile[0] != '\0') {
+        FILE *fp = fopen(testLabelFile, "r");
+        if (fp != NULL) {
+            if (fgets(testLabel, sizeof(testLabel), fp) != NULL) {
+                testLabel[strcspn(testLabel, "\r\n")] = '\0';
+            }
+            fclose(fp);
+        }
+    }
+    if (!focusActive && focusFile != NULL && focusFile[0] != '\0') {
+        FILE *fp = fopen(focusFile, "r");
+        if (fp != NULL) {
+            if (fgets(fileTarget, sizeof(fileTarget), fp) != NULL) {
+                fileTarget[strcspn(fileTarget, "\r\n\t ")] = '\0';
+                focusActive = fileTarget[0] != '\0';
+            }
+            fclose(fp);
+        }
+    }
+    if (((stamp == NULL || stamp[0] == '\0') && !focusActive && testLabel[0] == '\0') || gDjuiInMainMenu) { return; }
+
+    djui_hud_set_resolution(RESOLUTION_N64);
+    djui_hud_set_font(FONT_NORMAL);
+    if (testLabel[0] != '\0' || focusActive) {
+        char label[HUD_TEST_LABEL_MAX];
+        if (testLabel[0] != '\0') {
+            snprintf(label, sizeof(label), "%s", testLabel);
+        } else {
+            const char *target = fileTarget[0] != '\0' ? fileTarget : focusTarget;
+            snprintf(label, sizeof(label), "TEST:%s", target != NULL && target[0] != '\0' ? target : "focus");
+        }
+        djui_hud_set_color(0, 0, 0, 220);
+        djui_hud_print_text(label, HUD_X + 1.0f, HUD_TEST_Y + 1.0f, 0.42f);
+        djui_hud_set_color(255, 240, 0, 235);
+        djui_hud_print_text(label, HUD_X, HUD_TEST_Y, 0.42f);
+    }
+    if (stamp != NULL && stamp[0] != '\0') {
+        djui_hud_set_color(255, 255, 255, 190);
+        djui_hud_print_text(stamp, HUD_X, HUD_STAMP_Y, 0.32f);
+    }
+}
+
 void render_mb64_debug_hud(void) {
+    render_mb64_e2e_stamp();
+
+    const char *envEnabled = getenv("MB64_DEBUG_HUD");
+    if (envEnabled != NULL && strcmp(envEnabled, "0") == 0) { return; }
     if (!gMb64DebugHudEnabled) { return; }
     if (gDjuiInMainMenu)        { return; }
 

@@ -19,6 +19,7 @@
 *.lib
 *.la
 *.lo
+*.a
 
 # Executables
 *.exe

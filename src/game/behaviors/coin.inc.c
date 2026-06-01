@@ -30,8 +30,10 @@ void bhv_yellow_coin_init(void) {
     obj_set_hitbox(o, &sYellowCoinHitbox);
     bhv_init_room();
     cur_obj_update_floor_height();
-    if (500.0f < absf(o->oPosY - o->oFloorHeight))
+    if (500.0f < absf(o->oPosY - o->oFloorHeight)
+        && cur_obj_has_model(smlua_model_util_load(E_MODEL_YELLOW_COIN))) {
         cur_obj_set_model(smlua_model_util_load(E_MODEL_YELLOW_COIN_NO_SHADOW));
+    }
     if (o->oFloorHeight < gLevelValues.floorLowerLimitMisc)
         obj_mark_for_deletion(o);
 }

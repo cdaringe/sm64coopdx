@@ -1,5 +1,7 @@
 #include <ultra64.h>
 #include <stdbool.h>
+#include <stdio.h>
+#include <string.h>
 #include <time.h>
 
 #include "sm64.h"
@@ -11,6 +13,7 @@
 #include "level_update.h"
 #include "main.h"
 #include "engine/math_util.h"
+#include "engine/surface_collision.h"
 #include "engine/graph_node.h"
 #include "rendering_graph_node.h"
 #include "area.h"
@@ -52,11 +55,12 @@
 
 #include "engine/level_script.h"
 
-/* scenario 11-12: mb64 auto-load, geo injection, and collision terrain */
+/* MB64 geo injection and collision terrain, active only after an MB64 mod load. */
 #include "mb64_integration.h"
 #include "mb64_render.h"
 #include "mb64_collision.h"
-#include "pc/platform.h"
+#include "mb64_objects.h"
+#include "mb64_e2e.h"
 
 #define MENU_LEVEL_MIN 0
 #define MENU_LEVEL_MAX 17
@@ -76,7 +80,6 @@ bool gIsDemoActive = false;
 static u16 gDemoCountdown = 0;
 static int sDemoNumber = -1;
 static bool sCancelNextActSelector = false;
-
 // TODO: Make these ifdefs better
 const char *credits01[] = { "1GAME DIRECTOR", "SHIGERU MIYAMOTO" };
 const char *credits02[] = { "2ASSISTANT DIRECTORS", "YOSHIAKI KOIZUMI", "TAKASHI TEZUKA" };
@@ -1201,12 +1204,15 @@ void update_hud_values(void) {
  * warp twice.
  */
 void basic_update(UNUSED s16 *arg) {
+    if (mb64_integration_update()) {
+        mb64_e2e_on_level_init();
+    }
+    mb64_e2e_before_area_update();
     area_update_objects();
+    mb64_e2e_after_area_update();
     update_hud_values();
 
-    if (gCurrentArea != NULL) {
-        update_camera(gCurrentArea->camera);
-    }
+    mb64_e2e_update_camera();
 }
 
 bool find_demo_number(void) {
@@ -1319,12 +1325,15 @@ s32 play_mode_normal(void) {
         }
     }
 
+    if (mb64_integration_update()) {
+        mb64_e2e_on_level_init();
+    }
+    mb64_e2e_before_area_update();
     area_update_objects();
+    mb64_e2e_after_area_update();
     update_hud_values();
 
-    if (gCurrentArea != NULL) {
-        update_camera(gCurrentArea->camera);
-    }
+    mb64_e2e_update_camera();
 
     initiate_painting_warp(-1);
     initiate_delayed_warp();
@@ -1757,6 +1766,7 @@ s32 update_level(void) {
         enable_background_sound();
     }
 
+    mb64_e2e_write_state();
     return changeLevel;
 }
 
@@ -1868,46 +1878,7 @@ s32 init_level(void) {
     }
     smlua_call_event_hooks(HOOK_ON_LEVEL_INIT, sWarpDest.type, sWarpDest.levelNum, sWarpDest.areaIdx, sWarpDest.nodeId, sWarpDest.arg);
 
-    /* ── Scenario 11: auto-load mb64 level on first level init ─────────── *
-     * Resolve file path in priority order:                                 *
-     *   1. MB64_LEVEL_PATH environment variable                            *
-     *   2. <exe_dir>/mb64/Gargamel's Getaway.mb64                          */
-    {
-        static int sMb64Loaded = 0;
-        if (!sMb64Loaded) {
-            const char *envPath = getenv("MB64_LEVEL_PATH");
-            char defaultPath[512];
-            const char *loadPath = NULL;
-
-            if (envPath && envPath[0] != '\0') {
-                loadPath = envPath;
-            } else {
-                const char *exeDir = sys_exe_path_dir();
-                snprintf(defaultPath, sizeof(defaultPath),
-                         "%s/mb64/Gargamel's Getaway.mb64", exeDir);
-                loadPath = defaultPath;
-            }
-
-            if (mb64_integration_load(loadPath)) {
-                sMb64Loaded = 1;
-            } else {
-                /* Non-fatal: game continues without mb64 geometry. */
-                printf("[MB64_INTEGRATION] WARNING: could not load '%s' "
-                       "(set MB64_LEVEL_PATH to override)\n", loadPath);
-                sMb64Loaded = -1; /* stop retrying */
-            }
-        }
-        /* Signal the renderer to (re-)inject its geo node into this area. */
-        mb64_render_on_level_init();
-
-        /* Scenario 12: re-apply mb64 collision terrain and reset Mario's spawn
-         * every level init — load_area() above resets the surface partition,
-         * so we must rebuild it each time. */
-        if (gMb64Level != NULL && gCurrentArea != NULL) {
-            mb64_collision_load(gMb64Level);
-            mb64_collision_set_spawn(gMb64Level);
-        }
-    }
+    mb64_integration_on_level_init();
 
     // clear texture 1 on level init -- can linger and corrupt textures otherwise
     extern u8 gGfxPcResetTex1;
