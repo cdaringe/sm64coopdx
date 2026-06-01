@@ -462,19 +462,11 @@ PYTHON := python3
 MB64_SOURCE_DIR ?= ../Mario-Builder-64
 MB64_OBJECT_PARITY_STAMP = $(BUILD_DIR)/mb64_object_parity.stamp
 MB64_ACTOR_ASSET_PARITY_STAMP = $(BUILD_DIR)/mb64_actor_asset_parity.stamp
-MB64_ACTOR_ASSET_DIRS = \
-	actors/Hammerbro \
-	actors/billmask \
-	actors/blaster \
-	actors/maker \
-	actors/onoffblock \
-	actors/onoffblock1 \
-	actors/onoffblock2 \
-	actors/onoffbutton \
-	actors/onoffswitch
 MB64_ACTOR_ASSET_DEPS = \
-	$(shell find $(MB64_ACTOR_ASSET_DIRS) -type f 2>/dev/null) \
-	$(shell find $(addprefix $(MB64_SOURCE_DIR)/,$(MB64_ACTOR_ASSET_DIRS)) -type f 2>/dev/null)
+	$(shell $(PYTHON) tools/verify_mb64_actor_assets.py \
+		--mb64-root $(MB64_SOURCE_DIR) \
+		--coop-root . \
+		--print-deps 2>/dev/null)
 
 ifeq ($(filter clean distclean print-%,$(MAKECMDGOALS)),)
   ifeq ($(WINDOWS_AUTO_BUILDER),0)
