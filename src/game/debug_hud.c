@@ -40,6 +40,7 @@ s32   gMb64DebugHudEnabled = 1;
 #define HUD_SCALE    0.6f
 #define HUD_STAMP_Y  224.0f
 #define HUD_TEST_Y   200.0f
+#define HUD_TEST_LABEL_MAX 96
 
 /* Emit a single line of text at (HUD_X, y) and advance y by HUD_LINE_H. */
 static void hud_print_line(const char *msg, f32 *y) {
@@ -52,8 +53,19 @@ static void render_mb64_e2e_stamp(void) {
     const char *focusEnabled = getenv("MB64_E2E_FOCUS_OBJECTS");
     const char *focusTarget = getenv("MB64_E2E_FOCUS_TARGET");
     const char *focusFile = getenv("MB64_E2E_FOCUS_FILE");
+    const char *testLabelFile = getenv("MB64_E2E_TEST_LABEL_FILE");
     char fileTarget[32] = { 0 };
+    char testLabel[HUD_TEST_LABEL_MAX] = { 0 };
     bool focusActive = focusEnabled != NULL && focusEnabled[0] != '\0' && focusEnabled[0] != '0';
+    if (testLabelFile != NULL && testLabelFile[0] != '\0') {
+        FILE *fp = fopen(testLabelFile, "r");
+        if (fp != NULL) {
+            if (fgets(testLabel, sizeof(testLabel), fp) != NULL) {
+                testLabel[strcspn(testLabel, "\r\n")] = '\0';
+            }
+            fclose(fp);
+        }
+    }
     if (!focusActive && focusFile != NULL && focusFile[0] != '\0') {
         FILE *fp = fopen(focusFile, "r");
         if (fp != NULL) {
@@ -64,14 +76,18 @@ static void render_mb64_e2e_stamp(void) {
             fclose(fp);
         }
     }
-    if (((stamp == NULL || stamp[0] == '\0') && !focusActive) || gDjuiInMainMenu) { return; }
+    if (((stamp == NULL || stamp[0] == '\0') && !focusActive && testLabel[0] == '\0') || gDjuiInMainMenu) { return; }
 
     djui_hud_set_resolution(RESOLUTION_N64);
     djui_hud_set_font(FONT_NORMAL);
-    if (focusActive) {
-        char label[64];
-        const char *target = fileTarget[0] != '\0' ? fileTarget : focusTarget;
-        snprintf(label, sizeof(label), "TEST:%s", target != NULL && target[0] != '\0' ? target : "focus");
+    if (testLabel[0] != '\0' || focusActive) {
+        char label[HUD_TEST_LABEL_MAX];
+        if (testLabel[0] != '\0') {
+            snprintf(label, sizeof(label), "%s", testLabel);
+        } else {
+            const char *target = fileTarget[0] != '\0' ? fileTarget : focusTarget;
+            snprintf(label, sizeof(label), "TEST:%s", target != NULL && target[0] != '\0' ? target : "focus");
+        }
         djui_hud_set_color(0, 0, 0, 220);
         djui_hud_print_text(label, HUD_X + 1.0f, HUD_TEST_Y + 1.0f, 0.42f);
         djui_hud_set_color(255, 240, 0, 235);

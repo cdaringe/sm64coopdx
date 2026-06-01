@@ -25,4 +25,7 @@ void mb64_integration_free(void);
 /* E2E-visible mapping from MB64 save-format envfx id to CoopDx runtime mode. */
 int mb64_integration_envfx_mode_for_e2e(u8 mb64EnvFx);
 
+/* E2E-visible mapping from MB64 music menu index to CoopDx sequence id. */
+u16 mb64_integration_music_sequence_for_e2e(u8 mb64Seq);
+
 #endif /* MB64_INTEGRATION_H */

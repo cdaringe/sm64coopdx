@@ -1,9 +1,13 @@
 -- name: MB64 Level Loader
 -- description: Load Mario Builder 64 (.mb64) levels into sm64coopdx.\nUse the in-game selector or the mod menu to choose a level. For automated runs, set MB64_LEVEL or MB64_LEVEL_PATH before enabling this mod.\nThe loaded level data is available to other mods via mb64_get_loaded_info().
 
-local MB64_DEFAULT_DIR = "../../../assets"
+local MB64_EXTERNAL_LEVEL_DIR = "../../../assets"
 local MB64_DEFAULT_PATH = "../../../assets/Gargamel's Getaway.mb64"
+local MB64_PACKAGED_LEVEL_DIR = "levels"
 local MB64_PACKAGED_LEVEL_PATH = "levels/e2e.mb64"
+local MB64_SEQ_SKYLOFT = 0x6B
+local MB64_SEQ_BANK_CUSTOM = 0x25
+local MB64_SEQ_VOLUME_SKYLOFT = 70
 
 local function packaged_level_path()
     if mb64_active_mod_file_path ~= nil then
@@ -16,10 +20,21 @@ local function packaged_level_path()
     return mod.basePath .. "/" .. MB64_PACKAGED_LEVEL_PATH
 end
 
+local function packaged_level_dir()
+    if mb64_active_mod_file_path ~= nil then
+        local path = mb64_active_mod_file_path(MB64_PACKAGED_LEVEL_PATH)
+        if path ~= nil then return (path:gsub("/[^/]+$", "")) end
+    end
+    if get_active_mod == nil then return nil end
+    local mod = get_active_mod()
+    if mod == nil or mod.basePath == nil then return nil end
+    return mod.basePath .. "/" .. MB64_PACKAGED_LEVEL_DIR
+end
+
 local gEnvLevelPath = mb64_get_env("MB64_LEVEL_PATH") or mb64_get_env("MB64_LEVEL")
 local gPreferredLevelPath = mb64_get_env("MB64_LEVEL_SELECT_PATH")
 local gPreferredLevelName = mb64_get_env("MB64_LEVEL_SELECT_NAME")
-local gLevelDir = mb64_get_env("MB64_LEVEL_DIR") or MB64_DEFAULT_DIR
+local gLevelDir = mb64_get_env("MB64_LEVEL_DIR") or packaged_level_dir() or MB64_EXTERNAL_LEVEL_DIR
 local gE2eCommandFile = mb64_get_env("MB64_E2E_COMMAND_FILE")
 local gPackagedLevelPath = nil
 local gPackagedAutoload = mb64_get_env("MB64_E2E_PACKAGED_AUTOLOAD") ~= nil
@@ -36,6 +51,12 @@ local gSelectorOpen = not gShouldAutoLoad
 local gFrameCount = 0
 local gSelectorOpenedFrame = 0
 local gLastE2eCommand = ""
+
+local function register_mb64_music()
+    if smlua_audio_utils_replace_sequence == nil then return end
+    -- Gargamel's Getaway requests Skyloft (Skyward Sword) by MB64 music index.
+    smlua_audio_utils_replace_sequence(MB64_SEQ_SKYLOFT, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_SKYLOFT, "6B_ss_skyloft")
+end
 
 local function basename(path)
     return (path:gsub("\\", "/"):match("([^/]+)$") or path)
@@ -145,8 +166,13 @@ hook_mod_menu_button("Open MB64 selector", function()
 end)
 
 local function on_mods_loaded()
+    register_mb64_music()
     if gPackagedLevelPath == nil then
         gPackagedLevelPath = packaged_level_path()
+    end
+    if mb64_get_env("MB64_LEVEL_DIR") == nil then
+        gLevelDir = packaged_level_dir() or MB64_EXTERNAL_LEVEL_DIR
+        refresh_levels()
     end
     if gPackagedAutoload and gEnvLevelPath == nil and gPackagedLevelPath ~= nil then
         gCurrentPath = gPackagedLevelPath

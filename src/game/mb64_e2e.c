@@ -16,6 +16,7 @@
 #include "object_list_processor.h"
 #include "object_helpers.h"
 #include "screen_transition.h"
+#include "audio/external.h"
 #include "libc/stdlib.h"
 #include "mb64.h"
 #include "mb64_integration.h"
@@ -26,13 +27,45 @@
 #include "pc/network/network_player.h"
 
 #define MB64_E2E_TILE_TROLL 22
+#define MB64_E2E_CAMERA_SPIN_MAX 0x10000
+#define MB64_E2E_CAMERA_SPIN_DEFAULT_STEP 0x0060
 
 static f32 sMb64E2eNonCollisionTileTop = -100000.0f;
 static f32 sMb64E2eNonCollisionFloorY = -100000.0f;
 static s32 sMb64E2eTraversalNudgeFrames = 0;
 static f32 sMb64E2eTraversalNudgeZ = 0.0f;
+static bool sMb64E2eCameraSpinInitialized = false;
+static bool sMb64E2eCameraSpinContinuous = false;
+static bool sMb64E2eCameraSpinActive = false;
+static u16 sMb64E2eCameraSpinYaw = 0;
+static u32 sMb64E2eCameraSpinProgress = 0;
+static u32 sMb64E2eCameraSpinStep = MB64_E2E_CAMERA_SPIN_DEFAULT_STEP;
+static const mb64_level_t *sMb64E2eCameraSpinLevel = NULL;
 
-static void mb64_e2e_update_traversal_nudge(void) {
+static void mb64_e2e_init_camera_spin(void) {
+    if (sMb64E2eCameraSpinInitialized) { return; }
+    const char *enabled = getenv("MB64_E2E_CAMERA_SPIN");
+    const char *step = getenv("MB64_E2E_CAMERA_SPIN_STEP");
+    sMb64E2eCameraSpinContinuous = enabled != NULL && enabled[0] != '\0' && enabled[0] != '0';
+    sMb64E2eCameraSpinActive = sMb64E2eCameraSpinContinuous;
+    if (step != NULL && step[0] != '\0') {
+        sMb64E2eCameraSpinStep = (u32)strtoul(step, NULL, 0);
+        if (sMb64E2eCameraSpinStep == 0) {
+            sMb64E2eCameraSpinStep = MB64_E2E_CAMERA_SPIN_DEFAULT_STEP;
+        }
+    }
+    sMb64E2eCameraSpinInitialized = true;
+}
+
+static void mb64_e2e_start_camera_spin_once(void) {
+    mb64_e2e_init_camera_spin();
+    sMb64E2eCameraSpinActive = true;
+    sMb64E2eCameraSpinProgress = 0;
+    sMb64E2eCameraSpinYaw = 0;
+    sMb64E2eCameraSpinLevel = gMb64Level;
+}
+
+static void mb64_e2e_update_commands(void) {
     static char sLastCommand[128] = { 0 };
     const char *path = getenv("MB64_E2E_COMMAND_FILE");
     if (path == NULL || path[0] == '\0') { return; }
@@ -47,6 +80,10 @@ static void mb64_e2e_update_traversal_nudge(void) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
                 sMb64E2eTraversalNudgeFrames = 90;
                 sMb64E2eTraversalNudgeZ = 0.0f;
+            } else if (strncmp(command, "camera-spin-once", 16) == 0 &&
+                strncmp(command, sLastCommand, sizeof(sLastCommand)) != 0) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_start_camera_spin_once();
             }
         }
         fclose(fp);
@@ -66,7 +103,7 @@ void mb64_e2e_write_state(void) {
     const char *path = getenv("MB64_E2E_STATE_FILE");
     if (path == NULL || path[0] == '\0') { return; }
     if (gMb64Level == NULL || gMarioState == NULL) { return; }
-    mb64_e2e_update_traversal_nudge();
+    mb64_e2e_update_commands();
     f32 stateX = gMarioState->pos[0];
     f32 stateY = gMarioState->pos[1];
     f32 stateZ = gMarioState->pos[2] + sMb64E2eTraversalNudgeZ;
@@ -121,7 +158,11 @@ void mb64_e2e_write_state(void) {
             "mb64_bullet_bills_synced %u\n"
             "mb64_envfx %u\n"
             "mb64_envfx_expected_mode %d\n"
-            "mb64_envfx_override_mode %d\n",
+            "mb64_envfx_override_mode %d\n"
+            "mb64_music_index %u\n"
+            "mb64_music_expected_seq %u\n"
+            "mb64_music_expected_args %u\n"
+            "mb64_music_current_args %u\n",
             (double)stateX,
             (double)stateY,
             (double)stateZ,
@@ -146,7 +187,11 @@ void mb64_e2e_write_state(void) {
             bulletBillDiag->syncedObjectCount,
             (unsigned int)gMb64Level->header.envfx,
             mb64_integration_envfx_mode_for_e2e(gMb64Level->header.envfx),
-            (int)gOverrideEnvFx);
+            (int)gOverrideEnvFx,
+            (unsigned int)gMb64Level->header.seq[0],
+            (unsigned int)mb64_integration_music_sequence_for_e2e(gMb64Level->header.seq[0]),
+            (unsigned int)SEQUENCE_ARGS(4, mb64_integration_music_sequence_for_e2e(gMb64Level->header.seq[0])),
+            (unsigned int)get_current_background_music());
     fclose(fp);
 }
 
@@ -255,27 +300,29 @@ static void mb64_e2e_release_to_gameplay(void) {
 }
 
 static void mb64_e2e_spin_camera(void) {
-    static bool sInitialized = false;
-    static bool sEnabled = false;
-    static u16 sYaw = 0;
     const f32 radius = 950.0f;
     Vec3f focus;
     Vec3f pos;
 
-    if (!sInitialized) {
-        const char *enabled = getenv("MB64_E2E_CAMERA_SPIN");
-        sEnabled = enabled != NULL && enabled[0] != '\0' && enabled[0] != '0';
-        sInitialized = true;
-    }
-    if (!sEnabled || gMb64Level == NULL || gMarioState == NULL || gCurrentArea == NULL || gCurrentArea->camera == NULL) {
+    mb64_e2e_init_camera_spin();
+    if (gMb64Level == NULL || gMarioState == NULL || gCurrentArea == NULL || gCurrentArea->camera == NULL) {
         return;
+    }
+    if (!sMb64E2eFocusActive && !sMb64E2eCameraSpinActive) { return; }
+    if (sMb64E2eCameraSpinLevel != gMb64Level) {
+        sMb64E2eCameraSpinLevel = gMb64Level;
+        sMb64E2eCameraSpinProgress = 0;
+        sMb64E2eCameraSpinYaw = 0;
+        if (!sMb64E2eFocusActive && !sMb64E2eCameraSpinContinuous) {
+            sMb64E2eCameraSpinActive = false;
+            return;
+        }
     }
 
     if (sMb64E2eFocusActive) {
         mb64_e2e_clear_transition();
     }
 
-    sYaw += 0x0060;
     if (sMb64E2eFocusActive) {
         if (sMb64E2eFocusLivePokey) {
             struct Object *livePokey = mb64_objects_find_nearest_pokey(
@@ -349,16 +396,25 @@ static void mb64_e2e_spin_camera(void) {
                   focus[1] + sMb64E2eFocusCameraOffset[1],
                   focus[2] + sMb64E2eFocusCameraOffset[2]);
     } else {
+        if (sMb64E2eCameraSpinProgress < MB64_E2E_CAMERA_SPIN_MAX) {
+            u32 remaining = MB64_E2E_CAMERA_SPIN_MAX - sMb64E2eCameraSpinProgress;
+            u16 yawStep = (u16)(remaining < sMb64E2eCameraSpinStep ? remaining : sMb64E2eCameraSpinStep);
+            sMb64E2eCameraSpinYaw += yawStep;
+            sMb64E2eCameraSpinProgress += yawStep;
+        } else if (!sMb64E2eCameraSpinContinuous) {
+            sMb64E2eCameraSpinActive = false;
+            return;
+        }
         vec3f_set(focus, gMarioState->pos[0], gMarioState->pos[1] + 140.0f, gMarioState->pos[2]);
         vec3f_set(pos,
-                  focus[0] + sins(sYaw) * radius,
+                  focus[0] + sins(sMb64E2eCameraSpinYaw) * radius,
                   focus[1] + 360.0f,
-                  focus[2] + coss(sYaw) * radius);
+                  focus[2] + coss(sMb64E2eCameraSpinYaw) * radius);
     }
 
     vec3f_copy(gCurrentArea->camera->focus, focus);
     vec3f_copy(gCurrentArea->camera->pos, pos);
-    gCurrentArea->camera->yaw = sYaw + 0x8000;
+    gCurrentArea->camera->yaw = sMb64E2eCameraSpinYaw + 0x8000;
     gCurrentArea->camera->nextYaw = gCurrentArea->camera->yaw;
 
     vec3f_copy(gLakituState.focus, focus);

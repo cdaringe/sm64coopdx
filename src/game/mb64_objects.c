@@ -40,6 +40,9 @@
 #include "pc/lua/utils/smlua_model_utils.h"
 #include "actors/common1.h"
 #include "actors/group2.h"
+#include "actors/onoffblock1/geo_header.h"
+#include "actors/onoffblock2/geo_header.h"
+#include "actors/onoffblock/collision_header.h"
 #include "actors/onoffbutton/geo_header.h"
 #include "actors/loopingp/geo_header.h"
 #include "actors/loopingp/collision_header.h"
@@ -95,6 +98,13 @@ Gfx *geo_badge_material(s32 callContext, struct GraphNode *node, UNUSED void *co
 #define MB64_MAKER_MODEL_SCALE  (MB64_TILE_SCALE / 256.0f)
 #define MB64_PURPLE_SWITCH_SCALE (1.28f * MB64_MAKER_MODEL_SCALE)
 #define MB64_PURPLE_SWITCH_PRESSED_SCALE (0.2f * MB64_MAKER_MODEL_SCALE)
+#define MB64_ONOFF_COLOR_RED 0
+#define MB64_ONOFF_COLOR_BLUE 1
+#define MB64_ONOFF_COLOR_YELLOW 2
+#define MB64_ONOFF_COLOR_COUNT 3
+#define MB64_ONOFF_INACTIVE_INDEX 0
+#define MB64_ONOFF_ACTIVE_INDEX 1
+#define MB64_ONOFF_STATE_COUNT 2
 
 #define MB64_OBJ_BILLBOARD (1u << 0)
 #define MB64_OBJ_TREE_VARIANT (1u << 1)
@@ -234,7 +244,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_SIGN] = MB64_EXT_MODEL("sign", E_MODEL_WOODEN_SIGNPOST, bhvMessagePanel, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_BUDDY] = MB64_EXT_MODEL("bobomb_buddy", E_MODEL_BOBOMB_BUDDY, bhvBobombBuddy, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_BUTTON] = MB64_NATIVE_GEO("on_off_button", bhvMb64OnOffButton, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
-    [MB64_OBJECT_TYPE_ON_OFF_BLOCK] = MB64_EXT_MODEL("on_off_block", E_MODEL_MB64_ONOFF_BLOCK_OFF, bhvMb64OnOffBlock, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
+    [MB64_OBJECT_TYPE_ON_OFF_BLOCK] = MB64_NATIVE_GEO("on_off_block", bhvMb64OnOffBlock, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_WOODPLAT] = MB64_NATIVE_GEO("wooden_platform", bhvMb64WoodPlat, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_RFBOX] = MB64_NATIVE_GEO("reinforced_box", bhvMb64BreakableBoxRf, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_CULL_PREVIEW] = MB64_SKIP_OBJECT("cull_preview"),
@@ -602,6 +612,41 @@ static Gfx *mb64_conveyor_display_list_for_param(u8 bparam) {
     }
 }
 
+static Gfx *mb64_onoff_block_display_list(u8 bparam, bool active) {
+    const u8 color = bparam < MB64_ONOFF_COLOR_COUNT ? bparam : MB64_ONOFF_COLOR_YELLOW;
+    if (active) {
+        switch (color) {
+            case MB64_ONOFF_COLOR_BLUE: return (Gfx *) onoffblock2_000_displaylist_mesh_layer_1_mat_override_blueblock_0;
+            case MB64_ONOFF_COLOR_YELLOW: return (Gfx *) onoffblock2_000_displaylist_mesh_layer_1_mat_override_yellowblock_1;
+            default: return (Gfx *) onoffblock2_000_displaylist_mesh_layer_1;
+        }
+    }
+    switch (color) {
+        case MB64_ONOFF_COLOR_BLUE: return (Gfx *) onoffblock1_000_displaylist_mesh_layer_1_mat_override_blueblock_0;
+        case MB64_ONOFF_COLOR_YELLOW: return (Gfx *) onoffblock1_000_displaylist_mesh_layer_1_mat_override_yellowblock_1;
+        default: return (Gfx *) onoffblock1_000_displaylist_mesh_layer_1;
+    }
+}
+
+static struct GraphNodeDisplayList *mb64_onoff_block_display_list_node(u8 bparam, bool active) {
+    static struct GraphNodeDisplayList sNodes[MB64_ONOFF_STATE_COUNT][MB64_ONOFF_COLOR_COUNT];
+    static bool sInitialized = false;
+    if (!sInitialized) {
+        for (u8 activeIndex = 0; activeIndex < MB64_ONOFF_STATE_COUNT; activeIndex++) {
+            for (u8 color = 0; color < MB64_ONOFF_COLOR_COUNT; color++) {
+                init_scene_graph_node_links(&sNodes[activeIndex][color].node, GRAPH_NODE_TYPE_DISPLAY_LIST);
+                sNodes[activeIndex][color].node.flags =
+                    (LAYER_OPAQUE << 8) | (sNodes[activeIndex][color].node.flags & 0xFF);
+                sNodes[activeIndex][color].displayList =
+                    mb64_onoff_block_display_list(color, activeIndex == MB64_ONOFF_ACTIVE_INDEX);
+            }
+        }
+        sInitialized = true;
+    }
+    const u8 color = bparam < MB64_ONOFF_COLOR_COUNT ? bparam : MB64_ONOFF_COLOR_YELLOW;
+    return &sNodes[active ? MB64_ONOFF_ACTIVE_INDEX : MB64_ONOFF_INACTIVE_INDEX][color];
+}
+
 static const Collision *mb64_conveyor_collision_for_param(u8 bparam) {
     switch (bparam & 0x3) {
         case 1:
@@ -613,6 +658,21 @@ static const Collision *mb64_conveyor_collision_for_param(u8 bparam) {
         default:
             return conveyor_half_collision;
     }
+}
+
+static void mb64_apply_onoff_block_visual(struct Object *obj, bool active) {
+    if (obj == NULL) {
+        return;
+    }
+    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_onoff_block_display_list_node(
+        obj->oBehParams2ndByte,
+        active);
+    obj->collisionData = (Collision *) segmented_to_virtual(onoffblock_collision);
+    obj->oAnimState = obj->oBehParams2ndByte < MB64_ONOFF_COLOR_COUNT
+        ? obj->oBehParams2ndByte
+        : MB64_ONOFF_COLOR_YELLOW;
+    obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
 static void mb64_apply_noteblock_visual(struct Object *obj) {
@@ -707,6 +767,10 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
                 LAYER_OPAQUE);
             obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
             obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            break;
+
+        case MB64_OBJECT_TYPE_ON_OFF_BLOCK:
+            mb64_apply_onoff_block_visual(obj, src->bparam != 0 ? sMb64PlayOnOff : !sMb64PlayOnOff);
             break;
 
         case MB64_OBJECT_TYPE_PLATFORM_LOOPING:
@@ -1487,12 +1551,13 @@ void bhv_mb64_onoff_button_loop(void) {
 void bhv_mb64_onoff_block_init(void) {
     struct Object *cur = gCurrentObject;
     cur->oAnimState = cur->oBehParams2ndByte != 0;
+    mb64_apply_onoff_block_visual(cur, cur->oBehParams2ndByte != 0 ? sMb64PlayOnOff : !sMb64PlayOnOff);
 }
 
 void bhv_mb64_onoff_block_loop(void) {
     struct Object *cur = gCurrentObject;
     const bool active = cur->oBehParams2ndByte != 0 ? sMb64PlayOnOff : !sMb64PlayOnOff;
-    cur_obj_set_model(smlua_model_util_load(active ? E_MODEL_MB64_ONOFF_BLOCK_ON : E_MODEL_MB64_ONOFF_BLOCK_OFF));
+    mb64_apply_onoff_block_visual(cur, active);
     if (active) {
         load_object_collision_model();
     }
