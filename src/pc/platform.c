@@ -333,16 +333,43 @@ const char *sys_user_path(void) {
 const char *sys_resource_path(void)
 {
 #ifdef __APPLE__ // Kinda lazy, but I don't know how to add CoreFoundation.framework
+    /*
+     * macOS has two resource layouts in normal development:
+     *
+     * 1. App bundle:
+     *      sm64coopdx.app/Contents/MacOS/sm64coopdx
+     *      sm64coopdx.app/Contents/Resources/lang/English.ini
+     *
+     *    For this layout, sys_exe_path_dir() points at Contents/MacOS and the
+     *    resource directory is the sibling Contents/Resources.
+     *
+     * 2. Raw build executable:
+     *      build/us_pc/sm64coopdx
+     *      build/us_pc/lang/English.ini
+     *
+     *    For this layout there is no build/Resources directory. Returning that
+     *    path makes language loading miss lang/*.ini, and DJUI then displays
+     *    untranslated keys such as MENU_* instead of human-readable labels.
+     *
+     * Prefer the bundle Resources directory only when it actually exists;
+     * otherwise fall through to sys_exe_path_dir() for raw builds.
+     */
     static char path[SYS_MAX_PATH];
     if ('\0' != path[0]) { return path; }
 
     const char *exeDir = sys_exe_path_dir();
     char *lastSeparator = strrchr(exeDir, '/');
     if (lastSeparator != NULL) {
+        char resourcesPath[SYS_MAX_PATH] = "";
         const char folder[] = "/Resources";
         size_t count = (size_t)(lastSeparator - exeDir);
-        strncpy(path, exeDir, count);
-        return strncat(path, folder, sizeof(path) - 1 - count);
+        strncpy(resourcesPath, exeDir, count);
+        resourcesPath[count] = '\0';
+        strncat(resourcesPath, folder, sizeof(resourcesPath) - 1 - strlen(resourcesPath));
+        if (fs_sys_dir_exists(resourcesPath)) {
+            strncpy(path, resourcesPath, sizeof(path) - 1);
+            return path;
+        }
     }
 #endif
 
