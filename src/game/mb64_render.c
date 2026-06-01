@@ -100,6 +100,11 @@ static int  sMb64Injected    = 0;  /* 1 once node is in current area tree */
 static struct GraphNode *find_node_by_type(struct GraphNode *node, u16 type,
                                             int depth);
 static int mb64_render_geo_node_linked_to_current_camera(void);
+static void mb64_update_animated_materials(void);
+static void mb64_copy_frame_buffers(Vtx **frameVtx, Gfx **frameGfx);
+static void mb64_update_animated_faces(Vtx *frameVtx);
+static void mb64_rebind_vertex_commands(Vtx *frameVtx, Gfx *frameGfx);
+static void mb64_update_water_vertices(void);
 
 /* ── Geo callback ─────────────────────────────────────────────────────── */
 
@@ -107,6 +112,25 @@ Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED void *mtxf) {
     if (callContext != GEO_CONTEXT_RENDER) { return NULL; }
     if (!gMb64RenderReady)               { return NULL; }
 
+    Vtx *frameVtx;
+    Gfx *frameGfx;
+    mb64_update_animated_materials();
+    mb64_copy_frame_buffers(&frameVtx, &frameGfx);
+    if (frameVtx == NULL || frameGfx == NULL) {
+        return NULL;
+    }
+    mb64_update_animated_faces(frameVtx);
+    mb64_rebind_vertex_commands(frameVtx, frameGfx);
+    mb64_update_water_vertices();
+
+    /* Route to LAYER_OPAQUE so geo_append_display_list queues correctly. */
+    node->flags = (node->flags & 0xFF) | (LAYER_OPAQUE << 8);
+    return frameGfx;
+}
+
+/* Advance display-list material tile windows for MB64 materials whose texture
+ * animation metadata is owned by libmb64 but whose Gfx symbols live in CoopDx. */
+static void mb64_update_animated_materials(void) {
     for (u32 i = 0; i < sMb64AnimatedMaterialCount; i++) {
         struct Mb64AnimatedMaterial *entry = &sMb64AnimatedMaterials[i];
         const u32 tick = (entry->animation.interval > 1)
@@ -123,15 +147,22 @@ Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED void *mtxf) {
             (entry->baseT1 + t) & 0x0FFF
         );
     }
+}
 
-    Vtx *frameVtx = sMb64FrameVtx[gGlobalTimer & 1];
-    Gfx *frameGfx = sMb64FrameGfx[gGlobalTimer & 1];
-    if (frameVtx == NULL || frameGfx == NULL) {
-        return NULL;
+/* Copy the immutable build-time buffers to the active frame buffers. Animated
+ * vertex and Gfx pointer patching happens against these copies below. */
+static void mb64_copy_frame_buffers(Vtx **frameVtx, Gfx **frameGfx) {
+    *frameVtx = sMb64FrameVtx[gGlobalTimer & 1];
+    *frameGfx = sMb64FrameGfx[gGlobalTimer & 1];
+    if (*frameVtx == NULL || *frameGfx == NULL) {
+        return;
     }
-    memcpy(frameVtx, sMb64Vtx, sMb64VtxCount * sizeof(Vtx));
-    memcpy(frameGfx, sMb64Gfx, sMb64GfxCmdCount * sizeof(Gfx));
+    memcpy(*frameVtx, sMb64Vtx, sMb64VtxCount * sizeof(Vtx));
+    memcpy(*frameGfx, sMb64Gfx, sMb64GfxCmdCount * sizeof(Gfx));
+}
 
+/* Scroll texture coordinates for libmb64 faces that mark per-face animation. */
+static void mb64_update_animated_faces(Vtx *frameVtx) {
     for (u32 i = 0; i < sMb64AnimatedFaceCount; i++) {
         struct Mb64AnimatedFace *entry = &sMb64AnimatedFaces[i];
         const u32 tick = (entry->animation.interval > 1)
@@ -145,75 +176,29 @@ Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED void *mtxf) {
             verts[j].v.tc[1] = entry->baseTc[j][1] + t;
         }
     }
+}
 
+/* Rebind copied gSPVertex commands to the current frame's vertex buffer. */
+static void mb64_rebind_vertex_commands(Vtx *frameVtx, Gfx *frameGfx) {
     for (u32 i = 0; i < sMb64VertexCommandCount; i++) {
         const struct Mb64VertexCommand *cmd = &sMb64VertexCommands[i];
         gSPVertexNonGlobal(&frameGfx[cmd->gfxIndex], &frameVtx[cmd->vtxOffset], 4, 0);
     }
+}
 
+/* Ask libmb64 for the water vertex color waveform so CoopDx does not carry MB64
+ * palette constants independently of the parser/render metadata source. */
+static void mb64_update_water_vertices(void) {
     if (sMb64WaterVtx != NULL) {
         for (u32 i = 0; i < sMb64WaterVtxCount; i++) {
             s16 phase = (s16)((gGlobalTimer + i * 3) & 0x1F);
             s16 wave = phase < 16 ? phase : 31 - phase;
-            sMb64WaterVtx[i].v.cn[0] = (u8)(54 + wave);
-            sMb64WaterVtx[i].v.cn[1] = (u8)(132 + wave * 2);
-            sMb64WaterVtx[i].v.cn[2] = (u8)(128 + wave * 2);
-            sMb64WaterVtx[i].v.cn[3] = (u8)(136 + wave);
+            mb64_water_vertex_color(NULL, (u8)wave, sMb64WaterVtx[i].v.cn);
         }
     }
-
-    /* Route to LAYER_OPAQUE so geo_append_display_list queues correctly. */
-    node->flags = (node->flags & 0xFF) | (LAYER_OPAQUE << 8);
-    return frameGfx;
 }
 
 /* ── Vertex helpers ───────────────────────────────────────────────────── */
-
-#define MB64_THEME_CUSTOM 10
-
-struct Mb64ThemeSpecial {
-    u8 fence;
-    u8 pole;
-    u8 bars;
-    u8 water;
-};
-
-/* Return the per-theme special-material ids exported in MB64 level headers.
- * libmb64 resolves regular tile materials; this adapter exists because CoopDx
- * must pick concrete actors/maker display lists for fence, pole, bars, water. */
-static const struct Mb64ThemeSpecial *mb64_theme_specials(const mb64_level_t *lvl) {
-    static const struct Mb64ThemeSpecial sThemeSpecials[] = {
-        {0, 23, 0, 0},   /* generic */
-        {2, 100, 7, 1},  /* desert */
-        {4, 84, 4, 0},   /* lava */
-        {5, 22, 5, 1},   /* cave */
-        {6, 81, 7, 0},   /* castle */
-        {7, 109, 7, 0},  /* virtuaplex */
-        {11, 57, 0, 0},  /* snow */
-        {8, 52, 8, 0},   /* mansion */
-        {9, 109, 5, 0},  /* ocean */
-        {12, 133, 12, 2},/* retro */
-        {0, 0, 0, 0},    /* custom placeholder */
-        {13, 148, 10, 3},/* minecraft */
-    };
-    static struct Mb64ThemeSpecial custom;
-    static const struct Mb64ThemeSpecial defaultSpecials = {0, 23, 0, 0};
-    if (lvl == NULL) {
-        return &defaultSpecials;
-    }
-    if (lvl->header.theme == MB64_THEME_CUSTOM) {
-        custom.fence = lvl->header.custom_theme.fence;
-        custom.pole = lvl->header.custom_theme.pole;
-        custom.bars = lvl->header.custom_theme.bars;
-        custom.water = lvl->header.custom_theme.water;
-        return &custom;
-    }
-    u8 theme = lvl->header.theme;
-    if (theme >= (u8)(sizeof(sThemeSpecials) / sizeof(sThemeSpecials[0]))) {
-        return &defaultSpecials;
-    }
-    return &sThemeSpecials[theme];
-}
 
 struct Mb64MaterialDisplayLists {
     Gfx *setup;
@@ -225,7 +210,6 @@ struct Mb64MaterialDisplayLists {
  * actors/maker GBI assets that the CoopDx renderer can actually submit. */
 #define MB64_MAT_ENTRY(name) { mat_maker_Maker##name, mat_revert_maker_Maker##name }
 #define MB64_MAT_ENTRY_NO_REVERT(name) { mat_maker_Maker##name, NULL }
-#define MB64_MAT_ENTRY_MISSING() { NULL, NULL }
 
 static const struct Mb64MaterialDisplayLists sMb64MaterialDisplayLists[] = {
     MB64_MAT_ENTRY(Grass),            /* 0 */
@@ -381,72 +365,74 @@ static const struct Mb64MaterialDisplayLists sMb64MaterialDisplayLists[] = {
     MB64_MAT_ENTRY(MCWoodPlanks),
     MB64_MAT_ENTRY(MCSand),
     MB64_MAT_ENTRY(MCBricks),
-    MB64_MAT_ENTRY_MISSING(),         /* MB64 MC lava texture must be added before use. */
-    MB64_MAT_ENTRY_MISSING(),         /* MB64 MC flowing lava texture must be added before use. */
+    MB64_MAT_ENTRY_NO_REVERT(MCLava),
+    MB64_MAT_ENTRY_NO_REVERT(MCFlowingLava),
     MB64_MAT_ENTRY(MCGlass),
 };
 
-/* Select the fence material variant for the loaded MB64 theme. This stays in
- * CoopDx because it returns concrete Gfx symbols, not MB64 save data. */
+/* Select the fence material variant for the loaded MB64 theme. libmb64 provides
+ * the stable MB64 fence id; CoopDx binds that id to imported actors/maker Gfx
+ * symbols because libmb64 is a parser/mesh library and cannot link game assets. */
 static struct Mb64MaterialDisplayLists mb64_fence_display_lists(const mb64_level_t *lvl) {
-    switch (mb64_theme_specials(lvl)->fence) {
-        case 1: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerWoodenFence, mat_revert_maker_MakerWoodenFence };
-        case 2: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDFence, mat_revert_maker_MakerDFence };
-        case 3: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBarbedWire, mat_revert_maker_MakerBarbedWire };
-        case 4: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRHRFence, mat_revert_maker_MakerRHRFence };
-        case 5: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerHFence, mat_revert_maker_MakerHFence };
-        case 6: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerCFence, mat_revert_maker_MakerCFence };
-        case 7: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerVPFence, mat_revert_maker_MakerVPFence };
-        case 8: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBBHFence, mat_revert_maker_MakerBBHFence };
-        case 9: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerJRBFence, mat_revert_maker_MakerJRBFence };
-        case 10: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowFence2, mat_revert_maker_MakerSnowFence2 };
-        case 11: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowFence, mat_revert_maker_MakerSnowFence };
-        case 12: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRetroFence, mat_revert_maker_MakerRetroFence };
-        case 13: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerMCFence, mat_revert_maker_MakerMCFence };
+    switch (mb64_theme_specials_for_level(lvl)->fence) {
+        case MB64_FENCE_WOOD2: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerWoodenFence, mat_revert_maker_MakerWoodenFence };
+        case MB64_FENCE_DESERT: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDFence, mat_revert_maker_MakerDFence };
+        case MB64_FENCE_BARBED: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBarbedWire, mat_revert_maker_MakerBarbedWire };
+        case MB64_FENCE_RHR: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRHRFence, mat_revert_maker_MakerRHRFence };
+        case MB64_FENCE_HMC: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerHFence, mat_revert_maker_MakerHFence };
+        case MB64_FENCE_CASTLE: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerCFence, mat_revert_maker_MakerCFence };
+        case MB64_FENCE_VIRTUAPLEX: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerVPFence, mat_revert_maker_MakerVPFence };
+        case MB64_FENCE_BBH: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBBHFence, mat_revert_maker_MakerBBHFence };
+        case MB64_FENCE_JRB: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerJRBFence, mat_revert_maker_MakerJRBFence };
+        case MB64_FENCE_SNOW2: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowFence2, mat_revert_maker_MakerSnowFence2 };
+        case MB64_FENCE_SNOW: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerSnowFence, mat_revert_maker_MakerSnowFence };
+        case MB64_FENCE_RETRO: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRetroFence, mat_revert_maker_MakerRetroFence };
+        case MB64_FENCE_MC: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerMCFence, mat_revert_maker_MakerMCFence };
         default: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerFence, mat_revert_maker_MakerFence };
     }
 }
 
-/* Select the bars/mesh material variant for the loaded MB64 theme. */
+/* Select the bars/mesh material variant for the loaded MB64 theme. libmb64 owns
+ * the stable bars ids; CoopDx maps them to concrete top/side GBI display lists. */
 static struct Mb64MaterialDisplayLists mb64_bars_display_lists(const mb64_level_t *lvl, u8 top) {
-    switch (mb64_theme_specials(lvl)->bars) {
-        case 1:
+    switch (mb64_theme_specials_for_level(lvl)->bars) {
+        case MB64_BAR_RHR:
             return top
                 ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerChainTop, mat_revert_maker_MakerChainTop }
                 : (struct Mb64MaterialDisplayLists) { mat_maker_MakerRHRMesh, mat_revert_maker_MakerRHRMesh };
-        case 2:
+        case MB64_BAR_VP:
             return top
                 ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerChainTop, mat_revert_maker_MakerChainTop }
                 : (struct Mb64MaterialDisplayLists) { mat_maker_MakerVPMesh, mat_revert_maker_MakerVPMesh };
-        case 3:
+        case MB64_BAR_HMC:
             return top
                 ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerHMCTop, mat_revert_maker_MakerHMCTop }
                 : (struct Mb64MaterialDisplayLists) { mat_maker_MakerHMesh, mat_revert_maker_MakerHMesh };
-        case 4:
+        case MB64_BAR_BBH:
             return top
                 ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerHMCTop, mat_revert_maker_MakerHMCTop }
                 : (struct Mb64MaterialDisplayLists) { mat_maker_MakerBBHMesh, mat_revert_maker_MakerBBHMesh };
-        case 5:
+        case MB64_BAR_LLL:
             return top
                 ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerChainTopPink, mat_revert_maker_MakerChainTopPink }
                 : (struct Mb64MaterialDisplayLists) { mat_maker_MakerGratePink, mat_revert_maker_MakerGratePink };
-        case 6:
+        case MB64_BAR_TTC:
             return top
                 ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerTTCGrateTop, mat_revert_maker_MakerTTCGrateTop }
                 : (struct Mb64MaterialDisplayLists) { mat_maker_MakerTTCGrate, mat_revert_maker_MakerTTCGrate };
-        case 7:
+        case MB64_BAR_DESERT:
             return top
                 ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerDesertMeshTop, mat_revert_maker_MakerDesertMeshTop }
                 : (struct Mb64MaterialDisplayLists) { mat_maker_MakerDMesh, mat_revert_maker_MakerDMesh };
-        case 8:
+        case MB64_BAR_BOB:
             return top
                 ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerBOBBarsTop, mat_revert_maker_MakerBOBBarsTop }
                 : (struct Mb64MaterialDisplayLists) { mat_maker_MakerBOBBars, mat_revert_maker_MakerBOBBars };
-        case 9:
+        case MB64_BAR_RETRO:
             return top
                 ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerRetroMeshTop, mat_revert_maker_MakerRetroMeshTop }
                 : (struct Mb64MaterialDisplayLists) { mat_maker_MakerRetroMesh, mat_revert_maker_MakerRetroMesh };
-        case 10:
+        case MB64_BAR_MC:
             return top
                 ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerMCIronBarsTop, mat_revert_maker_MakerMCIronBarsTop }
                 : (struct Mb64MaterialDisplayLists) { mat_maker_MakerMCIronBars, mat_revert_maker_MakerMCIronBars };
@@ -480,24 +466,24 @@ static u8 mb64_material_is_cutout(u8 resolvedMaterial) {
     return resolvedMaterial == MB64_RENDER_MATERIAL_FENCE ||
            resolvedMaterial == MB64_RENDER_MATERIAL_BARS ||
            resolvedMaterial == MB64_RENDER_MATERIAL_BARS_TOP ||
-           resolvedMaterial == 123 ||
-           resolvedMaterial == 124 ||
-           resolvedMaterial == 125 ||
-           resolvedMaterial == 126 ||
-           resolvedMaterial == 127 ||
-           resolvedMaterial == 128 ||
-           resolvedMaterial == 149 ||
-           resolvedMaterial == 155;
+           resolvedMaterial == MB64_MAT_RHR_MESH ||
+           resolvedMaterial == MB64_MAT_VP_MESH ||
+           resolvedMaterial == MB64_MAT_HMC_MESH ||
+           resolvedMaterial == MB64_MAT_BBH_MESH ||
+           resolvedMaterial == MB64_MAT_PINK_MESH ||
+           resolvedMaterial == MB64_MAT_TTC_MESH ||
+           resolvedMaterial == MB64_MAT_MC_OAK_LEAVES ||
+           resolvedMaterial == MB64_MAT_MC_GLASS;
 }
 
-/* Select water material for the MB64 theme. Returning NULL means the imported
- * actors/maker asset is missing and the render build must fail. */
+/* Select water material for the MB64 theme. libmb64 provides the stable water
+ * id; CoopDx maps that id to imported actors/maker Gfx symbols because those
+ * symbols cannot live in the parser-only libmb64 archive. */
 static Gfx *mb64_water_display_list(const mb64_level_t *lvl) {
-    switch (mb64_theme_specials(lvl)->water) {
-        case 1: return mat_maker_MakerGreenWater;
-        case 2: return mat_maker_MakerRetroWater;
-        case 3:
-            return NULL;
+    switch (mb64_theme_specials_for_level(lvl)->water) {
+        case MB64_WATER_GREEN: return mat_maker_MakerGreenWater;
+        case MB64_WATER_RETRO: return mat_maker_MakerRetroWater;
+        case MB64_WATER_MC: return mat_maker_MakerMCWater;
         default:
             return mat_maker_MakerWater;
     }
@@ -684,11 +670,12 @@ void mb64_render_build(const mb64_level_t *lvl) {
     }
 
     if (mesh.water_tile_count > 0) {
-        u8 waterColor[3] = {74, 148, 132};
+        u8 waterColor[4];
+        mb64_water_vertex_color(lvl, 0, waterColor);
         Gfx *waterDl = mb64_water_display_list(lvl);
         if (waterDl == NULL) {
             printf("[MB64_RENDER] ERROR: missing water material mapping theme=%u water=%u\n",
-                   lvl->header.theme, mb64_theme_specials(lvl)->water);
+                   lvl->header.theme, mb64_theme_specials_for_level(lvl)->water);
             mb64_free_render_mesh(&mesh);
             mb64_render_free();
             return;
@@ -703,7 +690,7 @@ void mb64_render_build(const mb64_level_t *lvl) {
             const mb64_mesh_face_t *face = &mesh.faces[i];
             if (!face->is_water) { continue; }
             s16 uvSeed = (s16)(((face->v[0][0] * 13 + face->v[0][2] * 19) & 0x1F) << 5);
-            emittedFaces += emit_face(&dl, &vtx, face, waterColor, 160, uvSeed, waterAnimation);
+            emittedFaces += emit_face(&dl, &vtx, face, waterColor, waterColor[3], uvSeed, waterAnimation);
         }
         sMb64WaterVtxCount = (u32)(vtx - sMb64WaterVtx);
     }

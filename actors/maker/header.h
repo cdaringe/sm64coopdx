@@ -1426,3 +1426,6 @@ extern Gfx mat_revert_maker_MakerWavyDirtBlue[];
 extern Gfx mat_maker_MakerPurpleDirt[];
 extern Gfx mat_revert_maker_MakerPurpleDirt[];
 extern Gfx maker_materials_mesh[];
+extern Gfx mat_maker_MakerMCWater[];
+extern Gfx mat_maker_MakerMCLava[];
+extern Gfx mat_maker_MakerMCFlowingLava[];

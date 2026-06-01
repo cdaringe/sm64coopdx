@@ -34767,3 +34767,4 @@ Gfx maker_materials_mesh[] = {
 	gsSPEndDisplayList(),
 };
 
+#include "actors/maker/minecrafttex.inc.c"
