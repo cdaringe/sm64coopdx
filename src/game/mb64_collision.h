@@ -11,9 +11,10 @@
  * Call order each level init:
  *   load_area()                  ← resets terrain to original
  *   mb64_collision_load(lvl)     ← replaces terrain with mb64 surfaces
- *   mb64_collision_set_spawn(lvl)← places Mario above the nearest floor
+ *   mb64_collision_set_spawn(lvl)← places Mario at MB64's authored spawn
  */
 
+#include "sm64.h"
 #include "mb64.h"
 
 /**
@@ -29,11 +30,15 @@ void mb64_collision_load(const mb64_level_t *lvl);
 void mb64_collision_free(void);
 
 /**
- * Teleport Mario 300 units above the solid tile nearest to the level's
- * horizontal centre (grid 32,*,32).  Also updates gPlayerSpawnInfos[0]
- * so the same position is used on respawn.
+ * Teleport Mario to MB64's authored Mario-spawn object. Falls back to a
+ * nearby solid tile only when the level has no spawn marker. Also updates
+ * gPlayerSpawnInfos[0] so the same position is used on respawn.
  * Safe to call with NULL (no-op).
  */
 void mb64_collision_set_spawn(const mb64_level_t *lvl);
+
+bool mb64_collision_last_spawn_authored(void);
+void mb64_collision_last_spawn_grid(s16 *x, s16 *y, s16 *z);
+void mb64_collision_last_spawn_pos(f32 *x, f32 *y, f32 *z);
 
 #endif /* MB64_COLLISION_H */

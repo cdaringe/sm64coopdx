@@ -507,9 +507,11 @@ static u16 mb64_resolve_model(const mb64_obj_t *src, const struct Mb64ObjectAdap
         return MODEL_NONE;
     }
     if ((adapter->flags & MB64_OBJ_TREE_VARIANT) != 0) {
-        u16 model = MODEL_NONE;
         enum ModelExtendedId treeModel = mb64_tree_model_for_param(src->bparam);
-        return mb64_native_model_for_extended(treeModel, &model) ? model : smlua_model_util_load(treeModel);
+        if (treeModel == E_MODEL_ERROR_MODEL) {
+            return MODEL_ERROR_MODEL;
+        }
+        return smlua_model_util_load(treeModel);
     }
     if (adapter->modelSource == MB64_MODEL_LEVEL_SCRIPT) {
         return (u16) adapter->model;

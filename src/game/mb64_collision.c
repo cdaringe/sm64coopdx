@@ -27,7 +27,10 @@
 #include "sm64.h"
 #include "area.h"
 #include "level_update.h"
+#include "mario.h"
+#include "engine/surface_collision.h"
 #include "engine/surface_load.h"
+#include "mb64.h"
 #include "mb64_collision.h"
 
 /* ── Coordinate constants (must match mb64_render.c) ─────────────────── */
@@ -43,10 +46,77 @@ static u8 sSolidGrid[MB64_GRID_SIZE][MB64_GRID_SIZE][MB64_GRID_SIZE];
 /* ── Heap-allocated terrain data (s16 words) ─────────────────────────── */
 static s16 *sTerrainData = NULL;
 
+static bool sLastSpawnAuthored = false;
+static s16 sLastSpawnGridX = -1;
+static s16 sLastSpawnGridY = -1;
+static s16 sLastSpawnGridZ = -1;
+static f32 sLastSpawnX = 0.0f;
+static f32 sLastSpawnY = 0.0f;
+static f32 sLastSpawnZ = 0.0f;
+
+bool mb64_collision_last_spawn_authored(void) {
+    return sLastSpawnAuthored;
+}
+
+void mb64_collision_last_spawn_grid(s16 *x, s16 *y, s16 *z) {
+    if (x != NULL) { *x = sLastSpawnGridX; }
+    if (y != NULL) { *y = sLastSpawnGridY; }
+    if (z != NULL) { *z = sLastSpawnGridZ; }
+}
+
+void mb64_collision_last_spawn_pos(f32 *x, f32 *y, f32 *z) {
+    if (x != NULL) { *x = sLastSpawnX; }
+    if (y != NULL) { *y = sLastSpawnY; }
+    if (z != NULL) { *z = sLastSpawnZ; }
+}
+
+static s16 mb64_world_x(u8 gridX) {
+    return (s16)(((s32)gridX - MB64_GRID_CENTRE) * MB64_TILE_SCALE + (MB64_TILE_SCALE / 2));
+}
+
+static s16 mb64_world_y(u8 gridY) {
+    return (s16)((s32)gridY * MB64_TILE_SCALE);
+}
+
+static s16 mb64_world_z(u8 gridZ) {
+    return (s16)(((s32)gridZ - MB64_GRID_CENTRE) * MB64_TILE_SCALE + (MB64_TILE_SCALE / 2));
+}
+
+static void mb64_collision_apply_spawn(s16 wx, s16 wy, s16 wz, s16 yaw) {
+    gPlayerSpawnInfos[0].startPos[0] = wx;
+    gPlayerSpawnInfos[0].startPos[1] = wy;
+    gPlayerSpawnInfos[0].startPos[2] = wz;
+
+    if (gMarioState != NULL) {
+        gMarioState->pos[0] = (f32)wx;
+        gMarioState->pos[1] = (f32)wy;
+        gMarioState->pos[2] = (f32)wz;
+        gMarioState->faceAngle[1] = yaw;
+        gMarioState->vel[0] = 0.0f;
+        gMarioState->vel[1] = 0.0f;
+        gMarioState->vel[2] = 0.0f;
+        gMarioState->forwardVel = 0.0f;
+        set_mario_action(gMarioState, ACT_IDLE, 0);
+        if (gMarioState->marioObj != NULL) {
+            gMarioState->marioObj->header.gfx.pos[0] = (f32)wx;
+            gMarioState->marioObj->header.gfx.pos[1] = (f32)wy;
+            gMarioState->marioObj->header.gfx.pos[2] = (f32)wz;
+            gMarioState->marioObj->header.gfx.angle[1] = yaw;
+        }
+    }
+}
+
 /* ── Internal helpers ─────────────────────────────────────────────────── */
 
 static int mb64_tile_is_collision_solid(const mb64_tile_t *t) {
     return mb64_tile_has_collision(t);
+}
+
+static int mb64_mesh_face_has_collision(const mb64_mesh_face_t *face) {
+    if (face->is_water || face->tile_type == MB64_TILE_TROLL) {
+        return 0;
+    }
+    return face->direction != MB64_MESH_FACE_BOTTOM;
 }
 
 /** Returns 1 if the tile at (x,y,z) is solid; bounds-safe. */
@@ -94,7 +164,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
     u32 tri_count = 0;
     for (u32 i = 0; i < mesh.face_count; i++) {
         const mb64_mesh_face_t *face = &mesh.faces[i];
-        if (face->is_water || face->tile_type == MB64_TILE_TROLL) {
+        if (!mb64_mesh_face_has_collision(face)) {
             continue;
         }
         face_count++;
@@ -132,7 +202,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
     u32 emitted_tri_count = 0;
     for (u32 i = 0, emitted = 0; i < mesh.face_count && emitted < face_count; i++) {
         const mb64_mesh_face_t *face = &mesh.faces[i];
-        if (face->is_water || face->tile_type == MB64_TILE_TROLL) {
+        if (!mb64_mesh_face_has_collision(face)) {
             continue;
         }
         for (u32 j = 0; j < 4; j++) {
@@ -145,16 +215,16 @@ void mb64_collision_load(const mb64_level_t *lvl) {
 
     for (u32 i = 0, emitted = 0; i < mesh.face_count && emitted < face_count; i++) {
         const mb64_mesh_face_t *face = &mesh.faces[i];
-        if (face->is_water || face->tile_type == MB64_TILE_TROLL) {
+        if (!mb64_mesh_face_has_collision(face)) {
             continue;
         }
         s16 b = (s16)(emitted * 4);
         *p++ = mb64_surface_for_material(face->resolved_material);
         *p++ = face->vertex_count == 3 ? 1 : 2;
-        *p++ = b + 0; *p++ = b + 1; *p++ = b + 2;
+        *p++ = b + 2; *p++ = b + 1; *p++ = b + 0;
         emitted_tri_count++;
         if (face->vertex_count != 3) {
-            *p++ = b + 1; *p++ = b + 3; *p++ = b + 2;
+            *p++ = b + 2; *p++ = b + 3; *p++ = b + 1;
             emitted_tri_count++;
         }
         emitted++;
@@ -170,6 +240,46 @@ void mb64_collision_load(const mb64_level_t *lvl) {
 
 void mb64_collision_set_spawn(const mb64_level_t *lvl) {
     if (lvl == NULL || lvl->tiles == NULL || lvl->header.tile_count == 0) return;
+
+    sLastSpawnAuthored = false;
+    sLastSpawnGridX = -1;
+    sLastSpawnGridY = -1;
+    sLastSpawnGridZ = -1;
+    sLastSpawnX = 0.0f;
+    sLastSpawnY = 0.0f;
+    sLastSpawnZ = 0.0f;
+
+    if (lvl->objects != NULL) {
+        for (u32 i = 0; i < lvl->header.object_count; i++) {
+            const mb64_obj_t *obj = &lvl->objects[i];
+            if (obj->type != MB64_OBJECT_TYPE_MARIO_SPAWN) {
+                continue;
+            }
+
+            s16 wx = mb64_world_x(obj->x);
+            s16 markerY = mb64_world_y(obj->y);
+            s16 wz = mb64_world_z(obj->z);
+            s16 yaw = (s16)((u16)obj->rot * 0x4000);
+            struct Surface *floor = NULL;
+            s16 wy = markerY;
+            f32 floorY = find_floor((f32)wx, (f32)markerY + 100.0f, (f32)wz, &floor);
+            sLastSpawnAuthored = true;
+            sLastSpawnGridX = obj->x;
+            sLastSpawnGridY = obj->y;
+            sLastSpawnGridZ = obj->z;
+            sLastSpawnX = (f32)wx;
+            sLastSpawnY = (f32)wy;
+            sLastSpawnZ = (f32)wz;
+            mb64_collision_apply_spawn(wx, wy, wz, yaw);
+            printf("[MB64_COLLISION] spawn -> (%d, %d, %d) authored=1 object_grid(%u,%u,%u) rot=%u marker_y=%d floor=%.1f gap=%.1f\n",
+                   (int)wx, (int)wy, (int)wz,
+                   obj->x, obj->y, obj->z, obj->rot,
+                   (int)markerY,
+                   (double)floorY,
+                   (double)((f32)wy - floorY));
+            return;
+        }
+    }
 
     /* Find a solid tile with real standing clearance. Prefer tiles with open
      * space around Mario at body height so the verification camera does not
@@ -216,29 +326,17 @@ void mb64_collision_set_spawn(const mb64_level_t *lvl) {
     }
 
     /* Spawn at the center of the collision tile, not at its lower corner. */
-    s16 wx = (s16)((best_tx - MB64_GRID_CENTRE) * MB64_TILE_SCALE + (MB64_TILE_SCALE / 2));
-    s16 wy = (s16)((best_ty + 1) * MB64_TILE_SCALE + 300);
-    s16 wz = (s16)((best_tz - MB64_GRID_CENTRE) * MB64_TILE_SCALE + (MB64_TILE_SCALE / 2));
+    s16 wx = mb64_world_x((u8)best_tx);
+    s16 wy = (s16)((best_ty + 1) * MB64_TILE_SCALE);
+    s16 wz = mb64_world_z((u8)best_tz);
+    sLastSpawnGridX = best_tx;
+    sLastSpawnGridY = best_ty;
+    sLastSpawnGridZ = best_tz;
+    sLastSpawnX = (f32)wx;
+    sLastSpawnY = (f32)wy;
+    sLastSpawnZ = (f32)wz;
+    mb64_collision_apply_spawn(wx, wy, wz, 0);
 
-    /* Update spawn info for future respawns. */
-    gPlayerSpawnInfos[0].startPos[0] = wx;
-    gPlayerSpawnInfos[0].startPos[1] = wy;
-    gPlayerSpawnInfos[0].startPos[2] = wz;
-
-    /* Teleport active Mario immediately. */
-    if (gMarioState != NULL) {
-        gMarioState->pos[0] = (f32)wx;
-        gMarioState->pos[1] = (f32)wy;
-        gMarioState->pos[2] = (f32)wz;
-        gMarioState->faceAngle[1] = 0;
-        if (gMarioState->marioObj != NULL) {
-            gMarioState->marioObj->header.gfx.pos[0] = (f32)wx;
-            gMarioState->marioObj->header.gfx.pos[1] = (f32)wy;
-            gMarioState->marioObj->header.gfx.pos[2] = (f32)wz;
-            gMarioState->marioObj->header.gfx.angle[1] = 0;
-        }
-    }
-
-    printf("[MB64_COLLISION] spawn -> (%d, %d, %d) above tile grid(%d,%d,%d) clearance=%d\n",
+    printf("[MB64_COLLISION] spawn -> (%d, %d, %d) authored=0 above tile grid(%d,%d,%d) clearance=%d\n",
            (int)wx, (int)wy, (int)wz, best_tx, best_ty, best_tz, best_clearance);
 }

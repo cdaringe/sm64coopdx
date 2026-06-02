@@ -51,6 +51,9 @@ local gSelectorOpen = not gShouldAutoLoad
 local gFrameCount = 0
 local gSelectorOpenedFrame = 0
 local gLastE2eCommand = ""
+local HUD_STATUS_X = 4
+local HUD_STATUS_Y = 46
+local HUD_SUMMARY_Y = 58
 
 local function register_mb64_music()
     if smlua_audio_utils_replace_sequence == nil then return end
@@ -285,20 +288,25 @@ local function on_hud_render()
     djui_hud_set_resolution(RESOLUTION_N64)
     djui_hud_set_font(FONT_NORMAL)
 
-    local color = (gLevelInfo ~= nil) and {r=0, g=255, b=0, a=200}
-                                      or {r=255, g=80, b=80, a=200}
-    djui_hud_set_color(color.r, color.g, color.b, color.a)
-    djui_hud_print_text("[MB64] " .. gLoadStatus, 4, 4, 0.5)
+    local status = "[MB64] " .. gLoadStatus
+    local statusWidth = djui_hud_measure_text(status) * 0.5 + 6
+    djui_hud_set_color(255, 255, 255, 235)
+    djui_hud_render_rect(HUD_STATUS_X - 2, HUD_STATUS_Y - 3, statusWidth, 13)
+    djui_hud_set_color(0, 0, 0, 255)
+    djui_hud_print_text(status, HUD_STATUS_X, HUD_STATUS_Y, 0.5)
 
     if gLevelInfo ~= nil then
-        djui_hud_set_color(220, 220, 220, 180)
         local summary = string.format("tiles=%d objs=%d theme=%d author=%s%s",
             gLevelInfo.tile_count,
             gLevelInfo.object_count,
             gLevelInfo.theme,
             gLevelInfo.author,
             gE2eGodMode and " god=on" or "")
-        djui_hud_print_text(summary, 4, 14, 0.4)
+        local summaryWidth = djui_hud_measure_text(summary) * 0.4 + 6
+        djui_hud_set_color(255, 255, 255, 235)
+        djui_hud_render_rect(HUD_STATUS_X - 2, HUD_SUMMARY_Y - 3, summaryWidth, 12)
+        djui_hud_set_color(0, 0, 0, 255)
+        djui_hud_print_text(summary, HUD_STATUS_X, HUD_SUMMARY_Y, 0.4)
     end
 
     render_selector()
