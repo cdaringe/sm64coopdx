@@ -216,6 +216,13 @@ static int mb64_spawn_floor_is_valid(struct Surface *floor, f32 floorY) {
     return floor != NULL && floorY > MB64_BAD_FLOOR_Y;
 }
 
+static int mb64_spawn_floor_is_safe(struct Surface *floor, f32 floorY) {
+    if (!mb64_spawn_floor_is_valid(floor, floorY)) return 0;
+    if (floor->type == SURFACE_BURNING || floor->type == SURFACE_DEATH_PLANE) return 0;
+    if (SURFACE_IS_QUICKSAND(floor->type)) return 0;
+    return 1;
+}
+
 static int mb64_spawn_tile_has_clearance(int x, int y, int z) {
     if (!solid_at(x, y, z)) return 0;
     if (solid_at(x, y + 1, z)) return 0;
@@ -242,7 +249,7 @@ static int mb64_spawn_tile_floor_y(int x, int y, int z, s16 *outWx, s16 *outWy, 
     struct Surface *floor = NULL;
     f32 floorY = find_floor((f32)wx, (f32)wy + MB64_SPAWN_FLOOR_PROBE, (f32)wz, &floor);
 
-    if (!mb64_spawn_floor_is_valid(floor, floorY)) return 0;
+    if (!mb64_spawn_floor_is_safe(floor, floorY)) return 0;
     if (abs((int)((f32)wy - floorY)) > MB64_SPAWN_MAX_FLOOR_GAP) return 0;
 
     if (outWx != NULL) { *outWx = wx; }
@@ -446,7 +453,7 @@ void mb64_collision_set_spawn(const mb64_level_t *lvl) {
             s16 wy = markerY;
             f32 floorY = find_floor((f32)wx, (f32)markerY + MB64_SPAWN_FLOOR_PROBE, (f32)wz, &floor);
 
-            if (mb64_spawn_floor_is_valid(floor, floorY) &&
+            if (mb64_spawn_floor_is_safe(floor, floorY) &&
                 abs((int)((f32)wy - floorY)) <= MB64_SPAWN_MAX_FLOOR_GAP) {
                 wy = (s16)floorY;
                 sLastSpawnAuthored = true;

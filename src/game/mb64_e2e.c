@@ -19,6 +19,7 @@
 #include "audio/external.h"
 #include "libc/stdlib.h"
 #include "mb64.h"
+#include "mb64_tile_types.h"
 #include "mb64_integration.h"
 #include "mb64_collision.h"
 #include "mb64_objects.h"
@@ -34,9 +35,18 @@
 #define MB64_E2E_TILE_SCALE 150.0f
 #define MB64_E2E_CAMERA_CLEAR_RADIUS 90.0f
 #define MB64_E2E_MARIO_CLEAR_RADIUS 170.0f
+#define MB64_E2E_ACTION_QUICKSAND_DEATH ACT_QUICKSAND_DEATH
 
 static f32 sMb64E2eNonCollisionTileTop = -100000.0f;
 static f32 sMb64E2eNonCollisionFloorY = -100000.0f;
+static s32 sMb64E2eFlatSeamProbePassed = -1;
+static s32 sMb64E2eFlatSeamProbeWalls = -1;
+static f32 sMb64E2eFlatSeamProbeFloorDelta = -1.0f;
+static s32 sMb64E2eFlatSeamProbeMatA = -1;
+static s32 sMb64E2eFlatSeamProbeMatB = -1;
+static s32 sMb64E2eQuicksandProbePassed = -1;
+static s32 sMb64E2eQuicksandProbeSurface = -1;
+static s32 sMb64E2eQuicksandProbeAction = -1;
 static s32 sMb64E2eTraversalNudgeFrames = 0;
 static f32 sMb64E2eTraversalNudgeZ = 0.0f;
 static bool sMb64E2eCameraSpinInitialized = false;
@@ -47,6 +57,9 @@ static u16 sMb64E2eCameraSpinYaw = 0;
 static u32 sMb64E2eCameraSpinProgress = 0;
 static u32 sMb64E2eCameraSpinStep = MB64_E2E_CAMERA_SPIN_DEFAULT_STEP;
 static const mb64_level_t *sMb64E2eCameraSpinLevel = NULL;
+
+static bool mb64_e2e_probe_flat_seam(void);
+static bool mb64_e2e_probe_quicksand_death(void);
 
 static void mb64_e2e_init_camera_spin(void) {
     if (sMb64E2eCameraSpinInitialized) { return; }
@@ -90,6 +103,14 @@ static void mb64_e2e_update_commands(void) {
                 strncmp(command, sLastCommand, sizeof(sLastCommand)) != 0) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
                 mb64_e2e_start_camera_spin_once();
+            } else if (strncmp(command, "flat-seam-probe", 15) == 0 &&
+                strncmp(command, sLastCommand, sizeof(sLastCommand)) != 0) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_probe_flat_seam();
+            } else if (strncmp(command, "quicksand-death-probe", 21) == 0 &&
+                strncmp(command, sLastCommand, sizeof(sLastCommand)) != 0) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_probe_quicksand_death();
             }
         }
         fclose(fp);
@@ -147,6 +168,14 @@ void mb64_e2e_write_state(void) {
     f32 spawnZ = 0.0f;
     struct Surface *floor = NULL;
     f32 floorHeight = find_floor(stateX, stateY + 100.0f, actualZ, &floor);
+    if (sMb64E2eQuicksandProbePassed >= 0) {
+        sMb64E2eQuicksandProbeSurface = floor != NULL ? floor->type : -1;
+        sMb64E2eQuicksandProbeAction = (s32)gMarioState->action;
+        if (floor != NULL && floor->type == SURFACE_INSTANT_QUICKSAND &&
+            gMarioState->action == MB64_E2E_ACTION_QUICKSAND_DEATH) {
+            sMb64E2eQuicksandProbePassed = 1;
+        }
+    }
     mb64_collision_last_spawn_grid(&spawnGridX, &spawnGridY, &spawnGridZ);
     mb64_collision_last_spawn_pos(&spawnX, &spawnY, &spawnZ);
 
@@ -157,6 +186,15 @@ void mb64_e2e_write_state(void) {
             "y %.3f\n"
             "z %.3f\n"
             "action %u\n"
+            "floor_type %d\n"
+            "flat_seam_passed %d\n"
+            "flat_seam_walls %d\n"
+            "flat_seam_floor_delta %.3f\n"
+            "flat_seam_mat_a %d\n"
+            "flat_seam_mat_b %d\n"
+            "quicksand_probe_passed %d\n"
+            "quicksand_probe_surface %d\n"
+            "quicksand_probe_action %d\n"
             "y_min %.3f\n"
             "y_max %.3f\n"
             "floor_height %.3f\n"
@@ -195,6 +233,15 @@ void mb64_e2e_write_state(void) {
             (double)stateY,
             (double)stateZ,
             (unsigned int)gMarioState->action,
+            floor != NULL ? floor->type : -1,
+            sMb64E2eFlatSeamProbePassed,
+            sMb64E2eFlatSeamProbeWalls,
+            (double)sMb64E2eFlatSeamProbeFloorDelta,
+            sMb64E2eFlatSeamProbeMatA,
+            sMb64E2eFlatSeamProbeMatB,
+            sMb64E2eQuicksandProbePassed,
+            sMb64E2eQuicksandProbeSurface,
+            sMb64E2eQuicksandProbeAction,
             (double)sMinY,
             (double)sMaxY,
             (double)floorHeight,
@@ -247,6 +294,7 @@ static f32 mb64_e2e_grid_x(u8 gridX);
 static f32 mb64_e2e_grid_y(u8 gridY);
 static f32 mb64_e2e_grid_z(u8 gridZ);
 static const mb64_tile_t *mb64_e2e_tile_at(u8 x, int y, u8 z);
+static bool mb64_e2e_place_mario(Vec3f pos);
 
 static bool mb64_e2e_world_to_grid(f32 x, f32 y, f32 z, s32 *gridX, s32 *gridY, s32 *gridZ) {
     s32 gx = -1;
@@ -929,6 +977,228 @@ static bool mb64_e2e_collision_tile_at(u8 x, int y, u8 z) {
     return tile != NULL && mb64_tile_has_collision(tile);
 }
 
+static bool mb64_e2e_tile_is_material(const mb64_tile_t *tile, u8 material) {
+    return tile != NULL && mb64_resolve_tile_material(gMb64Level, tile, TRUE) == material;
+}
+
+static bool mb64_e2e_tile_is_open_block(const mb64_tile_t *tile) {
+    return tile != NULL &&
+           tile->type == TILE_TYPE_BLOCK &&
+           mb64_tile_has_collision(tile) &&
+           !mb64_e2e_collision_tile_at(tile->x, tile->y + 1, tile->z);
+}
+
+static s32 mb64_e2e_wall_collisions_at(f32 x, f32 y, f32 z) {
+    struct WallCollisionData col = { 0 };
+    col.x = x;
+    col.y = y;
+    col.z = z;
+    col.offsetY = 60.0f;
+    col.radius = 50.0f;
+    return find_wall_collisions(&col);
+}
+
+static bool mb64_e2e_probe_flat_seam_pair(const mb64_tile_t *a,
+                                          const mb64_tile_t *b,
+                                          bool alongX) {
+    if (a == NULL || b == NULL || a->y != b->y) { return false; }
+    u8 matA = mb64_resolve_tile_material(gMb64Level, a, TRUE);
+    u8 matB = mb64_resolve_tile_material(gMb64Level, b, TRUE);
+    if (matA == matB) { return false; }
+
+    f32 ax = mb64_e2e_grid_x(a->x) + 75.0f;
+    f32 az = mb64_e2e_grid_z(a->z) + 75.0f;
+    f32 bx = mb64_e2e_grid_x(b->x) + 75.0f;
+    f32 bz = mb64_e2e_grid_z(b->z) + 75.0f;
+    f32 probeY = mb64_e2e_grid_y(a->y) + 155.0f;
+    f32 minFloor = 100000.0f;
+    f32 maxFloor = -100000.0f;
+    s32 wallCount = 0;
+    s32 floorCount = 0;
+
+    for (s32 i = 0; i <= 8; i++) {
+        f32 t = (f32)i / 8.0f;
+        f32 x = ax + (bx - ax) * t;
+        f32 z = az + (bz - az) * t;
+        if (alongX) {
+            z = az;
+        } else {
+            x = ax;
+        }
+        struct Surface *floor = NULL;
+        f32 floorY = find_floor(x, probeY + 120.0f, z, &floor);
+        if (floor != NULL && floorY > -10000.0f) {
+            floorCount++;
+            if (floorY < minFloor) { minFloor = floorY; }
+            if (floorY > maxFloor) { maxFloor = floorY; }
+        }
+        wallCount += mb64_e2e_wall_collisions_at(x, probeY, z);
+    }
+
+    sMb64E2eFlatSeamProbeWalls = wallCount;
+    sMb64E2eFlatSeamProbeFloorDelta = floorCount > 0 ? maxFloor - minFloor : 99999.0f;
+    sMb64E2eFlatSeamProbeMatA = matA;
+    sMb64E2eFlatSeamProbeMatB = matB;
+    sMb64E2eFlatSeamProbePassed =
+        floorCount == 9 && wallCount == 0 && sMb64E2eFlatSeamProbeFloorDelta <= 3.0f ? 1 : 0;
+
+    Vec3f marioPos = { ax, probeY, az };
+    mb64_e2e_place_mario(marioPos);
+    vec3f_set(sMb64E2eFocusPoint, (ax + bx) * 0.5f, probeY + 70.0f, (az + bz) * 0.5f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 620.0f, 390.0f, 840.0f);
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "flat_seam_walk");
+    mb64_e2e_ack_focus("flat_seam_walk");
+    printf("[MB64_E2E] flat seam probe passed=%d walls=%d floor_delta=%.3f mat_a=%u mat_b=%u a=(%u,%u,%u) b=(%u,%u,%u)\n",
+           sMb64E2eFlatSeamProbePassed,
+           sMb64E2eFlatSeamProbeWalls,
+           (double)sMb64E2eFlatSeamProbeFloorDelta,
+           matA,
+           matB,
+           a->x, a->y, a->z,
+           b->x, b->y, b->z);
+    return true;
+}
+
+static bool mb64_e2e_probe_flat_seam(void) {
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) { return false; }
+    sMb64E2eFlatSeamProbePassed = 0;
+    sMb64E2eFlatSeamProbeWalls = -1;
+    sMb64E2eFlatSeamProbeFloorDelta = -1.0f;
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (!mb64_e2e_tile_is_open_block(tile)) { continue; }
+        if (tile->x + 1 < MB64_E2E_GRID_SIZE) {
+            const mb64_tile_t *neighbor = mb64_e2e_tile_at((u8)(tile->x + 1), tile->y, tile->z);
+            if (mb64_e2e_tile_is_open_block(neighbor) &&
+                mb64_e2e_probe_flat_seam_pair(tile, neighbor, true)) {
+                return true;
+            }
+        }
+        if (tile->z + 1 < MB64_E2E_GRID_SIZE) {
+            const mb64_tile_t *neighbor = mb64_e2e_tile_at(tile->x, tile->y, (u8)(tile->z + 1));
+            if (mb64_e2e_tile_is_open_block(neighbor) &&
+                mb64_e2e_probe_flat_seam_pair(tile, neighbor, false)) {
+                return true;
+            }
+        }
+    }
+    printf("[MB64_E2E] flat seam probe failed: no adjacent open block seam with different resolved materials\n");
+    return false;
+}
+
+static s32 mb64_e2e_material_neighbor_score(const mb64_tile_t *tile, u8 material) {
+    if (tile == NULL) { return 0; }
+    s32 score = 0;
+    if (tile->x > 0 &&
+        mb64_e2e_tile_is_material(mb64_e2e_tile_at((u8)(tile->x - 1), tile->y, tile->z), material)) {
+        score++;
+    }
+    if (tile->x + 1 < MB64_E2E_GRID_SIZE &&
+        mb64_e2e_tile_is_material(mb64_e2e_tile_at((u8)(tile->x + 1), tile->y, tile->z), material)) {
+        score++;
+    }
+    if (tile->z > 0 &&
+        mb64_e2e_tile_is_material(mb64_e2e_tile_at(tile->x, tile->y, (u8)(tile->z - 1)), material)) {
+        score++;
+    }
+    if (tile->z + 1 < MB64_E2E_GRID_SIZE &&
+        mb64_e2e_tile_is_material(mb64_e2e_tile_at(tile->x, tile->y, (u8)(tile->z + 1)), material)) {
+        score++;
+    }
+    return score;
+}
+
+static bool mb64_e2e_tile_center_floor(const mb64_tile_t *tile,
+                                       struct Surface **outFloor,
+                                       f32 *outFloorY) {
+    if (tile == NULL) { return false; }
+    f32 x = mb64_e2e_grid_x(tile->x) + 75.0f;
+    f32 y = mb64_e2e_grid_y(tile->y) + 150.0f;
+    f32 z = mb64_e2e_grid_z(tile->z) + 75.0f;
+    struct Surface *floor = NULL;
+    f32 floorY = find_floor(x, y + 150.0f, z, &floor);
+    if (outFloor != NULL) { *outFloor = floor; }
+    if (outFloorY != NULL) { *outFloorY = floorY; }
+    return floor != NULL && floorY > -10000.0f && ABS((s32)(floorY - y)) <= 3;
+}
+
+static bool mb64_e2e_tile_has_surface(const mb64_tile_t *tile, s16 surfaceType) {
+    struct Surface *floor = NULL;
+    f32 floorY = 0.0f;
+    return mb64_e2e_tile_center_floor(tile, &floor, &floorY) &&
+           floor != NULL && floor->type == surfaceType;
+}
+
+static const mb64_tile_t *mb64_e2e_find_material_patch(u8 material) {
+    const mb64_tile_t *fallback = NULL;
+    const mb64_tile_t *best = NULL;
+    s32 bestScore = -1;
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) { return NULL; }
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (!mb64_e2e_tile_is_material(tile, material)) { continue; }
+        if (fallback == NULL) { fallback = tile; }
+        s32 score = mb64_e2e_material_neighbor_score(tile, material);
+        if (score > bestScore) {
+            best = tile;
+            bestScore = score;
+        }
+    }
+    return best != NULL && bestScore > 0 ? best : fallback;
+}
+
+static const mb64_tile_t *mb64_e2e_find_surface_patch(s16 surfaceType, u8 material) {
+    const mb64_tile_t *fallback = NULL;
+    const mb64_tile_t *best = NULL;
+    s32 bestScore = -1;
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) { return NULL; }
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (!mb64_e2e_tile_is_material(tile, material)) { continue; }
+        if (!mb64_e2e_tile_has_surface(tile, surfaceType)) { continue; }
+        if (fallback == NULL) { fallback = tile; }
+        s32 score = mb64_e2e_material_neighbor_score(tile, material);
+        if (score > bestScore) {
+            best = tile;
+            bestScore = score;
+        }
+    }
+    return best != NULL && bestScore > 0 ? best : fallback;
+}
+
+static bool mb64_e2e_probe_quicksand_death(void) {
+    const mb64_tile_t *tile = mb64_e2e_find_surface_patch(SURFACE_INSTANT_QUICKSAND, MB64_MAT_QUICKSAND);
+    if (tile == NULL) {
+        sMb64E2eQuicksandProbePassed = 0;
+        printf("[MB64_E2E] quicksand death probe failed: no emitted MB64 instant quicksand floor\n");
+        return false;
+    }
+
+    f32 x = mb64_e2e_grid_x(tile->x) + 75.0f;
+    struct Surface *floor = NULL;
+    f32 floorY = 0.0f;
+    mb64_e2e_tile_center_floor(tile, &floor, &floorY);
+    f32 y = floorY + 5.0f;
+    f32 z = mb64_e2e_grid_z(tile->z) + 75.0f;
+    Vec3f pos = { x, y, z };
+    mb64_e2e_place_mario(pos);
+    set_mario_action(gMarioState, ACT_IDLE, 0);
+    sMb64E2eQuicksandProbePassed = 0;
+    sMb64E2eQuicksandProbeSurface = -1;
+    sMb64E2eQuicksandProbeAction = -1;
+    vec3f_set(sMb64E2eFocusPoint, x, y + 80.0f, z);
+    vec3f_set(sMb64E2eFocusCameraOffset, 580.0f, 360.0f, 760.0f);
+    sMb64E2eFocusActive = true;
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = false;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "quicksand_death");
+    mb64_e2e_ack_focus("quicksand_death");
+    printf("[MB64_E2E] quicksand death probe started grid=(%u,%u,%u) pos=(%.1f,%.1f,%.1f)\n",
+           tile->x, tile->y, tile->z, (double)x, (double)y, (double)z);
+    return true;
+}
+
 static bool mb64_e2e_is_section_target(const char *target) {
     return target != NULL &&
         (strcmp(target, "section_start") == 0 ||
@@ -1076,6 +1346,9 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
         }
         return fallback;
     }
+    if (strcmp(target, "quicksand") == 0) {
+        return mb64_e2e_find_material_patch(MB64_MAT_QUICKSAND);
+    }
     for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
         const mb64_tile_t *tile = &gMb64Level->tiles[i];
         if (strcmp(target, "slope_rot2") == 0 &&
@@ -1087,9 +1360,6 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
             return tile;
         }
         if (strcmp(target, "slope") == 0 && (tile->type == 2 || tile->type == 14 || tile->type == 16)) {
-            return tile;
-        }
-        if (strcmp(target, "quicksand") == 0 && mb64_resolve_tile_material(gMb64Level, tile, TRUE) == 120) {
             return tile;
         }
         if (strcmp(target, "non_collision_block") == 0 &&
@@ -1226,6 +1496,8 @@ static void mb64_e2e_focus_object(void) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 950.0f, 620.0f, 1150.0f);
             } else if (target != NULL && strcmp(target, "slope") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 700.0f, 420.0f, 900.0f);
+            } else if (target != NULL && strcmp(target, "quicksand") == 0) {
+                vec3f_set(sMb64E2eFocusCameraOffset, 650.0f, 430.0f, 820.0f);
             } else {
                 vec3f_set(sMb64E2eFocusCameraOffset, 1350.0f, 900.0f, 1700.0f);
             }
@@ -1493,9 +1765,9 @@ static void mb64_e2e_focus_object(void) {
         vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
         sMb64E2eFocusMarioActive = false;
         sMb64E2eHideMarioForFocus = true;
-        f32 cameraX = getenv("MB64_E2E_BULLY_CAMERA_X") != NULL ? (f32)atof(getenv("MB64_E2E_BULLY_CAMERA_X")) : 650.0f;
-        f32 cameraY = getenv("MB64_E2E_BULLY_CAMERA_Y") != NULL ? (f32)atof(getenv("MB64_E2E_BULLY_CAMERA_Y")) : 360.0f;
-        f32 cameraZ = getenv("MB64_E2E_BULLY_CAMERA_Z") != NULL ? (f32)atof(getenv("MB64_E2E_BULLY_CAMERA_Z")) : 900.0f;
+        f32 cameraX = getenv("MB64_E2E_BULLY_CAMERA_X") != NULL ? (f32)atof(getenv("MB64_E2E_BULLY_CAMERA_X")) : 1000.0f;
+        f32 cameraY = getenv("MB64_E2E_BULLY_CAMERA_Y") != NULL ? (f32)atof(getenv("MB64_E2E_BULLY_CAMERA_Y")) : 520.0f;
+        f32 cameraZ = getenv("MB64_E2E_BULLY_CAMERA_Z") != NULL ? (f32)atof(getenv("MB64_E2E_BULLY_CAMERA_Z")) : 1450.0f;
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
         vec3f_set(sMb64E2eFocusCameraOffset, cameraX, cameraY, cameraZ);
         sMb64E2eFocusActive = true;
