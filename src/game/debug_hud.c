@@ -29,22 +29,22 @@
 char  gMb64LevelName[MB64_LEVEL_NAME_MAX] = "";
 s32   gMb64TileCount    = 0;
 s32   gMb64ObjectCount  = 0;
-s32   gMb64DebugHudEnabled = 1;
+s32   gMb64DebugHudEnabled = 0;
 
 /* ----------------------------------------------------------------------- */
 
 /* HUD layout in N64 resolution (320x240) */
 #define HUD_X        4.0f
 #define HUD_Y_START  140.0f
-#define HUD_LINE_H   12.0f
-#define HUD_SCALE    0.6f
+#define HUD_LINE_H   9.0f
+#define HUD_SCALE    0.34f
 #define HUD_STAMP_Y  224.0f
 #define HUD_TEST_Y   200.0f
 #define HUD_TEST_LABEL_MAX 96
-#define HUD_LABEL_SCALE 0.42f
-#define HUD_STAMP_SCALE 0.32f
-#define HUD_LABEL_BG_H 17.0f
-#define HUD_STAMP_BG_H 14.0f
+#define HUD_LABEL_SCALE 0.32f
+#define HUD_STAMP_SCALE 0.26f
+#define HUD_LABEL_BG_H 13.0f
+#define HUD_STAMP_BG_H 11.0f
 #define HUD_PANEL_PAD 3.0f
 
 /* Emit a single line of text at (HUD_X, y) and advance y by HUD_LINE_H. */
@@ -60,6 +60,27 @@ static void hud_measure_line(const char *msg, f32 *maxWidth) {
     }
 }
 
+static void hud_sanitize_label(char *dst, size_t dstSize, const char *src) {
+    size_t out = 0;
+    if (dstSize == 0) { return; }
+    if (src == NULL) {
+        dst[0] = '\0';
+        return;
+    }
+    for (size_t i = 0; src[i] != '\0' && out + 1 < dstSize; i++) {
+        char c = src[i];
+        if (c >= 'a' && c <= 'z') {
+            dst[out++] = (char)(c - 'a' + 'A');
+        } else if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9')) {
+            dst[out++] = c;
+        } else if (out > 0 && dst[out - 1] != ' ') {
+            dst[out++] = ' ';
+        }
+    }
+    while (out > 0 && dst[out - 1] == ' ') { out--; }
+    dst[out] = '\0';
+}
+
 static void render_mb64_e2e_stamp(void) {
     const char *stamp = getenv("MB64_E2E_BUILD_ID");
     const char *focusEnabled = getenv("MB64_E2E_FOCUS_OBJECTS");
@@ -68,6 +89,8 @@ static void render_mb64_e2e_stamp(void) {
     const char *testLabelFile = getenv("MB64_E2E_TEST_LABEL_FILE");
     char fileTarget[32] = { 0 };
     char testLabel[HUD_TEST_LABEL_MAX] = { 0 };
+    char displayLabel[HUD_TEST_LABEL_MAX] = { 0 };
+    char displayStamp[HUD_TEST_LABEL_MAX] = { 0 };
     bool focusActive = focusEnabled != NULL && focusEnabled[0] != '\0' && focusEnabled[0] != '0';
     if (testLabelFile != NULL && testLabelFile[0] != '\0') {
         FILE *fp = fopen(testLabelFile, "r");
@@ -91,7 +114,7 @@ static void render_mb64_e2e_stamp(void) {
     if (((stamp == NULL || stamp[0] == '\0') && !focusActive && testLabel[0] == '\0') || gDjuiInMainMenu) { return; }
 
     djui_hud_set_resolution(RESOLUTION_N64);
-    djui_hud_set_font(FONT_NORMAL);
+    djui_hud_set_font(FONT_HUD);
     char label[HUD_TEST_LABEL_MAX] = { 0 };
     if (testLabel[0] != '\0' || focusActive) {
         if (testLabel[0] != '\0') {
@@ -102,18 +125,20 @@ static void render_mb64_e2e_stamp(void) {
         }
     }
     if (label[0] != '\0') {
-        f32 width = djui_hud_measure_text(label) * HUD_LABEL_SCALE + 6.0f;
+        hud_sanitize_label(displayLabel, sizeof(displayLabel), label);
+        f32 width = djui_hud_measure_text(displayLabel) * HUD_LABEL_SCALE + 10.0f;
         djui_hud_set_color(255, 255, 255, 235);
         djui_hud_render_rect(HUD_X - 2.0f, HUD_TEST_Y - 3.0f, width, HUD_LABEL_BG_H);
         djui_hud_set_color(0, 0, 0, 255);
-        djui_hud_print_text(label, HUD_X, HUD_TEST_Y, HUD_LABEL_SCALE);
+        djui_hud_print_text(displayLabel, HUD_X, HUD_TEST_Y, HUD_LABEL_SCALE);
     }
     if (stamp != NULL && stamp[0] != '\0') {
-        f32 width = djui_hud_measure_text(stamp) * HUD_STAMP_SCALE + 6.0f;
+        hud_sanitize_label(displayStamp, sizeof(displayStamp), stamp);
+        f32 width = djui_hud_measure_text(displayStamp) * HUD_STAMP_SCALE + 10.0f;
         djui_hud_set_color(255, 255, 255, 235);
         djui_hud_render_rect(HUD_X - 2.0f, HUD_STAMP_Y - 3.0f, width, HUD_STAMP_BG_H);
         djui_hud_set_color(0, 0, 0, 255);
-        djui_hud_print_text(stamp, HUD_X, HUD_STAMP_Y, HUD_STAMP_SCALE);
+        djui_hud_print_text(displayStamp, HUD_X, HUD_STAMP_Y, HUD_STAMP_SCALE);
     }
 }
 
@@ -121,7 +146,16 @@ void render_mb64_debug_hud(void) {
     render_mb64_e2e_stamp();
 
     const char *envEnabled = getenv("MB64_DEBUG_HUD");
-    if (envEnabled != NULL && strcmp(envEnabled, "0") == 0) { return; }
+    const bool e2eEnabled = getenv("MB64_E2E_BUILD_ID") != NULL
+        || getenv("MB64_E2E_TEST_LABEL_FILE") != NULL
+        || getenv("MB64_E2E_FOCUS_OBJECTS") != NULL
+        || getenv("MB64_E2E_STATE_FILE") != NULL;
+    if (envEnabled != NULL && strcmp(envEnabled, "0") != 0) {
+        gMb64DebugHudEnabled = 1;
+    }
+    if (e2eEnabled) {
+        gMb64DebugHudEnabled = 1;
+    }
     if (!gMb64DebugHudEnabled) { return; }
     if (gDjuiInMainMenu)        { return; }
 

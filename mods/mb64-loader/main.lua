@@ -41,19 +41,32 @@ local gPackagedAutoload = mb64_get_env("MB64_E2E_PACKAGED_AUTOLOAD") ~= nil
 local gShouldAutoLoad = gEnvLevelPath ~= nil
 local gSelectorAutoPlay = mb64_get_env("MB64_E2E_LEVEL_SELECTOR_AUTOPLAY") ~= nil
 local gE2eGodMode = mb64_get_env("MB64_E2E_GOD_MODE") ~= nil
+local gE2eHudEnabled = mb64_get_env("MB64_E2E_BUILD_ID") ~= nil
+    or mb64_get_env("MB64_E2E_TEST_LABEL_FILE") ~= nil
+    or mb64_get_env("MB64_E2E_STATE_FILE") ~= nil
+    or mb64_get_env("MB64_E2E_FOCUS_OBJECTS") ~= nil
+local gShowDebugHud = mb64_get_env("MB64_DEBUG_HUD") == "1" or gE2eHudEnabled
+local gRespawnInMb64Level = true
+local gDeathOpensSelector = false
+local gDeathPendingFrames = 0
+local gDeathPendingMode = nil
 
 local gLevels = {}
 local gSelectedIndex = 1
 local gCurrentPath = gEnvLevelPath or gPackagedLevelPath or MB64_DEFAULT_PATH
 local gLoadStatus = "not loaded"
 local gLevelInfo = nil
+local gQueuedPath = nil
+local gQueuedFrame = 0
 local gSelectorOpen = not gShouldAutoLoad
 local gFrameCount = 0
 local gSelectorOpenedFrame = 0
 local gLastE2eCommand = ""
 local HUD_STATUS_X = 4
-local HUD_STATUS_Y = 46
-local HUD_SUMMARY_Y = 58
+local HUD_STATUS_Y = 72
+local HUD_SUMMARY_Y = 88
+local HUD_STATUS_SCALE = 0.44
+local HUD_SUMMARY_SCALE = 0.34
 
 local function register_mb64_music()
     if smlua_audio_utils_replace_sequence == nil then return end
@@ -61,8 +74,28 @@ local function register_mb64_music()
     smlua_audio_utils_replace_sequence(MB64_SEQ_SKYLOFT, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_SKYLOFT, "6B_ss_skyloft")
 end
 
+local function register_mb64_box_contents()
+    if set_exclamation_box_contents == nil then return end
+    set_exclamation_box_contents({
+        { id = 0, unused = 0, firstByte = 0, model = E_MODEL_MARIOS_WING_CAP, behavior = id_bhvWingCap },
+        { id = 1, unused = 0, firstByte = 0, model = E_MODEL_MARIOS_METAL_CAP, behavior = id_bhvMetalCap },
+        { id = 2, unused = 0, firstByte = 0, model = E_MODEL_MARIOS_CAP, behavior = id_bhvVanishCap },
+        { id = 3, unused = 0, firstByte = 0, model = E_MODEL_KOOPA_SHELL, behavior = id_bhvKoopaShell },
+        { id = 4, unused = 0, firstByte = 0, model = E_MODEL_YELLOW_COIN, behavior = id_bhvSingleCoinGetsSpawned },
+        { id = 5, unused = 0, firstByte = 0, model = E_MODEL_NONE, behavior = id_bhvThreeCoinsSpawn },
+        { id = 6, unused = 0, firstByte = 0, model = E_MODEL_NONE, behavior = id_bhvTenCoinsSpawn },
+    })
+end
+
 local function basename(path)
     return (path:gsub("\\", "/"):match("([^/]+)$") or path)
+end
+
+local function hud_text(text)
+    text = tostring(text or ""):upper()
+    text = text:gsub("[^A-Z0-9 ]", " ")
+    text = text:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+    return text
 end
 
 local function level_label(level)
@@ -123,6 +156,7 @@ local function do_load()
     if ok then
         gLevelInfo = mb64_get_loaded_info()
         gLoadStatus = "loaded " .. basename(gCurrentPath)
+        gQueuedPath = nil
         gSelectorOpen = false
         log_to_console("[MB64] Loaded: " .. gCurrentPath, CONSOLE_MESSAGE_INFO)
     else
@@ -168,8 +202,21 @@ hook_mod_menu_button("Open MB64 selector", function()
     open_selector()
 end)
 
+hook_mod_menu_checkbox("Show MB64 debug HUD", gShowDebugHud, function(_, value)
+    gShowDebugHud = value
+end)
+
+hook_mod_menu_checkbox("Respawn inside MB64 level", gRespawnInMb64Level, function(_, value)
+    gRespawnInMb64Level = value
+end)
+
+hook_mod_menu_checkbox("Death opens level selector", gDeathOpensSelector, function(_, value)
+    gDeathOpensSelector = value
+end)
+
 local function on_mods_loaded()
     register_mb64_music()
+    register_mb64_box_contents()
     if gPackagedLevelPath == nil then
         gPackagedLevelPath = packaged_level_path()
     end
@@ -191,6 +238,47 @@ local function on_mods_loaded()
     end
 end
 hook_event(HOOK_ON_MODS_LOADED, on_mods_loaded)
+
+local function queue_death_recovery(mode)
+    gDeathPendingMode = mode
+    gDeathPendingFrames = 2
+end
+
+local function on_death(m)
+    if m == nil or m.playerIndex ~= 0 or gLevelInfo == nil then return true end
+    if gDeathOpensSelector then
+        queue_death_recovery("selector")
+    elseif gRespawnInMb64Level then
+        queue_death_recovery("respawn")
+    else
+        return true
+    end
+    return false
+end
+hook_event(HOOK_ON_DEATH, on_death)
+
+local function recover_from_death()
+    if gDeathPendingFrames <= 0 then return end
+    gDeathPendingFrames = gDeathPendingFrames - 1
+    if gDeathPendingFrames > 0 then return end
+
+    local m = gMarioStates[0]
+    if m ~= nil then
+        m.health = 0x880
+        m.numLives = math.max(m.numLives, 1)
+    end
+
+    if gDeathPendingMode == "selector" then
+        gShouldAutoLoad = false
+        gSelectorOpen = true
+        gSelectorOpenedFrame = gFrameCount
+        warp_to_level(LEVEL_BOB, 1, 0)
+    elseif gDeathPendingMode == "respawn" then
+        do_load()
+    end
+    gDeathPendingMode = nil
+end
+hook_event(HOOK_UPDATE, recover_from_death)
 
 local function keep_e2e_cheats_enabled()
     if not gE2eGodMode or gPlayerSyncTable[0] == nil then return end
@@ -214,6 +302,8 @@ local function update_selector()
                         local ok = mb64_request_load_file(gCurrentPath)
                         if ok then
                             gLoadStatus = "queued " .. basename(gCurrentPath)
+                            gQueuedPath = gCurrentPath
+                            gQueuedFrame = gFrameCount
                             gSelectorOpen = false
                         else
                             gLoadStatus = "FAILED " .. basename(gCurrentPath)
@@ -253,11 +343,22 @@ local function update_selector()
 end
 hook_event(HOOK_UPDATE, update_selector)
 
+local function refresh_queued_load_status()
+    if gQueuedPath == nil then return end
+    if gFrameCount - gQueuedFrame < 8 then return end
+    local info = mb64_get_loaded_info()
+    if info == nil then return end
+    gLevelInfo = info
+    gLoadStatus = "loaded " .. basename(gQueuedPath)
+    gQueuedPath = nil
+end
+hook_event(HOOK_UPDATE, refresh_queued_load_status)
+
 local function render_selector()
     if not gSelectorOpen then return end
 
     djui_hud_set_resolution(RESOLUTION_N64)
-    djui_hud_set_font(FONT_NORMAL)
+    djui_hud_set_font(FONT_MENU)
     djui_hud_set_color(0, 0, 0, 180)
     djui_hud_render_rect(20, 26, 280, 142)
     djui_hud_set_color(255, 255, 255, 255)
@@ -285,28 +386,33 @@ local function render_selector()
 end
 
 local function on_hud_render()
-    djui_hud_set_resolution(RESOLUTION_N64)
-    djui_hud_set_font(FONT_NORMAL)
+    if not gShowDebugHud then
+        render_selector()
+        return
+    end
 
-    local status = "[MB64] " .. gLoadStatus
-    local statusWidth = djui_hud_measure_text(status) * 0.5 + 6
+    djui_hud_set_resolution(RESOLUTION_N64)
+    djui_hud_set_font(FONT_HUD)
+
+    local status = hud_text("MB64 " .. gLoadStatus)
+    local statusWidth = djui_hud_measure_text(status) * HUD_STATUS_SCALE + 12
     djui_hud_set_color(255, 255, 255, 235)
-    djui_hud_render_rect(HUD_STATUS_X - 2, HUD_STATUS_Y - 3, statusWidth, 13)
+    djui_hud_render_rect(HUD_STATUS_X - 2, HUD_STATUS_Y - 3, statusWidth, 14)
     djui_hud_set_color(0, 0, 0, 255)
-    djui_hud_print_text(status, HUD_STATUS_X, HUD_STATUS_Y, 0.5)
+    djui_hud_print_text(status, HUD_STATUS_X, HUD_STATUS_Y, HUD_STATUS_SCALE)
 
     if gLevelInfo ~= nil then
-        local summary = string.format("tiles=%d objs=%d theme=%d author=%s%s",
+        local summary = hud_text(string.format("tiles %d objs %d theme %d author %s%s",
             gLevelInfo.tile_count,
             gLevelInfo.object_count,
             gLevelInfo.theme,
             gLevelInfo.author,
-            gE2eGodMode and " god=on" or "")
-        local summaryWidth = djui_hud_measure_text(summary) * 0.4 + 6
+            gE2eGodMode and " god on" or ""))
+        local summaryWidth = djui_hud_measure_text(summary) * HUD_SUMMARY_SCALE + 12
         djui_hud_set_color(255, 255, 255, 235)
-        djui_hud_render_rect(HUD_STATUS_X - 2, HUD_SUMMARY_Y - 3, summaryWidth, 12)
+        djui_hud_render_rect(HUD_STATUS_X - 2, HUD_SUMMARY_Y - 3, summaryWidth, 13)
         djui_hud_set_color(0, 0, 0, 255)
-        djui_hud_print_text(summary, HUD_STATUS_X, HUD_SUMMARY_Y, 0.4)
+        djui_hud_print_text(summary, HUD_STATUS_X, HUD_SUMMARY_Y, HUD_SUMMARY_SCALE)
     end
 
     render_selector()
