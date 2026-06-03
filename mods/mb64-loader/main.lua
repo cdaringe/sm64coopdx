@@ -358,30 +358,30 @@ local function render_selector()
     if not gSelectorOpen then return end
 
     djui_hud_set_resolution(RESOLUTION_N64)
-    djui_hud_set_font(FONT_MENU)
-    djui_hud_set_color(0, 0, 0, 180)
-    djui_hud_render_rect(20, 26, 280, 142)
+    djui_hud_set_font(FONT_NORMAL)
+    djui_hud_set_color(0, 0, 0, 205)
+    djui_hud_render_rect(28, 30, 264, 134)
     djui_hud_set_color(255, 255, 255, 255)
-    djui_hud_print_text("MB64 Level Selector", 30, 34, 0.55)
-    djui_hud_set_color(180, 210, 255, 220)
-    djui_hud_print_text("A/Start load  D-Pad choose", 30, 48, 0.38)
+    djui_hud_print_text("MB64 LEVELS", 38, 40, 0.48)
+    djui_hud_set_color(190, 190, 190, 230)
+    djui_hud_print_text("A LOAD   D-PAD CHOOSE", 38, 54, 0.34)
 
     local startIndex = math.max(1, math.min(gSelectedIndex - 2, math.max(1, #gLevels - 4)))
     for i = startIndex, math.min(#gLevels, startIndex + 4) do
-        local y = 64 + (i - startIndex) * 16
+        local y = 72 + (i - startIndex) * 15
         if i == gSelectedIndex then
-            djui_hud_set_color(40, 120, 255, 220)
-            djui_hud_render_rect(28, y - 2, 260, 13)
-            djui_hud_set_color(255, 255, 255, 255)
-            djui_hud_print_text("> " .. level_label(gLevels[i]), 34, y, 0.42)
+            djui_hud_set_color(245, 245, 245, 245)
+            djui_hud_render_rect(36, y - 2, 246, 12)
+            djui_hud_set_color(0, 0, 0, 255)
+            djui_hud_print_text(level_label(gLevels[i]), 42, y, 0.36)
         else
-            djui_hud_set_color(220, 220, 220, 220)
-            djui_hud_print_text("  " .. level_label(gLevels[i]), 34, y, 0.42)
+            djui_hud_set_color(215, 215, 215, 230)
+            djui_hud_print_text(level_label(gLevels[i]), 42, y, 0.36)
         end
     end
 
-    djui_hud_set_color(220, 220, 220, 180)
-    djui_hud_print_text(string.format("%d level(s) in %s", #gLevels, gLevelDir), 30, 148, 0.35)
+    djui_hud_set_color(185, 185, 185, 210)
+    djui_hud_print_text(string.format("%d LEVELS", #gLevels), 38, 148, 0.32)
     mb64_e2e_mark_selector_visible(#gLevels, level_label(gLevels[gSelectedIndex]))
 end
 

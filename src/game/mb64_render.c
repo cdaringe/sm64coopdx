@@ -102,7 +102,6 @@ static struct GraphNode *find_node_by_type(struct GraphNode *node, u16 type,
 static int mb64_render_geo_node_linked_to_current_camera(void);
 static void mb64_update_animated_materials(void);
 static void mb64_copy_frame_buffers(Vtx **frameVtx, Gfx **frameGfx);
-static void mb64_update_animated_faces(Vtx *frameVtx);
 static void mb64_rebind_vertex_commands(Vtx *frameVtx, Gfx *frameGfx);
 static void mb64_update_water_vertices(void);
 
@@ -119,7 +118,6 @@ Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED void *mtxf) {
     if (frameVtx == NULL || frameGfx == NULL) {
         return NULL;
     }
-    mb64_update_animated_faces(frameVtx);
     mb64_rebind_vertex_commands(frameVtx, frameGfx);
     mb64_update_water_vertices();
 
@@ -159,23 +157,6 @@ static void mb64_copy_frame_buffers(Vtx **frameVtx, Gfx **frameGfx) {
     }
     memcpy(*frameVtx, sMb64Vtx, sMb64VtxCount * sizeof(Vtx));
     memcpy(*frameGfx, sMb64Gfx, sMb64GfxCmdCount * sizeof(Gfx));
-}
-
-/* Scroll texture coordinates for libmb64 faces that mark per-face animation. */
-static void mb64_update_animated_faces(Vtx *frameVtx) {
-    for (u32 i = 0; i < sMb64AnimatedFaceCount; i++) {
-        struct Mb64AnimatedFace *entry = &sMb64AnimatedFaces[i];
-        const u32 tick = (entry->animation.interval > 1)
-            ? (gGlobalTimer / entry->animation.interval)
-            : gGlobalTimer;
-        const s16 s = (s16)(tick * entry->animation.step_s * 64);
-        const s16 t = (s16)(tick * entry->animation.step_t * 64);
-        Vtx *verts = &frameVtx[entry->vtxOffset];
-        for (int j = 0; j < 4; j++) {
-            verts[j].v.tc[0] = entry->baseTc[j][0] + s;
-            verts[j].v.tc[1] = entry->baseTc[j][1] + t;
-        }
-    }
 }
 
 /* Rebind copied gSPVertex commands to the current frame's vertex buffer. */
@@ -494,6 +475,12 @@ static void mb64_register_animated_material(Gfx *setup, mb64_material_texture_an
     if (setup == NULL || !animation.animated || animation.tile_size_cmd == 0) {
         return;
     }
+    Gfx *cmd = &setup[animation.tile_size_cmd];
+    if (((cmd->words.w0 >> 24) & 0xFF) != G_SETTILESIZE) {
+        printf("[MB64_RENDER] animated material skipped: expected G_SETTILESIZE at cmd=%u, found=0x%02x\n",
+               animation.tile_size_cmd, (unsigned int)((cmd->words.w0 >> 24) & 0xFF));
+        return;
+    }
     for (u32 i = 0; i < sMb64AnimatedMaterialCount; i++) {
         if (sMb64AnimatedMaterials[i].setup == setup) {
             return;
@@ -503,7 +490,6 @@ static void mb64_register_animated_material(Gfx *setup, mb64_material_texture_an
         printf("[MB64_RENDER] WARNING: animated material registry full\n");
         return;
     }
-    Gfx *cmd = &setup[animation.tile_size_cmd];
     struct Mb64AnimatedMaterial *entry = &sMb64AnimatedMaterials[sMb64AnimatedMaterialCount++];
     entry->setup = setup;
     entry->animation = animation;
@@ -514,17 +500,10 @@ static void mb64_register_animated_material(Gfx *setup, mb64_material_texture_an
 }
 
 /* Track mesh vertices whose texture coordinates must scroll each frame. */
-static void mb64_register_animated_face(Vtx *verts, mb64_material_texture_animation_t animation) {
-    if (verts == NULL || !animation.animated || sMb64AnimatedFaceCount >= sMb64AnimatedFaceCapacity) {
-        return;
-    }
-    struct Mb64AnimatedFace *entry = &sMb64AnimatedFaces[sMb64AnimatedFaceCount++];
-    entry->vtxOffset = (u32)(verts - sMb64Vtx);
-    entry->animation = animation;
-    for (int i = 0; i < 4; i++) {
-        entry->baseTc[i][0] = verts[i].v.tc[0];
-        entry->baseTc[i][1] = verts[i].v.tc[1];
-    }
+static void mb64_register_animated_face(UNUSED Vtx *verts, UNUSED mb64_material_texture_animation_t animation) {
+    /* MB64 texture scroll is authored as material display-list tile-window motion
+     * (shift_s/shift_t), not per-face UV mutation. Keep face UVs static so flow
+     * direction and speed match the imported maker material display lists. */
 }
 
 /* Record gSPVertex commands so double-buffered frame vertices can be patched. */

@@ -11,6 +11,7 @@
  */
 
 #include <stdio.h>
+#include <string.h>
 #include "mb64.h"
 #include "mb64_integration.h"
 #include "mb64_render.h"
@@ -31,6 +32,7 @@ mb64_level_t *gMb64Level = NULL;
 static int sMb64PendingActiveAreaApply = 0;
 static int sMb64PendingLoad = 0;
 static char sMb64PendingLoadPath[4096] = { 0 };
+static char sMb64LoadedPath[4096] = { 0 };
 
 #define MB64_MUSIC_INDEX_SKYLOFT 76
 #define MB64_SEQ_SKYLOFT 0x6B
@@ -127,16 +129,27 @@ static void mb64_integration_apply_theme(const mb64_level_t *lvl) {
  * Returns 1 on success, 0 on failure.
  */
 int mb64_integration_load(const char *path) {
+    if (path == NULL || path[0] == '\0') {
+        return 0;
+    }
+    if (gMb64Level != NULL && strcmp(sMb64LoadedPath, path) == 0) {
+        printf("[MB64_INTEGRATION] load skipped: already active %s\n", path);
+        return 1;
+    }
+
     mb64_render_free();
     mb64_collision_free();
     mb64_objects_free();
     mb64_free(gMb64Level);
+    gMb64Level = NULL;
+    sMb64LoadedPath[0] = '\0';
 
     gMb64Level = mb64_load(path);
     if (gMb64Level == NULL) {
         printf("[MB64_INTEGRATION] ERROR: failed to load %s\n", path);
         return 0;
     }
+    snprintf(sMb64LoadedPath, sizeof(sMb64LoadedPath), "%s", path);
 
     /* Populate debug HUD globals (scenario 5). */
     gMb64TileCount   = (s32)gMb64Level->header.tile_count;
@@ -216,6 +229,7 @@ void mb64_integration_free(void) {
     mb64_free(gMb64Level);
     mb64_integration_apply_theme(NULL);
     gMb64Level       = NULL;
+    sMb64LoadedPath[0] = '\0';
     sMb64PendingActiveAreaApply = 0;
     sMb64PendingLoad = 0;
     sMb64PendingLoadPath[0] = '\0';
