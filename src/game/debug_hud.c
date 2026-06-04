@@ -43,8 +43,8 @@ s32   gMb64DebugHudEnabled = 0;
 #define HUD_TEST_LABEL_MAX 96
 #define HUD_LABEL_SCALE 0.32f
 #define HUD_STAMP_SCALE 0.26f
-#define HUD_LABEL_BG_H 13.0f
-#define HUD_STAMP_BG_H 11.0f
+#define HUD_LABEL_BG_H 16.0f
+#define HUD_STAMP_BG_H 14.0f
 #define HUD_PANEL_PAD 3.0f
 
 /* Emit a single line of text at (HUD_X, y) and advance y by HUD_LINE_H. */
@@ -114,7 +114,7 @@ static void render_mb64_e2e_stamp(void) {
     if (((stamp == NULL || stamp[0] == '\0') && !focusActive && testLabel[0] == '\0') || gDjuiInMainMenu) { return; }
 
     djui_hud_set_resolution(RESOLUTION_N64);
-    djui_hud_set_font(FONT_HUD);
+    djui_hud_set_font(FONT_NORMAL);
     char label[HUD_TEST_LABEL_MAX] = { 0 };
     if (testLabel[0] != '\0' || focusActive) {
         if (testLabel[0] != '\0') {
@@ -163,7 +163,7 @@ void render_mb64_debug_hud(void) {
 
     /* Save caller's HUD params so we don't clobber them. */
     djui_hud_set_resolution(RESOLUTION_N64);
-    djui_hud_set_font(FONT_HUD);
+    djui_hud_set_font(FONT_NORMAL);
 
     char lines[5][128];
     f32 y = HUD_Y_START;

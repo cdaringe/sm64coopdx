@@ -64,9 +64,11 @@ local gSelectorOpenedFrame = 0
 local gLastE2eCommand = ""
 local HUD_STATUS_X = 4
 local HUD_STATUS_Y = 72
-local HUD_SUMMARY_Y = 88
-local HUD_STATUS_SCALE = 0.44
-local HUD_SUMMARY_SCALE = 0.34
+local HUD_SUMMARY_Y = 91
+local HUD_STATUS_SCALE = 0.34
+local HUD_SUMMARY_SCALE = 0.25
+local HUD_STATUS_BG_HEIGHT = 18
+local HUD_SUMMARY_BG_HEIGHT = 16
 
 local function register_mb64_music()
     if smlua_audio_utils_replace_sequence == nil then return end
@@ -392,12 +394,12 @@ local function on_hud_render()
     end
 
     djui_hud_set_resolution(RESOLUTION_N64)
-    djui_hud_set_font(FONT_HUD)
+    djui_hud_set_font(FONT_NORMAL)
 
     local status = hud_text("MB64 " .. gLoadStatus)
     local statusWidth = djui_hud_measure_text(status) * HUD_STATUS_SCALE + 12
     djui_hud_set_color(255, 255, 255, 235)
-    djui_hud_render_rect(HUD_STATUS_X - 2, HUD_STATUS_Y - 3, statusWidth, 14)
+    djui_hud_render_rect(HUD_STATUS_X - 2, HUD_STATUS_Y - 4, statusWidth, HUD_STATUS_BG_HEIGHT)
     djui_hud_set_color(0, 0, 0, 255)
     djui_hud_print_text(status, HUD_STATUS_X, HUD_STATUS_Y, HUD_STATUS_SCALE)
 
@@ -410,7 +412,7 @@ local function on_hud_render()
             gE2eGodMode and " god on" or ""))
         local summaryWidth = djui_hud_measure_text(summary) * HUD_SUMMARY_SCALE + 12
         djui_hud_set_color(255, 255, 255, 235)
-        djui_hud_render_rect(HUD_STATUS_X - 2, HUD_SUMMARY_Y - 3, summaryWidth, 13)
+        djui_hud_render_rect(HUD_STATUS_X - 2, HUD_SUMMARY_Y - 4, summaryWidth, HUD_SUMMARY_BG_HEIGHT)
         djui_hud_set_color(0, 0, 0, 255)
         djui_hud_print_text(summary, HUD_STATUS_X, HUD_SUMMARY_Y, HUD_SUMMARY_SCALE)
     end

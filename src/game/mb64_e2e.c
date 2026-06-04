@@ -36,6 +36,9 @@
 #define MB64_E2E_CAMERA_CLEAR_RADIUS 90.0f
 #define MB64_E2E_MARIO_CLEAR_RADIUS 170.0f
 #define MB64_E2E_ACTION_QUICKSAND_DEATH ACT_QUICKSAND_DEATH
+#define MB64_E2E_FLAT_SEAM_WALK_FRAMES 60
+#define MB64_E2E_FLAT_SEAM_WALK_SPEED 12.0f
+#define MB64_E2E_FLAT_SEAM_WALK_REQUIRED 80.0f
 
 static f32 sMb64E2eNonCollisionTileTop = -100000.0f;
 static f32 sMb64E2eNonCollisionFloorY = -100000.0f;
@@ -44,6 +47,21 @@ static s32 sMb64E2eFlatSeamProbeWalls = -1;
 static f32 sMb64E2eFlatSeamProbeFloorDelta = -1.0f;
 static s32 sMb64E2eFlatSeamProbeMatA = -1;
 static s32 sMb64E2eFlatSeamProbeMatB = -1;
+static s32 sMb64E2eFlatSeamProbeTested = 0;
+static f32 sMb64E2eFlatSeamProbeMaxPush = -1.0f;
+static s32 sMb64E2eFlatSeamProbeFloorCount = -1;
+static s32 sMb64E2eFlatSeamWalkPassed = -1;
+static s32 sMb64E2eFlatSeamWalkFrames = 0;
+static s32 sMb64E2eFlatSeamWalkFloorCount = 0;
+static s32 sMb64E2eFlatSeamWalkBadAction = 0;
+static f32 sMb64E2eFlatSeamWalkDistance = 0.0f;
+static f32 sMb64E2eFlatSeamWalkFloorDelta = 0.0f;
+static f32 sMb64E2eFlatSeamWalkMaxGap = 0.0f;
+static f32 sMb64E2eFlatSeamWalkMinFloor = 100000.0f;
+static f32 sMb64E2eFlatSeamWalkMaxFloor = -100000.0f;
+static Vec3f sMb64E2eFlatSeamWalkStart = { 0.0f, 0.0f, 0.0f };
+static Vec3f sMb64E2eFlatSeamWalkDir = { 0.0f, 0.0f, 0.0f };
+static s16 sMb64E2eFlatSeamWalkYaw = 0;
 static s32 sMb64E2eQuicksandProbePassed = -1;
 static s32 sMb64E2eQuicksandProbeSurface = -1;
 static s32 sMb64E2eQuicksandProbeAction = -1;
@@ -60,6 +78,7 @@ static const mb64_level_t *sMb64E2eCameraSpinLevel = NULL;
 
 static bool mb64_e2e_probe_flat_seam(void);
 static bool mb64_e2e_probe_quicksand_death(void);
+static void mb64_e2e_update_flat_seam_walk(void);
 
 static void mb64_e2e_init_camera_spin(void) {
     if (sMb64E2eCameraSpinInitialized) { return; }
@@ -122,6 +141,7 @@ static void mb64_e2e_update_commands(void) {
     } else {
         sMb64E2eTraversalNudgeZ = 0.0f;
     }
+    mb64_e2e_update_flat_seam_walk();
 }
 
 void mb64_e2e_write_state(void) {
@@ -192,6 +212,15 @@ void mb64_e2e_write_state(void) {
             "flat_seam_floor_delta %.3f\n"
             "flat_seam_mat_a %d\n"
             "flat_seam_mat_b %d\n"
+            "flat_seam_tested %d\n"
+            "flat_seam_max_push %.3f\n"
+            "flat_seam_floor_count %d\n"
+            "flat_seam_walk_passed %d\n"
+            "flat_seam_walk_distance %.3f\n"
+            "flat_seam_walk_floor_count %d\n"
+            "flat_seam_walk_floor_delta %.3f\n"
+            "flat_seam_walk_max_gap %.3f\n"
+            "flat_seam_walk_bad_action %d\n"
             "quicksand_probe_passed %d\n"
             "quicksand_probe_surface %d\n"
             "quicksand_probe_action %d\n"
@@ -239,6 +268,15 @@ void mb64_e2e_write_state(void) {
             (double)sMb64E2eFlatSeamProbeFloorDelta,
             sMb64E2eFlatSeamProbeMatA,
             sMb64E2eFlatSeamProbeMatB,
+            sMb64E2eFlatSeamProbeTested,
+            (double)sMb64E2eFlatSeamProbeMaxPush,
+            sMb64E2eFlatSeamProbeFloorCount,
+            sMb64E2eFlatSeamWalkPassed,
+            (double)sMb64E2eFlatSeamWalkDistance,
+            sMb64E2eFlatSeamWalkFloorCount,
+            (double)sMb64E2eFlatSeamWalkFloorDelta,
+            (double)sMb64E2eFlatSeamWalkMaxGap,
+            sMb64E2eFlatSeamWalkBadAction,
             sMb64E2eQuicksandProbePassed,
             sMb64E2eQuicksandProbeSurface,
             sMb64E2eQuicksandProbeAction,
@@ -526,6 +564,136 @@ static bool mb64_e2e_place_mario(Vec3f pos) {
     vec3f_set(gMarioObject->header.gfx.pos, vacant[0], vacant[1], vacant[2]);
     gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     return true;
+}
+
+static void mb64_e2e_reset_flat_seam_walk(void) {
+    sMb64E2eFlatSeamWalkPassed = -1;
+    sMb64E2eFlatSeamWalkFrames = 0;
+    sMb64E2eFlatSeamWalkFloorCount = 0;
+    sMb64E2eFlatSeamWalkBadAction = 0;
+    sMb64E2eFlatSeamWalkDistance = 0.0f;
+    sMb64E2eFlatSeamWalkFloorDelta = 0.0f;
+    sMb64E2eFlatSeamWalkMaxGap = 0.0f;
+    sMb64E2eFlatSeamWalkMinFloor = 100000.0f;
+    sMb64E2eFlatSeamWalkMaxFloor = -100000.0f;
+    vec3f_set(sMb64E2eFlatSeamWalkStart, 0.0f, 0.0f, 0.0f);
+    vec3f_set(sMb64E2eFlatSeamWalkDir, 0.0f, 0.0f, 0.0f);
+    sMb64E2eFlatSeamWalkYaw = 0;
+}
+
+static bool mb64_e2e_flat_seam_walk_bad_action(u32 action) {
+    return (action & ACT_FLAG_AIR) != 0 ||
+           action == ACT_STANDING_DEATH ||
+           action == ACT_DEATH_ON_BACK ||
+           action == ACT_DEATH_ON_STOMACH ||
+           action == ACT_QUICKSAND_DEATH ||
+           action == ACT_BURNING_GROUND ||
+           action == ACT_BURNING_FALL;
+}
+
+static void mb64_e2e_apply_flat_seam_walk_input(void) {
+    if (gMarioState == NULL) { return; }
+    gMarioState->faceAngle[1] = sMb64E2eFlatSeamWalkYaw;
+    gMarioState->intendedYaw = sMb64E2eFlatSeamWalkYaw;
+    gMarioState->intendedMag = 32.0f;
+    if (gMarioState->controller != NULL) {
+        gMarioState->controller->stickX = 0.0f;
+        gMarioState->controller->stickY = 64.0f;
+        gMarioState->controller->stickMag = 64.0f;
+    }
+    if ((gMarioState->action & ACT_FLAG_AIR) == 0 &&
+        gMarioState->action != ACT_WALKING &&
+        gMarioState->action != ACT_DECELERATING &&
+        gMarioState->action != ACT_IDLE) {
+        set_mario_action(gMarioState, ACT_WALKING, 0);
+    }
+    if (gMarioState->action == ACT_IDLE || gMarioState->action == ACT_DECELERATING) {
+        set_mario_action(gMarioState, ACT_WALKING, 0);
+    }
+    mario_set_forward_vel(gMarioState, MB64_E2E_FLAT_SEAM_WALK_SPEED);
+}
+
+static void mb64_e2e_start_flat_seam_walk(f32 ax, f32 ay, f32 az, f32 bx, f32 bz, bool alongX) {
+    struct Surface *floor = NULL;
+    f32 floorY = find_floor(ax, ay + 120.0f, az, &floor);
+    if (floor == NULL || floorY < -10000.0f) {
+        sMb64E2eFlatSeamWalkPassed = 0;
+        return;
+    }
+
+    Vec3f start = { ax, floorY, az };
+    if (!mb64_e2e_place_mario(start)) {
+        sMb64E2eFlatSeamWalkPassed = 0;
+        return;
+    }
+
+    vec3f_set(sMb64E2eFlatSeamWalkStart, ax, floorY, az);
+    vec3f_set(sMb64E2eFlatSeamWalkDir, bx - ax, 0.0f, bz - az);
+    vec3f_normalize(sMb64E2eFlatSeamWalkDir);
+    sMb64E2eFlatSeamWalkYaw = alongX ? 0x4000 : 0x0000;
+    sMb64E2eFlatSeamWalkFrames = MB64_E2E_FLAT_SEAM_WALK_FRAMES;
+    sMb64E2eFlatSeamWalkFloorCount = 0;
+    sMb64E2eFlatSeamWalkBadAction = 0;
+    sMb64E2eFlatSeamWalkDistance = 0.0f;
+    sMb64E2eFlatSeamWalkFloorDelta = 0.0f;
+    sMb64E2eFlatSeamWalkMaxGap = 0.0f;
+    sMb64E2eFlatSeamWalkMinFloor = floorY;
+    sMb64E2eFlatSeamWalkMaxFloor = floorY;
+    sMb64E2eFlatSeamWalkPassed = -1;
+    mb64_e2e_apply_flat_seam_walk_input();
+}
+
+static void mb64_e2e_update_flat_seam_walk(void) {
+    if (sMb64E2eFlatSeamWalkFrames <= 0 || gMarioState == NULL) { return; }
+    mb64_e2e_apply_flat_seam_walk_input();
+
+    struct Surface *floor = NULL;
+    f32 floorY = find_floor(gMarioState->pos[0], gMarioState->pos[1] + 120.0f, gMarioState->pos[2], &floor);
+    if (floor != NULL && floorY > -10000.0f) {
+        sMb64E2eFlatSeamWalkFloorCount++;
+        if (floorY < sMb64E2eFlatSeamWalkMinFloor) { sMb64E2eFlatSeamWalkMinFloor = floorY; }
+        if (floorY > sMb64E2eFlatSeamWalkMaxFloor) { sMb64E2eFlatSeamWalkMaxFloor = floorY; }
+        f32 gap = absf(gMarioState->pos[1] - floorY);
+        if (gap > sMb64E2eFlatSeamWalkMaxGap) { sMb64E2eFlatSeamWalkMaxGap = gap; }
+    } else {
+        sMb64E2eFlatSeamWalkBadAction = 1;
+    }
+    if (mb64_e2e_flat_seam_walk_bad_action(gMarioState->action)) {
+        sMb64E2eFlatSeamWalkBadAction = 1;
+    }
+
+    f32 dx = gMarioState->pos[0] - sMb64E2eFlatSeamWalkStart[0];
+    f32 dz = gMarioState->pos[2] - sMb64E2eFlatSeamWalkStart[2];
+    f32 projection = dx * sMb64E2eFlatSeamWalkDir[0] + dz * sMb64E2eFlatSeamWalkDir[2];
+    if (projection > sMb64E2eFlatSeamWalkDistance) {
+        sMb64E2eFlatSeamWalkDistance = projection;
+    }
+    sMb64E2eFlatSeamWalkFloorDelta =
+        sMb64E2eFlatSeamWalkMaxFloor - sMb64E2eFlatSeamWalkMinFloor;
+
+    sMb64E2eFlatSeamWalkFrames--;
+    if (sMb64E2eFlatSeamWalkFrames == 0) {
+        sMb64E2eFlatSeamWalkPassed =
+            sMb64E2eFlatSeamWalkDistance >= MB64_E2E_FLAT_SEAM_WALK_REQUIRED &&
+            sMb64E2eFlatSeamWalkFloorCount >= 20 &&
+            sMb64E2eFlatSeamWalkFloorDelta <= 3.0f &&
+            sMb64E2eFlatSeamWalkMaxGap <= 30.0f &&
+            sMb64E2eFlatSeamWalkBadAction == 0 ? 1 : 0;
+        printf("[MB64_E2E] flat seam mario walk passed=%d distance=%.3f floors=%d floor_delta=%.3f max_gap=%.3f bad_action=%d\n",
+               sMb64E2eFlatSeamWalkPassed,
+               (double)sMb64E2eFlatSeamWalkDistance,
+               sMb64E2eFlatSeamWalkFloorCount,
+               (double)sMb64E2eFlatSeamWalkFloorDelta,
+               (double)sMb64E2eFlatSeamWalkMaxGap,
+               sMb64E2eFlatSeamWalkBadAction);
+        if (gMarioState->controller != NULL) {
+            gMarioState->controller->stickX = 0.0f;
+            gMarioState->controller->stickY = 0.0f;
+            gMarioState->controller->stickMag = 0.0f;
+        }
+        mario_set_forward_vel(gMarioState, 0.0f);
+        set_mario_action(gMarioState, ACT_IDLE, 0);
+    }
 }
 
 static bool mb64_e2e_bullet_source_is_live(void) {
@@ -1015,9 +1183,12 @@ static bool mb64_e2e_probe_flat_seam_pair(const mb64_tile_t *a,
     f32 maxFloor = -100000.0f;
     s32 wallCount = 0;
     s32 floorCount = 0;
+    f32 maxPush = 0.0f;
+    Vec3f direction = { bx - ax, 0.0f, bz - az };
+    vec3f_normalize(direction);
 
-    for (s32 i = 0; i <= 8; i++) {
-        f32 t = (f32)i / 8.0f;
+    for (s32 i = 0; i <= 12; i++) {
+        f32 t = (f32)i / 12.0f;
         f32 x = ax + (bx - ax) * t;
         f32 z = az + (bz - az) * t;
         if (alongX) {
@@ -1032,31 +1203,65 @@ static bool mb64_e2e_probe_flat_seam_pair(const mb64_tile_t *a,
             if (floorY < minFloor) { minFloor = floorY; }
             if (floorY > maxFloor) { maxFloor = floorY; }
         }
-        wallCount += mb64_e2e_wall_collisions_at(x, probeY, z);
+        struct WallCollisionData lower = { 0 };
+        struct WallCollisionData upper = { 0 };
+        lower.x = x;
+        lower.y = probeY;
+        lower.z = z;
+        lower.offsetY = 30.0f;
+        lower.radius = 24.0f;
+        upper.x = x;
+        upper.y = probeY;
+        upper.z = z;
+        upper.offsetY = 60.0f;
+        upper.radius = 50.0f;
+        set_find_wall_direction(direction, true, false);
+        s32 lowerCols = find_wall_collisions(&lower);
+        s32 upperCols = find_wall_collisions(&upper);
+        set_find_wall_direction(direction, false, false);
+        wallCount += lowerCols + upperCols;
+        f32 lowerPush = sqrtf(sqr(lower.x - x) + sqr(lower.z - z));
+        f32 upperPush = sqrtf(sqr(upper.x - x) + sqr(upper.z - z));
+        if (lowerPush > maxPush) { maxPush = lowerPush; }
+        if (upperPush > maxPush) { maxPush = upperPush; }
     }
 
     sMb64E2eFlatSeamProbeWalls = wallCount;
     sMb64E2eFlatSeamProbeFloorDelta = floorCount > 0 ? maxFloor - minFloor : 99999.0f;
     sMb64E2eFlatSeamProbeMatA = matA;
     sMb64E2eFlatSeamProbeMatB = matB;
+    sMb64E2eFlatSeamProbeTested++;
+    sMb64E2eFlatSeamProbeMaxPush = maxPush;
+    sMb64E2eFlatSeamProbeFloorCount = floorCount;
     sMb64E2eFlatSeamProbePassed =
-        floorCount == 9 && wallCount == 0 && sMb64E2eFlatSeamProbeFloorDelta <= 3.0f ? 1 : 0;
+        floorCount == 13 && wallCount == 0 && sMb64E2eFlatSeamProbeFloorDelta <= 3.0f && maxPush <= 0.5f ? 1 : 0;
+    if (sMb64E2eFlatSeamWalkPassed < 0 &&
+        sMb64E2eFlatSeamWalkFrames == 0 &&
+        sMb64E2eFlatSeamProbePassed == 1) {
+        mb64_e2e_start_flat_seam_walk(ax, probeY, az, bx, bz, alongX);
+    }
 
     Vec3f marioPos = { ax, probeY, az };
-    mb64_e2e_place_mario(marioPos);
+    if (sMb64E2eFlatSeamWalkFrames == 0) {
+        mb64_e2e_place_mario(marioPos);
+    }
     vec3f_set(sMb64E2eFocusPoint, (ax + bx) * 0.5f, probeY + 70.0f, (az + bz) * 0.5f);
     vec3f_set(sMb64E2eFocusCameraOffset, 620.0f, 390.0f, 840.0f);
     sMb64E2eFocusActive = true;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "flat_seam_walk");
     mb64_e2e_ack_focus("flat_seam_walk");
-    printf("[MB64_E2E] flat seam probe passed=%d walls=%d floor_delta=%.3f mat_a=%u mat_b=%u a=(%u,%u,%u) b=(%u,%u,%u)\n",
-           sMb64E2eFlatSeamProbePassed,
-           sMb64E2eFlatSeamProbeWalls,
-           (double)sMb64E2eFlatSeamProbeFloorDelta,
-           matA,
-           matB,
-           a->x, a->y, a->z,
-           b->x, b->y, b->z);
+    if (sMb64E2eFlatSeamProbePassed != 1) {
+        printf("[MB64_E2E] flat seam probe pair passed=%d floor_count=%d walls=%d floor_delta=%.3f max_push=%.3f mat_a=%u mat_b=%u a=(%u,%u,%u) b=(%u,%u,%u)\n",
+               sMb64E2eFlatSeamProbePassed,
+               sMb64E2eFlatSeamProbeFloorCount,
+               sMb64E2eFlatSeamProbeWalls,
+               (double)sMb64E2eFlatSeamProbeFloorDelta,
+               (double)maxPush,
+               matA,
+               matB,
+               a->x, a->y, a->z,
+               b->x, b->y, b->z);
+    }
     return true;
 }
 
@@ -1065,6 +1270,17 @@ static bool mb64_e2e_probe_flat_seam(void) {
     sMb64E2eFlatSeamProbePassed = 0;
     sMb64E2eFlatSeamProbeWalls = -1;
     sMb64E2eFlatSeamProbeFloorDelta = -1.0f;
+    sMb64E2eFlatSeamProbeTested = 0;
+    sMb64E2eFlatSeamProbeMaxPush = -1.0f;
+    sMb64E2eFlatSeamProbeFloorCount = -1;
+    mb64_e2e_reset_flat_seam_walk();
+    s32 totalWalls = 0;
+    f32 maxFloorDelta = 0.0f;
+    f32 maxPush = 0.0f;
+    s32 minFloorCount = 13;
+    s32 firstMatA = -1;
+    s32 firstMatB = -1;
+    bool found = false;
     for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
         const mb64_tile_t *tile = &gMb64Level->tiles[i];
         if (!mb64_e2e_tile_is_open_block(tile)) { continue; }
@@ -1072,16 +1288,78 @@ static bool mb64_e2e_probe_flat_seam(void) {
             const mb64_tile_t *neighbor = mb64_e2e_tile_at((u8)(tile->x + 1), tile->y, tile->z);
             if (mb64_e2e_tile_is_open_block(neighbor) &&
                 mb64_e2e_probe_flat_seam_pair(tile, neighbor, true)) {
-                return true;
+                found = true;
+                if (firstMatA < 0) {
+                    firstMatA = sMb64E2eFlatSeamProbeMatA;
+                    firstMatB = sMb64E2eFlatSeamProbeMatB;
+                }
+                totalWalls += MAX(sMb64E2eFlatSeamProbeWalls, 0);
+                if (sMb64E2eFlatSeamProbeFloorDelta > maxFloorDelta) {
+                    maxFloorDelta = sMb64E2eFlatSeamProbeFloorDelta;
+                }
+                if (sMb64E2eFlatSeamProbeMaxPush > maxPush) {
+                    maxPush = sMb64E2eFlatSeamProbeMaxPush;
+                }
+                if (sMb64E2eFlatSeamProbeFloorCount < minFloorCount) {
+                    minFloorCount = sMb64E2eFlatSeamProbeFloorCount;
+                }
+                if (sMb64E2eFlatSeamProbePassed != 1) {
+                    return true;
+                }
+                if (sMb64E2eFlatSeamProbeTested >= 96) {
+                    break;
+                }
             }
         }
         if (tile->z + 1 < MB64_E2E_GRID_SIZE) {
             const mb64_tile_t *neighbor = mb64_e2e_tile_at(tile->x, tile->y, (u8)(tile->z + 1));
             if (mb64_e2e_tile_is_open_block(neighbor) &&
                 mb64_e2e_probe_flat_seam_pair(tile, neighbor, false)) {
-                return true;
+                found = true;
+                if (firstMatA < 0) {
+                    firstMatA = sMb64E2eFlatSeamProbeMatA;
+                    firstMatB = sMb64E2eFlatSeamProbeMatB;
+                }
+                totalWalls += MAX(sMb64E2eFlatSeamProbeWalls, 0);
+                if (sMb64E2eFlatSeamProbeFloorDelta > maxFloorDelta) {
+                    maxFloorDelta = sMb64E2eFlatSeamProbeFloorDelta;
+                }
+                if (sMb64E2eFlatSeamProbeMaxPush > maxPush) {
+                    maxPush = sMb64E2eFlatSeamProbeMaxPush;
+                }
+                if (sMb64E2eFlatSeamProbeFloorCount < minFloorCount) {
+                    minFloorCount = sMb64E2eFlatSeamProbeFloorCount;
+                }
+                if (sMb64E2eFlatSeamProbePassed != 1) {
+                    return true;
+                }
+                if (sMb64E2eFlatSeamProbeTested >= 96) {
+                    break;
+                }
             }
         }
+        if (sMb64E2eFlatSeamProbeTested >= 96) {
+            break;
+        }
+    }
+    if (found) {
+        sMb64E2eFlatSeamProbePassed = totalWalls == 0 && maxFloorDelta <= 3.0f && maxPush <= 0.5f ? 1 : 0;
+        sMb64E2eFlatSeamProbeWalls = totalWalls;
+        sMb64E2eFlatSeamProbeFloorDelta = maxFloorDelta;
+        sMb64E2eFlatSeamProbeMatA = firstMatA;
+        sMb64E2eFlatSeamProbeMatB = firstMatB;
+        sMb64E2eFlatSeamProbeMaxPush = maxPush;
+        sMb64E2eFlatSeamProbeFloorCount = minFloorCount;
+        printf("[MB64_E2E] flat seam probe summary passed=%d tested=%d min_floor_count=%d walls=%d max_floor_delta=%.3f max_push=%.3f first_mat_a=%d first_mat_b=%d\n",
+               sMb64E2eFlatSeamProbePassed,
+               sMb64E2eFlatSeamProbeTested,
+               sMb64E2eFlatSeamProbeFloorCount,
+               sMb64E2eFlatSeamProbeWalls,
+               (double)sMb64E2eFlatSeamProbeFloorDelta,
+               (double)sMb64E2eFlatSeamProbeMaxPush,
+               sMb64E2eFlatSeamProbeMatA,
+               sMb64E2eFlatSeamProbeMatB);
+        return true;
     }
     printf("[MB64_E2E] flat seam probe failed: no adjacent open block seam with different resolved materials\n");
     return false;
