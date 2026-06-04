@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <math.h>
 
 #include "sm64.h"
 #include "area.h"
@@ -98,6 +99,7 @@ typedef struct {
 typedef struct {
     s16 surfaceType;
     u8 vertexCount;
+    u8 direction;
     s16 indices[4];
 } Mb64CollisionFace;
 
@@ -339,6 +341,38 @@ static void mb64_collision_expand_flat_top_vertex(Mb64CollisionVertex *vertex,
     }
 }
 
+static f32 mb64_collision_triangle_normal_y(const Mb64CollisionVertex *vertices,
+                                            s16 a, s16 b, s16 c) {
+    const Mb64CollisionVertex *v1 = &vertices[a];
+    const Mb64CollisionVertex *v2 = &vertices[b];
+    const Mb64CollisionVertex *v3 = &vertices[c];
+    f32 nx = (f32)(v2->y - v1->y) * (f32)(v3->z - v2->z) -
+             (f32)(v2->z - v1->z) * (f32)(v3->y - v2->y);
+    f32 ny = (f32)(v2->z - v1->z) * (f32)(v3->x - v2->x) -
+             (f32)(v2->x - v1->x) * (f32)(v3->z - v2->z);
+    f32 nz = (f32)(v2->x - v1->x) * (f32)(v3->y - v2->y) -
+             (f32)(v2->y - v1->y) * (f32)(v3->x - v2->x);
+    f32 mag = sqrtf(nx * nx + ny * ny + nz * nz);
+    return mag < 0.0001f ? 0.0f : ny / mag;
+}
+
+static void mb64_collision_write_triangle(s16 **out,
+                                          const Mb64CollisionVertex *vertices,
+                                          u8 direction,
+                                          s16 a,
+                                          s16 b,
+                                          s16 c) {
+    if (direction == MB64_MESH_FACE_TOP &&
+        mb64_collision_triangle_normal_y(vertices, a, b, c) < 0.0f) {
+        s16 tmp = b;
+        b = c;
+        c = tmp;
+    }
+    *(*out)++ = a;
+    *(*out)++ = b;
+    *(*out)++ = c;
+}
+
 /** Returns 1 if the tile at (x,y,z) is solid; bounds-safe. */
 static int solid_at(int x, int y, int z) {
     if ((unsigned)x >= MB64_GRID_SIZE) return 0;
@@ -550,6 +584,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         Mb64CollisionFace outFace;
         outFace.surfaceType = mb64_collision_surface_for_material(face->resolved_material);
         outFace.vertexCount = face->vertex_count;
+        outFace.direction = face->direction;
         int faceFits = 1;
         int expandFlatTop = mb64_collision_face_is_flat_top(face);
         s16 flatMinX = 0;
@@ -605,6 +640,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         Mb64CollisionFace outFace;
         outFace.surfaceType = mb64_collision_surface_for_tile(lvl, t);
         outFace.vertexCount = 4;
+        outFace.direction = MB64_MESH_FACE_TOP;
         int faceFits = 1;
         for (u32 j = 0; j < 4; j++) {
             Mb64CollisionVertex vertex = topVerts[j];
@@ -662,9 +698,11 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         const Mb64CollisionFace *face = &faces[i];
         *p++ = face->surfaceType;
         *p++ = face->vertexCount == 3 ? 1 : 2;
-        *p++ = face->indices[2]; *p++ = face->indices[1]; *p++ = face->indices[0];
+        mb64_collision_write_triangle(
+            &p, vertices, face->direction, face->indices[0], face->indices[1], face->indices[2]);
         if (face->vertexCount != 3) {
-            *p++ = face->indices[2]; *p++ = face->indices[3]; *p++ = face->indices[1];
+            mb64_collision_write_triangle(
+                &p, vertices, face->direction, face->indices[1], face->indices[3], face->indices[2]);
         }
     }
 
