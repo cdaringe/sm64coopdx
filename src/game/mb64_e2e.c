@@ -81,6 +81,7 @@ static const mb64_level_t *sMb64E2eCameraSpinLevel = NULL;
 
 static bool mb64_e2e_probe_flat_seam(void);
 static bool mb64_e2e_probe_spire_spawn_bridge_seam(void);
+static bool mb64_e2e_visual_spire_spawn_bridge_seam(void);
 static bool mb64_e2e_probe_quicksand_death(void);
 static void mb64_e2e_update_flat_seam_walk(void);
 
@@ -134,6 +135,10 @@ static void mb64_e2e_update_commands(void) {
                 strncmp(command, sLastCommand, sizeof(sLastCommand)) != 0) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
                 mb64_e2e_probe_spire_spawn_bridge_seam();
+            } else if (strncmp(command, "spire-spawn-bridge-seam-visual", 30) == 0 &&
+                strncmp(command, sLastCommand, sizeof(sLastCommand)) != 0) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_visual_spire_spawn_bridge_seam();
             } else if (strncmp(command, "quicksand-death-probe", 21) == 0 &&
                 strncmp(command, sLastCommand, sizeof(sLastCommand)) != 0) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
@@ -1361,8 +1366,8 @@ static bool mb64_e2e_probe_spawn_bridge_pair(const mb64_tile_t *a,
 
     mb64_e2e_start_flat_seam_walk_with_floor_delta(
         ax, probeY, az, bx, bz, alongX, MB64_E2E_SPIRE_BRIDGE_SEAM_MAX_FLOOR_DELTA);
-    vec3f_set(sMb64E2eFocusPoint, (ax + bx) * 0.5f, probeY + 70.0f, (az + bz) * 0.5f);
-    vec3f_set(sMb64E2eFocusCameraOffset, 620.0f, 390.0f, 840.0f);
+    vec3f_set(sMb64E2eFocusPoint, (ax + bx) * 0.5f, probeY + 90.0f, (az + bz) * 0.5f);
+    vec3f_set(sMb64E2eFocusCameraOffset, -470.0f, 250.0f, 520.0f);
     sMb64E2eFocusActive = true;
     sMb64E2eFocusMarioActive = false;
     sMb64E2eHideMarioForFocus = false;
@@ -1440,6 +1445,82 @@ static bool mb64_e2e_probe_spire_spawn_bridge_seam(void) {
         return false;
     }
     return mb64_e2e_probe_spawn_bridge_pair(bestA, bestB, true, "spire_spawn_bridge_seam_walk");
+}
+
+static bool mb64_e2e_visual_spire_spawn_bridge_seam(void) {
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL || gMarioState == NULL) { return false; }
+
+    s16 spawnX = -1;
+    s16 spawnY = -1;
+    s16 spawnZ = -1;
+    mb64_collision_last_spawn_grid(&spawnX, &spawnY, &spawnZ);
+    if (spawnX < 0 || spawnY <= 0 || spawnZ < 0) {
+        printf("[MB64_E2E] spire spawn bridge seam visual failed: missing spawn grid\n");
+        return false;
+    }
+
+    const mb64_tile_t *bestA = NULL;
+    const mb64_tile_t *bestB = NULL;
+    s32 bestScore = 100000;
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (!mb64_e2e_tile_is_open_block(tile)) { continue; }
+        if (tile->y < spawnY - 2 || tile->y > spawnY) { continue; }
+        s32 dx = absf((f32)((s32)tile->x - spawnX));
+        s32 dz = absf((f32)((s32)tile->z - spawnZ));
+        if (dx > MB64_E2E_SPIRE_BRIDGE_SEAM_MAX_RADIUS ||
+            dz > MB64_E2E_SPIRE_BRIDGE_SEAM_MAX_RADIUS) {
+            continue;
+        }
+        const mb64_tile_t *neighbor = tile->x + 1 < MB64_E2E_GRID_SIZE
+            ? mb64_e2e_tile_at((u8)(tile->x + 1), tile->y, tile->z)
+            : NULL;
+        if (neighbor == NULL || neighbor->type == TILE_TYPE_BLOCK ||
+            !mb64_tile_has_collision(neighbor) ||
+            mb64_e2e_collision_tile_at(neighbor->x, neighbor->y + 1, neighbor->z) ||
+            mb64_resolve_tile_material(gMb64Level, tile, TRUE) ==
+                mb64_resolve_tile_material(gMb64Level, neighbor, TRUE)) {
+            continue;
+        }
+        s32 score = dx * 10 + dz * 10;
+        if (tile->x < spawnX) { score += 3; }
+        if (mb64_resolve_tile_material(gMb64Level, tile, TRUE) == MB64_MAT_SAND) { score -= 50; }
+        if (score < bestScore) {
+            bestScore = score;
+            bestA = tile;
+            bestB = neighbor;
+        }
+    }
+    if (bestA == NULL || bestB == NULL) {
+        printf("[MB64_E2E] spire spawn bridge seam visual failed: no seam near spawn_grid=(%d,%d,%d)\n",
+               spawnX, spawnY, spawnZ);
+        return false;
+    }
+
+    f32 ax = mb64_e2e_grid_x(bestA->x) + 75.0f;
+    f32 az = mb64_e2e_grid_z(bestA->z) + 75.0f;
+    f32 bx = mb64_e2e_grid_x(bestB->x) + 75.0f;
+    f32 bz = mb64_e2e_grid_z(bestB->z) + 75.0f;
+    f32 probeY = mb64_e2e_grid_y(bestA->y) + 155.0f;
+    Vec3f marioPos = { (ax + bx) * 0.5f, probeY, (az + bz) * 0.5f };
+    struct Surface *floor = NULL;
+    f32 floorY = find_floor(marioPos[0], probeY + 120.0f, marioPos[2], &floor);
+    if (floor != NULL && floorY > -10000.0f) {
+        marioPos[1] = floorY;
+    }
+    mb64_e2e_place_mario(marioPos);
+    vec3f_set(sMb64E2eFocusPoint, (ax + bx) * 0.5f, probeY + 90.0f, (az + bz) * 0.5f);
+    vec3f_set(sMb64E2eFocusCameraOffset, -470.0f, 250.0f, 520.0f);
+    sMb64E2eFocusActive = true;
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = false;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "spire_spawn_bridge_seam_walk");
+    mb64_e2e_ack_focus("spire_spawn_bridge_seam_walk");
+    printf("[MB64_E2E] spire spawn bridge seam visual a=(%u,%u,%u) b=(%u,%u,%u) mario=(%.1f,%.1f,%.1f)\n",
+           bestA->x, bestA->y, bestA->z,
+           bestB->x, bestB->y, bestB->z,
+           (double)marioPos[0], (double)marioPos[1], (double)marioPos[2]);
+    return true;
 }
 
 static bool mb64_e2e_probe_flat_seam(void) {
