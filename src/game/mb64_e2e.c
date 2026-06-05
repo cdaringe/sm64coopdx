@@ -41,6 +41,8 @@
 #define MB64_E2E_FLAT_SEAM_WALK_SPEED 12.0f
 #define MB64_E2E_FLAT_SEAM_WALK_REQUIRED 80.0f
 #define MB64_E2E_FLAT_SEAM_WALK_MIN_FLOORS 6
+#define MB64_E2E_CLIFF_WALK_FRAMES 75
+#define MB64_E2E_CLIFF_WALK_REQUIRED 70.0f
 #define MB64_E2E_SPIRE_BRIDGE_SEAM_MAX_RADIUS 8
 #define MB64_E2E_SPIRE_BRIDGE_SEAM_MAX_FLOOR_DELTA 220.0f
 #define MB64_E2E_SEAM_AUDIT_MAX_FLAT_DELTA 12.0f
@@ -69,6 +71,28 @@ static f32 sMb64E2eFlatSeamWalkMaxFloor = -100000.0f;
 static Vec3f sMb64E2eFlatSeamWalkStart = { 0.0f, 0.0f, 0.0f };
 static Vec3f sMb64E2eFlatSeamWalkDir = { 0.0f, 0.0f, 0.0f };
 static s16 sMb64E2eFlatSeamWalkYaw = 0;
+static s32 sMb64E2eCliffWalkPassed = -1;
+static s32 sMb64E2eCliffWalkFrames = 0;
+static s32 sMb64E2eCliffWalkWalls = 0;
+static s32 sMb64E2eCliffWalkBadAction = 0;
+static f32 sMb64E2eCliffWalkDistance = 0.0f;
+static f32 sMb64E2eCliffWalkFloorDrop = 0.0f;
+static f32 sMb64E2eCliffWalkMaxPush = 0.0f;
+static f32 sMb64E2eCliffWalkStartFloor = 0.0f;
+static f32 sMb64E2eCliffWalkMinFloor = 100000.0f;
+static Vec3f sMb64E2eCliffWalkStart = { 0.0f, 0.0f, 0.0f };
+static Vec3f sMb64E2eCliffWalkDir = { 0.0f, 0.0f, 0.0f };
+static s16 sMb64E2eCliffWalkYaw = 0;
+static s32 sMb64E2eCliffAuditPassed = -1;
+static s32 sMb64E2eCliffAuditTested = 0;
+static s32 sMb64E2eCliffAuditFailed = 0;
+static s32 sMb64E2eCliffAuditWorstWalls = -1;
+static f32 sMb64E2eCliffAuditWorstPush = -1.0f;
+static s32 sMb64E2eCliffAuditWorstX = -1;
+static s32 sMb64E2eCliffAuditWorstY = -1;
+static s32 sMb64E2eCliffAuditWorstZ = -1;
+static s32 sMb64E2eCliffAuditWorstDx = 0;
+static s32 sMb64E2eCliffAuditWorstDz = 0;
 static s32 sMb64E2eSeamAuditPassed = -1;
 static s32 sMb64E2eSeamAuditTested = 0;
 static s32 sMb64E2eSeamAuditFailed = 0;
@@ -102,11 +126,14 @@ static u32 sMb64E2eCameraSpinStep = MB64_E2E_CAMERA_SPIN_DEFAULT_STEP;
 static const mb64_level_t *sMb64E2eCameraSpinLevel = NULL;
 
 static bool mb64_e2e_probe_flat_seam(void);
+static bool mb64_e2e_probe_walk_off_cliff(void);
+static bool mb64_e2e_audit_all_cliff_edges(void);
 static bool mb64_e2e_audit_all_flat_seams(void);
 static bool mb64_e2e_probe_spire_spawn_bridge_seam(void);
 static bool mb64_e2e_visual_spire_spawn_bridge_seam(void);
 static bool mb64_e2e_probe_quicksand_death(void);
 static void mb64_e2e_update_flat_seam_walk(void);
+static void mb64_e2e_update_cliff_walk(void);
 
 static void mb64_e2e_init_camera_spin(void) {
     if (sMb64E2eCameraSpinInitialized) { return; }
@@ -162,6 +189,14 @@ static void mb64_e2e_update_commands(void) {
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
                 mb64_e2e_probe_flat_seam();
+            } else if (strncmp(command, "walk-off-cliff-probe", 20) == 0 &&
+                isNewCommand) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_probe_walk_off_cliff();
+            } else if (strncmp(command, "cliff-audit", 11) == 0 &&
+                isNewCommand) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_audit_all_cliff_edges();
             } else if (strncmp(command, "seam-audit", 10) == 0 &&
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
@@ -194,6 +229,7 @@ static void mb64_e2e_update_commands(void) {
         sMb64E2eTraversalNudgeZ = 0.0f;
     }
     mb64_e2e_update_flat_seam_walk();
+    mb64_e2e_update_cliff_walk();
 }
 
 void mb64_e2e_write_state(void) {
@@ -273,6 +309,22 @@ void mb64_e2e_write_state(void) {
             "flat_seam_walk_floor_delta %.3f\n"
             "flat_seam_walk_max_gap %.3f\n"
             "flat_seam_walk_bad_action %d\n"
+            "cliff_walk_passed %d\n"
+            "cliff_walk_distance %.3f\n"
+            "cliff_walk_walls %d\n"
+            "cliff_walk_floor_drop %.3f\n"
+            "cliff_walk_max_push %.3f\n"
+            "cliff_walk_bad_action %d\n"
+            "cliff_audit_passed %d\n"
+            "cliff_audit_tested %d\n"
+            "cliff_audit_failed %d\n"
+            "cliff_audit_worst_walls %d\n"
+            "cliff_audit_worst_push %.3f\n"
+            "cliff_audit_worst_x %d\n"
+            "cliff_audit_worst_y %d\n"
+            "cliff_audit_worst_z %d\n"
+            "cliff_audit_worst_dx %d\n"
+            "cliff_audit_worst_dz %d\n"
             "seam_audit_id %d\n"
             "seam_audit_passed %d\n"
             "seam_audit_tested %d\n"
@@ -347,6 +399,22 @@ void mb64_e2e_write_state(void) {
             (double)sMb64E2eFlatSeamWalkFloorDelta,
             (double)sMb64E2eFlatSeamWalkMaxGap,
             sMb64E2eFlatSeamWalkBadAction,
+            sMb64E2eCliffWalkPassed,
+            (double)sMb64E2eCliffWalkDistance,
+            sMb64E2eCliffWalkWalls,
+            (double)sMb64E2eCliffWalkFloorDrop,
+            (double)sMb64E2eCliffWalkMaxPush,
+            sMb64E2eCliffWalkBadAction,
+            sMb64E2eCliffAuditPassed,
+            sMb64E2eCliffAuditTested,
+            sMb64E2eCliffAuditFailed,
+            sMb64E2eCliffAuditWorstWalls,
+            (double)sMb64E2eCliffAuditWorstPush,
+            sMb64E2eCliffAuditWorstX,
+            sMb64E2eCliffAuditWorstY,
+            sMb64E2eCliffAuditWorstZ,
+            sMb64E2eCliffAuditWorstDx,
+            sMb64E2eCliffAuditWorstDz,
             sMb64E2eSeamAuditId,
             sMb64E2eSeamAuditPassed,
             sMb64E2eSeamAuditTested,
@@ -420,6 +488,8 @@ static f32 mb64_e2e_grid_x(u8 gridX);
 static f32 mb64_e2e_grid_y(u8 gridY);
 static f32 mb64_e2e_grid_z(u8 gridZ);
 static const mb64_tile_t *mb64_e2e_tile_at(u8 x, int y, u8 z);
+static bool mb64_e2e_collision_tile_at(u8 x, int y, u8 z);
+static bool mb64_e2e_tile_is_open_collision(const mb64_tile_t *tile);
 static bool mb64_e2e_place_mario(Vec3f pos);
 
 static bool mb64_e2e_world_to_grid(f32 x, f32 y, f32 z, s32 *gridX, s32 *gridY, s32 *gridZ) {
@@ -822,6 +892,320 @@ static void mb64_e2e_update_flat_seam_walk(void) {
 
 static void mb64_e2e_start_flat_seam_walk(f32 ax, f32 ay, f32 az, f32 bx, f32 bz, bool alongX) {
     mb64_e2e_start_flat_seam_walk_with_floor_delta(ax, ay, az, bx, bz, alongX, 3.0f);
+}
+
+static s16 mb64_e2e_yaw_for_dir(s32 dx, s32 dz) {
+    if (dx > 0) { return 0x4000; }
+    if (dx < 0) { return (s16)0xC000; }
+    if (dz < 0) { return (s16)0x8000; }
+    return 0x0000;
+}
+
+static void mb64_e2e_apply_cliff_walk_input(void) {
+    if (gMarioState == NULL) { return; }
+    gMarioState->faceAngle[1] = sMb64E2eCliffWalkYaw;
+    gMarioState->intendedYaw = sMb64E2eCliffWalkYaw;
+    gMarioState->intendedMag = 32.0f;
+    if (gMarioState->controller != NULL) {
+        gMarioState->controller->stickX = 0.0f;
+        gMarioState->controller->stickY = 64.0f;
+        gMarioState->controller->stickMag = 64.0f;
+    }
+}
+
+static void mb64_e2e_finish_cliff_walk(s32 passed) {
+    sMb64E2eCliffWalkFrames = 0;
+    sMb64E2eCliffWalkPassed = passed;
+    printf("[MB64_E2E] cliff walk passed=%d distance=%.3f walls=%d floor_drop=%.3f max_push=%.3f bad_action=%d\n",
+           sMb64E2eCliffWalkPassed,
+           (double)sMb64E2eCliffWalkDistance,
+           sMb64E2eCliffWalkWalls,
+           (double)sMb64E2eCliffWalkFloorDrop,
+           (double)sMb64E2eCliffWalkMaxPush,
+           sMb64E2eCliffWalkBadAction);
+    if (gMarioState != NULL && gMarioState->controller != NULL) {
+        gMarioState->controller->stickX = 0.0f;
+        gMarioState->controller->stickY = 0.0f;
+        gMarioState->controller->stickMag = 0.0f;
+    }
+    if (gMarioState != NULL) {
+        mario_set_forward_vel(gMarioState, 0.0f);
+    }
+}
+
+static void mb64_e2e_update_cliff_walk(void) {
+    if (sMb64E2eCliffWalkFrames <= 0 || gMarioState == NULL) { return; }
+    mb64_e2e_apply_cliff_walk_input();
+
+    struct Surface *floor = NULL;
+    f32 floorY = find_floor(gMarioState->pos[0], gMarioState->pos[1] + 120.0f, gMarioState->pos[2], &floor);
+    if (floor != NULL && floorY > -10000.0f && floorY < sMb64E2eCliffWalkMinFloor) {
+        sMb64E2eCliffWalkMinFloor = floorY;
+    }
+    sMb64E2eCliffWalkFloorDrop = sMb64E2eCliffWalkStartFloor - sMb64E2eCliffWalkMinFloor;
+    if ((gMarioState->action & ACT_FLAG_AIR) != 0) {
+        sMb64E2eCliffWalkFloorDrop = MAX(sMb64E2eCliffWalkFloorDrop, 80.0f);
+    }
+    if (gMarioState->action == ACT_STANDING_DEATH ||
+        gMarioState->action == ACT_DEATH_ON_BACK ||
+        gMarioState->action == ACT_DEATH_ON_STOMACH ||
+        gMarioState->action == ACT_QUICKSAND_DEATH) {
+        sMb64E2eCliffWalkBadAction = 1;
+    }
+
+    struct WallCollisionData wall = { 0 };
+    wall.x = gMarioState->pos[0];
+    wall.y = gMarioState->pos[1];
+    wall.z = gMarioState->pos[2];
+    wall.offsetY = 60.0f;
+    wall.radius = 50.0f;
+    f32 beforeX = wall.x;
+    f32 beforeZ = wall.z;
+    s32 wallCount = find_wall_collisions(&wall);
+    sMb64E2eCliffWalkWalls += wallCount;
+    f32 push = sqrtf(sqr(wall.x - beforeX) + sqr(wall.z - beforeZ));
+    if (push > sMb64E2eCliffWalkMaxPush) {
+        sMb64E2eCliffWalkMaxPush = push;
+    }
+
+    f32 dx = gMarioState->pos[0] - sMb64E2eCliffWalkStart[0];
+    f32 dz = gMarioState->pos[2] - sMb64E2eCliffWalkStart[2];
+    f32 projection = dx * sMb64E2eCliffWalkDir[0] + dz * sMb64E2eCliffWalkDir[2];
+    if (projection > sMb64E2eCliffWalkDistance) {
+        sMb64E2eCliffWalkDistance = projection;
+    }
+
+    if (sMb64E2eCliffWalkDistance >= MB64_E2E_CLIFF_WALK_REQUIRED &&
+        sMb64E2eCliffWalkFloorDrop >= 50.0f &&
+        sMb64E2eCliffWalkBadAction == 0) {
+        mb64_e2e_finish_cliff_walk(1);
+        return;
+    }
+
+    sMb64E2eCliffWalkFrames--;
+    if (sMb64E2eCliffWalkFrames == 0) {
+        s32 passed =
+            sMb64E2eCliffWalkDistance >= MB64_E2E_CLIFF_WALK_REQUIRED &&
+            sMb64E2eCliffWalkFloorDrop >= 50.0f &&
+            sMb64E2eCliffWalkBadAction == 0 ? 1 : 0;
+        mb64_e2e_finish_cliff_walk(passed);
+    }
+}
+
+static bool mb64_e2e_start_cliff_walk(const mb64_tile_t *tile, s32 dx, s32 dz) {
+    if (tile == NULL || gMarioState == NULL) { return false; }
+    f32 centerX = mb64_e2e_grid_x(tile->x) + 75.0f;
+    f32 centerZ = mb64_e2e_grid_z(tile->z) + 75.0f;
+    f32 startX = centerX + (f32)dx * 35.0f;
+    f32 startZ = centerZ + (f32)dz * 35.0f;
+    struct Surface *floor = NULL;
+    f32 floorY = find_floor(startX, mb64_e2e_grid_y(tile->y + 1) + 180.0f, startZ, &floor);
+    if (floor == NULL || floorY < -10000.0f) {
+        return false;
+    }
+
+    Vec3f start = { startX, floorY, startZ };
+    if (!mb64_e2e_place_mario(start)) {
+        return false;
+    }
+
+    sMb64E2eCliffWalkPassed = -1;
+    sMb64E2eCliffWalkFrames = MB64_E2E_CLIFF_WALK_FRAMES;
+    sMb64E2eCliffWalkWalls = 0;
+    sMb64E2eCliffWalkBadAction = 0;
+    sMb64E2eCliffWalkDistance = 0.0f;
+    sMb64E2eCliffWalkFloorDrop = 0.0f;
+    sMb64E2eCliffWalkMaxPush = 0.0f;
+    sMb64E2eCliffWalkStartFloor = floorY;
+    sMb64E2eCliffWalkMinFloor = floorY;
+    vec3f_set(sMb64E2eCliffWalkStart, startX, floorY, startZ);
+    vec3f_set(sMb64E2eCliffWalkDir, (f32)dx, 0.0f, (f32)dz);
+    sMb64E2eCliffWalkYaw = mb64_e2e_yaw_for_dir(dx, dz);
+    vec3f_set(sMb64E2eFocusPoint,
+              centerX + (f32)dx * 95.0f,
+              floorY + 80.0f,
+              centerZ + (f32)dz * 95.0f);
+    Vec3f desiredOffset = { (f32)(-dx) * 520.0f + (f32)(dz) * 260.0f, 330.0f,
+                            (f32)(-dz) * 520.0f + (f32)(dx) * 260.0f };
+    mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+    sMb64E2eFocusActive = true;
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = false;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "walk_off_cliff");
+    mb64_e2e_ack_focus("walk_off_cliff");
+    mb64_e2e_apply_cliff_walk_input();
+    printf("[MB64_E2E] cliff walk start tile=(%u,%u,%u,type=%u,mat=%u) dir=(%d,%d) start=(%.1f,%.1f,%.1f)\n",
+           tile->x, tile->y, tile->z, tile->type,
+           mb64_resolve_tile_material(gMb64Level, tile, TRUE),
+           dx, dz,
+           (double)startX, (double)floorY, (double)startZ);
+    return true;
+}
+
+static bool mb64_e2e_probe_walk_off_cliff(void) {
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) { return false; }
+    const s32 dirs[4][2] = {
+        { 1, 0 },
+        { -1, 0 },
+        { 0, 1 },
+        { 0, -1 },
+    };
+    const mb64_tile_t *fallbackTile = NULL;
+    s32 fallbackDx = 0;
+    s32 fallbackDz = 0;
+    for (u32 pass = 0; pass < 2; pass++) {
+        for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+            const mb64_tile_t *tile = &gMb64Level->tiles[i];
+            if (!mb64_e2e_tile_is_open_collision(tile)) { continue; }
+            if (pass == 0 && tile->type != TILE_TYPE_BLOCK) { continue; }
+            for (u32 d = 0; d < 4; d++) {
+                s32 nx = (s32)tile->x + dirs[d][0];
+                s32 nz = (s32)tile->z + dirs[d][1];
+                if (nx < 0 || nx >= MB64_E2E_GRID_SIZE || nz < 0 || nz >= MB64_E2E_GRID_SIZE) {
+                    continue;
+                }
+                if (mb64_e2e_collision_tile_at((u8)nx, tile->y, (u8)nz)) {
+                    continue;
+                }
+                if (fallbackTile == NULL) {
+                    fallbackTile = tile;
+                    fallbackDx = dirs[d][0];
+                    fallbackDz = dirs[d][1];
+                }
+                if (!mb64_e2e_collision_tile_at((u8)nx, tile->y - 1, (u8)nz)) {
+                    return mb64_e2e_start_cliff_walk(tile, dirs[d][0], dirs[d][1]);
+                }
+            }
+        }
+    }
+    if (fallbackTile != NULL) {
+        return mb64_e2e_start_cliff_walk(fallbackTile, fallbackDx, fallbackDz);
+    }
+    sMb64E2eCliffWalkPassed = 0;
+    printf("[MB64_E2E] cliff walk failed: no exposed open tile edge found\n");
+    return false;
+}
+
+static void mb64_e2e_reset_cliff_audit(void) {
+    sMb64E2eCliffAuditPassed = 0;
+    sMb64E2eCliffAuditTested = 0;
+    sMb64E2eCliffAuditFailed = 0;
+    sMb64E2eCliffAuditWorstWalls = -1;
+    sMb64E2eCliffAuditWorstPush = -1.0f;
+    sMb64E2eCliffAuditWorstX = -1;
+    sMb64E2eCliffAuditWorstY = -1;
+    sMb64E2eCliffAuditWorstZ = -1;
+    sMb64E2eCliffAuditWorstDx = 0;
+    sMb64E2eCliffAuditWorstDz = 0;
+}
+
+static bool mb64_e2e_cliff_edge_is_exposed(const mb64_tile_t *tile, s32 dx, s32 dz) {
+    if (tile == NULL || !mb64_e2e_tile_is_open_collision(tile)) { return false; }
+    s32 nx = (s32)tile->x + dx;
+    s32 nz = (s32)tile->z + dz;
+    if (nx < 0 || nx >= MB64_E2E_GRID_SIZE || nz < 0 || nz >= MB64_E2E_GRID_SIZE) {
+        return false;
+    }
+    return !mb64_e2e_collision_tile_at((u8)nx, tile->y, (u8)nz) &&
+           !mb64_e2e_collision_tile_at((u8)nx, tile->y + 1, (u8)nz) &&
+           !mb64_e2e_collision_tile_at((u8)nx, tile->y + 2, (u8)nz);
+}
+
+static void mb64_e2e_audit_cliff_edge(const mb64_tile_t *tile, s32 dx, s32 dz) {
+    f32 centerX = mb64_e2e_grid_x(tile->x) + 75.0f;
+    f32 centerZ = mb64_e2e_grid_z(tile->z) + 75.0f;
+    f32 floorProbeY = mb64_e2e_grid_y(tile->y + 1) + 160.0f;
+    Vec3f direction = { (f32)dx, 0.0f, (f32)dz };
+    s32 walls = 0;
+    f32 maxPush = 0.0f;
+    s32 floorCount = 0;
+
+    for (s32 i = 0; i <= 8; i++) {
+        f32 step = 25.0f + (f32)i * 15.0f;
+        f32 x = centerX + (f32)dx * step;
+        f32 z = centerZ + (f32)dz * step;
+        struct Surface *floor = NULL;
+        f32 floorY = find_floor(x, floorProbeY, z, &floor);
+        if (floor != NULL && floorY > -10000.0f) {
+            floorCount++;
+        }
+
+        struct WallCollisionData lower = { 0 };
+        struct WallCollisionData upper = { 0 };
+        lower.x = x;
+        lower.y = mb64_e2e_grid_y(tile->y + 1) + 5.0f;
+        lower.z = z;
+        lower.offsetY = 30.0f;
+        lower.radius = 24.0f;
+        upper.x = x;
+        upper.y = mb64_e2e_grid_y(tile->y + 1) + 5.0f;
+        upper.z = z;
+        upper.offsetY = 60.0f;
+        upper.radius = 50.0f;
+        set_find_wall_direction(direction, true, false);
+        s32 lowerCols = find_wall_collisions(&lower);
+        s32 upperCols = find_wall_collisions(&upper);
+        set_find_wall_direction(direction, false, false);
+        walls += lowerCols + upperCols;
+        f32 lowerPush = sqrtf(sqr(lower.x - x) + sqr(lower.z - z));
+        f32 upperPush = sqrtf(sqr(upper.x - x) + sqr(upper.z - z));
+        if (lowerPush > maxPush) { maxPush = lowerPush; }
+        if (upperPush > maxPush) { maxPush = upperPush; }
+    }
+
+    bool failed = walls > 0 || maxPush > 0.5f;
+    sMb64E2eCliffAuditTested++;
+    if (failed) {
+        sMb64E2eCliffAuditFailed++;
+    }
+    if (failed &&
+        (sMb64E2eCliffAuditWorstWalls < 0 ||
+         walls > sMb64E2eCliffAuditWorstWalls ||
+         (walls == sMb64E2eCliffAuditWorstWalls && maxPush > sMb64E2eCliffAuditWorstPush))) {
+        sMb64E2eCliffAuditWorstWalls = walls;
+        sMb64E2eCliffAuditWorstPush = maxPush;
+        sMb64E2eCliffAuditWorstX = tile->x;
+        sMb64E2eCliffAuditWorstY = tile->y;
+        sMb64E2eCliffAuditWorstZ = tile->z;
+        sMb64E2eCliffAuditWorstDx = dx;
+        sMb64E2eCliffAuditWorstDz = dz;
+        printf("[MB64_E2E] cliff audit failed edge tile=(%u,%u,%u,type=%u,mat=%u) dir=(%d,%d) walls=%d max_push=%.3f floor_count=%d\n",
+               tile->x, tile->y, tile->z, tile->type,
+               mb64_resolve_tile_material(gMb64Level, tile, TRUE),
+               dx, dz, walls, (double)maxPush, floorCount);
+    }
+}
+
+static bool mb64_e2e_audit_all_cliff_edges(void) {
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) { return false; }
+    const s32 dirs[4][2] = {
+        { 1, 0 },
+        { -1, 0 },
+        { 0, 1 },
+        { 0, -1 },
+    };
+    mb64_e2e_reset_cliff_audit();
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        for (u32 d = 0; d < 4; d++) {
+            if (!mb64_e2e_cliff_edge_is_exposed(tile, dirs[d][0], dirs[d][1])) { continue; }
+            mb64_e2e_audit_cliff_edge(tile, dirs[d][0], dirs[d][1]);
+        }
+    }
+    sMb64E2eCliffAuditPassed =
+        sMb64E2eCliffAuditTested > 0 && sMb64E2eCliffAuditFailed == 0 ? 1 : 0;
+    printf("[MB64_E2E] cliff audit passed=%d tested=%d failed=%d worst_walls=%d worst_push=%.3f worst=(%d,%d,%d) dir=(%d,%d)\n",
+           sMb64E2eCliffAuditPassed,
+           sMb64E2eCliffAuditTested,
+           sMb64E2eCliffAuditFailed,
+           sMb64E2eCliffAuditWorstWalls,
+           (double)sMb64E2eCliffAuditWorstPush,
+           sMb64E2eCliffAuditWorstX,
+           sMb64E2eCliffAuditWorstY,
+           sMb64E2eCliffAuditWorstZ,
+           sMb64E2eCliffAuditWorstDx,
+           sMb64E2eCliffAuditWorstDz);
+    return sMb64E2eCliffAuditPassed == 1;
 }
 
 static bool mb64_e2e_bullet_source_is_live(void) {
@@ -2972,6 +3356,9 @@ static void mb64_e2e_focus_object(void) {
 
 void mb64_e2e_before_area_update(void) {
     mb64_e2e_apply_god_mode();
+    if (sMb64E2eCliffWalkFrames > 0) {
+        mb64_e2e_apply_cliff_walk_input();
+    }
     if (sMb64E2eFocusActive && sMb64E2eFocusLiveBulletBill) {
         struct Object *bullet = mb64_e2e_bullet_source_is_live()
             ? mb64_e2e_find_focus_bullet_bill()

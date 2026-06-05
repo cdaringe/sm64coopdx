@@ -53,6 +53,10 @@ local gDeathPendingFrames = 0
 local gDeathPendingMode = nil
 local gLastCollisionDebugLogFrame = -9999
 local gLastCollisionDebugSignature = ""
+local gCollisionStuckStartFrame = nil
+local gCollisionStuckStartX = 0
+local gCollisionStuckStartZ = 0
+local gCollisionStuckLastLogFrame = -9999
 
 local gLevels = {}
 local gSelectedIndex = 1
@@ -379,15 +383,38 @@ local function collision_probe_blocked(probe)
     local intended = tonumber(probe.intendedMag) or 0
     local speed = math.abs(tonumber(probe.forwardVel) or 0)
     local walls = tonumber(probe.wallCount) or 0
-    local aheadWalls = tonumber(probe.aheadWallCount) or 0
     local pushX = math.abs(tonumber(probe.wallPushX) or 0)
     local pushZ = math.abs(tonumber(probe.wallPushZ) or 0)
-    local aheadPushX = math.abs(tonumber(probe.aheadWallPushX) or 0)
-    local aheadPushZ = math.abs(tonumber(probe.aheadWallPushZ) or 0)
-    return aheadWalls > 0
-        or (intended > 12 and speed < 2 and walls > 0)
+    return (intended > 12 and speed < 2 and walls > 0)
         or (pushX + pushZ > 0.5)
-        or (aheadPushX + aheadPushZ > 0.5)
+end
+
+local function update_collision_stuck_logging(probe)
+    if probe == nil then return end
+    local frame = tonumber(probe.frame) or 0
+    local intended = tonumber(probe.intendedMag) or 0
+    local speed = math.abs(tonumber(probe.forwardVel) or 0)
+    if intended <= 12 then
+        gCollisionStuckStartFrame = nil
+        return
+    end
+
+    local x = tonumber(probe.x) or 0
+    local z = tonumber(probe.z) or 0
+    if gCollisionStuckStartFrame == nil or speed > 3 then
+        gCollisionStuckStartFrame = frame
+        gCollisionStuckStartX = x
+        gCollisionStuckStartZ = z
+        return
+    end
+
+    local dx = x - gCollisionStuckStartX
+    local dz = z - gCollisionStuckStartZ
+    local moved = math.sqrt(dx * dx + dz * dz)
+    if frame - gCollisionStuckStartFrame < 20 or moved > 20 then return end
+    if frame - gCollisionStuckLastLogFrame < 30 then return end
+    gCollisionStuckLastLogFrame = frame
+    log_to_console("MB64_COLLISION_STUCK " .. collision_debug_line(probe), CONSOLE_MESSAGE_INFO)
 end
 
 local function collision_probe_signature(probe)
@@ -463,6 +490,7 @@ local function update_collision_debug_logging()
     local frame = tonumber(probe.frame) or 0
     local hasWall = (tonumber(probe.wallCount) or 0) > 0
     local hasAheadWall = (tonumber(probe.aheadWallCount) or 0) > 0
+    update_collision_stuck_logging(probe)
     if not hasWall and not hasAheadWall and not collision_probe_blocked(probe) then return end
     local signature = collision_probe_signature(probe)
     if signature == gLastCollisionDebugSignature and frame - gLastCollisionDebugLogFrame < COLLISION_LOG_INTERVAL_FRAMES then return end
@@ -591,6 +619,8 @@ local function render_collision_debug()
     if (tonumber(probe.wallCount) or 0) > 0 then
         status = "CONTACT WALL"
     elseif collision_probe_blocked(probe) then
+        status = "PUSHED"
+    elseif (tonumber(probe.aheadWallCount) or 0) > 0 then
         status = "LOOKAHEAD WALL"
     end
     local lines = {

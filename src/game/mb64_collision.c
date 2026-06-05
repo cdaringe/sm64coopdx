@@ -29,6 +29,7 @@
 #include "area.h"
 #include "level_update.h"
 #include "mario.h"
+#include "engine/math_util.h"
 #include "engine/surface_collision.h"
 #include "engine/surface_load.h"
 #include "surface_terrains.h"
@@ -341,8 +342,11 @@ static void mb64_collision_expand_flat_top_vertex(Mb64CollisionVertex *vertex,
     }
 }
 
-static f32 mb64_collision_triangle_normal_y(const Mb64CollisionVertex *vertices,
-                                            s16 a, s16 b, s16 c) {
+static void mb64_collision_triangle_normal(const Mb64CollisionVertex *vertices,
+                                           s16 a,
+                                           s16 b,
+                                           s16 c,
+                                           Vec3f normal) {
     const Mb64CollisionVertex *v1 = &vertices[a];
     const Mb64CollisionVertex *v2 = &vertices[b];
     const Mb64CollisionVertex *v3 = &vertices[c];
@@ -353,7 +357,39 @@ static f32 mb64_collision_triangle_normal_y(const Mb64CollisionVertex *vertices,
     f32 nz = (f32)(v2->x - v1->x) * (f32)(v3->y - v2->y) -
              (f32)(v2->y - v1->y) * (f32)(v3->x - v2->x);
     f32 mag = sqrtf(nx * nx + ny * ny + nz * nz);
-    return mag < 0.0001f ? 0.0f : ny / mag;
+    if (mag < 0.0001f) {
+        vec3f_set(normal, 0.0f, 0.0f, 0.0f);
+        return;
+    }
+    normal[0] = nx / mag;
+    normal[1] = ny / mag;
+    normal[2] = nz / mag;
+}
+
+static void mb64_collision_face_direction_normal(u8 direction, Vec3f normal) {
+    switch (direction) {
+        case MB64_MESH_FACE_TOP:
+            vec3f_set(normal, 0.0f, 1.0f, 0.0f);
+            break;
+        case MB64_MESH_FACE_BOTTOM:
+            vec3f_set(normal, 0.0f, -1.0f, 0.0f);
+            break;
+        case MB64_MESH_FACE_POS_X:
+            vec3f_set(normal, 1.0f, 0.0f, 0.0f);
+            break;
+        case MB64_MESH_FACE_NEG_X:
+            vec3f_set(normal, -1.0f, 0.0f, 0.0f);
+            break;
+        case MB64_MESH_FACE_POS_Z:
+            vec3f_set(normal, 0.0f, 0.0f, 1.0f);
+            break;
+        case MB64_MESH_FACE_NEG_Z:
+            vec3f_set(normal, 0.0f, 0.0f, -1.0f);
+            break;
+        default:
+            vec3f_set(normal, 0.0f, 0.0f, 0.0f);
+            break;
+    }
 }
 
 static void mb64_collision_write_triangle(s16 **out,
@@ -362,8 +398,11 @@ static void mb64_collision_write_triangle(s16 **out,
                                           s16 a,
                                           s16 b,
                                           s16 c) {
-    if (direction == MB64_MESH_FACE_TOP &&
-        mb64_collision_triangle_normal_y(vertices, a, b, c) < 0.0f) {
+    Vec3f triangleNormal = { 0 };
+    Vec3f directionNormal = { 0 };
+    mb64_collision_triangle_normal(vertices, a, b, c, triangleNormal);
+    mb64_collision_face_direction_normal(direction, directionNormal);
+    if (vec3f_dot(triangleNormal, directionNormal) < 0.0f) {
         s16 tmp = b;
         b = c;
         c = tmp;
