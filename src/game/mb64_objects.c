@@ -1930,6 +1930,32 @@ struct Object *mb64_objects_find_nearest_bully(f32 x, f32 y, f32 z) {
     return nearest;
 }
 
+struct Object *mb64_objects_find_nearest_thwomp_family(f32 x, f32 y, f32 z) {
+    struct Object *nearest = NULL;
+    f32 nearestDist = 0.0f;
+
+    for (u32 i = 0; i < sSpawnedObjectCount; i++) {
+        struct Object *obj = sSpawnedObjects[i];
+        if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            (!obj_has_behavior(obj, bhvThwomp) &&
+             !obj_has_behavior(obj, bhvSmallWhomp) &&
+             !obj_has_behavior(obj, bhvGrindel))) {
+            continue;
+        }
+
+        f32 dx = obj->oPosX - x;
+        f32 dy = obj->oPosY - y;
+        f32 dz = obj->oPosZ - z;
+        f32 dist = dx * dx + dy * dy + dz * dz;
+        if (nearest == NULL || dist < nearestDist) {
+            nearest = obj;
+            nearestDist = dist;
+        }
+    }
+
+    return nearest;
+}
+
 struct Object *mb64_objects_find_nearest_fly_guy(f32 x, f32 y, f32 z) {
     struct Object *nearest = NULL;
     f32 nearestDist = 0.0f;
@@ -2052,6 +2078,37 @@ void mb64_objects_set_e2e_visibility(struct Object *visibleObject) {
         } else {
             obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
+    }
+}
+
+static bool mb64_objects_is_visible_e2e_pokey_part(struct Object *obj, struct Object *visiblePokey) {
+    if (visiblePokey == NULL || obj == NULL) {
+        return false;
+    }
+    if (obj == visiblePokey) {
+        return true;
+    }
+    return obj_has_behavior(obj, bhvMb64PokeyBodyPart) && obj->parentObj == visiblePokey;
+}
+
+void mb64_objects_set_e2e_pokey_visibility(struct Object *visiblePokey) {
+    for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
+        struct ObjectNode *listHead = &gObjectLists[list];
+        struct Object *obj = (struct Object *) listHead->next;
+        while (obj != (struct Object *) listHead) {
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+                if (mb64_objects_is_visible_e2e_pokey_part(obj, visiblePokey)) {
+                    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+                } else {
+                    obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+                }
+            }
+            obj = (struct Object *) obj->header.next;
+        }
+    }
+
+    if (visiblePokey != NULL && visiblePokey->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+        visiblePokey->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     }
 }
 

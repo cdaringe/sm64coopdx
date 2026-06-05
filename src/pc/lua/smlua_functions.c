@@ -3,16 +3,19 @@
 
 #include <PR/gbi.h>
 #include <dirent.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
 #include "game/mb64_integration.h"
+#include "game/mb64_collision.h"
 #include "game/level_update.h"
 #include "game/area.h"
 #include "game/mario.h"
 #include "game/mario_step.h"
 #include "game/mario_actions_stationary.h"
 #include "audio/external.h"
+#include "engine/surface_collision.h"
 #include "object_fields.h"
 #include "level_commands.h"
 #include "engine/math_util.h"
@@ -27,6 +30,7 @@
 #include "utils/smlua_collision_utils.h"
 #include "game/hardcoded.h"
 #include "include/macros.h"
+#include "mb64_tile_types.h"
 
 bool smlua_functions_valid_param_count(lua_State* L, int expected) {
     int top = lua_gettop(L);
@@ -1242,6 +1246,249 @@ int smlua_func_mb64_get_loaded_info(lua_State* L) {
     return 1;
 }
 
+#define MB64_PROBE_GRID_CENTRE 32
+#define MB64_PROBE_TILE_SCALE 150.0f
+#define MB64_PROBE_GRID_SIZE 64
+#define MB64_PROBE_WALL_RADIUS 80.0f
+#define MB64_PROBE_WALL_OFFSET_Y 60.0f
+
+static s32 mb64_probe_world_to_grid(f32 world) {
+    return (s32)floorf((world / MB64_PROBE_TILE_SCALE) + (f32)MB64_PROBE_GRID_CENTRE);
+}
+
+static const mb64_tile_t *mb64_probe_tile_at(s32 gx, s32 gy, s32 gz) {
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) { return NULL; }
+    if ((u32)gx >= MB64_PROBE_GRID_SIZE || (u32)gy >= MB64_PROBE_GRID_SIZE || (u32)gz >= MB64_PROBE_GRID_SIZE) {
+        return NULL;
+    }
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (tile->x == gx && tile->y == gy && tile->z == gz) {
+            return tile;
+        }
+    }
+    return NULL;
+}
+
+static const mb64_tile_t *mb64_probe_tile_for_floor(s32 gx, f32 floorY, s32 gz, s32 *outGridY) {
+    const mb64_tile_t *best = NULL;
+    f32 bestDelta = 1000000.0f;
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) { return NULL; }
+    if ((u32)gx >= MB64_PROBE_GRID_SIZE || (u32)gz >= MB64_PROBE_GRID_SIZE) { return NULL; }
+
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (tile->x != gx || tile->z != gz || !mb64_tile_has_collision(tile)) {
+            continue;
+        }
+        const f32 tileBottomY = (f32)tile->y * MB64_PROBE_TILE_SCALE;
+        const f32 tileTopY = (f32)(tile->y + 1) * MB64_PROBE_TILE_SCALE;
+        f32 delta = fabsf(floorY - tileBottomY);
+        const f32 topDelta = fabsf(floorY - tileTopY);
+        if (topDelta < delta) {
+            delta = topDelta;
+        }
+        if (best == NULL || delta < bestDelta) {
+            best = tile;
+            bestDelta = delta;
+        }
+    }
+
+    if (best != NULL && outGridY != NULL) {
+        *outGridY = best->y;
+    }
+    return best;
+}
+
+static void mb64_probe_push_surface(lua_State *L, const struct Surface *surface) {
+    lua_newtable(L);
+    if (surface == NULL) {
+        return;
+    }
+    lua_pushinteger(L, surface->type);
+    lua_setfield(L, -2, "type");
+    lua_pushinteger(L, surface->flags);
+    lua_setfield(L, -2, "flags");
+    lua_pushnumber(L, surface->normal.x);
+    lua_setfield(L, -2, "nx");
+    lua_pushnumber(L, surface->normal.y);
+    lua_setfield(L, -2, "ny");
+    lua_pushnumber(L, surface->normal.z);
+    lua_setfield(L, -2, "nz");
+    lua_pushinteger(L, surface->lowerY);
+    lua_setfield(L, -2, "lowerY");
+    lua_pushinteger(L, surface->upperY);
+    lua_setfield(L, -2, "upperY");
+    lua_pushinteger(L, surface->vertex1[0]);
+    lua_setfield(L, -2, "v1x");
+    lua_pushinteger(L, surface->vertex1[1]);
+    lua_setfield(L, -2, "v1y");
+    lua_pushinteger(L, surface->vertex1[2]);
+    lua_setfield(L, -2, "v1z");
+    lua_pushinteger(L, surface->vertex2[0]);
+    lua_setfield(L, -2, "v2x");
+    lua_pushinteger(L, surface->vertex2[1]);
+    lua_setfield(L, -2, "v2y");
+    lua_pushinteger(L, surface->vertex2[2]);
+    lua_setfield(L, -2, "v2z");
+    lua_pushinteger(L, surface->vertex3[0]);
+    lua_setfield(L, -2, "v3x");
+    lua_pushinteger(L, surface->vertex3[1]);
+    lua_setfield(L, -2, "v3y");
+    lua_pushinteger(L, surface->vertex3[2]);
+    lua_setfield(L, -2, "v3z");
+    lua_pushboolean(L, surface->object != NULL);
+    lua_setfield(L, -2, "object");
+}
+
+static void mb64_probe_push_tile(lua_State *L, s32 gx, s32 gy, s32 gz) {
+    const mb64_tile_t *tile = mb64_probe_tile_at(gx, gy, gz);
+    lua_newtable(L);
+    lua_pushinteger(L, gx);
+    lua_setfield(L, -2, "x");
+    lua_pushinteger(L, gy);
+    lua_setfield(L, -2, "y");
+    lua_pushinteger(L, gz);
+    lua_setfield(L, -2, "z");
+    if (tile == NULL) {
+        lua_pushboolean(L, 0);
+        lua_setfield(L, -2, "present");
+        return;
+    }
+    lua_pushboolean(L, 1);
+    lua_setfield(L, -2, "present");
+    lua_pushinteger(L, tile->type);
+    lua_setfield(L, -2, "type");
+    lua_pushinteger(L, tile->mat);
+    lua_setfield(L, -2, "mat");
+    lua_pushinteger(L, tile->rot);
+    lua_setfield(L, -2, "rot");
+    lua_pushboolean(L, mb64_tile_has_collision(tile));
+    lua_setfield(L, -2, "solid");
+    if (gMb64Level != NULL) {
+        lua_pushinteger(L, mb64_resolve_tile_material(gMb64Level, tile, TRUE));
+        lua_setfield(L, -2, "resolvedMat");
+    }
+}
+
+/**
+ * mb64_get_collision_probe() -> table or nil
+ *
+ * Runtime-only MB64 field diagnostic for invisible collision reports. It
+ * returns Mario position/action/input, the actual SM64 floor/wall query result,
+ * and nearby MB64 tile ids/materials so screenshots contain enough state to
+ * reproduce a bad collision without guessing.
+ */
+int smlua_func_mb64_get_collision_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    if (gMb64Level == NULL || gMarioState == NULL) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    struct MarioState *m = gMarioState;
+    struct Surface *floor = NULL;
+    f32 floorY = find_floor(m->pos[0], m->pos[1] + 160.0f, m->pos[2], &floor);
+    struct WallCollisionData wallData = { 0 };
+    wallData.x = m->pos[0];
+    wallData.y = m->pos[1];
+    wallData.z = m->pos[2];
+    wallData.offsetY = MB64_PROBE_WALL_OFFSET_Y;
+    wallData.radius = MB64_PROBE_WALL_RADIUS;
+    f32 beforeX = wallData.x;
+    f32 beforeZ = wallData.z;
+    s32 wallCount = find_wall_collisions(&wallData);
+
+    s16 spawnGridX = -1;
+    s16 spawnGridY = -1;
+    s16 spawnGridZ = -1;
+    mb64_collision_last_spawn_grid(&spawnGridX, &spawnGridY, &spawnGridZ);
+
+    const s32 gridX = mb64_probe_world_to_grid(m->pos[0]);
+    s32 gridY = (s32)floorf(floorY / MB64_PROBE_TILE_SCALE);
+    const s32 gridZ = mb64_probe_world_to_grid(m->pos[2]);
+    const mb64_tile_t *tile = mb64_probe_tile_for_floor(gridX, floorY, gridZ, &gridY);
+
+    lua_newtable(L);
+    lua_pushinteger(L, gGlobalTimer);
+    lua_setfield(L, -2, "frame");
+    lua_pushnumber(L, m->pos[0]);
+    lua_setfield(L, -2, "x");
+    lua_pushnumber(L, m->pos[1]);
+    lua_setfield(L, -2, "y");
+    lua_pushnumber(L, m->pos[2]);
+    lua_setfield(L, -2, "z");
+    lua_pushinteger(L, m->action);
+    lua_setfield(L, -2, "action");
+    lua_pushnumber(L, m->forwardVel);
+    lua_setfield(L, -2, "forwardVel");
+    lua_pushnumber(L, m->intendedMag);
+    lua_setfield(L, -2, "intendedMag");
+    lua_pushinteger(L, m->intendedYaw);
+    lua_setfield(L, -2, "intendedYaw");
+    lua_pushnumber(L, floorY);
+    lua_setfield(L, -2, "floorY");
+    lua_pushboolean(L, floor != NULL);
+    lua_setfield(L, -2, "hasFloor");
+    lua_pushinteger(L, wallCount);
+    lua_setfield(L, -2, "wallCount");
+    lua_pushnumber(L, wallData.x - beforeX);
+    lua_setfield(L, -2, "wallPushX");
+    lua_pushnumber(L, wallData.z - beforeZ);
+    lua_setfield(L, -2, "wallPushZ");
+    lua_pushinteger(L, gridX);
+    lua_setfield(L, -2, "gridX");
+    lua_pushinteger(L, gridY);
+    lua_setfield(L, -2, "gridY");
+    lua_pushinteger(L, gridZ);
+    lua_setfield(L, -2, "gridZ");
+    lua_pushinteger(L, spawnGridX);
+    lua_setfield(L, -2, "spawnGridX");
+    lua_pushinteger(L, spawnGridY);
+    lua_setfield(L, -2, "spawnGridY");
+    lua_pushinteger(L, spawnGridZ);
+    lua_setfield(L, -2, "spawnGridZ");
+
+    if (tile != NULL) {
+        lua_pushboolean(L, 1);
+        lua_setfield(L, -2, "tilePresent");
+        lua_pushinteger(L, tile->type);
+        lua_setfield(L, -2, "tileType");
+        lua_pushinteger(L, tile->mat);
+        lua_setfield(L, -2, "tileMat");
+        lua_pushinteger(L, tile->rot);
+        lua_setfield(L, -2, "tileRot");
+        lua_pushboolean(L, mb64_tile_has_collision(tile));
+        lua_setfield(L, -2, "tileSolid");
+        lua_pushinteger(L, mb64_resolve_tile_material(gMb64Level, tile, TRUE));
+        lua_setfield(L, -2, "tileResolvedMat");
+    } else {
+        lua_pushboolean(L, 0);
+        lua_setfield(L, -2, "tilePresent");
+    }
+
+    mb64_probe_push_surface(L, floor);
+    lua_setfield(L, -2, "floor");
+
+    lua_newtable(L);
+    for (s32 i = 0; i < wallCount && i < 4; i++) {
+        mb64_probe_push_surface(L, wallData.walls[i]);
+        lua_rawseti(L, -2, i + 1);
+    }
+    lua_setfield(L, -2, "walls");
+
+    lua_newtable(L);
+    s32 outIndex = 1;
+    for (s32 dz = -2; dz <= 2; dz++) {
+        for (s32 dx = -2; dx <= 2; dx++) {
+            mb64_probe_push_tile(L, gridX + dx, gridY, gridZ + dz);
+            lua_rawseti(L, -2, outIndex++);
+        }
+    }
+    lua_setfield(L, -2, "tiles");
+    return 1;
+}
+
   //////////
  // bind //
 //////////
@@ -1283,4 +1530,5 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_mark_selector_visible", smlua_func_mb64_e2e_mark_selector_visible);
     smlua_bind_function(L, "mb64_e2e_read_command", smlua_func_mb64_e2e_read_command);
     smlua_bind_function(L, "mb64_get_loaded_info", smlua_func_mb64_get_loaded_info);
+    smlua_bind_function(L, "mb64_get_collision_probe", smlua_func_mb64_get_collision_probe);
 }

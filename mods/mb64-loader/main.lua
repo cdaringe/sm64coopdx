@@ -46,10 +46,12 @@ local gE2eHudEnabled = mb64_get_env("MB64_E2E_BUILD_ID") ~= nil
     or mb64_get_env("MB64_E2E_STATE_FILE") ~= nil
     or mb64_get_env("MB64_E2E_FOCUS_OBJECTS") ~= nil
 local gShowDebugHud = mb64_get_env("MB64_DEBUG_HUD") == "1" or gE2eHudEnabled
+local gCollisionDebug = mb64_get_env("MB64_COLLISION_DEBUG") == "1"
 local gRespawnInMb64Level = true
 local gDeathOpensSelector = false
 local gDeathPendingFrames = 0
 local gDeathPendingMode = nil
+local gLastCollisionDebugLogFrame = -9999
 
 local gLevels = {}
 local gSelectedIndex = 1
@@ -69,6 +71,14 @@ local HUD_STATUS_SCALE = 0.34
 local HUD_SUMMARY_SCALE = 0.25
 local HUD_STATUS_BG_HEIGHT = 18
 local HUD_SUMMARY_BG_HEIGHT = 16
+local COLLISION_HUD_X = 4
+local COLLISION_HUD_Y = 108
+local COLLISION_HUD_SCALE = 0.25
+local COLLISION_HUD_LINE_H = 7
+local COLLISION_HUD_PAD = 3
+local COLLISION_RADAR_X = 253
+local COLLISION_RADAR_Y = 122
+local COLLISION_RADAR_CELL = 11
 
 local function register_mb64_music()
     if smlua_audio_utils_replace_sequence == nil then return end
@@ -206,6 +216,10 @@ end)
 
 hook_mod_menu_checkbox("Show MB64 debug HUD", gShowDebugHud, function(_, value)
     gShowDebugHud = value
+end)
+
+hook_mod_menu_checkbox("Show MB64 collision probe", gCollisionDebug, function(_, value)
+    gCollisionDebug = value
 end)
 
 hook_mod_menu_checkbox("Respawn inside MB64 level", gRespawnInMb64Level, function(_, value)
@@ -356,6 +370,113 @@ local function refresh_queued_load_status()
 end
 hook_event(HOOK_UPDATE, refresh_queued_load_status)
 
+local function fmt_num(n)
+    return string.format("%.0f", tonumber(n) or 0)
+end
+
+local function collision_probe_blocked(probe)
+    if probe == nil then return false end
+    local intended = tonumber(probe.intendedMag) or 0
+    local speed = math.abs(tonumber(probe.forwardVel) or 0)
+    local walls = tonumber(probe.wallCount) or 0
+    local pushX = math.abs(tonumber(probe.wallPushX) or 0)
+    local pushZ = math.abs(tonumber(probe.wallPushZ) or 0)
+    return (intended > 12 and speed < 2 and walls > 0) or (pushX + pushZ > 0.5)
+end
+
+local function collision_debug_line(probe)
+    if probe == nil then return "MB64 COLLISION PROBE UNAVAILABLE" end
+    return string.format(
+        "MB64_COLLISION frame=%d pos=(%s,%s,%s) grid=(%d,%d,%d) tile=%s/%s/%s floor=%s walls=%d push=(%.1f,%.1f) action=%08X input=%.1f speed=%.1f",
+        tonumber(probe.frame) or 0,
+        fmt_num(probe.x), fmt_num(probe.y), fmt_num(probe.z),
+        tonumber(probe.gridX) or -1,
+        tonumber(probe.gridY) or -1,
+        tonumber(probe.gridZ) or -1,
+        tostring(probe.tileType or "none"),
+        tostring(probe.tileMat or "none"),
+        tostring(probe.tileRot or "none"),
+        fmt_num(probe.floorY),
+        tonumber(probe.wallCount) or 0,
+        tonumber(probe.wallPushX) or 0,
+        tonumber(probe.wallPushZ) or 0,
+        tonumber(probe.action) or 0,
+        tonumber(probe.intendedMag) or 0,
+        tonumber(probe.forwardVel) or 0)
+end
+
+local function update_collision_debug_logging()
+    if not gCollisionDebug or mb64_get_collision_probe == nil then return end
+    local probe = mb64_get_collision_probe()
+    if probe == nil then return end
+    local frame = tonumber(probe.frame) or 0
+    if not collision_probe_blocked(probe) then return end
+    if frame - gLastCollisionDebugLogFrame < 30 then return end
+    gLastCollisionDebugLogFrame = frame
+    log_to_console(collision_debug_line(probe), CONSOLE_MESSAGE_INFO)
+end
+hook_event(HOOK_UPDATE, update_collision_debug_logging)
+
+local function render_text_panel(lines, x, y, scale, lineH)
+    local maxWidth = 0
+    for i = 1, #lines do
+        maxWidth = math.max(maxWidth, djui_hud_measure_text(lines[i]) * scale)
+    end
+    djui_hud_set_color(255, 255, 255, 235)
+    djui_hud_render_rect(x - COLLISION_HUD_PAD, y - COLLISION_HUD_PAD,
+        maxWidth + COLLISION_HUD_PAD * 2, #lines * lineH + COLLISION_HUD_PAD * 2)
+    djui_hud_set_color(0, 0, 0, 255)
+    for i = 1, #lines do
+        djui_hud_print_text(lines[i], x, y + (i - 1) * lineH, scale)
+    end
+end
+
+local function render_collision_radar(probe)
+    if probe == nil or probe.tiles == nil then return end
+    djui_hud_set_color(255, 255, 255, 235)
+    djui_hud_render_rect(COLLISION_RADAR_X - 3, COLLISION_RADAR_Y - 3,
+        COLLISION_RADAR_CELL * 5 + 6, COLLISION_RADAR_CELL * 5 + 6)
+    for i = 1, 25 do
+        local tile = probe.tiles[i]
+        local dx = (i - 1) % 5
+        local dz = math.floor((i - 1) / 5)
+        local x = COLLISION_RADAR_X + dx * COLLISION_RADAR_CELL
+        local y = COLLISION_RADAR_Y + dz * COLLISION_RADAR_CELL
+        if i == 13 then
+            djui_hud_set_color(0, 0, 0, 255)
+        elseif tile ~= nil and tile.present and tile.solid then
+            djui_hud_set_color(220, 50, 50, 235)
+        elseif tile ~= nil and tile.present then
+            djui_hud_set_color(80, 140, 220, 210)
+        else
+            djui_hud_set_color(210, 210, 210, 210)
+        end
+        djui_hud_render_rect(x, y, COLLISION_RADAR_CELL - 1, COLLISION_RADAR_CELL - 1)
+    end
+    djui_hud_set_color(0, 0, 0, 255)
+    djui_hud_print_text("TILES", COLLISION_RADAR_X, COLLISION_RADAR_Y - 12, 0.22)
+end
+
+local function render_collision_debug()
+    if not gCollisionDebug or mb64_get_collision_probe == nil then return end
+    local probe = mb64_get_collision_probe()
+    if probe == nil then return end
+    local floor = probe.floor or {}
+    local walls = probe.walls or {}
+    local wall = walls[1] or {}
+    local status = collision_probe_blocked(probe) and "BLOCKED" or "CLEAR"
+    local lines = {
+        string.format("COLLISION %s  F:%d W:%d", status, tonumber(probe.frame) or 0, tonumber(probe.wallCount) or 0),
+        string.format("POS %s %s %s  GRID %d %d %d", fmt_num(probe.x), fmt_num(probe.y), fmt_num(probe.z), tonumber(probe.gridX) or -1, tonumber(probe.gridY) or -1, tonumber(probe.gridZ) or -1),
+        string.format("TILE T:%s M:%s R:%s SOL:%s", tostring(probe.tileType or "none"), tostring(probe.tileResolvedMat or probe.tileMat or "none"), tostring(probe.tileRot or "none"), probe.tileSolid and "Y" or "N"),
+        string.format("FLOOR Y:%s T:%s N:%.2f %.2f %.2f", fmt_num(probe.floorY), tostring(floor.type or "none"), tonumber(floor.nx) or 0, tonumber(floor.ny) or 0, tonumber(floor.nz) or 0),
+        string.format("WALL T:%s OBJ:%s N:%.2f %.2f %.2f", tostring(wall.type or "none"), wall.object and "Y" or "N", tonumber(wall.nx) or 0, tonumber(wall.ny) or 0, tonumber(wall.nz) or 0),
+        string.format("PUSH %.1f %.1f  INPUT %.1f SPEED %.1f", tonumber(probe.wallPushX) or 0, tonumber(probe.wallPushZ) or 0, tonumber(probe.intendedMag) or 0, tonumber(probe.forwardVel) or 0),
+    }
+    render_text_panel(lines, COLLISION_HUD_X, COLLISION_HUD_Y, COLLISION_HUD_SCALE, COLLISION_HUD_LINE_H)
+    render_collision_radar(probe)
+end
+
 local function render_selector()
     if not gSelectorOpen then return end
 
@@ -389,6 +510,7 @@ end
 
 local function on_hud_render()
     if not gShowDebugHud then
+        render_collision_debug()
         render_selector()
         return
     end
@@ -417,6 +539,7 @@ local function on_hud_render()
         djui_hud_print_text(summary, HUD_STATUS_X, HUD_SUMMARY_Y, HUD_SUMMARY_SCALE)
     end
 
+    render_collision_debug()
     render_selector()
 end
 hook_event(HOOK_ON_HUD_RENDER, on_hud_render)
