@@ -68,14 +68,14 @@ local gLastE2eCommand = ""
 local HUD_STATUS_X = 4
 local HUD_STATUS_Y = 72
 local HUD_SUMMARY_Y = 91
-local HUD_STATUS_SCALE = 0.34
-local HUD_SUMMARY_SCALE = 0.25
-local HUD_STATUS_BG_HEIGHT = 18
-local HUD_SUMMARY_BG_HEIGHT = 16
+local HUD_STATUS_SCALE = 0.28
+local HUD_SUMMARY_SCALE = 0.22
+local HUD_STATUS_BG_HEIGHT = 15
+local HUD_SUMMARY_BG_HEIGHT = 13
 local COLLISION_HUD_X = 6
-local COLLISION_HUD_Y = 95
-local COLLISION_HUD_SCALE = 0.36
-local COLLISION_HUD_LINE_H = 9
+local COLLISION_HUD_Y = 106
+local COLLISION_HUD_SCALE = 0.30
+local COLLISION_HUD_LINE_H = 8
 local COLLISION_HUD_PAD = 4
 local COLLISION_LOG_INTERVAL_FRAMES = 15
 local COLLISION_LINE_SIZE = 5.5
@@ -414,7 +414,7 @@ local function collision_debug_line(probe)
     local wall = walls[1] or aheadWalls[1] or {}
     local floor = probe.floor or {}
     return string.format(
-        "MB64_COLLISION frame=%d pos=(%s,%s,%s) grid=(%d,%d,%d) tile=(type=%s mat=%s rot=%s solid=%s) floor=(y=%s type=%s n=%.3f,%.3f,%.3f) walls=%d ahead=(walls=%d dist=%s probe=%s,%s,%s push=%.1f,%.1f yaw=%d dir=%.3f,%.3f) blocker=(type=%s obj=%s n=%.3f,%.3f,%.3f v1=%s,%s,%s v2=%s,%s,%s v3=%s,%s,%s) push=(%.1f,%.1f) action=%08X input=%.1f speed=%.1f",
+        "MB64_COLLISION frame=%d pos=(%s,%s,%s) grid=(%d,%d,%d) tile=(type=%s mat=%s rot=%s solid=%s) floor=(y=%s type=%s n=%.3f,%.3f,%.3f) walls=%d ahead=(walls=%d dist=%s probe=%s,%s,%s push=%.1f,%.1f yaw=%d dir=%.3f,%.3f) blocker=(type=%s obj=%s n=%.3f,%.3f,%.3f source=%s,%s,%s closest=%s,%s,%s gap=%s plane=%s v1=%s,%s,%s v2=%s,%s,%s v3=%s,%s,%s) push=(%.1f,%.1f) action=%08X input=%.1f speed=%.1f",
         tonumber(probe.frame) or 0,
         fmt_num(probe.x), fmt_num(probe.y), fmt_num(probe.z),
         tonumber(probe.gridX) or -1,
@@ -443,6 +443,9 @@ local function collision_debug_line(probe)
         tonumber(wall.nx) or 0,
         tonumber(wall.ny) or 0,
         tonumber(wall.nz) or 0,
+        fmt_num(probe.blockerSourceX), fmt_num(probe.blockerSourceY), fmt_num(probe.blockerSourceZ),
+        fmt_num(probe.blockerClosestX), fmt_num(probe.blockerClosestY), fmt_num(probe.blockerClosestZ),
+        fmt_num(probe.blockerGap), fmt_num(probe.blockerPlaneOffset),
         fmt_num(wall.v1x), fmt_num(wall.v1y), fmt_num(wall.v1z),
         fmt_num(wall.v2x), fmt_num(wall.v2y), fmt_num(wall.v2z),
         fmt_num(wall.v3x), fmt_num(wall.v3y), fmt_num(wall.v3z),
@@ -528,6 +531,13 @@ local function render_surface_cross(surface, r, g, b, alpha)
     render_projected_line(screen_point(cx, cy - 55, cz), screen_point(cx, cy + 55, cz), r, g, b, alpha, COLLISION_LINE_SIZE + 2)
 end
 
+local function render_world_cross(x, y, z, r, g, b, alpha, size)
+    local half = size or 35
+    render_projected_line(screen_point(x - half, y, z), screen_point(x + half, y, z), r, g, b, alpha, COLLISION_LINE_SIZE + 1)
+    render_projected_line(screen_point(x, y - half, z), screen_point(x, y + half, z), r, g, b, alpha, COLLISION_LINE_SIZE + 1)
+    render_projected_line(screen_point(x, y, z - half), screen_point(x, y, z + half), r, g, b, alpha, COLLISION_LINE_SIZE + 1)
+end
+
 local function render_collision_geometry(probe)
     if probe == nil then return end
     local floor = probe.floor or {}
@@ -539,8 +549,12 @@ local function render_collision_geometry(probe)
     local px = tonumber(probe.aheadProbeX) or mx
     local py = (tonumber(probe.aheadProbeY) or my) + 80
     local pz = tonumber(probe.aheadProbeZ) or mz
+    local cx = tonumber(probe.blockerClosestX)
+    local cy = tonumber(probe.blockerClosestY)
+    local cz = tonumber(probe.blockerClosestZ)
     if (tonumber(probe.aheadWallDistance) or 0) > 0 then
         render_projected_line(screen_point(mx, my, mz), screen_point(px, py, pz), 0, 210, 255, 255, COLLISION_LINE_SIZE)
+        render_world_cross(px, py, pz, 0, 210, 255, 255, 24)
     end
     for i = 1, #walls do
         if walls[i] ~= nil then
@@ -550,9 +564,15 @@ local function render_collision_geometry(probe)
     end
     for i = 1, #aheadWalls do
         if aheadWalls[i] ~= nil then
-            render_surface_edges(aheadWalls[i], 255, 70, 0, 255, COLLISION_LINE_SIZE + 2)
-            render_surface_normal(aheadWalls[i], 255, 230, 0, 255)
-            render_surface_cross(aheadWalls[i], 255, 0, 0, 255)
+            if #walls > 0 then
+                render_surface_edges(aheadWalls[i], 255, 70, 0, 150, COLLISION_LINE_SIZE)
+            end
+            if cx ~= nil and cy ~= nil and cz ~= nil then
+                render_projected_line(screen_point(px, py, pz), screen_point(cx, cy, cz), 255, 170, 0, 255, COLLISION_LINE_SIZE + 1)
+                render_world_cross(cx, cy, cz, 255, 70, 0, 255, 34)
+            else
+                render_surface_cross(aheadWalls[i], 255, 70, 0, 255)
+            end
         end
     end
     render_surface_edges(floor, 0, 255, 80, 220, COLLISION_LINE_SIZE)
@@ -567,12 +587,17 @@ local function render_collision_debug()
     local walls = probe.walls or {}
     local aheadWalls = probe.aheadWalls or {}
     local wall = walls[1] or aheadWalls[1] or {}
-    local status = collision_probe_blocked(probe) and "BLOCKER AHEAD" or "CLEAR"
+    local status = "CLEAR"
+    if (tonumber(probe.wallCount) or 0) > 0 then
+        status = "CONTACT WALL"
+    elseif collision_probe_blocked(probe) then
+        status = "LOOKAHEAD WALL"
+    end
     local lines = {
         string.format("MB64 COLLISION %s", status),
-        string.format("ORANGE AHEAD  RED WALL  GREEN FLOOR"),
+        string.format("CYAN PROBE  ORANGE HIT  RED CONTACT"),
         string.format("POS %s %s %s GRID %d %d %d", fmt_num(probe.x), fmt_num(probe.y), fmt_num(probe.z), tonumber(probe.gridX) or -1, tonumber(probe.gridY) or -1, tonumber(probe.gridZ) or -1),
-        string.format("WALLS current=%d ahead=%d dist=%s", tonumber(probe.wallCount) or 0, tonumber(probe.aheadWallCount) or 0, fmt_num(probe.aheadWallDistance)),
+        string.format("WALLS current=%d ahead=%d look=%s gap=%s", tonumber(probe.wallCount) or 0, tonumber(probe.aheadWallCount) or 0, fmt_num(probe.aheadWallDistance), fmt_num(probe.blockerGap)),
         string.format("BLOCKER type=%s obj=%s n=%.2f %.2f %.2f", tostring(wall.type or "none"), wall.object and "Y" or "N", tonumber(wall.nx) or 0, tonumber(wall.ny) or 0, tonumber(wall.nz) or 0),
         string.format("PUSH cur %.1f %.1f ahead %.1f %.1f", tonumber(probe.wallPushX) or 0, tonumber(probe.wallPushZ) or 0, tonumber(probe.aheadWallPushX) or 0, tonumber(probe.aheadWallPushZ) or 0),
     }

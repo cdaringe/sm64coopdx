@@ -1417,6 +1417,10 @@ int smlua_func_mb64_get_collision_probe(lua_State* L) {
     f32 aheadProbeZ = m->pos[2];
     f32 aheadWallPushX = 0.0f;
     f32 aheadWallPushZ = 0.0f;
+    Vec3f blockerSource = { m->pos[0], m->pos[1] + MB64_PROBE_WALL_OFFSET_Y, m->pos[2] };
+    Vec3f blockerClosest = { m->pos[0], m->pos[1] + MB64_PROBE_WALL_OFFSET_Y, m->pos[2] };
+    f32 blockerHorizontalDistance = 0.0f;
+    f32 blockerPlaneOffset = 0.0f;
     const s16 probeYaw = m->intendedMag > 1.0f ? m->intendedYaw : m->faceAngle[1];
     const f32 probeDirX = sins(probeYaw);
     const f32 probeDirZ = coss(probeYaw);
@@ -1457,10 +1461,23 @@ int smlua_func_mb64_get_collision_probe(lua_State* L) {
     s32 gridY = (s32)floorf(floorY / MB64_PROBE_TILE_SCALE);
     const s32 gridZ = mb64_probe_world_to_grid(m->pos[2]);
     const mb64_tile_t *tile = mb64_probe_tile_for_floor(gridX, floorY, gridZ, &gridY);
+    const struct Surface *blocker = wallCount > 0 ? wallData.walls[0] : aheadWalls[0];
+    if (blocker != NULL) {
+        blockerSource[0] = wallCount > 0 ? beforeX : aheadProbeX;
+        blockerSource[1] = (wallCount > 0 ? m->pos[1] : aheadProbeY) + MB64_PROBE_WALL_OFFSET_Y;
+        blockerSource[2] = wallCount > 0 ? beforeZ : aheadProbeZ;
+        closest_point_to_triangle((struct Surface *)blocker, blockerSource, blockerClosest);
+        const f32 dx = blockerSource[0] - blockerClosest[0];
+        const f32 dz = blockerSource[2] - blockerClosest[2];
+        blockerHorizontalDistance = sqrtf(dx * dx + dz * dz);
+        blockerPlaneOffset = blocker->normal.x * blockerSource[0]
+            + blocker->normal.y * blockerSource[1]
+            + blocker->normal.z * blockerSource[2]
+            + blocker->originOffset;
+    }
     if (wallCount > 0 || aheadWallCount > 0) {
         static s32 sLastMb64CollisionProbeLogFrame = -10000;
         static char sLastMb64CollisionProbeSignature[160] = { 0 };
-        const struct Surface *blocker = wallCount > 0 ? wallData.walls[0] : aheadWalls[0];
         char signature[160] = { 0 };
         snprintf(signature, sizeof(signature), "%d:%d:%d:%d:%d:%.0f:%p",
                  gridX, gridY, gridZ, wallCount, aheadWallCount, (double)aheadWallDistance, (const void *)blocker);
@@ -1468,7 +1485,7 @@ int smlua_func_mb64_get_collision_probe(lua_State* L) {
             gGlobalTimer - sLastMb64CollisionProbeLogFrame >= 15) {
             snprintf(sLastMb64CollisionProbeSignature, sizeof(sLastMb64CollisionProbeSignature), "%s", signature);
             sLastMb64CollisionProbeLogFrame = gGlobalTimer;
-            printf("[MB64_COLLISION_PROBE] frame=%d pos=(%.1f,%.1f,%.1f) grid=(%d,%d,%d) tile=(present=%d type=%d mat=%d rot=%d solid=%d) floor=(present=%d y=%.1f type=%d n=%.3f,%.3f,%.3f) walls=%d ahead=(walls=%d dist=%.1f probe=%.1f,%.1f,%.1f push=%.1f,%.1f yaw=%d dir=%.3f,%.3f) blocker=(present=%d type=%d obj=%d n=%.3f,%.3f,%.3f v1=%d,%d,%d v2=%d,%d,%d v3=%d,%d,%d) push=(%.1f,%.1f)\n",
+            printf("[MB64_COLLISION_PROBE] frame=%d pos=(%.1f,%.1f,%.1f) grid=(%d,%d,%d) tile=(present=%d type=%d mat=%d rot=%d solid=%d) floor=(present=%d y=%.1f type=%d n=%.3f,%.3f,%.3f) walls=%d ahead=(walls=%d dist=%.1f probe=%.1f,%.1f,%.1f push=%.1f,%.1f yaw=%d dir=%.3f,%.3f) blocker=(present=%d type=%d obj=%d n=%.3f,%.3f,%.3f source=%.1f,%.1f,%.1f closest=%.1f,%.1f,%.1f gap=%.1f plane=%.1f v1=%d,%d,%d v2=%d,%d,%d v3=%d,%d,%d) push=(%.1f,%.1f)\n",
                    gGlobalTimer,
                    (double)m->pos[0], (double)m->pos[1], (double)m->pos[2],
                    gridX, gridY, gridZ,
@@ -1496,6 +1513,14 @@ int smlua_func_mb64_get_collision_probe(lua_State* L) {
                    blocker != NULL ? (double)blocker->normal.x : 0.0,
                    blocker != NULL ? (double)blocker->normal.y : 0.0,
                    blocker != NULL ? (double)blocker->normal.z : 0.0,
+                   (double)blockerSource[0],
+                   (double)blockerSource[1],
+                   (double)blockerSource[2],
+                   (double)blockerClosest[0],
+                   (double)blockerClosest[1],
+                   (double)blockerClosest[2],
+                   (double)blockerHorizontalDistance,
+                   (double)blockerPlaneOffset,
                    blocker != NULL ? blocker->vertex1[0] : 0,
                    blocker != NULL ? blocker->vertex1[1] : 0,
                    blocker != NULL ? blocker->vertex1[2] : 0,
@@ -1560,6 +1585,22 @@ int smlua_func_mb64_get_collision_probe(lua_State* L) {
     lua_setfield(L, -2, "aheadWallPushX");
     lua_pushnumber(L, aheadWallPushZ);
     lua_setfield(L, -2, "aheadWallPushZ");
+    lua_pushnumber(L, blockerSource[0]);
+    lua_setfield(L, -2, "blockerSourceX");
+    lua_pushnumber(L, blockerSource[1]);
+    lua_setfield(L, -2, "blockerSourceY");
+    lua_pushnumber(L, blockerSource[2]);
+    lua_setfield(L, -2, "blockerSourceZ");
+    lua_pushnumber(L, blockerClosest[0]);
+    lua_setfield(L, -2, "blockerClosestX");
+    lua_pushnumber(L, blockerClosest[1]);
+    lua_setfield(L, -2, "blockerClosestY");
+    lua_pushnumber(L, blockerClosest[2]);
+    lua_setfield(L, -2, "blockerClosestZ");
+    lua_pushnumber(L, blockerHorizontalDistance);
+    lua_setfield(L, -2, "blockerGap");
+    lua_pushnumber(L, blockerPlaneOffset);
+    lua_setfield(L, -2, "blockerPlaneOffset");
     lua_pushinteger(L, gridX);
     lua_setfield(L, -2, "gridX");
     lua_pushinteger(L, gridY);
