@@ -1251,6 +1251,9 @@ int smlua_func_mb64_get_loaded_info(lua_State* L) {
 #define MB64_PROBE_GRID_SIZE 64
 #define MB64_PROBE_WALL_RADIUS 80.0f
 #define MB64_PROBE_WALL_OFFSET_Y 60.0f
+#define MB64_PROBE_AHEAD_COUNT 5
+
+static const f32 sMb64ProbeAheadDistances[MB64_PROBE_AHEAD_COUNT] = { 45.0f, 90.0f, 135.0f, 190.0f, 260.0f };
 
 static s32 mb64_probe_world_to_grid(f32 world) {
     return (s32)floorf((world / MB64_PROBE_TILE_SCALE) + (f32)MB64_PROBE_GRID_CENTRE);
@@ -1341,6 +1344,14 @@ static void mb64_probe_push_surface(lua_State *L, const struct Surface *surface)
     lua_setfield(L, -2, "object");
 }
 
+static void mb64_probe_push_surface_array(lua_State *L, struct Surface **walls, s32 wallCount) {
+    lua_newtable(L);
+    for (s32 i = 0; i < wallCount && i < 4; i++) {
+        mb64_probe_push_surface(L, walls[i]);
+        lua_rawseti(L, -2, i + 1);
+    }
+}
+
 static void mb64_probe_push_tile(lua_State *L, s32 gx, s32 gy, s32 gz) {
     const mb64_tile_t *tile = mb64_probe_tile_at(gx, gy, gz);
     lua_newtable(L);
@@ -1398,6 +1409,44 @@ int smlua_func_mb64_get_collision_probe(lua_State* L) {
     f32 beforeX = wallData.x;
     f32 beforeZ = wallData.z;
     s32 wallCount = find_wall_collisions(&wallData);
+    struct Surface *aheadWalls[4] = { 0 };
+    s32 aheadWallCount = 0;
+    f32 aheadWallDistance = 0.0f;
+    f32 aheadProbeX = m->pos[0];
+    f32 aheadProbeY = m->pos[1];
+    f32 aheadProbeZ = m->pos[2];
+    f32 aheadWallPushX = 0.0f;
+    f32 aheadWallPushZ = 0.0f;
+    const s16 probeYaw = m->intendedMag > 1.0f ? m->intendedYaw : m->faceAngle[1];
+    const f32 probeDirX = sins(probeYaw);
+    const f32 probeDirZ = coss(probeYaw);
+    for (s32 probeIndex = 0; probeIndex < MB64_PROBE_AHEAD_COUNT; probeIndex++) {
+        const f32 distance = sMb64ProbeAheadDistances[probeIndex];
+        struct WallCollisionData aheadData = { 0 };
+        aheadData.x = m->pos[0] + probeDirX * distance;
+        aheadData.y = m->pos[1];
+        aheadData.z = m->pos[2] + probeDirZ * distance;
+        aheadData.offsetY = MB64_PROBE_WALL_OFFSET_Y;
+        aheadData.radius = MB64_PROBE_WALL_RADIUS;
+        const f32 aheadBeforeX = aheadData.x;
+        const f32 aheadBeforeZ = aheadData.z;
+        const s32 probeWallCount = find_wall_collisions(&aheadData);
+        const f32 probePushX = aheadData.x - aheadBeforeX;
+        const f32 probePushZ = aheadData.z - aheadBeforeZ;
+        if (probeWallCount > 0 || fabsf(probePushX) + fabsf(probePushZ) > 0.5f) {
+            aheadWallCount = probeWallCount;
+            aheadWallDistance = distance;
+            aheadProbeX = aheadBeforeX;
+            aheadProbeY = aheadData.y;
+            aheadProbeZ = aheadBeforeZ;
+            aheadWallPushX = probePushX;
+            aheadWallPushZ = probePushZ;
+            for (s32 i = 0; i < probeWallCount && i < 4; i++) {
+                aheadWalls[i] = aheadData.walls[i];
+            }
+            break;
+        }
+    }
 
     s16 spawnGridX = -1;
     s16 spawnGridY = -1;
@@ -1408,6 +1457,59 @@ int smlua_func_mb64_get_collision_probe(lua_State* L) {
     s32 gridY = (s32)floorf(floorY / MB64_PROBE_TILE_SCALE);
     const s32 gridZ = mb64_probe_world_to_grid(m->pos[2]);
     const mb64_tile_t *tile = mb64_probe_tile_for_floor(gridX, floorY, gridZ, &gridY);
+    if (wallCount > 0 || aheadWallCount > 0) {
+        static s32 sLastMb64CollisionProbeLogFrame = -10000;
+        static char sLastMb64CollisionProbeSignature[160] = { 0 };
+        const struct Surface *blocker = wallCount > 0 ? wallData.walls[0] : aheadWalls[0];
+        char signature[160] = { 0 };
+        snprintf(signature, sizeof(signature), "%d:%d:%d:%d:%d:%.0f:%p",
+                 gridX, gridY, gridZ, wallCount, aheadWallCount, (double)aheadWallDistance, (const void *)blocker);
+        if (strncmp(signature, sLastMb64CollisionProbeSignature, sizeof(sLastMb64CollisionProbeSignature)) != 0 ||
+            gGlobalTimer - sLastMb64CollisionProbeLogFrame >= 15) {
+            snprintf(sLastMb64CollisionProbeSignature, sizeof(sLastMb64CollisionProbeSignature), "%s", signature);
+            sLastMb64CollisionProbeLogFrame = gGlobalTimer;
+            printf("[MB64_COLLISION_PROBE] frame=%d pos=(%.1f,%.1f,%.1f) grid=(%d,%d,%d) tile=(present=%d type=%d mat=%d rot=%d solid=%d) floor=(present=%d y=%.1f type=%d n=%.3f,%.3f,%.3f) walls=%d ahead=(walls=%d dist=%.1f probe=%.1f,%.1f,%.1f push=%.1f,%.1f yaw=%d dir=%.3f,%.3f) blocker=(present=%d type=%d obj=%d n=%.3f,%.3f,%.3f v1=%d,%d,%d v2=%d,%d,%d v3=%d,%d,%d) push=(%.1f,%.1f)\n",
+                   gGlobalTimer,
+                   (double)m->pos[0], (double)m->pos[1], (double)m->pos[2],
+                   gridX, gridY, gridZ,
+                   tile != NULL ? 1 : 0,
+                   tile != NULL ? tile->type : -1,
+                   tile != NULL ? mb64_resolve_tile_material(gMb64Level, tile, TRUE) : -1,
+                   tile != NULL ? tile->rot : -1,
+                   tile != NULL && mb64_tile_has_collision(tile) ? 1 : 0,
+                   floor != NULL ? 1 : 0,
+                   (double)floorY,
+                   floor != NULL ? floor->type : -1,
+                   floor != NULL ? (double)floor->normal.x : 0.0,
+                   floor != NULL ? (double)floor->normal.y : 0.0,
+                   floor != NULL ? (double)floor->normal.z : 0.0,
+                   wallCount,
+                   aheadWallCount,
+                   (double)aheadWallDistance,
+                   (double)aheadProbeX, (double)aheadProbeY, (double)aheadProbeZ,
+                   (double)aheadWallPushX, (double)aheadWallPushZ,
+                   probeYaw,
+                   (double)probeDirX, (double)probeDirZ,
+                   blocker != NULL ? 1 : 0,
+                   blocker != NULL ? blocker->type : -1,
+                   blocker != NULL && blocker->object != NULL ? 1 : 0,
+                   blocker != NULL ? (double)blocker->normal.x : 0.0,
+                   blocker != NULL ? (double)blocker->normal.y : 0.0,
+                   blocker != NULL ? (double)blocker->normal.z : 0.0,
+                   blocker != NULL ? blocker->vertex1[0] : 0,
+                   blocker != NULL ? blocker->vertex1[1] : 0,
+                   blocker != NULL ? blocker->vertex1[2] : 0,
+                   blocker != NULL ? blocker->vertex2[0] : 0,
+                   blocker != NULL ? blocker->vertex2[1] : 0,
+                   blocker != NULL ? blocker->vertex2[2] : 0,
+                   blocker != NULL ? blocker->vertex3[0] : 0,
+                   blocker != NULL ? blocker->vertex3[1] : 0,
+                   blocker != NULL ? blocker->vertex3[2] : 0,
+                   (double)(wallData.x - beforeX),
+                   (double)(wallData.z - beforeZ));
+            fflush(stdout);
+        }
+    }
 
     lua_newtable(L);
     lua_pushinteger(L, gGlobalTimer);
@@ -1426,6 +1528,14 @@ int smlua_func_mb64_get_collision_probe(lua_State* L) {
     lua_setfield(L, -2, "intendedMag");
     lua_pushinteger(L, m->intendedYaw);
     lua_setfield(L, -2, "intendedYaw");
+    lua_pushinteger(L, m->faceAngle[1]);
+    lua_setfield(L, -2, "faceYaw");
+    lua_pushinteger(L, probeYaw);
+    lua_setfield(L, -2, "probeYaw");
+    lua_pushnumber(L, probeDirX);
+    lua_setfield(L, -2, "probeDirX");
+    lua_pushnumber(L, probeDirZ);
+    lua_setfield(L, -2, "probeDirZ");
     lua_pushnumber(L, floorY);
     lua_setfield(L, -2, "floorY");
     lua_pushboolean(L, floor != NULL);
@@ -1436,6 +1546,20 @@ int smlua_func_mb64_get_collision_probe(lua_State* L) {
     lua_setfield(L, -2, "wallPushX");
     lua_pushnumber(L, wallData.z - beforeZ);
     lua_setfield(L, -2, "wallPushZ");
+    lua_pushinteger(L, aheadWallCount);
+    lua_setfield(L, -2, "aheadWallCount");
+    lua_pushnumber(L, aheadWallDistance);
+    lua_setfield(L, -2, "aheadWallDistance");
+    lua_pushnumber(L, aheadProbeX);
+    lua_setfield(L, -2, "aheadProbeX");
+    lua_pushnumber(L, aheadProbeY);
+    lua_setfield(L, -2, "aheadProbeY");
+    lua_pushnumber(L, aheadProbeZ);
+    lua_setfield(L, -2, "aheadProbeZ");
+    lua_pushnumber(L, aheadWallPushX);
+    lua_setfield(L, -2, "aheadWallPushX");
+    lua_pushnumber(L, aheadWallPushZ);
+    lua_setfield(L, -2, "aheadWallPushZ");
     lua_pushinteger(L, gridX);
     lua_setfield(L, -2, "gridX");
     lua_pushinteger(L, gridY);
@@ -1470,12 +1594,11 @@ int smlua_func_mb64_get_collision_probe(lua_State* L) {
     mb64_probe_push_surface(L, floor);
     lua_setfield(L, -2, "floor");
 
-    lua_newtable(L);
-    for (s32 i = 0; i < wallCount && i < 4; i++) {
-        mb64_probe_push_surface(L, wallData.walls[i]);
-        lua_rawseti(L, -2, i + 1);
-    }
+    mb64_probe_push_surface_array(L, wallData.walls, wallCount);
     lua_setfield(L, -2, "walls");
+
+    mb64_probe_push_surface_array(L, aheadWalls, aheadWallCount);
+    lua_setfield(L, -2, "aheadWalls");
 
     lua_newtable(L);
     s32 outIndex = 1;

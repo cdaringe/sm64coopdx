@@ -2188,6 +2188,95 @@ static bool mb64_e2e_focus_basic_ground(const char *target) {
     return true;
 }
 
+static bool mb64_e2e_focus_collision_debug_wall(const char *target) {
+    if (target == NULL || strcmp(target, "collision_debug_wall") != 0 ||
+        gMb64Level == NULL || gMb64Level->tiles == NULL) {
+        return false;
+    }
+
+    static const struct {
+        s8 dx;
+        s8 dz;
+        s16 yaw;
+    } kDirs[] = {
+        { 1, 0, 0x4000 },
+        { -1, 0, (s16)0xC000 },
+        { 0, 1, 0x0000 },
+        { 0, -1, (s16)0x8000 },
+    };
+
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *floorTile = &gMb64Level->tiles[i];
+        if (!mb64_tile_has_collision(floorTile) || floorTile->type == 0 ||
+            mb64_e2e_collision_tile_at(floorTile->x, floorTile->y + 1, floorTile->z)) {
+            continue;
+        }
+        for (u32 dirIndex = 0; dirIndex < sizeof(kDirs) / sizeof(kDirs[0]); dirIndex++) {
+            s32 wallX = (s32)floorTile->x + kDirs[dirIndex].dx;
+            s32 wallZ = (s32)floorTile->z + kDirs[dirIndex].dz;
+            if (wallX < 0 || wallX >= MB64_E2E_GRID_SIZE || wallZ < 0 || wallZ >= MB64_E2E_GRID_SIZE) {
+                continue;
+            }
+            const mb64_tile_t *wallTile = NULL;
+            for (s32 y = floorTile->y + 1; y < MB64_E2E_GRID_SIZE; y++) {
+                wallTile = mb64_e2e_tile_at((u8)wallX, y, (u8)wallZ);
+                if (wallTile != NULL && mb64_tile_has_collision(wallTile)) {
+                    break;
+                }
+                wallTile = NULL;
+            }
+            if (wallTile == NULL) {
+                continue;
+            }
+
+            f32 floorX = mb64_e2e_grid_x(floorTile->x);
+            f32 floorZ = mb64_e2e_grid_z(floorTile->z);
+            f32 marioX = floorX + 75.0f + (f32)kDirs[dirIndex].dx * 36.0f;
+            f32 marioZ = floorZ + 75.0f + (f32)kDirs[dirIndex].dz * 36.0f;
+            struct Surface *floor = NULL;
+            f32 floorY = find_floor(marioX, mb64_e2e_grid_y(floorTile->y + 2), marioZ, &floor);
+            if (floor == NULL || floorY < -10000.0f) {
+                continue;
+            }
+            Vec3f marioPos;
+            vec3f_set(marioPos, marioX, floorY + 5.0f, marioZ);
+            if (!mb64_e2e_place_mario(marioPos)) {
+                continue;
+            }
+            gMarioState->faceAngle[1] = kDirs[dirIndex].yaw;
+            gMarioState->intendedYaw = kDirs[dirIndex].yaw;
+            gMarioObject->oMoveAngleYaw = kDirs[dirIndex].yaw;
+            gMarioObject->oFaceAngleYaw = kDirs[dirIndex].yaw;
+
+            f32 wallCenterX = mb64_e2e_grid_x((u8)wallX) + 75.0f;
+            f32 wallCenterY = mb64_e2e_grid_y(wallTile->y) + 75.0f;
+            f32 wallCenterZ = mb64_e2e_grid_z((u8)wallZ) + 75.0f;
+            vec3f_set(sMb64E2eFocusPoint, wallCenterX, wallCenterY, wallCenterZ);
+            Vec3f desiredOffset;
+            vec3f_set(desiredOffset,
+                      (f32)-kDirs[dirIndex].dx * 620.0f + (kDirs[dirIndex].dz != 0 ? 420.0f : 0.0f),
+                      300.0f,
+                      (f32)-kDirs[dirIndex].dz * 620.0f + (kDirs[dirIndex].dx != 0 ? 420.0f : 0.0f));
+            mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+            sMb64E2eFocusMarioActive = false;
+            sMb64E2eHideMarioForFocus = false;
+            sMb64E2eFocusActive = true;
+            snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+            mb64_e2e_ack_focus(target);
+            printf("[MB64_E2E] collision debug wall proof floor=(%u,%u,%u,type=%u,mat=%u) wall=(%u,%u,%u,type=%u,mat=%u) mario=(%.1f,%.1f,%.1f) yaw=%d focus=(%.1f,%.1f,%.1f)\n",
+                   floorTile->x, floorTile->y, floorTile->z, floorTile->type, floorTile->mat,
+                   wallTile->x, wallTile->y, wallTile->z, wallTile->type, wallTile->mat,
+                   (double)gMarioState->pos[0], (double)gMarioState->pos[1], (double)gMarioState->pos[2],
+                   (int)kDirs[dirIndex].yaw,
+                   (double)wallCenterX, (double)wallCenterY, (double)wallCenterZ);
+            return true;
+        }
+    }
+
+    printf("[MB64_E2E] collision debug wall proof failed: no lower-floor to higher-wall tile pair\n");
+    return false;
+}
+
 static const mb64_tile_t *mb64_e2e_find_section_tile(const char *target) {
     if (!mb64_e2e_is_section_target(target) || gMb64Level == NULL || gMb64Level->tiles == NULL) {
         return NULL;
@@ -2400,6 +2489,10 @@ static void mb64_e2e_focus_object(void) {
     }
 
     if (mb64_e2e_focus_basic_ground(target)) {
+        return;
+    }
+
+    if (mb64_e2e_focus_collision_debug_wall(target)) {
         return;
     }
 
