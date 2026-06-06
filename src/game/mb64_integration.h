@@ -23,6 +23,9 @@ void mb64_integration_on_level_init(void);
 /* Override vanilla warp-node spawn info with the active MB64 spawn. */
 bool mb64_integration_reapply_spawn_after_warp(bool moveMario);
 
+/* True when an MB64 level is currently active in the CoopDx area. */
+bool mb64_integration_is_active(void);
+
 /* Free the currently loaded level. */
 void mb64_integration_free(void);
 

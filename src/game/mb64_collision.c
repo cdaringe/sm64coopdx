@@ -62,6 +62,10 @@ static f32 sLastSpawnY = 0.0f;
 static f32 sLastSpawnZ = 0.0f;
 static s16 sLastSpawnYaw = 0;
 static bool sLastSpawnValid = false;
+static Mb64CollisionDebugVertex *sDebugVertices = NULL;
+static Mb64CollisionDebugFace *sDebugFaces = NULL;
+static u32 sDebugVertexCount = 0;
+static u32 sDebugFaceCount = 0;
 
 bool mb64_collision_last_spawn_authored(void) {
     return sLastSpawnAuthored;
@@ -93,23 +97,53 @@ static s16 mb64_world_z(u8 gridZ) {
 
 static int solid_at(int x, int y, int z);
 
-typedef struct {
-    s16 x;
-    s16 y;
-    s16 z;
-} Mb64CollisionVertex;
-
-typedef struct {
-    s16 surfaceType;
-    u8 vertexCount;
-    u8 direction;
-    s16 indices[4];
-} Mb64CollisionFace;
+typedef Mb64CollisionDebugVertex Mb64CollisionVertex;
+typedef Mb64CollisionDebugFace Mb64CollisionFace;
 
 typedef struct {
     s32 vertexIndex;
     Mb64CollisionVertex vertex;
 } Mb64CollisionVertexHashEntry;
+
+static void mb64_collision_debug_free(void) {
+    free(sDebugVertices);
+    free(sDebugFaces);
+    sDebugVertices = NULL;
+    sDebugFaces = NULL;
+    sDebugVertexCount = 0;
+    sDebugFaceCount = 0;
+}
+
+static void mb64_collision_debug_capture(const Mb64CollisionVertex *vertices, u32 vertexCount,
+                                         const Mb64CollisionFace *faces, u32 faceCount) {
+    mb64_collision_debug_free();
+    if (vertices == NULL || faces == NULL || vertexCount == 0 || faceCount == 0) {
+        return;
+    }
+
+    sDebugVertices = (Mb64CollisionDebugVertex *) malloc(vertexCount * sizeof(*sDebugVertices));
+    sDebugFaces = (Mb64CollisionDebugFace *) malloc(faceCount * sizeof(*sDebugFaces));
+    if (sDebugVertices == NULL || sDebugFaces == NULL) {
+        printf("[MB64_COLLISION] WARNING: debug geometry capture failed\n");
+        mb64_collision_debug_free();
+        return;
+    }
+
+    memcpy(sDebugVertices, vertices, vertexCount * sizeof(*sDebugVertices));
+    memcpy(sDebugFaces, faces, faceCount * sizeof(*sDebugFaces));
+    sDebugVertexCount = vertexCount;
+    sDebugFaceCount = faceCount;
+}
+
+void mb64_collision_debug_geometry(const Mb64CollisionDebugVertex **vertices,
+                                   u32 *vertexCount,
+                                   const Mb64CollisionDebugFace **faces,
+                                   u32 *faceCount) {
+    if (vertices != NULL) { *vertices = sDebugVertices; }
+    if (vertexCount != NULL) { *vertexCount = sDebugVertexCount; }
+    if (faces != NULL) { *faces = sDebugFaces; }
+    if (faceCount != NULL) { *faceCount = sDebugFaceCount; }
+}
 
 static void mb64_collision_apply_spawn(s16 wx, s16 wy, s16 wz, s16 yaw) {
     for (u16 i = 0; i < MAX_PLAYERS; i++) {
@@ -550,6 +584,7 @@ static int mb64_find_safe_spawn_tile(const mb64_level_t *lvl, int preferX, int p
 
 void mb64_collision_free(void) {
     if (sTerrainData) { free(sTerrainData); sTerrainData = NULL; }
+    mb64_collision_debug_free();
     sLastSpawnValid = false;
 }
 
@@ -818,6 +853,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
 
     *p++ = TERRAIN_LOAD_END;
 
+    mb64_collision_debug_capture(vertices, vtx_count, faces, emitted_face_count);
     load_area_terrain(gCurrAreaIndex, sTerrainData, NULL, NULL);
     printf("[MB64_COLLISION] built terrain: solid_tiles=%u mesh_faces=%u synthesized_block_tops=%u death_plane_faces=%u vtx=%u tri=%u skipped_index_faces=%u\n",
            solid_count, emitted_face_count, synthesized_block_top_count, death_plane_face_count,

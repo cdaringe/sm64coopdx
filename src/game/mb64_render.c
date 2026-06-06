@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
+#include <math.h>
 
 #include <ultra64.h>
 #include "sm64.h"
@@ -33,8 +34,12 @@
 #include "engine/graph_node.h"
 #include "rendering_graph_node.h"
 #include "area.h"
+#include "memory.h"
+#include "geo_misc.h"
+#include "mario.h"
 #include "mb64_render.h"
 #include "mb64_integration.h"
+#include "mb64_collision.h"
 #include "debug_hud.h"
 #include "game_init.h"
 #include "actors/maker/header.h"
@@ -104,6 +109,7 @@ static void mb64_update_animated_materials(void);
 static void mb64_copy_frame_buffers(Vtx **frameVtx, Gfx **frameGfx);
 static void mb64_rebind_vertex_commands(Vtx *frameVtx, Gfx *frameGfx);
 static void mb64_update_water_vertices(void);
+static Gfx *mb64_render_collision_debug_overlay(void);
 
 /* ── Geo callback ─────────────────────────────────────────────────────── */
 
@@ -121,9 +127,161 @@ Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED void *mtxf) {
     mb64_rebind_vertex_commands(frameVtx, frameGfx);
     mb64_update_water_vertices();
 
+    Gfx *debugGfx = mb64_render_collision_debug_overlay();
+
     /* Route to LAYER_OPAQUE so geo_append_display_list queues correctly. */
     node->flags = (node->flags & 0xFF) | (LAYER_OPAQUE << 8);
+    if (debugGfx != NULL) {
+        Gfx *combinedStart = alloc_display_list(3 * sizeof(*combinedStart));
+        Gfx *combined = combinedStart;
+        if (combinedStart == NULL) {
+            return frameGfx;
+        }
+        gSPDisplayList(combined++, frameGfx);
+        gSPDisplayList(combined++, debugGfx);
+        gSPEndDisplayList(combined++);
+        return combinedStart;
+    }
     return frameGfx;
+}
+
+static bool mb64_collision_debug_enabled(void) {
+    const char *value = getenv("MB64_COLLISION_DEBUG");
+    return value != NULL && value[0] != '\0' && strcmp(value, "0") != 0;
+}
+
+static f32 mb64_debug_dist2_from_mario(f32 x, f32 y, f32 z) {
+    extern struct MarioState gMarioStates[];
+    const struct MarioState *m = &gMarioStates[0];
+    const f32 dx = x - m->pos[0];
+    const f32 dy = y - m->pos[1];
+    const f32 dz = z - m->pos[2];
+    return dx * dx + dy * dy + dz * dz;
+}
+
+static bool mb64_debug_face_normal(const Mb64CollisionDebugVertex *vertices,
+                                   const Mb64CollisionDebugFace *face,
+                                   f32 *cx, f32 *cy, f32 *cz,
+                                   f32 *nx, f32 *ny, f32 *nz) {
+    const Mb64CollisionDebugVertex *a = &vertices[face->indices[0]];
+    const Mb64CollisionDebugVertex *b = &vertices[face->indices[1]];
+    const Mb64CollisionDebugVertex *c = &vertices[face->indices[2]];
+    const f32 abx = (f32)b->x - (f32)a->x;
+    const f32 aby = (f32)b->y - (f32)a->y;
+    const f32 abz = (f32)b->z - (f32)a->z;
+    const f32 acx = (f32)c->x - (f32)a->x;
+    const f32 acy = (f32)c->y - (f32)a->y;
+    const f32 acz = (f32)c->z - (f32)a->z;
+    f32 x = aby * acz - abz * acy;
+    f32 y = abz * acx - abx * acz;
+    f32 z = abx * acy - aby * acx;
+    const f32 len = sqrtf(x * x + y * y + z * z);
+    if (len < 0.01f) {
+        return false;
+    }
+
+    x /= len;
+    y /= len;
+    z /= len;
+    *cx = 0.0f;
+    *cy = 0.0f;
+    *cz = 0.0f;
+    for (u32 i = 0; i < face->vertexCount; i++) {
+        const Mb64CollisionDebugVertex *v = &vertices[face->indices[i]];
+        *cx += (f32)v->x;
+        *cy += (f32)v->y;
+        *cz += (f32)v->z;
+    }
+    *cx /= (f32)face->vertexCount;
+    *cy /= (f32)face->vertexCount;
+    *cz /= (f32)face->vertexCount;
+    *nx = x;
+    *ny = y;
+    *nz = z;
+    return true;
+}
+
+static void mb64_debug_make_collision_vertex(Vtx *verts, u32 index,
+                                             const Mb64CollisionDebugVertex *src,
+                                             u8 r, u8 g, u8 b, u8 a) {
+    make_vertex(verts, index, src->x, src->y, src->z, 0, 0, r, g, b, a);
+}
+
+static Gfx *mb64_render_collision_debug_overlay(void) {
+    if (!mb64_collision_debug_enabled()) {
+        return NULL;
+    }
+
+    const Mb64CollisionDebugVertex *vertices = NULL;
+    const Mb64CollisionDebugFace *faces = NULL;
+    u32 vertexCount = 0;
+    u32 faceCount = 0;
+    mb64_collision_debug_geometry(&vertices, &vertexCount, &faces, &faceCount);
+    if (vertices == NULL || faces == NULL || vertexCount == 0 || faceCount == 0) {
+        return NULL;
+    }
+
+    const f32 localRadius = 1600.0f;
+    const f32 localRadius2 = localRadius * localRadius;
+    u32 localFaceCount = 0;
+    for (u32 i = 0; i < faceCount; i++) {
+        f32 cx, cy, cz, nx, ny, nz;
+        if (!mb64_debug_face_normal(vertices, &faces[i], &cx, &cy, &cz, &nx, &ny, &nz)) {
+            continue;
+        }
+        if (mb64_debug_dist2_from_mario(cx, cy, cz) <= localRadius2) {
+            localFaceCount++;
+        }
+    }
+
+    Vtx *debugVtx = alloc_display_list((faceCount * 2 + localFaceCount * 4) * sizeof(*debugVtx));
+    Gfx *debugStart = alloc_display_list((9 + faceCount * 2 + localFaceCount * 2) * sizeof(*debugStart));
+    if (debugVtx == NULL || debugStart == NULL) {
+        return NULL;
+    }
+
+    Vtx *vtx = debugVtx;
+    Gfx *dl = debugStart;
+    gDPPipeSync(dl++);
+    gSPTexture(dl++, 0, 0, 0, G_TX_RENDERTILE, G_OFF);
+    gSPClearGeometryMode(dl++, G_LIGHTING | G_CULL_BOTH | G_TEXTURE_GEN | G_TEXTURE_GEN_LINEAR);
+    gSPSetGeometryMode(dl++, G_SHADE | G_ZBUFFER);
+    gDPSetCombineMode(dl++, G_CC_SHADE, G_CC_SHADE);
+    gDPSetRenderMode(dl++, G_RM_AA_ZB_XLU_SURF, G_RM_AA_ZB_XLU_SURF2);
+
+    for (u32 i = 0; i < faceCount; i++) {
+        const Mb64CollisionDebugFace *face = &faces[i];
+        f32 cx, cy, cz, nx, ny, nz;
+        if (!mb64_debug_face_normal(vertices, face, &cx, &cy, &cz, &nx, &ny, &nz)) {
+            continue;
+        }
+
+        if (mb64_debug_dist2_from_mario(cx, cy, cz) <= localRadius2) {
+            mb64_debug_make_collision_vertex(vtx, 0, &vertices[face->indices[0]], 0, 96, 255, 72);
+            mb64_debug_make_collision_vertex(vtx, 1, &vertices[face->indices[1]], 0, 96, 255, 72);
+            mb64_debug_make_collision_vertex(vtx, 2, &vertices[face->indices[2]], 0, 96, 255, 72);
+            if (face->vertexCount == 4) {
+                mb64_debug_make_collision_vertex(vtx, 3, &vertices[face->indices[3]], 0, 96, 255, 72);
+            } else {
+                mb64_debug_make_collision_vertex(vtx, 3, &vertices[face->indices[2]], 0, 96, 255, 72);
+            }
+            gSPVertexNonGlobal(dl++, vtx, 4, 0);
+            gSP2Triangles(dl++, 0, 1, 2, 0, 1, 3, 2, 0);
+            vtx += 4;
+        }
+
+        make_vertex(vtx, 0, cx, cy, cz, 0, 0, 0, 40, 255, 255);
+        make_vertex(vtx, 1, cx + nx * 120.0f, cy + ny * 120.0f, cz + nz * 120.0f,
+                    0, 0, 0, 40, 255, 255);
+        gSPVertexNonGlobal(dl++, vtx, 2, 0);
+        gSPLine3D(dl++, 0, 1, 0);
+        vtx += 2;
+    }
+
+    gDPPipeSync(dl++);
+    gDPSetRenderMode(dl++, G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2);
+    gSPEndDisplayList(dl++);
+    return debugStart;
 }
 
 /* Advance display-list material tile windows for MB64 materials whose texture

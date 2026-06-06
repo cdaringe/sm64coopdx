@@ -17,6 +17,19 @@
 #include "sm64.h"
 #include "mb64.h"
 
+typedef struct {
+    s16 x;
+    s16 y;
+    s16 z;
+} Mb64CollisionDebugVertex;
+
+typedef struct {
+    s16 surfaceType;
+    u8 vertexCount;
+    u8 direction;
+    s16 indices[4];
+} Mb64CollisionDebugFace;
+
 /**
  * Build SM64 binary terrain from mb64 solid tiles and register it with
  * the static-surface partition via load_area_terrain().
@@ -47,5 +60,10 @@ bool mb64_collision_reapply_last_spawn(bool moveMario);
 bool mb64_collision_last_spawn_authored(void);
 void mb64_collision_last_spawn_grid(s16 *x, s16 *y, s16 *z);
 void mb64_collision_last_spawn_pos(f32 *x, f32 *y, f32 *z);
+
+void mb64_collision_debug_geometry(const Mb64CollisionDebugVertex **vertices,
+                                   u32 *vertexCount,
+                                   const Mb64CollisionDebugFace **faces,
+                                   u32 *faceCount);
 
 #endif /* MB64_COLLISION_H */

@@ -226,6 +226,10 @@ bool mb64_integration_reapply_spawn_after_warp(bool moveMario) {
     return mb64_collision_reapply_last_spawn(moveMario);
 }
 
+bool mb64_integration_is_active(void) {
+    return gMb64Level != NULL;
+}
+
 /**
  * mb64_integration_free() — Release the currently loaded level.
  */

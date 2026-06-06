@@ -17,6 +17,7 @@
 #include "mario.h"
 #include "mario_step.h"
 #include "memory.h"
+#include "mb64_integration.h"
 #include "obj_behaviors.h"
 #include "object_helpers.h"
 #include "save_file.h"
@@ -2459,7 +2460,8 @@ void check_death_barrier(struct MarioState *m) {
             return;
         }
 
-        if (level_trigger_warp(m, WARP_OP_WARP_FLOOR) == 20 && !(m->flags & MARIO_UNKNOWN_18)) {
+        s32 warpOp = mb64_integration_is_active() ? WARP_OP_DEATH : WARP_OP_WARP_FLOOR;
+        if (level_trigger_warp(m, warpOp) == 20 && !(m->flags & MARIO_UNKNOWN_18)) {
             play_character_sound(m, CHAR_SOUND_WAAAOOOW);
         }
     }

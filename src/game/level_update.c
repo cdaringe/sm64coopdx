@@ -420,18 +420,6 @@ void set_mario_initial_action(struct MarioState *m, u32 spawnType, u32 actionArg
     set_mario_initial_cap_powerup(m);
 }
 
-static bool is_mario_death_spawn_type(u32 spawnType) {
-    switch (spawnType) {
-        case MARIO_SPAWN_DEATH:
-        case MARIO_SPAWN_PAINTING_DEATH:
-        case MARIO_SPAWN_AIRBORNE_DEATH:
-        case MARIO_SPAWN_LAUNCH_DEATH:
-            return true;
-        default:
-            return false;
-    }
-}
-
 void init_mario_after_warp(void) {
     struct ObjectWarpNode *spawnNode = area_get_warp_node(sWarpDest.nodeId);
     if (spawnNode == NULL) { LOG_ERROR("Failed to find spawn node: %u", sWarpDest.nodeId); }
@@ -473,12 +461,7 @@ void init_mario_after_warp(void) {
 
         bool mb64SpawnOverride = mb64_integration_reapply_spawn_after_warp(false);
         init_mario();
-        if (mb64SpawnOverride && is_mario_death_spawn_type(marioSpawnType)) {
-            set_mario_action(gMarioState, ACT_IDLE, 0);
-            set_mario_initial_cap_powerup(gMarioState);
-        } else {
-            set_mario_initial_action(gMarioState, marioSpawnType, sWarpDest.arg);
-        }
+        set_mario_initial_action(gMarioState, marioSpawnType, sWarpDest.arg);
         if (mb64SpawnOverride) {
             mb64_integration_reapply_spawn_after_warp(true);
         }
