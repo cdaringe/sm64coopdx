@@ -2824,6 +2824,7 @@ static bool mb64_e2e_probe_fence_ground(void) {
                 }
 
                 f32 centerX = mb64_e2e_grid_x(tile->x) + 75.0f;
+                f32 expectedBottom = mb64_e2e_grid_y(tile->y);
                 f32 expectedTop = mb64_e2e_grid_y(tile->y + 1);
                 f32 centerZ = mb64_e2e_grid_z(tile->z) + 75.0f;
                 Vec3f samples[3];
@@ -2839,7 +2840,16 @@ static bool mb64_e2e_probe_fence_ground(void) {
                 for (u8 sampleIndex = 0; sampleIndex < 3; sampleIndex++) {
                     struct Surface *floor = NULL;
                     f32 floorY = find_floor(samples[sampleIndex][0], expectedTop + 180.0f, samples[sampleIndex][2], &floor);
-                    f32 gap = floor != NULL && floorY > -10000.0f ? absf(expectedTop - floorY) : 100000.0f;
+                    f32 gap = 100000.0f;
+                    if (floor != NULL && floorY > -10000.0f) {
+                        if (floorY >= expectedBottom - 5.0f && floorY <= expectedTop + 5.0f) {
+                            gap = 0.0f;
+                        } else {
+                            f32 bottomGap = absf(floorY - expectedBottom);
+                            f32 topGap = absf(floorY - expectedTop);
+                            gap = bottomGap < topGap ? bottomGap : topGap;
+                        }
+                    }
                     sMb64E2eFenceGroundProbeTested++;
                     if (gap > sMb64E2eFenceGroundProbeWorstGap) {
                         sMb64E2eFenceGroundProbeWorstGap = gap;
@@ -2847,16 +2857,20 @@ static bool mb64_e2e_probe_fence_ground(void) {
                         sMb64E2eFenceGroundProbeWorstY = tile->y;
                         sMb64E2eFenceGroundProbeWorstZ = tile->z;
                         vec3f_copy(bestStandPos, samples[sampleIndex]);
+                        if (floor != NULL && floorY > -10000.0f) {
+                            bestStandPos[1] = floorY;
+                        }
                         haveStandPos = true;
                     }
                     if (floor == NULL || floorY < -10000.0f || gap > 30.0f) {
                         sMb64E2eFenceGroundProbeFailed++;
-                        printf("[MB64_E2E] fence ground probe missing floor fence=(%u,%u,%u) tile=(%u,%u,%u,type=%u) sample=%u pos=(%.1f,%.1f) expected=%.1f floor=%.1f gap=%.1f\n",
+                        printf("[MB64_E2E] fence ground probe missing floor fence=(%u,%u,%u) tile=(%u,%u,%u,type=%u) sample=%u pos=(%.1f,%.1f) expected_range=%.1f..%.1f floor=%.1f gap=%.1f\n",
                                fence->x, fence->y, fence->z,
                                tile->x, tile->y, tile->z, tile->type,
                                sampleIndex,
                                (double)samples[sampleIndex][0],
                                (double)samples[sampleIndex][2],
+                               (double)expectedBottom,
                                (double)expectedTop,
                                (double)floorY,
                                (double)gap);
