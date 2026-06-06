@@ -49,6 +49,7 @@
 
 /* ── Solid-tile presence grid [z][y][x] ──────────────────────────────── */
 static u8 sSolidGrid[MB64_GRID_SIZE][MB64_GRID_SIZE][MB64_GRID_SIZE];
+static const mb64_tile_t *sTileGrid[MB64_GRID_SIZE][MB64_GRID_SIZE][MB64_GRID_SIZE];
 
 /* ── Heap-allocated terrain data (s16 words) ─────────────────────────── */
 static s16 *sTerrainData = NULL;
@@ -96,6 +97,7 @@ static s16 mb64_world_z(u8 gridZ) {
 }
 
 static int solid_at(int x, int y, int z);
+static const mb64_tile_t *tile_at(int x, int y, int z);
 
 typedef Mb64CollisionDebugVertex Mb64CollisionVertex;
 typedef Mb64CollisionDebugFace Mb64CollisionFace;
@@ -476,6 +478,22 @@ static int solid_at(int x, int y, int z) {
     return sSolidGrid[z][y][x];
 }
 
+static const mb64_tile_t *tile_at(int x, int y, int z) {
+    if ((unsigned)x >= MB64_GRID_SIZE) return NULL;
+    if ((unsigned)y >= MB64_GRID_SIZE) return NULL;
+    if ((unsigned)z >= MB64_GRID_SIZE) return NULL;
+    return sTileGrid[z][y][x];
+}
+
+static int mb64_collision_top_is_occluded(const mb64_level_t *level,
+                                          const mb64_tile_t *tile) {
+    if (tile == NULL) {
+        return 0;
+    }
+    const mb64_tile_t *above = tile_at(tile->x, tile->y + 1, tile->z);
+    return mb64_tile_occludes_face(level, tile, above, MB64_MESH_FACE_TOP);
+}
+
 static int mb64_spawn_floor_is_valid(struct Surface *floor, f32 floorY) {
     return floor != NULL && floorY > MB64_BAD_FLOOR_Y;
 }
@@ -595,12 +613,14 @@ void mb64_collision_load(const mb64_level_t *lvl) {
 
     /* Build solid-tile presence grid for spawn selection. */
     memset(sSolidGrid, 0, sizeof(sSolidGrid));
+    memset(sTileGrid, 0, sizeof(sTileGrid));
     u32 solid_count = 0;
     for (u32 i = 0; i < lvl->header.tile_count; i++) {
         const mb64_tile_t *t = &lvl->tiles[i];
         if (!mb64_tile_is_collision_solid(t)) continue;
         if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) continue;
         sSolidGrid[t->z][t->y][t->x] = 1;
+        sTileGrid[t->z][t->y][t->x] = t;
         solid_count++;
     }
 
@@ -634,7 +654,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         if (t->type != TILE_TYPE_BLOCK || !mb64_tile_is_collision_solid(t)) {
             continue;
         }
-        if (!solid_at(t->x, t->y + 1, t->z)) {
+        if (!mb64_collision_top_is_occluded(lvl, t)) {
             synthesized_block_top_count++;
         }
     }
@@ -731,7 +751,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         if (t->type != TILE_TYPE_BLOCK || !mb64_tile_is_collision_solid(t)) {
             continue;
         }
-        if (solid_at(t->x, t->y + 1, t->z)) {
+        if (mb64_collision_top_is_occluded(lvl, t)) {
             continue;
         }
 

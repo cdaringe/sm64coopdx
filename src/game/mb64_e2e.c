@@ -1831,6 +1831,14 @@ static bool mb64_e2e_collision_tile_at(u8 x, int y, u8 z) {
     return tile != NULL && mb64_tile_has_collision(tile);
 }
 
+static bool mb64_e2e_tile_top_occluded(const mb64_tile_t *tile) {
+    if (tile == NULL) {
+        return false;
+    }
+    const mb64_tile_t *above = mb64_e2e_tile_at(tile->x, tile->y + 1, tile->z);
+    return mb64_tile_occludes_face(gMb64Level, tile, above, MB64_MESH_FACE_TOP) != 0;
+}
+
 static bool mb64_e2e_tile_is_material(const mb64_tile_t *tile, u8 material) {
     return tile != NULL && mb64_resolve_tile_material(gMb64Level, tile, TRUE) == material;
 }
@@ -1839,7 +1847,7 @@ static bool mb64_e2e_tile_is_open_block(const mb64_tile_t *tile) {
     return tile != NULL &&
            tile->type == TILE_TYPE_BLOCK &&
            mb64_tile_has_collision(tile) &&
-           !mb64_e2e_collision_tile_at(tile->x, tile->y + 1, tile->z);
+           !mb64_e2e_tile_top_occluded(tile);
 }
 
 static bool mb64_e2e_tile_is_open_collision(const mb64_tile_t *tile) {
@@ -1848,7 +1856,7 @@ static bool mb64_e2e_tile_is_open_collision(const mb64_tile_t *tile) {
            tile->type != TILE_TYPE_FENCE &&
            tile->type != TILE_TYPE_POLE &&
            tile->type != TILE_TYPE_BARS &&
-           !mb64_e2e_collision_tile_at(tile->x, tile->y + 1, tile->z);
+           !mb64_e2e_tile_top_occluded(tile);
 }
 
 static s32 mb64_e2e_wall_collisions_at(f32 x, f32 y, f32 z) {
@@ -2778,11 +2786,16 @@ static void mb64_e2e_update_death_respawn_probe(void) {
 }
 
 static bool mb64_e2e_probe_fence_ground(void) {
-    static const s8 kDirs[4][2] = {
+    static const s8 kDirs[9][2] = {
+        { 0, 0 },
         { -1, 0 },
         { 1, 0 },
         { 0, -1 },
         { 0, 1 },
+        { -1, -1 },
+        { -1, 1 },
+        { 1, -1 },
+        { 1, 1 },
     };
     sMb64E2eFenceGroundProbePassed = 0;
     sMb64E2eFenceGroundProbeTested = 0;
@@ -2804,7 +2817,7 @@ static bool mb64_e2e_probe_fence_ground(void) {
         if (fence->type != TILE_TYPE_FENCE) {
             continue;
         }
-        for (u8 d = 0; d < 4; d++) {
+        for (u8 d = 0; d < 9; d++) {
             s32 nx = (s32)fence->x + kDirs[d][0];
             s32 nz = (s32)fence->z + kDirs[d][1];
             if (nx < 0 || nx >= MB64_E2E_GRID_SIZE || nz < 0 || nz >= MB64_E2E_GRID_SIZE) {
@@ -2819,7 +2832,7 @@ static bool mb64_e2e_probe_fence_ground(void) {
                 if (tile == NULL ||
                     tile->type == TILE_TYPE_FENCE ||
                     !mb64_tile_has_collision(tile) ||
-                    mb64_e2e_collision_tile_at(tile->x, tile->y + 1, tile->z)) {
+                    mb64_e2e_tile_top_occluded(tile)) {
                     continue;
                 }
 
@@ -2828,14 +2841,22 @@ static bool mb64_e2e_probe_fence_ground(void) {
                 f32 expectedTop = mb64_e2e_grid_y(tile->y + 1);
                 f32 centerZ = mb64_e2e_grid_z(tile->z) + 75.0f;
                 Vec3f samples[3];
-                if (kDirs[d][0] != 0) {
+                if (kDirs[d][0] != 0 && kDirs[d][1] == 0) {
                     vec3f_set(samples[0], centerX, expectedTop, centerZ);
                     vec3f_set(samples[1], centerX - (f32)kDirs[d][0] * 65.0f, expectedTop, centerZ - 45.0f);
                     vec3f_set(samples[2], centerX - (f32)kDirs[d][0] * 65.0f, expectedTop, centerZ + 45.0f);
-                } else {
+                } else if (kDirs[d][1] != 0 && kDirs[d][0] == 0) {
                     vec3f_set(samples[0], centerX, expectedTop, centerZ);
                     vec3f_set(samples[1], centerX - 45.0f, expectedTop, centerZ - (f32)kDirs[d][1] * 65.0f);
                     vec3f_set(samples[2], centerX + 45.0f, expectedTop, centerZ - (f32)kDirs[d][1] * 65.0f);
+                } else if (kDirs[d][0] != 0 || kDirs[d][1] != 0) {
+                    vec3f_set(samples[0], centerX, expectedTop, centerZ);
+                    vec3f_set(samples[1], centerX - (f32)kDirs[d][0] * 55.0f, expectedTop, centerZ);
+                    vec3f_set(samples[2], centerX, expectedTop, centerZ - (f32)kDirs[d][1] * 55.0f);
+                } else {
+                    vec3f_set(samples[0], centerX, expectedTop, centerZ);
+                    vec3f_set(samples[1], centerX - 45.0f, expectedTop, centerZ);
+                    vec3f_set(samples[2], centerX, expectedTop, centerZ - 45.0f);
                 }
                 for (u8 sampleIndex = 0; sampleIndex < 3; sampleIndex++) {
                     struct Surface *floor = NULL;
@@ -2888,6 +2909,13 @@ static bool mb64_e2e_probe_fence_ground(void) {
     if (sMb64E2eFenceGroundProbePassed && haveStandPos) {
         mb64_e2e_place_mario(bestStandPos);
         set_mario_action(gMarioState, ACT_IDLE, 0);
+        vec3f_set(sMb64E2eFocusPoint, bestStandPos[0], bestStandPos[1] + 110.0f, bestStandPos[2]);
+        vec3f_set(sMb64E2eFocusMarioPoint, bestStandPos[0], bestStandPos[1], bestStandPos[2]);
+        vec3f_set(sMb64E2eFocusCameraOffset, 700.0f, 520.0f, 850.0f);
+        sMb64E2eFocusMarioActive = true;
+        sMb64E2eHideMarioForFocus = false;
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "fence_ground");
     }
     printf("[MB64_E2E] fence ground probe passed=%d tested=%d failed=%d worst_gap=%.1f worst=(%d,%d,%d)\n",
            sMb64E2eFenceGroundProbePassed,
