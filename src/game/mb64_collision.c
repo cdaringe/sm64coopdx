@@ -163,6 +163,16 @@ static s16 mb64_collision_surface_for_tile(const mb64_level_t *level, const mb64
     return mb64_collision_surface_for_material(mb64_resolve_tile_material(level, tile, TRUE));
 }
 
+static s16 mb64_collision_surface_for_face(const mb64_mesh_face_t *face) {
+    if (face == NULL) {
+        return SURFACE_DEFAULT;
+    }
+    if (face->tile_type == TILE_TYPE_FENCE) {
+        return SURFACE_NO_CAM_COLLISION;
+    }
+    return mb64_collision_surface_for_material(face->resolved_material);
+}
+
 static int mb64_mesh_face_has_collision(const mb64_mesh_face_t *face) {
     if (face->is_water || face->tile_type == MB64_TILE_TROLL) {
         return 0;
@@ -513,8 +523,8 @@ void mb64_collision_load(const mb64_level_t *lvl) {
     }
 
     mb64_mesh_t mesh;
-    if (!mb64_build_render_mesh(lvl, &mesh)) {
-        printf("[MB64_COLLISION] build skipped: libmb64 produced no mesh\n");
+    if (!mb64_build_collision_mesh(lvl, &mesh)) {
+        printf("[MB64_COLLISION] build skipped: libmb64 produced no collision mesh\n");
         return;
     }
 
@@ -586,7 +596,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         }
 
         Mb64CollisionFace outFace;
-        outFace.surfaceType = mb64_collision_surface_for_material(face->resolved_material);
+        outFace.surfaceType = mb64_collision_surface_for_face(face);
         outFace.vertexCount = face->vertex_count;
         outFace.direction = face->direction;
         int faceFits = 1;

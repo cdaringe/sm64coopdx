@@ -47,7 +47,7 @@ local gE2eHudEnabled = mb64_get_env("MB64_E2E_BUILD_ID") ~= nil
     or mb64_get_env("MB64_E2E_FOCUS_OBJECTS") ~= nil
 local gShowDebugHud = mb64_get_env("MB64_DEBUG_HUD") == "1" or gE2eHudEnabled
 local gCollisionDebug = mb64_get_env("MB64_COLLISION_DEBUG") == "1"
-local gRespawnInMb64Level = true
+local gRespawnInMb64Level = false
 local gDeathOpensSelector = false
 local gDeathPendingFrames = 0
 local gDeathPendingMode = nil
@@ -83,6 +83,7 @@ local COLLISION_HUD_LINE_H = 8
 local COLLISION_HUD_PAD = 4
 local COLLISION_LOG_INTERVAL_FRAMES = 15
 local COLLISION_LINE_SIZE = 5.5
+local DEATH_RECOVERY_DELAY_FRAMES = 90
 
 local function register_mb64_music()
     if smlua_audio_utils_replace_sequence == nil then return end
@@ -260,8 +261,9 @@ end
 hook_event(HOOK_ON_MODS_LOADED, on_mods_loaded)
 
 local function queue_death_recovery(mode)
+    if gDeathPendingFrames > 0 then return end
     gDeathPendingMode = mode
-    gDeathPendingFrames = 2
+    gDeathPendingFrames = DEATH_RECOVERY_DELAY_FRAMES
 end
 
 local function on_death(m)
@@ -273,7 +275,7 @@ local function on_death(m)
     else
         return true
     end
-    return false
+    return true
 end
 hook_event(HOOK_ON_DEATH, on_death)
 

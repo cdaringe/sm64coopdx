@@ -34,6 +34,7 @@
 #define MB64_E2E_GRID_SIZE 64
 #define MB64_E2E_GRID_CENTRE 32
 #define MB64_E2E_TILE_SCALE 150.0f
+#define MB64_E2E_TILE_SUBUNITS 16
 #define MB64_E2E_CAMERA_CLEAR_RADIUS 90.0f
 #define MB64_E2E_MARIO_CLEAR_RADIUS 170.0f
 #define MB64_E2E_ACTION_QUICKSAND_DEATH ACT_QUICKSAND_DEATH
@@ -114,6 +115,18 @@ static s32 sMb64E2eSeamAuditId = -1;
 static s32 sMb64E2eQuicksandProbePassed = -1;
 static s32 sMb64E2eQuicksandProbeSurface = -1;
 static s32 sMb64E2eQuicksandProbeAction = -1;
+static s32 sMb64E2eDeathPlaneProbePassed = -1;
+static s32 sMb64E2eDeathPlaneProbeSurface = -1;
+static s32 sMb64E2eDeathPlaneProbeAction = -1;
+static s32 sMb64E2eDeathPlaneProbeWarpOp = -1;
+static s32 sMb64E2eDeathPlaneProbeTransition = -1;
+static s32 sMb64E2eFenceGroundProbePassed = -1;
+static s32 sMb64E2eFenceGroundProbeTested = 0;
+static s32 sMb64E2eFenceGroundProbeFailed = 0;
+static f32 sMb64E2eFenceGroundProbeWorstGap = -1.0f;
+static s32 sMb64E2eFenceGroundProbeWorstX = -1;
+static s32 sMb64E2eFenceGroundProbeWorstY = -1;
+static s32 sMb64E2eFenceGroundProbeWorstZ = -1;
 static s32 sMb64E2eTraversalNudgeFrames = 0;
 static f32 sMb64E2eTraversalNudgeZ = 0.0f;
 static bool sMb64E2eCameraSpinInitialized = false;
@@ -133,6 +146,8 @@ static bool mb64_e2e_audit_all_flat_seams(void);
 static bool mb64_e2e_probe_spire_spawn_bridge_seam(void);
 static bool mb64_e2e_visual_spire_spawn_bridge_seam(void);
 static bool mb64_e2e_probe_quicksand_death(void);
+static bool mb64_e2e_probe_death_plane(void);
+static bool mb64_e2e_probe_fence_ground(void);
 static void mb64_e2e_update_flat_seam_walk(void);
 static void mb64_e2e_update_cliff_walk(void);
 
@@ -220,6 +235,14 @@ static void mb64_e2e_update_commands(void) {
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
                 mb64_e2e_probe_quicksand_death();
+            } else if (strncmp(command, "death-plane-probe", 17) == 0 &&
+                isNewCommand) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_probe_death_plane();
+            } else if (strncmp(command, "fence-ground-probe", 18) == 0 &&
+                isNewCommand) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_probe_fence_ground();
             } else if (isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
             }
@@ -289,6 +312,18 @@ void mb64_e2e_write_state(void) {
             sMb64E2eQuicksandProbePassed = 1;
         }
     }
+    if (sMb64E2eDeathPlaneProbePassed >= 0) {
+        sMb64E2eDeathPlaneProbeSurface = floor != NULL ? floor->type : -1;
+        sMb64E2eDeathPlaneProbeAction = (s32)gMarioState->action;
+        sMb64E2eDeathPlaneProbeWarpOp = sDelayedWarpOp;
+        sMb64E2eDeathPlaneProbeTransition = gWarpTransition.isActive ? 1 : 0;
+        if (floor != NULL && floor->type == SURFACE_DEATH_PLANE &&
+            (sDelayedWarpOp == WARP_OP_DEATH ||
+             sDelayedWarpOp == WARP_OP_GAME_OVER ||
+             gWarpTransition.isActive)) {
+            sMb64E2eDeathPlaneProbePassed = 1;
+        }
+    }
     mb64_collision_last_spawn_grid(&spawnGridX, &spawnGridY, &spawnGridZ);
     mb64_collision_last_spawn_pos(&spawnX, &spawnY, &spawnZ);
 
@@ -351,6 +386,18 @@ void mb64_e2e_write_state(void) {
             "quicksand_probe_passed %d\n"
             "quicksand_probe_surface %d\n"
             "quicksand_probe_action %d\n"
+            "death_plane_probe_passed %d\n"
+            "death_plane_probe_surface %d\n"
+            "death_plane_probe_action %d\n"
+            "death_plane_probe_warp_op %d\n"
+            "death_plane_probe_transition %d\n"
+            "fence_ground_probe_passed %d\n"
+            "fence_ground_probe_tested %d\n"
+            "fence_ground_probe_failed %d\n"
+            "fence_ground_probe_worst_gap %.3f\n"
+            "fence_ground_probe_worst_x %d\n"
+            "fence_ground_probe_worst_y %d\n"
+            "fence_ground_probe_worst_z %d\n"
             "y_min %.3f\n"
             "y_max %.3f\n"
             "floor_height %.3f\n"
@@ -441,6 +488,18 @@ void mb64_e2e_write_state(void) {
             sMb64E2eQuicksandProbePassed,
             sMb64E2eQuicksandProbeSurface,
             sMb64E2eQuicksandProbeAction,
+            sMb64E2eDeathPlaneProbePassed,
+            sMb64E2eDeathPlaneProbeSurface,
+            sMb64E2eDeathPlaneProbeAction,
+            sMb64E2eDeathPlaneProbeWarpOp,
+            sMb64E2eDeathPlaneProbeTransition,
+            sMb64E2eFenceGroundProbePassed,
+            sMb64E2eFenceGroundProbeTested,
+            sMb64E2eFenceGroundProbeFailed,
+            (double)sMb64E2eFenceGroundProbeWorstGap,
+            sMb64E2eFenceGroundProbeWorstX,
+            sMb64E2eFenceGroundProbeWorstY,
+            sMb64E2eFenceGroundProbeWorstZ,
             (double)sMinY,
             (double)sMaxY,
             (double)floorHeight,
@@ -2607,6 +2666,149 @@ static bool mb64_e2e_probe_quicksand_death(void) {
     printf("[MB64_E2E] quicksand death probe started grid=(%u,%u,%u) pos=(%.1f,%.1f,%.1f)\n",
            tile->x, tile->y, tile->z, (double)x, (double)y, (double)z);
     return true;
+}
+
+static bool mb64_e2e_probe_death_plane(void) {
+    if (gMb64Level == NULL) {
+        sMb64E2eDeathPlaneProbePassed = 0;
+        printf("[MB64_E2E] death plane probe failed: no active MB64 level\n");
+        return false;
+    }
+
+    mb64_boundary_face_t faces[MB64_DEATH_PLANE_FACE_COUNT];
+    const u32 faceCount = mb64_build_death_plane_faces(gMb64Level, faces);
+    if (faceCount == 0) {
+        sMb64E2eDeathPlaneProbePassed = 0;
+        printf("[MB64_E2E] death plane probe failed: libmb64 returned no death plane faces\n");
+        return false;
+    }
+
+    const f32 x = ((f32)faces[0].v[0][0] + (f32)faces[3].v[3][0]) * 0.5f *
+        (MB64_E2E_TILE_SCALE / MB64_E2E_TILE_SUBUNITS);
+    const f32 y = ((f32)faces[0].v[0][1] * (MB64_E2E_TILE_SCALE / MB64_E2E_TILE_SUBUNITS)) + 25.0f;
+    const f32 z = ((f32)faces[0].v[0][2] + (f32)faces[3].v[3][2]) * 0.5f *
+        (MB64_E2E_TILE_SCALE / MB64_E2E_TILE_SUBUNITS);
+    Vec3f pos = { x, y, z };
+    mb64_e2e_place_mario(pos);
+    set_mario_action(gMarioState, ACT_FREEFALL, 0);
+    mario_set_forward_vel(gMarioState, 0.0f);
+    gMarioState->vel[1] = -10.0f;
+    gMarioState->health = 0x880;
+    sDelayedWarpOp = WARP_OP_NONE;
+    sMb64E2eDeathPlaneProbePassed = 0;
+    sMb64E2eDeathPlaneProbeSurface = -1;
+    sMb64E2eDeathPlaneProbeAction = -1;
+    sMb64E2eDeathPlaneProbeWarpOp = -1;
+    sMb64E2eDeathPlaneProbeTransition = -1;
+    vec3f_set(sMb64E2eFocusPoint, x, y + 80.0f, z);
+    vec3f_set(sMb64E2eFocusCameraOffset, 520.0f, 360.0f, 720.0f);
+    sMb64E2eFocusActive = true;
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = false;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "death_plane");
+    mb64_e2e_ack_focus("death_plane");
+    printf("[MB64_E2E] death plane probe started pos=(%.1f,%.1f,%.1f) faces=%u\n",
+           (double)x, (double)y, (double)z, faceCount);
+    return true;
+}
+
+static bool mb64_e2e_probe_fence_ground(void) {
+    static const s8 kDirs[4][2] = {
+        { -1, 0 },
+        { 1, 0 },
+        { 0, -1 },
+        { 0, 1 },
+    };
+    sMb64E2eFenceGroundProbePassed = 0;
+    sMb64E2eFenceGroundProbeTested = 0;
+    sMb64E2eFenceGroundProbeFailed = 0;
+    sMb64E2eFenceGroundProbeWorstGap = -1.0f;
+    sMb64E2eFenceGroundProbeWorstX = -1;
+    sMb64E2eFenceGroundProbeWorstY = -1;
+    sMb64E2eFenceGroundProbeWorstZ = -1;
+
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) {
+        printf("[MB64_E2E] fence ground probe failed: no active MB64 level\n");
+        return false;
+    }
+
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *fence = &gMb64Level->tiles[i];
+        if (fence->type != TILE_TYPE_FENCE) {
+            continue;
+        }
+        for (u8 d = 0; d < 4; d++) {
+            s32 nx = (s32)fence->x + kDirs[d][0];
+            s32 nz = (s32)fence->z + kDirs[d][1];
+            if (nx < 0 || nx >= MB64_E2E_GRID_SIZE || nz < 0 || nz >= MB64_E2E_GRID_SIZE) {
+                continue;
+            }
+            for (s32 yOffset = -2; yOffset <= 2; yOffset++) {
+                s32 neighborY = (s32)fence->y + yOffset;
+                if (neighborY < 0 || neighborY >= MB64_E2E_GRID_SIZE) {
+                    continue;
+                }
+                const mb64_tile_t *tile = mb64_e2e_tile_at((u8)nx, neighborY, (u8)nz);
+                if (tile == NULL ||
+                    tile->type == TILE_TYPE_FENCE ||
+                    !mb64_tile_has_collision(tile) ||
+                    mb64_e2e_collision_tile_at(tile->x, tile->y + 1, tile->z)) {
+                    continue;
+                }
+
+                f32 centerX = mb64_e2e_grid_x(tile->x) + 75.0f;
+                f32 expectedTop = mb64_e2e_grid_y(tile->y + 1);
+                f32 centerZ = mb64_e2e_grid_z(tile->z) + 75.0f;
+                Vec3f samples[3];
+                if (kDirs[d][0] != 0) {
+                    vec3f_set(samples[0], centerX, expectedTop, centerZ);
+                    vec3f_set(samples[1], centerX - (f32)kDirs[d][0] * 65.0f, expectedTop, centerZ - 45.0f);
+                    vec3f_set(samples[2], centerX - (f32)kDirs[d][0] * 65.0f, expectedTop, centerZ + 45.0f);
+                } else {
+                    vec3f_set(samples[0], centerX, expectedTop, centerZ);
+                    vec3f_set(samples[1], centerX - 45.0f, expectedTop, centerZ - (f32)kDirs[d][1] * 65.0f);
+                    vec3f_set(samples[2], centerX + 45.0f, expectedTop, centerZ - (f32)kDirs[d][1] * 65.0f);
+                }
+                for (u8 sampleIndex = 0; sampleIndex < 3; sampleIndex++) {
+                    struct Surface *floor = NULL;
+                    f32 floorY = find_floor(samples[sampleIndex][0], expectedTop + 180.0f, samples[sampleIndex][2], &floor);
+                    f32 gap = floor != NULL && floorY > -10000.0f ? absf(expectedTop - floorY) : 100000.0f;
+                    sMb64E2eFenceGroundProbeTested++;
+                    if (gap > sMb64E2eFenceGroundProbeWorstGap) {
+                        sMb64E2eFenceGroundProbeWorstGap = gap;
+                        sMb64E2eFenceGroundProbeWorstX = tile->x;
+                        sMb64E2eFenceGroundProbeWorstY = tile->y;
+                        sMb64E2eFenceGroundProbeWorstZ = tile->z;
+                    }
+                    if (floor == NULL || floorY < -10000.0f || gap > 180.0f) {
+                        sMb64E2eFenceGroundProbeFailed++;
+                        printf("[MB64_E2E] fence ground probe missing floor fence=(%u,%u,%u) tile=(%u,%u,%u,type=%u) sample=%u pos=(%.1f,%.1f) expected=%.1f floor=%.1f gap=%.1f\n",
+                               fence->x, fence->y, fence->z,
+                               tile->x, tile->y, tile->z, tile->type,
+                               sampleIndex,
+                               (double)samples[sampleIndex][0],
+                               (double)samples[sampleIndex][2],
+                               (double)expectedTop,
+                               (double)floorY,
+                               (double)gap);
+                    }
+                }
+            }
+        }
+    }
+
+    sMb64E2eFenceGroundProbePassed =
+        sMb64E2eFenceGroundProbeTested > 0 &&
+        sMb64E2eFenceGroundProbeFailed == 0 ? 1 : 0;
+    printf("[MB64_E2E] fence ground probe passed=%d tested=%d failed=%d worst_gap=%.1f worst=(%d,%d,%d)\n",
+           sMb64E2eFenceGroundProbePassed,
+           sMb64E2eFenceGroundProbeTested,
+           sMb64E2eFenceGroundProbeFailed,
+           (double)sMb64E2eFenceGroundProbeWorstGap,
+           sMb64E2eFenceGroundProbeWorstX,
+           sMb64E2eFenceGroundProbeWorstY,
+           sMb64E2eFenceGroundProbeWorstZ);
+    return sMb64E2eFenceGroundProbePassed == 1;
 }
 
 static bool mb64_e2e_is_section_target(const char *target) {
