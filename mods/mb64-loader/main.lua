@@ -47,10 +47,6 @@ local gE2eHudEnabled = mb64_get_env("MB64_E2E_BUILD_ID") ~= nil
     or mb64_get_env("MB64_E2E_FOCUS_OBJECTS") ~= nil
 local gShowDebugHud = mb64_get_env("MB64_DEBUG_HUD") == "1" or gE2eHudEnabled
 local gCollisionDebug = mb64_get_env("MB64_COLLISION_DEBUG") == "1"
-local gRespawnInMb64Level = true
-local gDeathOpensSelector = false
-local gDeathPendingFrames = 0
-local gDeathPendingMode = nil
 local gLastCollisionDebugLogFrame = -9999
 local gLastCollisionDebugSignature = ""
 local gCollisionStuckStartFrame = nil
@@ -83,7 +79,6 @@ local COLLISION_HUD_LINE_H = 8
 local COLLISION_HUD_PAD = 4
 local COLLISION_LOG_INTERVAL_FRAMES = 15
 local COLLISION_LINE_SIZE = 5.5
-local DEATH_RECOVERY_DELAY_FRAMES = 90
 
 local function register_mb64_music()
     if smlua_audio_utils_replace_sequence == nil then return end
@@ -227,14 +222,6 @@ hook_mod_menu_checkbox("Show MB64 collision probe", gCollisionDebug, function(_,
     gCollisionDebug = value
 end)
 
-hook_mod_menu_checkbox("Respawn inside MB64 level", gRespawnInMb64Level, function(_, value)
-    gRespawnInMb64Level = value
-end)
-
-hook_mod_menu_checkbox("Death opens level selector", gDeathOpensSelector, function(_, value)
-    gDeathOpensSelector = value
-end)
-
 local function on_mods_loaded()
     register_mb64_music()
     register_mb64_box_contents()
@@ -259,48 +246,6 @@ local function on_mods_loaded()
     end
 end
 hook_event(HOOK_ON_MODS_LOADED, on_mods_loaded)
-
-local function queue_death_recovery(mode)
-    if gDeathPendingFrames > 0 then return end
-    gDeathPendingMode = mode
-    gDeathPendingFrames = DEATH_RECOVERY_DELAY_FRAMES
-end
-
-local function on_death(m)
-    if m == nil or m.playerIndex ~= 0 or gLevelInfo == nil then return true end
-    if gDeathOpensSelector then
-        queue_death_recovery("selector")
-    elseif gRespawnInMb64Level then
-        queue_death_recovery("respawn")
-    else
-        return true
-    end
-    return true
-end
-hook_event(HOOK_ON_DEATH, on_death)
-
-local function recover_from_death()
-    if gDeathPendingFrames <= 0 then return end
-    gDeathPendingFrames = gDeathPendingFrames - 1
-    if gDeathPendingFrames > 0 then return end
-
-    local m = gMarioStates[0]
-    if m ~= nil then
-        m.health = 0x880
-        m.numLives = math.max(m.numLives, 1)
-    end
-
-    if gDeathPendingMode == "selector" then
-        gShouldAutoLoad = false
-        gSelectorOpen = true
-        gSelectorOpenedFrame = gFrameCount
-        warp_to_level(LEVEL_BOB, 1, 0)
-    elseif gDeathPendingMode == "respawn" then
-        do_load()
-    end
-    gDeathPendingMode = nil
-end
-hook_event(HOOK_UPDATE, recover_from_death)
 
 local function keep_e2e_cheats_enabled()
     if not gE2eGodMode or gPlayerSyncTable[0] == nil then return end
