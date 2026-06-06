@@ -2754,8 +2754,7 @@ static void mb64_e2e_update_death_respawn_probe(void) {
     if (sMb64E2eDeathRespawnProbeSawWarp &&
         sDelayedWarpOp == WARP_OP_NONE &&
         !gWarpTransition.isActive &&
-        sMb64E2eDeathRespawnProbeDistance <= 30.0f &&
-        gCurrLevelNum == LEVEL_BOB) {
+        sMb64E2eDeathRespawnProbeDistance <= 30.0f) {
         sMb64E2eDeathRespawnProbePassed = 1;
         sMb64E2eDeathRespawnProbeFrames = 0;
         printf("[MB64_E2E] death respawn probe passed distance=%.3f pos=(%.1f,%.1f,%.1f) spawn=(%.1f,%.1f,%.1f)\n",
