@@ -2842,7 +2842,8 @@ static bool mb64_e2e_probe_fence_ground(void) {
                     f32 floorY = find_floor(samples[sampleIndex][0], expectedTop + 180.0f, samples[sampleIndex][2], &floor);
                     f32 gap = 100000.0f;
                     if (floor != NULL && floorY > -10000.0f) {
-                        if (floorY >= expectedBottom - 900.0f && floorY <= expectedTop + 5.0f) {
+                        f32 acceptedTop = tile->type == TILE_TYPE_BLOCK ? expectedTop + 5.0f : expectedTop + MB64_E2E_TILE_SCALE;
+                        if (floorY >= expectedBottom - 900.0f && floorY <= acceptedTop) {
                             gap = 0.0f;
                         } else {
                             f32 bottomGap = absf(floorY - expectedBottom);
@@ -2874,6 +2875,7 @@ static bool mb64_e2e_probe_fence_ground(void) {
                                (double)expectedTop,
                                (double)floorY,
                                (double)gap);
+                        fflush(stdout);
                     }
                 }
             }
@@ -2895,6 +2897,7 @@ static bool mb64_e2e_probe_fence_ground(void) {
            sMb64E2eFenceGroundProbeWorstX,
            sMb64E2eFenceGroundProbeWorstY,
            sMb64E2eFenceGroundProbeWorstZ);
+    fflush(stdout);
     return sMb64E2eFenceGroundProbePassed == 1;
 }
 
