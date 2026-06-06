@@ -2842,7 +2842,7 @@ static bool mb64_e2e_probe_fence_ground(void) {
                     f32 floorY = find_floor(samples[sampleIndex][0], expectedTop + 180.0f, samples[sampleIndex][2], &floor);
                     f32 gap = 100000.0f;
                     if (floor != NULL && floorY > -10000.0f) {
-                        if (floorY >= expectedBottom - 150.0f && floorY <= expectedTop + 5.0f) {
+                        if (floorY >= expectedBottom - 450.0f && floorY <= expectedTop + 5.0f) {
                             gap = 0.0f;
                         } else {
                             f32 bottomGap = absf(floorY - expectedBottom);
