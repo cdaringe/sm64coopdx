@@ -120,6 +120,10 @@ static s32 sMb64E2eDeathPlaneProbeSurface = -1;
 static s32 sMb64E2eDeathPlaneProbeAction = -1;
 static s32 sMb64E2eDeathPlaneProbeWarpOp = -1;
 static s32 sMb64E2eDeathPlaneProbeTransition = -1;
+static s32 sMb64E2eDeathRespawnProbePassed = -1;
+static s32 sMb64E2eDeathRespawnProbeFrames = 0;
+static s32 sMb64E2eDeathRespawnProbeSawWarp = 0;
+static f32 sMb64E2eDeathRespawnProbeDistance = -1.0f;
 static s32 sMb64E2eFenceGroundProbePassed = -1;
 static s32 sMb64E2eFenceGroundProbeTested = 0;
 static s32 sMb64E2eFenceGroundProbeFailed = 0;
@@ -150,6 +154,7 @@ static bool mb64_e2e_probe_death_plane(void);
 static bool mb64_e2e_probe_fence_ground(void);
 static void mb64_e2e_update_flat_seam_walk(void);
 static void mb64_e2e_update_cliff_walk(void);
+static void mb64_e2e_update_death_respawn_probe(void);
 
 static void mb64_e2e_init_camera_spin(void) {
     if (sMb64E2eCameraSpinInitialized) { return; }
@@ -239,6 +244,14 @@ static void mb64_e2e_update_commands(void) {
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
                 mb64_e2e_probe_death_plane();
+            } else if (strncmp(command, "death-respawn-probe", 19) == 0 &&
+                isNewCommand) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                sMb64E2eDeathRespawnProbePassed = -1;
+                sMb64E2eDeathRespawnProbeFrames = 360;
+                sMb64E2eDeathRespawnProbeSawWarp = 0;
+                sMb64E2eDeathRespawnProbeDistance = -1.0f;
+                mb64_e2e_probe_death_plane();
             } else if (strncmp(command, "fence-ground-probe", 18) == 0 &&
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
@@ -258,6 +271,7 @@ static void mb64_e2e_update_commands(void) {
     }
     mb64_e2e_update_flat_seam_walk();
     mb64_e2e_update_cliff_walk();
+    mb64_e2e_update_death_respawn_probe();
 }
 
 void mb64_e2e_write_state(void) {
@@ -391,6 +405,9 @@ void mb64_e2e_write_state(void) {
             "death_plane_probe_action %d\n"
             "death_plane_probe_warp_op %d\n"
             "death_plane_probe_transition %d\n"
+            "death_respawn_probe_passed %d\n"
+            "death_respawn_probe_saw_warp %d\n"
+            "death_respawn_probe_distance %.3f\n"
             "fence_ground_probe_passed %d\n"
             "fence_ground_probe_tested %d\n"
             "fence_ground_probe_failed %d\n"
@@ -493,6 +510,9 @@ void mb64_e2e_write_state(void) {
             sMb64E2eDeathPlaneProbeAction,
             sMb64E2eDeathPlaneProbeWarpOp,
             sMb64E2eDeathPlaneProbeTransition,
+            sMb64E2eDeathRespawnProbePassed,
+            sMb64E2eDeathRespawnProbeSawWarp,
+            (double)sMb64E2eDeathRespawnProbeDistance,
             sMb64E2eFenceGroundProbePassed,
             sMb64E2eFenceGroundProbeTested,
             sMb64E2eFenceGroundProbeFailed,
@@ -2712,6 +2732,52 @@ static bool mb64_e2e_probe_death_plane(void) {
     return true;
 }
 
+static void mb64_e2e_update_death_respawn_probe(void) {
+    if (sMb64E2eDeathRespawnProbeFrames <= 0 || gMarioState == NULL) {
+        return;
+    }
+
+    if (sDelayedWarpOp != WARP_OP_NONE || gWarpTransition.isActive ||
+        sMb64E2eDeathPlaneProbePassed == 1) {
+        sMb64E2eDeathRespawnProbeSawWarp = 1;
+    }
+
+    f32 spawnX = 0.0f;
+    f32 spawnY = 0.0f;
+    f32 spawnZ = 0.0f;
+    mb64_collision_last_spawn_pos(&spawnX, &spawnY, &spawnZ);
+    const f32 dx = gMarioState->pos[0] - spawnX;
+    const f32 dy = gMarioState->pos[1] - spawnY;
+    const f32 dz = gMarioState->pos[2] - spawnZ;
+    sMb64E2eDeathRespawnProbeDistance = sqrtf(dx * dx + dy * dy + dz * dz);
+
+    if (sMb64E2eDeathRespawnProbeSawWarp &&
+        sDelayedWarpOp == WARP_OP_NONE &&
+        !gWarpTransition.isActive &&
+        sMb64E2eDeathRespawnProbeDistance <= 30.0f &&
+        gCurrLevelNum == LEVEL_BOB) {
+        sMb64E2eDeathRespawnProbePassed = 1;
+        sMb64E2eDeathRespawnProbeFrames = 0;
+        printf("[MB64_E2E] death respawn probe passed distance=%.3f pos=(%.1f,%.1f,%.1f) spawn=(%.1f,%.1f,%.1f)\n",
+               (double)sMb64E2eDeathRespawnProbeDistance,
+               (double)gMarioState->pos[0], (double)gMarioState->pos[1], (double)gMarioState->pos[2],
+               (double)spawnX, (double)spawnY, (double)spawnZ);
+        return;
+    }
+
+    sMb64E2eDeathRespawnProbeFrames--;
+    if (sMb64E2eDeathRespawnProbeFrames == 0) {
+        sMb64E2eDeathRespawnProbePassed = 0;
+        printf("[MB64_E2E] death respawn probe failed saw_warp=%d distance=%.3f pos=(%.1f,%.1f,%.1f) spawn=(%.1f,%.1f,%.1f) delayed=%d transition=%d\n",
+               sMb64E2eDeathRespawnProbeSawWarp,
+               (double)sMb64E2eDeathRespawnProbeDistance,
+               (double)gMarioState->pos[0], (double)gMarioState->pos[1], (double)gMarioState->pos[2],
+               (double)spawnX, (double)spawnY, (double)spawnZ,
+               sDelayedWarpOp,
+               gWarpTransition.isActive ? 1 : 0);
+    }
+}
+
 static bool mb64_e2e_probe_fence_ground(void) {
     static const s8 kDirs[4][2] = {
         { -1, 0 },
@@ -2784,7 +2850,7 @@ static bool mb64_e2e_probe_fence_ground(void) {
                         vec3f_copy(bestStandPos, samples[sampleIndex]);
                         haveStandPos = true;
                     }
-                    if (floor == NULL || floorY < -10000.0f || gap > 180.0f) {
+                    if (floor == NULL || floorY < -10000.0f || gap > 30.0f) {
                         sMb64E2eFenceGroundProbeFailed++;
                         printf("[MB64_E2E] fence ground probe missing floor fence=(%u,%u,%u) tile=(%u,%u,%u,type=%u) sample=%u pos=(%.1f,%.1f) expected=%.1f floor=%.1f gap=%.1f\n",
                                fence->x, fence->y, fence->z,

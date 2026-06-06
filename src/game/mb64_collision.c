@@ -60,6 +60,8 @@ static s16 sLastSpawnGridZ = -1;
 static f32 sLastSpawnX = 0.0f;
 static f32 sLastSpawnY = 0.0f;
 static f32 sLastSpawnZ = 0.0f;
+static s16 sLastSpawnYaw = 0;
+static bool sLastSpawnValid = false;
 
 bool mb64_collision_last_spawn_authored(void) {
     return sLastSpawnAuthored;
@@ -110,11 +112,17 @@ typedef struct {
 } Mb64CollisionVertexHashEntry;
 
 static void mb64_collision_apply_spawn(s16 wx, s16 wy, s16 wz, s16 yaw) {
-    gPlayerSpawnInfos[0].startPos[0] = wx;
-    gPlayerSpawnInfos[0].startPos[1] = wy;
-    gPlayerSpawnInfos[0].startPos[2] = wz;
-    gPlayerSpawnInfos[0].startAngle[1] = yaw;
-    gPlayerSpawnInfos[0].areaIndex = gCurrAreaIndex;
+    for (u16 i = 0; i < MAX_PLAYERS; i++) {
+        gPlayerSpawnInfos[i].startPos[0] = wx;
+        gPlayerSpawnInfos[i].startPos[1] = wy;
+        gPlayerSpawnInfos[i].startPos[2] = wz;
+        gPlayerSpawnInfos[i].startAngle[0] = 0;
+        gPlayerSpawnInfos[i].startAngle[1] = yaw;
+        gPlayerSpawnInfos[i].startAngle[2] = 0;
+        gPlayerSpawnInfos[i].areaIndex = gCurrAreaIndex;
+    }
+    sLastSpawnYaw = yaw;
+    sLastSpawnValid = true;
 
     if (gMarioState != NULL) {
         gMarioState->pos[0] = (f32)wx;
@@ -133,6 +141,49 @@ static void mb64_collision_apply_spawn(s16 wx, s16 wy, s16 wz, s16 yaw) {
             gMarioState->marioObj->header.gfx.angle[1] = yaw;
         }
     }
+}
+
+bool mb64_collision_reapply_last_spawn(bool moveMario) {
+    if (!sLastSpawnValid) {
+        return false;
+    }
+
+    const s16 wx = (s16)sLastSpawnX;
+    const s16 wy = (s16)sLastSpawnY;
+    const s16 wz = (s16)sLastSpawnZ;
+    for (u16 i = 0; i < MAX_PLAYERS; i++) {
+        gPlayerSpawnInfos[i].startPos[0] = wx;
+        gPlayerSpawnInfos[i].startPos[1] = wy;
+        gPlayerSpawnInfos[i].startPos[2] = wz;
+        gPlayerSpawnInfos[i].startAngle[0] = 0;
+        gPlayerSpawnInfos[i].startAngle[1] = sLastSpawnYaw;
+        gPlayerSpawnInfos[i].startAngle[2] = 0;
+        gPlayerSpawnInfos[i].areaIndex = gCurrAreaIndex;
+    }
+
+    if (moveMario && gMarioState != NULL) {
+        gMarioState->pos[0] = sLastSpawnX;
+        gMarioState->pos[1] = sLastSpawnY;
+        gMarioState->pos[2] = sLastSpawnZ;
+        gMarioState->faceAngle[1] = sLastSpawnYaw;
+        gMarioState->vel[0] = 0.0f;
+        gMarioState->vel[1] = 0.0f;
+        gMarioState->vel[2] = 0.0f;
+        gMarioState->forwardVel = 0.0f;
+        if (gMarioState->marioObj != NULL) {
+            gMarioState->marioObj->oPosX = sLastSpawnX;
+            gMarioState->marioObj->oPosY = sLastSpawnY;
+            gMarioState->marioObj->oPosZ = sLastSpawnZ;
+            gMarioState->marioObj->header.gfx.pos[0] = sLastSpawnX;
+            gMarioState->marioObj->header.gfx.pos[1] = sLastSpawnY;
+            gMarioState->marioObj->header.gfx.pos[2] = sLastSpawnZ;
+            gMarioState->marioObj->header.gfx.angle[1] = sLastSpawnYaw;
+        }
+    }
+    printf("[MB64_COLLISION] reapplied spawn -> (%.1f, %.1f, %.1f) yaw=%d move=%d\n",
+           (double)sLastSpawnX, (double)sLastSpawnY, (double)sLastSpawnZ,
+           (int)sLastSpawnYaw, moveMario ? 1 : 0);
+    return true;
 }
 
 /* ── Internal helpers ─────────────────────────────────────────────────── */
@@ -499,6 +550,7 @@ static int mb64_find_safe_spawn_tile(const mb64_level_t *lvl, int preferX, int p
 
 void mb64_collision_free(void) {
     if (sTerrainData) { free(sTerrainData); sTerrainData = NULL; }
+    sLastSpawnValid = false;
 }
 
 void mb64_collision_load(const mb64_level_t *lvl) {

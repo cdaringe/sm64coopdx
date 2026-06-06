@@ -459,11 +459,16 @@ void init_mario_after_warp(void) {
             }
         }
 
+        bool mb64SpawnOverride = mb64_integration_reapply_spawn_after_warp(false);
         init_mario();
         set_mario_initial_action(gMarioState, marioSpawnType, sWarpDest.arg);
+        if (mb64SpawnOverride) {
+            mb64_integration_reapply_spawn_after_warp(true);
+        }
 
         // remove offset from local mario during warps
-        if (sWarpDest.type == WARP_TYPE_SAME_AREA && marioSpawnType != MARIO_SPAWN_DOOR_WARP) {
+        if (!mb64SpawnOverride &&
+            sWarpDest.type == WARP_TYPE_SAME_AREA && marioSpawnType != MARIO_SPAWN_DOOR_WARP) {
             gMarioState[0].pos[0] = (s16)spawnNode->object->oPosX;
             gMarioState[0].pos[1] = (s16)spawnNode->object->oPosY;
             gMarioState[0].pos[2] = (s16)spawnNode->object->oPosZ;

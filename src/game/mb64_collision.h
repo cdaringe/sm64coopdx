@@ -37,6 +37,13 @@ void mb64_collision_free(void);
  */
 void mb64_collision_set_spawn(const mb64_level_t *lvl);
 
+/**
+ * Re-apply the last MB64 spawn to CoopDx spawn state after a host warp has
+ * rebuilt gPlayerSpawnInfos from vanilla warp nodes. Does not search floors or
+ * parse level data; it only uses the already validated MB64 spawn.
+ */
+bool mb64_collision_reapply_last_spawn(bool moveMario);
+
 bool mb64_collision_last_spawn_authored(void);
 void mb64_collision_last_spawn_grid(s16 *x, s16 *y, s16 *z);
 void mb64_collision_last_spawn_pos(f32 *x, f32 *y, f32 *z);

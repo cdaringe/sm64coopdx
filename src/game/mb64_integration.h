@@ -1,6 +1,7 @@
 #ifndef MB64_INTEGRATION_H
 #define MB64_INTEGRATION_H
 
+#include <stdbool.h>
 #include "types.h"
 #include "mb64.h"
 
@@ -18,6 +19,9 @@ int mb64_integration_update(void);
 
 /* Re-apply the loaded MB64 level after a CoopDx level transition. */
 void mb64_integration_on_level_init(void);
+
+/* Override vanilla warp-node spawn info with the active MB64 spawn. */
+bool mb64_integration_reapply_spawn_after_warp(bool moveMario);
 
 /* Free the currently loaded level. */
 void mb64_integration_free(void);
