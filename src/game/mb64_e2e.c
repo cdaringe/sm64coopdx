@@ -248,7 +248,7 @@ static void mb64_e2e_update_commands(void) {
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
                 sMb64E2eDeathRespawnProbePassed = -1;
-                sMb64E2eDeathRespawnProbeFrames = 360;
+                sMb64E2eDeathRespawnProbeFrames = 900;
                 sMb64E2eDeathRespawnProbeSawWarp = 0;
                 sMb64E2eDeathRespawnProbeDistance = -1.0f;
                 mb64_e2e_probe_death_plane();
