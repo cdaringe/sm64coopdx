@@ -127,6 +127,7 @@ static const mb64_level_t *sMb64E2eCameraSpinLevel = NULL;
 
 static bool mb64_e2e_probe_flat_seam(void);
 static bool mb64_e2e_probe_walk_off_cliff(void);
+static bool mb64_e2e_probe_spire_spawn_back_cliff(void);
 static bool mb64_e2e_audit_all_cliff_edges(void);
 static bool mb64_e2e_audit_all_flat_seams(void);
 static bool mb64_e2e_probe_spire_spawn_bridge_seam(void);
@@ -193,6 +194,10 @@ static void mb64_e2e_update_commands(void) {
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
                 mb64_e2e_probe_walk_off_cliff();
+            } else if (mb64_e2e_command_starts_with(command, "spire-spawn-back-cliff-probe") &&
+                isNewCommand) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_probe_spire_spawn_back_cliff();
             } else if (strncmp(command, "cliff-audit", 11) == 0 &&
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
@@ -1084,6 +1089,89 @@ static bool mb64_e2e_probe_walk_off_cliff(void) {
     sMb64E2eCliffWalkPassed = 0;
     printf("[MB64_E2E] cliff walk failed: no exposed open tile edge found\n");
     return false;
+}
+
+static void mb64_e2e_dir_behind_mario(s32 *dx, s32 *dz) {
+    s16 yaw = gMarioState != NULL ? (s16)(gMarioState->faceAngle[1] + 0x8000) : 0x8000;
+    f32 x = sins(yaw);
+    f32 z = coss(yaw);
+    if (absf(x) > absf(z)) {
+        *dx = x >= 0.0f ? 1 : -1;
+        *dz = 0;
+    } else {
+        *dx = 0;
+        *dz = z >= 0.0f ? 1 : -1;
+    }
+}
+
+static bool mb64_e2e_probe_spire_spawn_back_cliff(void) {
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) { return false; }
+    s16 spawnX = -1;
+    s16 spawnY = -1;
+    s16 spawnZ = -1;
+    s32 dx = 0;
+    s32 dz = 0;
+    mb64_collision_last_spawn_grid(&spawnX, &spawnY, &spawnZ);
+    mb64_e2e_dir_behind_mario(&dx, &dz);
+    if (spawnX < 0 || spawnY <= 0 || spawnZ < 0 || (dx == 0 && dz == 0)) {
+        sMb64E2eCliffWalkPassed = 0;
+        printf("[MB64_E2E] spire spawn back cliff failed: invalid spawn=(%d,%d,%d) dir=(%d,%d)\n",
+               spawnX, spawnY, spawnZ, dx, dz);
+        mb64_e2e_ack_focus("spire_spawn_back_cliff_walk");
+        return false;
+    }
+
+    const mb64_tile_t *best = NULL;
+    s32 bestScore = 0x7FFFFFFF;
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (!mb64_e2e_tile_is_open_collision(tile)) { continue; }
+        if (tile->y < spawnY - 2 || tile->y > spawnY) { continue; }
+
+        s32 nx = (s32)tile->x + dx;
+        s32 nz = (s32)tile->z + dz;
+        if (nx < 0 || nx >= MB64_E2E_GRID_SIZE || nz < 0 || nz >= MB64_E2E_GRID_SIZE) {
+            continue;
+        }
+        if (mb64_e2e_collision_tile_at((u8)nx, tile->y, (u8)nz) ||
+            mb64_e2e_collision_tile_at((u8)nx, tile->y + 1, (u8)nz) ||
+            mb64_e2e_collision_tile_at((u8)nx, tile->y + 2, (u8)nz)) {
+            continue;
+        }
+        if (mb64_e2e_collision_tile_at((u8)nx, tile->y - 1, (u8)nz)) {
+            continue;
+        }
+
+        s32 relX = (s32)tile->x - spawnX;
+        s32 relZ = (s32)tile->z - spawnZ;
+        s32 behind = relX * dx + relZ * dz;
+        s32 lateral = abs(relX * dz - relZ * dx);
+        if (behind < -1 || behind > 8 || lateral > 4) {
+            continue;
+        }
+        s32 score = behind * behind * 8 + lateral * lateral * 12 + abs((s32)tile->y - (spawnY - 1)) * 20;
+        if (score < bestScore) {
+            best = tile;
+            bestScore = score;
+        }
+    }
+
+    if (best == NULL) {
+        sMb64E2eCliffWalkPassed = 0;
+        printf("[MB64_E2E] spire spawn back cliff failed: no exposed cliff behind spawn=(%d,%d,%d) dir=(%d,%d)\n",
+               spawnX, spawnY, spawnZ, dx, dz);
+        mb64_e2e_ack_focus("spire_spawn_back_cliff_walk");
+        return false;
+    }
+
+    bool started = mb64_e2e_start_cliff_walk(best, dx, dz);
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "spire_spawn_back_cliff_walk");
+    mb64_e2e_ack_focus("spire_spawn_back_cliff_walk");
+    printf("[MB64_E2E] spire spawn back cliff tile=(%u,%u,%u,type=%u,mat=%u) spawn=(%d,%d,%d) dir=(%d,%d) started=%d\n",
+           best->x, best->y, best->z, best->type,
+           mb64_resolve_tile_material(gMb64Level, best, TRUE),
+           spawnX, spawnY, spawnZ, dx, dz, started ? 1 : 0);
+    return started;
 }
 
 static void mb64_e2e_reset_cliff_audit(void) {
