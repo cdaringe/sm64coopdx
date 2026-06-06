@@ -47,7 +47,7 @@ local gE2eHudEnabled = mb64_get_env("MB64_E2E_BUILD_ID") ~= nil
     or mb64_get_env("MB64_E2E_FOCUS_OBJECTS") ~= nil
 local gShowDebugHud = mb64_get_env("MB64_DEBUG_HUD") == "1" or gE2eHudEnabled
 local gCollisionDebug = mb64_get_env("MB64_COLLISION_DEBUG") == "1"
-local gRespawnInMb64Level = false
+local gRespawnInMb64Level = true
 local gDeathOpensSelector = false
 local gDeathPendingFrames = 0
 local gDeathPendingMode = nil

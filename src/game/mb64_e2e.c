@@ -2726,6 +2726,8 @@ static bool mb64_e2e_probe_fence_ground(void) {
     sMb64E2eFenceGroundProbeWorstX = -1;
     sMb64E2eFenceGroundProbeWorstY = -1;
     sMb64E2eFenceGroundProbeWorstZ = -1;
+    Vec3f bestStandPos = { 0.0f, 0.0f, 0.0f };
+    bool haveStandPos = false;
 
     if (gMb64Level == NULL || gMb64Level->tiles == NULL) {
         printf("[MB64_E2E] fence ground probe failed: no active MB64 level\n");
@@ -2779,6 +2781,8 @@ static bool mb64_e2e_probe_fence_ground(void) {
                         sMb64E2eFenceGroundProbeWorstX = tile->x;
                         sMb64E2eFenceGroundProbeWorstY = tile->y;
                         sMb64E2eFenceGroundProbeWorstZ = tile->z;
+                        vec3f_copy(bestStandPos, samples[sampleIndex]);
+                        haveStandPos = true;
                     }
                     if (floor == NULL || floorY < -10000.0f || gap > 180.0f) {
                         sMb64E2eFenceGroundProbeFailed++;
@@ -2800,6 +2804,10 @@ static bool mb64_e2e_probe_fence_ground(void) {
     sMb64E2eFenceGroundProbePassed =
         sMb64E2eFenceGroundProbeTested > 0 &&
         sMb64E2eFenceGroundProbeFailed == 0 ? 1 : 0;
+    if (sMb64E2eFenceGroundProbePassed && haveStandPos) {
+        mb64_e2e_place_mario(bestStandPos);
+        set_mario_action(gMarioState, ACT_IDLE, 0);
+    }
     printf("[MB64_E2E] fence ground probe passed=%d tested=%d failed=%d worst_gap=%.1f worst=(%d,%d,%d)\n",
            sMb64E2eFenceGroundProbePassed,
            sMb64E2eFenceGroundProbeTested,
