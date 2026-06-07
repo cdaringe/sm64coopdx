@@ -265,6 +265,17 @@ def normalize_scale(value: str | None) -> str | None:
         return value
 
 
+def parse_coop_constants(text: str) -> dict[str, str]:
+    constants: dict[str, str] = {}
+    pattern = re.compile(
+        r"(?:#define\s+|\b)(MB64_EXPECTED_[A-Z0-9_]+_MODEL)\s*(?:=\s*)?((?:E_)?MODEL_[A-Z0-9_]+)"
+    )
+    for match in pattern.finditer(text):
+        name, value = match.groups()
+        constants[name] = value
+    return constants
+
+
 def parse_mb64_specs(path: Path) -> dict[str, Mb64ObjectSpec]:
     specs: dict[str, Mb64ObjectSpec] = {}
     pattern = re.compile(r"/\*\s*(OBJECT_TYPE_[A-Z0-9_]+)\s*\*/\s*\{(.*)\},")
@@ -292,8 +303,10 @@ def parse_mb64_specs(path: Path) -> dict[str, Mb64ObjectSpec]:
 
 def parse_coop_adapters(path: Path) -> dict[str, CoopAdapterSpec]:
     adapters: dict[str, CoopAdapterSpec] = {}
+    source = path.read_text()
+    constants = parse_coop_constants(source)
     pattern = re.compile(r"\[((?:MB64_)?OBJECT_TYPE_[A-Z0-9_]+)\]\s*=\s*(MB64_[A-Z_]+)\((.*)\),")
-    for line in path.read_text().splitlines():
+    for line in source.splitlines():
         m = pattern.search(line)
         if not m:
             continue
@@ -312,7 +325,7 @@ def parse_coop_adapters(path: Path) -> dict[str, CoopAdapterSpec]:
         if macro == "MB64_EXT_MODEL":
             if len(fields) != 6:
                 raise ValueError(f"{type_name}: expected 6 adapter fields, got {len(fields)}")
-            model = fields[1]
+            model = constants.get(fields[1], fields[1])
             behavior = fields[2]
             y_offset = fields[3]
             scale = fields[4]

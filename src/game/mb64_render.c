@@ -42,6 +42,7 @@
 #include "mb64_collision.h"
 #include "debug_hud.h"
 #include "game_init.h"
+#include "surface_terrains.h"
 #include "actors/maker/header.h"
 
 /* ── Coordinate constants ─────────────────────────────────────────────── */
@@ -219,6 +220,42 @@ static void mb64_debug_make_offset_collision_vertex(Vtx *verts, u32 index,
                 0, 0, r, g, b, a);
 }
 
+static void mb64_debug_collision_color(s16 surfaceType, u8 color[4]) {
+    if (SURFACE_IS_QUICKSAND(surfaceType)) {
+        color[0] = 255;
+        color[1] = 170;
+        color[2] = 0;
+        color[3] = 104;
+        return;
+    }
+    if (surfaceType == SURFACE_BURNING) {
+        color[0] = 255;
+        color[1] = 48;
+        color[2] = 0;
+        color[3] = 104;
+        return;
+    }
+    if (surfaceType == SURFACE_DEATH_PLANE) {
+        color[0] = 255;
+        color[1] = 0;
+        color[2] = 255;
+        color[3] = 96;
+        return;
+    }
+    if (surfaceType == SURFACE_NO_CAM_COLLISION) {
+        color[0] = 80;
+        color[1] = 255;
+        color[2] = 140;
+        color[3] = 88;
+        return;
+    }
+
+    color[0] = 0;
+    color[1] = 96;
+    color[2] = 255;
+    color[3] = 72;
+}
+
 static Gfx *mb64_render_collision_debug_overlay(void) {
     if (!mb64_collision_debug_enabled()) {
         return NULL;
@@ -269,13 +306,15 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
         }
 
         if (mb64_debug_dist2_from_mario(cx, cy, cz) <= localRadius2) {
-            mb64_debug_make_offset_collision_vertex(vtx, 0, &vertices[face->indices[0]], nx, ny, nz, 0, 96, 255, 72);
-            mb64_debug_make_offset_collision_vertex(vtx, 1, &vertices[face->indices[1]], nx, ny, nz, 0, 96, 255, 72);
-            mb64_debug_make_offset_collision_vertex(vtx, 2, &vertices[face->indices[2]], nx, ny, nz, 0, 96, 255, 72);
+            u8 color[4];
+            mb64_debug_collision_color(face->surfaceType, color);
+            mb64_debug_make_offset_collision_vertex(vtx, 0, &vertices[face->indices[0]], nx, ny, nz, color[0], color[1], color[2], color[3]);
+            mb64_debug_make_offset_collision_vertex(vtx, 1, &vertices[face->indices[1]], nx, ny, nz, color[0], color[1], color[2], color[3]);
+            mb64_debug_make_offset_collision_vertex(vtx, 2, &vertices[face->indices[2]], nx, ny, nz, color[0], color[1], color[2], color[3]);
             if (face->vertexCount == 4) {
-                mb64_debug_make_offset_collision_vertex(vtx, 3, &vertices[face->indices[3]], nx, ny, nz, 0, 96, 255, 72);
+                mb64_debug_make_offset_collision_vertex(vtx, 3, &vertices[face->indices[3]], nx, ny, nz, color[0], color[1], color[2], color[3]);
             } else {
-                mb64_debug_make_offset_collision_vertex(vtx, 3, &vertices[face->indices[2]], nx, ny, nz, 0, 96, 255, 72);
+                mb64_debug_make_offset_collision_vertex(vtx, 3, &vertices[face->indices[2]], nx, ny, nz, color[0], color[1], color[2], color[3]);
             }
             gSPVertexNonGlobal(dl++, vtx, 4, 0);
             gSP2Triangles(dl++, 0, 1, 2, 0, 1, 3, 2, 0);

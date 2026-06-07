@@ -61,6 +61,7 @@
 #include "mb64_collision.h"
 #include "mb64_objects.h"
 #include "mb64_e2e.h"
+#include "mb64_integration.h"
 
 #define MENU_LEVEL_MIN 0
 #define MENU_LEVEL_MAX 17
@@ -1132,7 +1133,7 @@ void update_hud_values(void) {
     if (gCurrCreditsEntry == NULL) {
         s16 numHealthWedges = gMarioState->health > 0 ? MIN(gMarioState->health >> 8, 8) : 0;
 
-        if (gCurrCourseNum >= COURSE_MIN) {
+        if (gCurrCourseNum >= COURSE_MIN || mb64_integration_is_active()) {
             gHudDisplay.flags |= HUD_DISPLAY_FLAG_COIN_COUNT;
         } else {
             gHudDisplay.flags &= ~HUD_DISPLAY_FLAG_COIN_COUNT;

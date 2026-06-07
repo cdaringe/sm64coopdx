@@ -11,6 +11,7 @@
 #include "engine/graph_node.h"
 #include "rendering_graph_node.h"
 #include "area.h"
+#include "behavior_data.h"
 #include "camera.h"
 #include "mario.h"
 #include "object_list_processor.h"
@@ -48,6 +49,8 @@
 #define MB64_E2E_SPIRE_BRIDGE_SEAM_MAX_FLOOR_DELTA 220.0f
 #define MB64_E2E_SEAM_AUDIT_MAX_FLAT_DELTA 12.0f
 #define MB64_E2E_SEAM_AUDIT_MAX_PUSH 0.5f
+#define MB64_E2E_NEAR_OBJECT_XZ_RADIUS 700.0f
+#define MB64_E2E_NEAR_OBJECT_Y_RADIUS 450.0f
 
 static f32 sMb64E2eNonCollisionTileTop = -100000.0f;
 static f32 sMb64E2eNonCollisionFloorY = -100000.0f;
@@ -131,6 +134,12 @@ static f32 sMb64E2eFenceGroundProbeWorstGap = -1.0f;
 static s32 sMb64E2eFenceGroundProbeWorstX = -1;
 static s32 sMb64E2eFenceGroundProbeWorstY = -1;
 static s32 sMb64E2eFenceGroundProbeWorstZ = -1;
+static s32 sMb64E2eWaterProbePassed = -1;
+static f32 sMb64E2eWaterProbeExpected = -10000.0f;
+static f32 sMb64E2eWaterProbeActual = -10000.0f;
+static s32 sMb64E2eWaterProbeX = -1;
+static s32 sMb64E2eWaterProbeY = -1;
+static s32 sMb64E2eWaterProbeZ = -1;
 static s32 sMb64E2eTraversalNudgeFrames = 0;
 static f32 sMb64E2eTraversalNudgeZ = 0.0f;
 static bool sMb64E2eCameraSpinInitialized = false;
@@ -152,6 +161,8 @@ static bool mb64_e2e_visual_spire_spawn_bridge_seam(void);
 static bool mb64_e2e_probe_quicksand_death(void);
 static bool mb64_e2e_probe_death_plane(void);
 static bool mb64_e2e_probe_fence_ground(void);
+static bool mb64_e2e_probe_water_behavior(void);
+static s32 mb64_e2e_count_near_mario(const BehaviorScript *behavior);
 static void mb64_e2e_update_flat_seam_walk(void);
 static void mb64_e2e_update_cliff_walk(void);
 static void mb64_e2e_update_death_respawn_probe(void);
@@ -256,6 +267,10 @@ static void mb64_e2e_update_commands(void) {
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
                 mb64_e2e_probe_fence_ground();
+            } else if (strncmp(command, "water-behavior-probe", 20) == 0 &&
+                isNewCommand) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_probe_water_behavior();
             } else if (isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
             }
@@ -310,6 +325,12 @@ void mb64_e2e_write_state(void) {
         mb64_objects_network_diagnostic(&objectDiag, MB64_OBJECT_NETWORK_DIAG_THWOMP);
     const struct Mb64ObjectNetworkDiagnosticCount *bulletBillDiag =
         mb64_objects_network_diagnostic(&objectDiag, MB64_OBJECT_NETWORK_DIAG_BULLET_BILL);
+    const s32 liveStars = count_objects_with_behavior(bhvStar);
+    const s32 liveHiddenStars = count_objects_with_behavior(bhvHiddenStar);
+    const s32 liveHiddenStarTriggers = count_objects_with_behavior(bhvHiddenStarTrigger);
+    const s32 nearStars = mb64_e2e_count_near_mario(bhvStar);
+    const s32 nearHiddenStars = mb64_e2e_count_near_mario(bhvHiddenStar);
+    const s32 nearHiddenStarTriggers = mb64_e2e_count_near_mario(bhvHiddenStarTrigger);
     s16 spawnGridX = -1;
     s16 spawnGridY = -1;
     s16 spawnGridZ = -1;
@@ -415,6 +436,12 @@ void mb64_e2e_write_state(void) {
             "fence_ground_probe_worst_x %d\n"
             "fence_ground_probe_worst_y %d\n"
             "fence_ground_probe_worst_z %d\n"
+            "water_probe_passed %d\n"
+            "water_probe_expected %.3f\n"
+            "water_probe_actual %.3f\n"
+            "water_probe_x %d\n"
+            "water_probe_y %d\n"
+            "water_probe_z %d\n"
             "y_min %.3f\n"
             "y_max %.3f\n"
             "floor_height %.3f\n"
@@ -448,7 +475,15 @@ void mb64_e2e_write_state(void) {
             "mb64_music_index %u\n"
             "mb64_music_expected_seq %u\n"
             "mb64_music_expected_args %u\n"
-            "mb64_music_current_args %u\n",
+            "mb64_music_current_args %u\n"
+            "hud_flags %u\n"
+            "hud_coin_count_visible %u\n"
+            "mb64_live_stars %d\n"
+            "mb64_live_hidden_stars %d\n"
+            "mb64_live_hidden_star_triggers %d\n"
+            "mb64_near_stars %d\n"
+            "mb64_near_hidden_stars %d\n"
+            "mb64_near_hidden_star_triggers %d\n",
             (double)stateX,
             (double)stateY,
             (double)stateZ,
@@ -520,6 +555,12 @@ void mb64_e2e_write_state(void) {
             sMb64E2eFenceGroundProbeWorstX,
             sMb64E2eFenceGroundProbeWorstY,
             sMb64E2eFenceGroundProbeWorstZ,
+            sMb64E2eWaterProbePassed,
+            (double)sMb64E2eWaterProbeExpected,
+            (double)sMb64E2eWaterProbeActual,
+            sMb64E2eWaterProbeX,
+            sMb64E2eWaterProbeY,
+            sMb64E2eWaterProbeZ,
             (double)sMinY,
             (double)sMaxY,
             (double)floorHeight,
@@ -553,7 +594,15 @@ void mb64_e2e_write_state(void) {
             (unsigned int)gMb64Level->header.seq[0],
             (unsigned int)mb64_integration_music_sequence_for_e2e(gMb64Level->header.seq[0]),
             (unsigned int)SEQUENCE_ARGS(4, mb64_integration_music_sequence_for_e2e(gMb64Level->header.seq[0])),
-            (unsigned int)get_current_background_music());
+            (unsigned int)get_current_background_music(),
+            (unsigned int)gHudDisplay.flags,
+            (unsigned int)((gHudDisplay.flags & HUD_DISPLAY_FLAG_COIN_COUNT) != 0),
+            liveStars,
+            liveHiddenStars,
+            liveHiddenStarTriggers,
+            nearStars,
+            nearHiddenStars,
+            nearHiddenStarTriggers);
     fclose(fp);
 }
 
@@ -575,6 +624,28 @@ static const mb64_tile_t *mb64_e2e_tile_at(u8 x, int y, u8 z);
 static bool mb64_e2e_collision_tile_at(u8 x, int y, u8 z);
 static bool mb64_e2e_tile_is_open_collision(const mb64_tile_t *tile);
 static bool mb64_e2e_place_mario(Vec3f pos);
+
+static s32 mb64_e2e_count_near_mario(const BehaviorScript *behavior) {
+    if (behavior == NULL || gMarioState == NULL) {
+        return 0;
+    }
+    s32 count = 0;
+    uintptr_t *behaviorAddr = segmented_to_virtual(behavior);
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED || obj->behavior != behaviorAddr) {
+            continue;
+        }
+        const f32 dx = obj->oPosX - gMarioState->pos[0];
+        const f32 dz = obj->oPosZ - gMarioState->pos[2];
+        const f32 dy = obj->oPosY - gMarioState->pos[1];
+        if ((dx * dx + dz * dz) <= (MB64_E2E_NEAR_OBJECT_XZ_RADIUS * MB64_E2E_NEAR_OBJECT_XZ_RADIUS) &&
+            dy >= -MB64_E2E_NEAR_OBJECT_Y_RADIUS && dy <= MB64_E2E_NEAR_OBJECT_Y_RADIUS) {
+            count++;
+        }
+    }
+    return count;
+}
 
 static bool mb64_e2e_world_to_grid(f32 x, f32 y, f32 z, s32 *gridX, s32 *gridY, s32 *gridZ) {
     s32 gx = -1;
@@ -1621,6 +1692,85 @@ static const mb64_tile_t *mb64_e2e_tile_at(u8 x, int y, u8 z) {
         }
     }
     return NULL;
+}
+
+static bool mb64_e2e_tile_is_water(const mb64_tile_t *tile) {
+    return tile != NULL && (tile->type == TILE_TYPE_WATER || tile->waterlogged);
+}
+
+static f32 mb64_e2e_expected_water_level_for_tile(const mb64_tile_t *tile) {
+    s32 topY = tile->y;
+    while (topY + 1 < MB64_E2E_GRID_SIZE &&
+           mb64_e2e_tile_is_water(mb64_e2e_tile_at(tile->x, topY + 1, tile->z))) {
+        topY++;
+    }
+    return mb64_e2e_grid_y((u8)(topY + 1)) - (MB64_E2E_TILE_SCALE / 8.0f);
+}
+
+static bool mb64_e2e_probe_water_behavior(void) {
+    sMb64E2eWaterProbePassed = 0;
+    sMb64E2eWaterProbeExpected = -10000.0f;
+    sMb64E2eWaterProbeActual = -10000.0f;
+    sMb64E2eWaterProbeX = -1;
+    sMb64E2eWaterProbeY = -1;
+    sMb64E2eWaterProbeZ = -1;
+
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) {
+        printf("[MB64_E2E] water behavior probe failed: no MB64 level\n");
+        return false;
+    }
+
+    const mb64_tile_t *waterTile = NULL;
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (!mb64_e2e_tile_is_water(tile)) {
+            continue;
+        }
+        if (mb64_e2e_tile_is_water(mb64_e2e_tile_at(tile->x, tile->y - 1, tile->z))) {
+            continue;
+        }
+        waterTile = tile;
+        break;
+    }
+
+    f32 probeX = 0.0f;
+    f32 probeZ = 0.0f;
+    if (waterTile != NULL) {
+        probeX = mb64_e2e_grid_x(waterTile->x) + (MB64_E2E_TILE_SCALE * 0.5f);
+        probeZ = mb64_e2e_grid_z(waterTile->z) + (MB64_E2E_TILE_SCALE * 0.5f);
+        sMb64E2eWaterProbeExpected = mb64_e2e_expected_water_level_for_tile(waterTile);
+        sMb64E2eWaterProbeX = waterTile->x;
+        sMb64E2eWaterProbeY = waterTile->y;
+        sMb64E2eWaterProbeZ = waterTile->z;
+    } else if (gMb64Level->header.waterlevel != 0) {
+        sMb64E2eWaterProbeExpected =
+            ((f32)gMb64Level->header.waterlevel - 32.0f) * MB64_E2E_TILE_SCALE -
+            (MB64_E2E_TILE_SCALE / 8.0f);
+        sMb64E2eWaterProbeX = MB64_E2E_GRID_CENTRE;
+        sMb64E2eWaterProbeY = gMb64Level->header.waterlevel;
+        sMb64E2eWaterProbeZ = MB64_E2E_GRID_CENTRE;
+    } else {
+        printf("[MB64_E2E] water behavior probe failed: no authored water\n");
+        return false;
+    }
+
+    sMb64E2eWaterProbeActual = find_water_level(probeX, probeZ);
+    f32 delta = sMb64E2eWaterProbeActual - sMb64E2eWaterProbeExpected;
+    if (delta < 0.0f) {
+        delta = -delta;
+    }
+    sMb64E2eWaterProbePassed =
+        sMb64E2eWaterProbeActual > -10000.0f && delta <= 30.0f ? 1 : 0;
+    printf("[MB64_E2E] water behavior probe passed=%d expected=%.3f actual=%.3f tile=(%d,%d,%d) probe=(%.1f,%.1f)\n",
+           sMb64E2eWaterProbePassed,
+           (double)sMb64E2eWaterProbeExpected,
+           (double)sMb64E2eWaterProbeActual,
+           sMb64E2eWaterProbeX,
+           sMb64E2eWaterProbeY,
+           sMb64E2eWaterProbeZ,
+           (double)probeX,
+           (double)probeZ);
+    return sMb64E2eWaterProbePassed == 1;
 }
 
 static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {

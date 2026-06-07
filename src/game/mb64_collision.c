@@ -46,6 +46,11 @@
 #define MB64_BAD_FLOOR_Y   (-10000.0f)
 #define MB64_SPAWN_FLOOR_PROBE 300.0f
 #define MB64_SPAWN_MAX_FLOOR_GAP 25.0f
+#define MB64_ENV_REGION_LIMIT 20
+#define MB64_WATER_REGION_ID 0
+#define MB64_WATER_LEVEL_NONE 0
+#define MB64_WATER_LEVEL_ORIGIN 32
+#define MB64_WATER_FACE_SURFACE_OFFSET (MB64_TILE_SCALE / 8)
 
 /* ── Solid-tile presence grid [z][y][x] ──────────────────────────────── */
 static u8 sSolidGrid[MB64_GRID_SIZE][MB64_GRID_SIZE][MB64_GRID_SIZE];
@@ -104,6 +109,20 @@ typedef struct {
     s32 vertexIndex;
     Mb64CollisionVertex vertex;
 } Mb64CollisionVertexHashEntry;
+
+typedef struct {
+    s16 y;
+    u8 cells[MB64_GRID_SIZE][MB64_GRID_SIZE];
+} Mb64WaterLayer;
+
+typedef struct {
+    s16 id;
+    s16 loX;
+    s16 loZ;
+    s16 hiX;
+    s16 hiZ;
+    s16 y;
+} Mb64WaterRegion;
 
 static void mb64_collision_debug_free(void) {
     free(sDebugVertices);
@@ -503,6 +522,147 @@ static int mb64_spawn_tile_floor_y(int x, int y, int z, s16 *outWx, s16 *outWy, 
     return 1;
 }
 
+static s16 mb64_subunit_to_world(s16 value) {
+    return (s16)((s32)value * MB64_TILE_SCALE / MB64_TILE_SUBUNITS);
+}
+
+static s16 mb64_water_plane_y(u8 waterlevel) {
+    return (s16)(((s32)waterlevel - MB64_WATER_LEVEL_ORIGIN) * MB64_TILE_SCALE - MB64_WATER_FACE_SURFACE_OFFSET);
+}
+
+static s16 mb64_water_cell_min_coord(u8 coord) {
+    return (s16)(((s32)coord - MB64_GRID_CENTRE) * MB64_TILE_SCALE);
+}
+
+static s16 mb64_water_cell_max_coord(u8 coord) {
+    return (s16)(mb64_water_cell_min_coord(coord) + MB64_TILE_SCALE);
+}
+
+static int mb64_find_water_layer(Mb64WaterLayer *layers, u32 layerCount, s16 y) {
+    for (u32 i = 0; i < layerCount; i++) {
+        if (layers[i].y == y) {
+            return (int)i;
+        }
+    }
+    return -1;
+}
+
+static void mb64_mark_water_cell(Mb64WaterLayer *layers, u32 *layerCount, s16 y, u8 x, u8 z) {
+    int layer = mb64_find_water_layer(layers, *layerCount, y);
+    if (layer < 0) {
+        if (*layerCount >= MB64_GRID_SIZE) {
+            return;
+        }
+        layer = (int)*layerCount;
+        (*layerCount)++;
+        layers[layer].y = y;
+        memset(layers[layer].cells, 0, sizeof(layers[layer].cells));
+    }
+    layers[layer].cells[z][x] = 1;
+}
+
+static u32 mb64_emit_water_rectangles(Mb64WaterLayer *layer,
+                                      Mb64WaterRegion regions[MB64_ENV_REGION_LIMIT],
+                                      u32 regionCount,
+                                      u32 *dropped) {
+    for (u8 z = 0; z < MB64_GRID_SIZE; z++) {
+        for (u8 x = 0; x < MB64_GRID_SIZE; x++) {
+            if (!layer->cells[z][x]) {
+                continue;
+            }
+
+            u8 width = 1;
+            while (x + width < MB64_GRID_SIZE && layer->cells[z][x + width]) {
+                width++;
+            }
+
+            u8 depth = 1;
+            bool canGrow = true;
+            while (z + depth < MB64_GRID_SIZE && canGrow) {
+                for (u8 dx = 0; dx < width; dx++) {
+                    if (!layer->cells[z + depth][x + dx]) {
+                        canGrow = false;
+                        break;
+                    }
+                }
+                if (canGrow) {
+                    depth++;
+                }
+            }
+
+            for (u8 dz = 0; dz < depth; dz++) {
+                for (u8 dx = 0; dx < width; dx++) {
+                    layer->cells[z + dz][x + dx] = 0;
+                }
+            }
+
+            if (regionCount < MB64_ENV_REGION_LIMIT) {
+                regions[regionCount++] = (Mb64WaterRegion) {
+                    MB64_WATER_REGION_ID,
+                    mb64_water_cell_min_coord(x),
+                    mb64_water_cell_min_coord(z),
+                    mb64_water_cell_max_coord((u8)(x + width - 1)),
+                    mb64_water_cell_max_coord((u8)(z + depth - 1)),
+                    layer->y,
+                };
+            } else if (dropped != NULL) {
+                (*dropped)++;
+            }
+        }
+    }
+    return regionCount;
+}
+
+static u32 mb64_collect_water_regions(const mb64_level_t *lvl,
+                                      const mb64_mesh_t *mesh,
+                                      Mb64WaterRegion regions[MB64_ENV_REGION_LIMIT],
+                                      u32 *dropped) {
+    u32 regionCount = 0;
+    if (dropped != NULL) {
+        *dropped = 0;
+    }
+    if (lvl == NULL || mesh == NULL) {
+        return 0;
+    }
+
+    if (lvl->header.waterlevel != MB64_WATER_LEVEL_NONE) {
+        regions[regionCount++] = (Mb64WaterRegion) {
+            MB64_WATER_REGION_ID,
+            (s16)(-MB64_GRID_CENTRE * MB64_TILE_SCALE),
+            (s16)(-MB64_GRID_CENTRE * MB64_TILE_SCALE),
+            (s16)(MB64_GRID_CENTRE * MB64_TILE_SCALE),
+            (s16)(MB64_GRID_CENTRE * MB64_TILE_SCALE),
+            mb64_water_plane_y(lvl->header.waterlevel),
+        };
+    }
+
+    Mb64WaterLayer *layers = (Mb64WaterLayer *) calloc(MB64_GRID_SIZE, sizeof(*layers));
+    if (layers == NULL) {
+        printf("[MB64_COLLISION] WARNING: water region allocation failed\n");
+        return regionCount;
+    }
+
+    u32 layerCount = 0;
+    for (u32 i = 0; i < mesh->face_count; i++) {
+        const mb64_mesh_face_t *face = &mesh->faces[i];
+        if (!face->is_water || face->direction != MB64_MESH_FACE_TOP) {
+            continue;
+        }
+        if (face->tile_x >= MB64_GRID_SIZE || face->tile_z >= MB64_GRID_SIZE) {
+            continue;
+        }
+        mb64_mark_water_cell(layers, &layerCount, mb64_subunit_to_world(face->v[0][1]),
+                             face->tile_x, face->tile_z);
+    }
+
+    for (u32 i = 0; i < layerCount; i++) {
+        regionCount = mb64_emit_water_rectangles(&layers[i], regions, regionCount, dropped);
+    }
+
+    free(layers);
+    return regionCount;
+}
+
 static int mb64_find_safe_spawn_tile(const mb64_level_t *lvl, int preferX, int preferY, int preferZ,
                                      int hasPreference, int *outX, int *outY, int *outZ,
                                      s16 *outWx, s16 *outWy, s16 *outWz, int *outClearance) {
@@ -724,8 +884,13 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         return;
     }
 
+    Mb64WaterRegion waterRegions[MB64_ENV_REGION_LIMIT];
+    u32 droppedWaterRegions = 0;
+    const u32 waterRegionCount = mb64_collect_water_regions(lvl, &mesh, waterRegions, &droppedWaterRegions);
+
     u32 buf_size = 1 + 1 + vtx_count * 3
                  + emitted_face_count * 2 + emitted_tri_count * 3
+                 + (waterRegionCount > 0 ? 1 + 1 + waterRegionCount * 6 : 0)
                  + 1;
 
     mb64_collision_free();
@@ -761,13 +926,26 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         }
     }
 
+    if (waterRegionCount > 0) {
+        *p++ = TERRAIN_LOAD_ENVIRONMENT;
+        *p++ = (s16)waterRegionCount;
+        for (u32 i = 0; i < waterRegionCount; i++) {
+            *p++ = waterRegions[i].id;
+            *p++ = waterRegions[i].loX;
+            *p++ = waterRegions[i].loZ;
+            *p++ = waterRegions[i].hiX;
+            *p++ = waterRegions[i].hiZ;
+            *p++ = waterRegions[i].y;
+        }
+    }
+
     *p++ = TERRAIN_LOAD_END;
 
     mb64_collision_debug_capture(vertices, vtx_count, faces, emitted_face_count);
     load_area_terrain(gCurrAreaIndex, sTerrainData, NULL, NULL);
-    printf("[MB64_COLLISION] built terrain: solid_tiles=%u mesh_faces=%u death_plane_faces=%u vtx=%u tri=%u skipped_index_faces=%u\n",
+    printf("[MB64_COLLISION] built terrain: solid_tiles=%u mesh_faces=%u death_plane_faces=%u vtx=%u tri=%u skipped_index_faces=%u water_regions=%u dropped_water_regions=%u\n",
            solid_count, emitted_face_count, death_plane_face_count,
-           vtx_count, emitted_tri_count, skipped_index_faces);
+           vtx_count, emitted_tri_count, skipped_index_faces, waterRegionCount, droppedWaterRegions);
     free(vertices);
     free(faces);
     free(hash);
