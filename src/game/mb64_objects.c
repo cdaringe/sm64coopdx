@@ -2469,6 +2469,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     u32 skipped = 0;
     u32 dropped = 0;
     u32 failed = 0;
+    u8 redCoinCount = 0;
     bool hasTrigger = false;
     bool hasTriggerStar = false;
 
@@ -2477,6 +2478,9 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     mb64_prepare_trajectories(lvl);
 
     if (lvl == NULL || lvl->objects == NULL || lvl->header.object_count == 0 || gMarioObject == NULL) {
+        if (gCurrentArea != NULL) {
+            gCurrentArea->numRedCoins = 0;
+        }
         return;
     }
 
@@ -2486,7 +2490,12 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
             hasTrigger = true;
         } else if (src->type == MB64_OBJECT_TYPE_TRIGGER_STAR) {
             hasTriggerStar = true;
+        } else if (src->type == MB64_OBJECT_TYPE_RED_COIN && redCoinCount < 255) {
+            redCoinCount++;
         }
+    }
+    if (gCurrentArea != NULL) {
+        gCurrentArea->numRedCoins = redCoinCount;
     }
 
     for (u32 i = 0; i < lvl->header.object_count; i++) {
@@ -2576,9 +2585,9 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
 
     u32 vanillaRemoved = mb64_objects_unload_vanilla_level_objects();
 
-    printf("[MB64_OBJECTS] spawned=%u unsupported=%u skipped=%u failed=%u dropped=%u vanilla_removed=%u total=%u\n",
+    printf("[MB64_OBJECTS] spawned=%u unsupported=%u skipped=%u failed=%u dropped=%u vanilla_removed=%u total=%u red_coins=%u\n",
            sSpawnedObjectCount, unsupportedCount, skipped, failed, dropped,
-           vanillaRemoved, lvl->header.object_count);
+           vanillaRemoved, lvl->header.object_count, redCoinCount);
     for (u32 type = 0; type < MB64_OBJECT_TYPE_COUNT; type++) {
         if (unsupported[type] != 0) {
             const char *name = sAdapters[type].name != NULL ? sAdapters[type].name : "unknown";

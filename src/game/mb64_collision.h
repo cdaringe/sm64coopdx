@@ -66,4 +66,10 @@ void mb64_collision_debug_geometry(const Mb64CollisionDebugVertex **vertices,
                                    const Mb64CollisionDebugFace **faces,
                                    u32 *faceCount);
 
+u32 mb64_collision_last_water_region_count(void);
+u32 mb64_collision_last_water_dropped_region_count(void);
+u32 mb64_collision_last_water_overlap_count(void);
+void mb64_collision_last_water_overlap_bounds(s16 *loX, s16 *loZ, s16 *hiX, s16 *hiZ,
+                                              s16 *lowerY, s16 *upperY);
+
 #endif /* MB64_COLLISION_H */

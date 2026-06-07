@@ -14,6 +14,7 @@
 #include "behavior_data.h"
 #include "camera.h"
 #include "mario.h"
+#include "interaction.h"
 #include "object_list_processor.h"
 #include "object_helpers.h"
 #include "screen_transition.h"
@@ -140,6 +141,15 @@ static f32 sMb64E2eWaterProbeActual = -10000.0f;
 static s32 sMb64E2eWaterProbeX = -1;
 static s32 sMb64E2eWaterProbeY = -1;
 static s32 sMb64E2eWaterProbeZ = -1;
+static s32 sMb64E2eRedCoinStarProbePassed = -1;
+static s32 sMb64E2eRedCoinStarProbeAuthoredRedCoins = 0;
+static s32 sMb64E2eRedCoinStarProbeAreaRedCoins = 0;
+static s32 sMb64E2eRedCoinStarProbeLiveRedCoins = 0;
+static s32 sMb64E2eRedCoinStarProbeHiddenStars = 0;
+static s32 sMb64E2eRedCoinStarProbeStarDelta = 0;
+static s32 sMb64E2eRedCoinStarProbeCounter = -1;
+static s32 sMb64E2eRedCoinStarProbeFrames = 0;
+static s32 sMb64E2eRedCoinStarProbeStartStars = 0;
 static s32 sMb64E2ePurpleSwitchBoxProbePassed = -1;
 static s32 sMb64E2ePurpleSwitchBoxProbeFrames = 0;
 static s32 sMb64E2ePurpleSwitchBoxProbeSwitches = 0;
@@ -169,12 +179,14 @@ static bool mb64_e2e_probe_quicksand_death(void);
 static bool mb64_e2e_probe_death_plane(void);
 static bool mb64_e2e_probe_fence_ground(void);
 static bool mb64_e2e_probe_water_behavior(void);
+static bool mb64_e2e_probe_red_coin_star(void);
 static bool mb64_e2e_probe_purple_switch_hidden_boxes(void);
 static s32 mb64_e2e_count_near_mario(const BehaviorScript *behavior);
 static void mb64_e2e_update_flat_seam_walk(void);
 static void mb64_e2e_update_cliff_walk(void);
 static void mb64_e2e_update_death_respawn_probe(void);
 static void mb64_e2e_update_purple_switch_hidden_boxes(void);
+static void mb64_e2e_update_red_coin_star(void);
 
 static void mb64_e2e_init_camera_spin(void) {
     if (sMb64E2eCameraSpinInitialized) { return; }
@@ -280,6 +292,10 @@ static void mb64_e2e_update_commands(void) {
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
                 mb64_e2e_probe_water_behavior();
+            } else if (strncmp(command, "red-coin-star-probe", 19) == 0 &&
+                isNewCommand) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_probe_red_coin_star();
             } else if (strncmp(command, "purple-switch-hidden-box-probe", 30) == 0 &&
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
@@ -301,6 +317,7 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_cliff_walk();
     mb64_e2e_update_death_respawn_probe();
     mb64_e2e_update_purple_switch_hidden_boxes();
+    mb64_e2e_update_red_coin_star();
 }
 
 void mb64_e2e_write_state(void) {
@@ -348,6 +365,12 @@ void mb64_e2e_write_state(void) {
     s16 spawnGridX = -1;
     s16 spawnGridY = -1;
     s16 spawnGridZ = -1;
+    s16 waterOverlapLoX = 0;
+    s16 waterOverlapLoZ = 0;
+    s16 waterOverlapHiX = 0;
+    s16 waterOverlapHiZ = 0;
+    s16 waterOverlapLowerY = 0;
+    s16 waterOverlapUpperY = 0;
     f32 spawnX = 0.0f;
     f32 spawnY = 0.0f;
     f32 spawnZ = 0.0f;
@@ -375,6 +398,9 @@ void mb64_e2e_write_state(void) {
     }
     mb64_collision_last_spawn_grid(&spawnGridX, &spawnGridY, &spawnGridZ);
     mb64_collision_last_spawn_pos(&spawnX, &spawnY, &spawnZ);
+    mb64_collision_last_water_overlap_bounds(&waterOverlapLoX, &waterOverlapLoZ,
+                                             &waterOverlapHiX, &waterOverlapHiZ,
+                                             &waterOverlapLowerY, &waterOverlapUpperY);
 
     FILE *fp = fopen(path, "w");
     if (fp == NULL) { return; }
@@ -456,6 +482,22 @@ void mb64_e2e_write_state(void) {
             "water_probe_x %d\n"
             "water_probe_y %d\n"
             "water_probe_z %d\n"
+            "water_region_count %u\n"
+            "water_dropped_region_count %u\n"
+            "water_overlap_count %u\n"
+            "water_overlap_lo_x %d\n"
+            "water_overlap_lo_z %d\n"
+            "water_overlap_hi_x %d\n"
+            "water_overlap_hi_z %d\n"
+            "water_overlap_lower_y %d\n"
+            "water_overlap_upper_y %d\n"
+            "red_coin_star_probe_passed %d\n"
+            "red_coin_star_probe_authored_red_coins %d\n"
+            "red_coin_star_probe_area_red_coins %d\n"
+            "red_coin_star_probe_live_red_coins %d\n"
+            "red_coin_star_probe_hidden_stars %d\n"
+            "red_coin_star_probe_star_delta %d\n"
+            "red_coin_star_probe_counter %d\n"
             "purple_switch_box_probe_passed %d\n"
             "purple_switch_box_probe_switches %d\n"
             "purple_switch_box_probe_boxes %d\n"
@@ -581,6 +623,22 @@ void mb64_e2e_write_state(void) {
             sMb64E2eWaterProbeX,
             sMb64E2eWaterProbeY,
             sMb64E2eWaterProbeZ,
+            mb64_collision_last_water_region_count(),
+            mb64_collision_last_water_dropped_region_count(),
+            mb64_collision_last_water_overlap_count(),
+            (int)waterOverlapLoX,
+            (int)waterOverlapLoZ,
+            (int)waterOverlapHiX,
+            (int)waterOverlapHiZ,
+            (int)waterOverlapLowerY,
+            (int)waterOverlapUpperY,
+            sMb64E2eRedCoinStarProbePassed,
+            sMb64E2eRedCoinStarProbeAuthoredRedCoins,
+            sMb64E2eRedCoinStarProbeAreaRedCoins,
+            sMb64E2eRedCoinStarProbeLiveRedCoins,
+            sMb64E2eRedCoinStarProbeHiddenStars,
+            sMb64E2eRedCoinStarProbeStarDelta,
+            sMb64E2eRedCoinStarProbeCounter,
             sMb64E2ePurpleSwitchBoxProbePassed,
             sMb64E2ePurpleSwitchBoxProbeSwitches,
             sMb64E2ePurpleSwitchBoxProbeBoxes,
@@ -1797,6 +1855,120 @@ static bool mb64_e2e_probe_water_behavior(void) {
            (double)probeX,
            (double)probeZ);
     return sMb64E2eWaterProbePassed == 1;
+}
+
+static s32 mb64_e2e_count_authored_objects(u8 type) {
+    s32 count = 0;
+    if (gMb64Level == NULL || gMb64Level->objects == NULL) {
+        return 0;
+    }
+    for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
+        if (gMb64Level->objects[i].type == type) {
+            count++;
+        }
+    }
+    return count;
+}
+
+static struct Object *mb64_e2e_first_object_with_behavior(const BehaviorScript *behavior) {
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, behavior)) {
+            return obj;
+        }
+    }
+    return NULL;
+}
+
+static bool mb64_e2e_probe_red_coin_star(void) {
+    sMb64E2eRedCoinStarProbePassed = 0;
+    sMb64E2eRedCoinStarProbeAuthoredRedCoins =
+        mb64_e2e_count_authored_objects(MB64_OBJECT_TYPE_RED_COIN);
+    sMb64E2eRedCoinStarProbeAreaRedCoins =
+        gCurrentArea != NULL ? gCurrentArea->numRedCoins : -1;
+    sMb64E2eRedCoinStarProbeLiveRedCoins = count_objects_with_behavior(bhvRedCoin);
+    sMb64E2eRedCoinStarProbeHiddenStars = count_objects_with_behavior(bhvHiddenRedCoinStar);
+    sMb64E2eRedCoinStarProbeStarDelta = 0;
+    sMb64E2eRedCoinStarProbeCounter = -1;
+    sMb64E2eRedCoinStarProbeFrames = 0;
+    sMb64E2eRedCoinStarProbeStartStars =
+        count_objects_with_behavior(bhvStar) + count_objects_with_behavior(bhvStarSpawnCoordinates);
+
+    const s32 authoredStars = mb64_e2e_count_authored_objects(MB64_OBJECT_TYPE_RED_COIN_STAR);
+    struct Object *hiddenStar = mb64_e2e_first_object_with_behavior(bhvHiddenRedCoinStar);
+    if (hiddenStar != NULL) {
+        sMb64E2eRedCoinStarProbeCounter = hiddenStar->oHiddenStarTriggerCounter;
+    }
+    if (authoredStars <= 0 ||
+        sMb64E2eRedCoinStarProbeAuthoredRedCoins <= 0 ||
+        sMb64E2eRedCoinStarProbeHiddenStars <= 0 ||
+        sMb64E2eRedCoinStarProbeAreaRedCoins != sMb64E2eRedCoinStarProbeAuthoredRedCoins) {
+        printf("[MB64_E2E] red coin star probe failed to start authored_stars=%d authored_reds=%d area_reds=%d live_reds=%d hidden_stars=%d\n",
+               authoredStars,
+               sMb64E2eRedCoinStarProbeAuthoredRedCoins,
+               sMb64E2eRedCoinStarProbeAreaRedCoins,
+               sMb64E2eRedCoinStarProbeLiveRedCoins,
+               sMb64E2eRedCoinStarProbeHiddenStars);
+        return false;
+    }
+
+    sMb64E2eRedCoinStarProbePassed = -1;
+    sMb64E2eRedCoinStarProbeFrames = 1;
+    printf("[MB64_E2E] red coin star probe started authored_reds=%d area_reds=%d live_reds=%d hidden_stars=%d start_stars=%d counter=%d\n",
+           sMb64E2eRedCoinStarProbeAuthoredRedCoins,
+           sMb64E2eRedCoinStarProbeAreaRedCoins,
+           sMb64E2eRedCoinStarProbeLiveRedCoins,
+           sMb64E2eRedCoinStarProbeHiddenStars,
+           sMb64E2eRedCoinStarProbeStartStars,
+           sMb64E2eRedCoinStarProbeCounter);
+    return true;
+}
+
+static void mb64_e2e_update_red_coin_star(void) {
+    if (sMb64E2eRedCoinStarProbeFrames <= 0) {
+        return;
+    }
+    sMb64E2eRedCoinStarProbeFrames++;
+    if ((sMb64E2eRedCoinStarProbeFrames % 5) == 2) {
+        for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+            struct Object *obj = &gObjectPool[i];
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, bhvRedCoin)) {
+                obj->oInteractStatus |= INT_STATUS_INTERACTED;
+                break;
+            }
+        }
+    }
+    sMb64E2eRedCoinStarProbeAreaRedCoins =
+        gCurrentArea != NULL ? gCurrentArea->numRedCoins : -1;
+    sMb64E2eRedCoinStarProbeLiveRedCoins = count_objects_with_behavior(bhvRedCoin);
+    sMb64E2eRedCoinStarProbeHiddenStars = count_objects_with_behavior(bhvHiddenRedCoinStar);
+    sMb64E2eRedCoinStarProbeStarDelta =
+        count_objects_with_behavior(bhvStar) +
+        count_objects_with_behavior(bhvStarSpawnCoordinates) -
+        sMb64E2eRedCoinStarProbeStartStars;
+    struct Object *hiddenStar = mb64_e2e_first_object_with_behavior(bhvHiddenRedCoinStar);
+    if (hiddenStar != NULL) {
+        sMb64E2eRedCoinStarProbeCounter = hiddenStar->oHiddenStarTriggerCounter;
+    }
+
+    if (sMb64E2eRedCoinStarProbeLiveRedCoins == 0 &&
+        sMb64E2eRedCoinStarProbeStarDelta > 0 &&
+        sMb64E2eRedCoinStarProbeCounter >= sMb64E2eRedCoinStarProbeAreaRedCoins) {
+        sMb64E2eRedCoinStarProbePassed = 1;
+        sMb64E2eRedCoinStarProbeFrames = 0;
+        printf("[MB64_E2E] red coin star probe passed area_reds=%d star_delta=%d counter=%d\n",
+               sMb64E2eRedCoinStarProbeAreaRedCoins,
+               sMb64E2eRedCoinStarProbeStarDelta,
+               sMb64E2eRedCoinStarProbeCounter);
+    } else if (sMb64E2eRedCoinStarProbeFrames > 150) {
+        sMb64E2eRedCoinStarProbePassed = 0;
+        sMb64E2eRedCoinStarProbeFrames = 0;
+        printf("[MB64_E2E] red coin star probe failed area_reds=%d live_reds=%d star_delta=%d counter=%d\n",
+               sMb64E2eRedCoinStarProbeAreaRedCoins,
+               sMb64E2eRedCoinStarProbeLiveRedCoins,
+               sMb64E2eRedCoinStarProbeStarDelta,
+               sMb64E2eRedCoinStarProbeCounter);
+    }
 }
 
 static void mb64_e2e_sample_purple_switch_hidden_boxes(void) {

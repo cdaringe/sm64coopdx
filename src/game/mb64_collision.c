@@ -71,6 +71,10 @@ static Mb64CollisionDebugVertex *sDebugVertices = NULL;
 static Mb64CollisionDebugFace *sDebugFaces = NULL;
 static u32 sDebugVertexCount = 0;
 static u32 sDebugFaceCount = 0;
+static u32 sLastWaterRegionCount = 0;
+static u32 sLastDroppedWaterRegionCount = 0;
+static u32 sLastWaterOverlapCount = 0;
+static s16 sLastWaterOverlapUpperY = 0;
 
 bool mb64_collision_last_spawn_authored(void) {
     return sLastSpawnAuthored;
@@ -124,6 +128,8 @@ typedef struct {
     s16 y;
 } Mb64WaterRegion;
 
+static Mb64WaterRegion sLastWaterOverlap = { 0 };
+
 static void mb64_collision_debug_free(void) {
     free(sDebugVertices);
     free(sDebugFaces);
@@ -162,6 +168,28 @@ void mb64_collision_debug_geometry(const Mb64CollisionDebugVertex **vertices,
     if (vertexCount != NULL) { *vertexCount = sDebugVertexCount; }
     if (faces != NULL) { *faces = sDebugFaces; }
     if (faceCount != NULL) { *faceCount = sDebugFaceCount; }
+}
+
+u32 mb64_collision_last_water_region_count(void) {
+    return sLastWaterRegionCount;
+}
+
+u32 mb64_collision_last_water_dropped_region_count(void) {
+    return sLastDroppedWaterRegionCount;
+}
+
+u32 mb64_collision_last_water_overlap_count(void) {
+    return sLastWaterOverlapCount;
+}
+
+void mb64_collision_last_water_overlap_bounds(s16 *loX, s16 *loZ, s16 *hiX, s16 *hiZ,
+                                              s16 *lowerY, s16 *upperY) {
+    if (loX != NULL) { *loX = sLastWaterOverlap.loX; }
+    if (loZ != NULL) { *loZ = sLastWaterOverlap.loZ; }
+    if (hiX != NULL) { *hiX = sLastWaterOverlap.hiX; }
+    if (hiZ != NULL) { *hiZ = sLastWaterOverlap.hiZ; }
+    if (lowerY != NULL) { *lowerY = sLastWaterOverlap.y; }
+    if (upperY != NULL) { *upperY = sLastWaterOverlapUpperY; }
 }
 
 static void mb64_collision_apply_spawn(s16 wx, s16 wy, s16 wz, s16 yaw) {
@@ -663,6 +691,42 @@ static u32 mb64_collect_water_regions(const mb64_level_t *lvl,
     return regionCount;
 }
 
+static int mb64_water_regions_overlap_xz(const Mb64WaterRegion *a, const Mb64WaterRegion *b) {
+    return a->loX < b->hiX && b->loX < a->hiX && a->loZ < b->hiZ && b->loZ < a->hiZ;
+}
+
+static void mb64_record_water_region_diagnostics(const Mb64WaterRegion regions[MB64_ENV_REGION_LIMIT],
+                                                 u32 regionCount,
+                                                 u32 droppedCount) {
+    sLastWaterRegionCount = regionCount;
+    sLastDroppedWaterRegionCount = droppedCount;
+    sLastWaterOverlapCount = 0;
+    sLastWaterOverlap = (Mb64WaterRegion) { 0 };
+    sLastWaterOverlapUpperY = 0;
+
+    for (u32 i = 0; i < regionCount; i++) {
+        for (u32 j = i + 1; j < regionCount; j++) {
+            if (regions[i].y == regions[j].y || !mb64_water_regions_overlap_xz(&regions[i], &regions[j])) {
+                continue;
+            }
+            sLastWaterOverlapCount++;
+            if (sLastWaterOverlapCount == 1) {
+                const Mb64WaterRegion *lower = regions[i].y <= regions[j].y ? &regions[i] : &regions[j];
+                const Mb64WaterRegion *upper = regions[i].y > regions[j].y ? &regions[i] : &regions[j];
+                sLastWaterOverlap = (Mb64WaterRegion) {
+                    lower->id,
+                    lower->loX > upper->loX ? lower->loX : upper->loX,
+                    lower->loZ > upper->loZ ? lower->loZ : upper->loZ,
+                    lower->hiX < upper->hiX ? lower->hiX : upper->hiX,
+                    lower->hiZ < upper->hiZ ? lower->hiZ : upper->hiZ,
+                    lower->y,
+                };
+                sLastWaterOverlapUpperY = upper->y;
+            }
+        }
+    }
+}
+
 static int mb64_find_safe_spawn_tile(const mb64_level_t *lvl, int preferX, int preferY, int preferZ,
                                      int hasPreference, int *outX, int *outY, int *outZ,
                                      s16 *outWx, s16 *outWy, s16 *outWz, int *outClearance) {
@@ -726,6 +790,11 @@ void mb64_collision_free(void) {
     if (sTerrainData) { free(sTerrainData); sTerrainData = NULL; }
     mb64_collision_debug_free();
     sLastSpawnValid = false;
+    sLastWaterRegionCount = 0;
+    sLastDroppedWaterRegionCount = 0;
+    sLastWaterOverlapCount = 0;
+    sLastWaterOverlap = (Mb64WaterRegion) { 0 };
+    sLastWaterOverlapUpperY = 0;
 }
 
 void mb64_collision_load(const mb64_level_t *lvl) {
@@ -903,6 +972,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         mb64_free_render_mesh(&mesh);
         return;
     }
+    mb64_record_water_region_diagnostics(waterRegions, waterRegionCount, droppedWaterRegions);
 
     s16 *p = sTerrainData;
     *p++ = TERRAIN_LOAD_VERTICES;
@@ -943,9 +1013,13 @@ void mb64_collision_load(const mb64_level_t *lvl) {
 
     mb64_collision_debug_capture(vertices, vtx_count, faces, emitted_face_count);
     load_area_terrain(gCurrAreaIndex, sTerrainData, NULL, NULL);
-    printf("[MB64_COLLISION] built terrain: solid_tiles=%u mesh_faces=%u death_plane_faces=%u vtx=%u tri=%u skipped_index_faces=%u water_regions=%u dropped_water_regions=%u\n",
+    printf("[MB64_COLLISION] built terrain: solid_tiles=%u mesh_faces=%u death_plane_faces=%u vtx=%u tri=%u skipped_index_faces=%u water_regions=%u dropped_water_regions=%u water_overlaps=%u first_water_overlap=(%d,%d)-(%d,%d) y=%d..%d\n",
            solid_count, emitted_face_count, death_plane_face_count,
-           vtx_count, emitted_tri_count, skipped_index_faces, waterRegionCount, droppedWaterRegions);
+           vtx_count, emitted_tri_count, skipped_index_faces, waterRegionCount, droppedWaterRegions,
+           sLastWaterOverlapCount,
+           sLastWaterOverlap.loX, sLastWaterOverlap.loZ,
+           sLastWaterOverlap.hiX, sLastWaterOverlap.hiZ,
+           sLastWaterOverlap.y, sLastWaterOverlapUpperY);
     free(vertices);
     free(faces);
     free(hash);
