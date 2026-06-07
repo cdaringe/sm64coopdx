@@ -53,6 +53,9 @@ local gCollisionStuckStartFrame = nil
 local gCollisionStuckStartX = 0
 local gCollisionStuckStartZ = 0
 local gCollisionStuckLastLogFrame = -9999
+local gInputDebug = mb64_get_env("MB64_DEBUG_INPUT") == "1"
+local gLastInputDebugSignature = ""
+local gLastInputDebugFrame = -9999
 
 local gLevels = {}
 local gSelectedIndex = 1
@@ -298,8 +301,7 @@ local function update_selector()
             select_delta(-1)
         elseif (m.controller.buttonPressed & D_JPAD) ~= 0 then
             select_delta(1)
-        elseif (m.controller.buttonPressed & A_BUTTON) ~= 0
-            or (m.controller.buttonPressed & START_BUTTON) ~= 0 then
+        elseif (m.controller.buttonPressed & A_BUTTON) ~= 0 then
             load_selected()
         end
     end
@@ -309,6 +311,35 @@ local function update_selector()
     end
 end
 hook_event(HOOK_UPDATE, update_selector)
+
+local function update_input_debug()
+    if not gInputDebug then return end
+    local m = gMarioStates[0]
+    if m == nil or m.controller == nil then return end
+    local pressed = tonumber(m.controller.buttonPressed) or 0
+    local down = tonumber(m.controller.buttonDown) or 0
+    local interesting = START_BUTTON | Z_TRIG | L_TRIG | R_TRIG
+    if (pressed & interesting) == 0 and (down & interesting) == 0 then return end
+    local frame = get_global_timer()
+    local signature = string.format("%04X:%04X:%08X:%s", pressed, down, tonumber(m.action) or 0, tostring(gSelectorOpen))
+    if signature == gLastInputDebugSignature and frame - gLastInputDebugFrame < 30 then return end
+    gLastInputDebugSignature = signature
+    gLastInputDebugFrame = frame
+    log_to_console(string.format(
+        "[MB64_INPUT] frame=%d pressed=0x%04X down=0x%04X start=%d z=%d l=%d r=%d action=0x%08X selector=%s paused=%s",
+        frame,
+        pressed,
+        down,
+        (pressed & START_BUTTON) ~= 0 and 1 or 0,
+        (down & Z_TRIG) ~= 0 and 1 or 0,
+        (down & L_TRIG) ~= 0 and 1 or 0,
+        (down & R_TRIG) ~= 0 and 1 or 0,
+        tonumber(m.action) or 0,
+        tostring(gSelectorOpen),
+        tostring(is_game_paused())
+    ), CONSOLE_MESSAGE_INFO)
+end
+hook_event(HOOK_UPDATE, update_input_debug)
 
 local function refresh_queued_load_status()
     if gQueuedPath == nil then return end

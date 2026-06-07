@@ -72,4 +72,11 @@ u32 mb64_collision_last_water_overlap_count(void);
 void mb64_collision_last_water_overlap_bounds(s16 *loX, s16 *loZ, s16 *hiX, s16 *hiZ,
                                               s16 *lowerY, s16 *upperY);
 
+/**
+ * MB64-authored water-level query with Mario Builder 64's Y-aware stacked-water
+ * semantics. Use for Mario while an MB64 level is active; stock CoopDx
+ * find_water_level(x,z) cannot distinguish vertically overlapping water.
+ */
+f32 mb64_collision_find_water_level(f32 x, f32 y, f32 z);
+
 #endif /* MB64_COLLISION_H */

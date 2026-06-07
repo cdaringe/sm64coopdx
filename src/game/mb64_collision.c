@@ -32,6 +32,7 @@
 #include "engine/math_util.h"
 #include "engine/surface_collision.h"
 #include "engine/surface_load.h"
+#include "hardcoded.h"
 #include "surface_terrains.h"
 #include "mb64.h"
 #include "mb64_tile_types.h"
@@ -52,8 +53,10 @@
 #define MB64_WATER_LEVEL_ORIGIN 32
 #define MB64_WATER_FACE_SURFACE_OFFSET (MB64_TILE_SCALE / 8)
 
-/* ── Solid-tile presence grid [z][y][x] ──────────────────────────────── */
+/* ── Solid-tile presence grid [z][y][x] ───────────────────────────────── */
 static u8 sSolidGrid[MB64_GRID_SIZE][MB64_GRID_SIZE][MB64_GRID_SIZE];
+static u8 sLastWaterLevel = MB64_WATER_LEVEL_NONE;
+static const mb64_level_t *sLastLevel = NULL;
 
 /* ── Heap-allocated terrain data (s16 words) ─────────────────────────── */
 static s16 *sTerrainData = NULL;
@@ -105,6 +108,7 @@ static s16 mb64_world_z(u8 gridZ) {
 }
 
 static int solid_at(int x, int y, int z);
+static s16 mb64_water_plane_y(u8 waterlevel);
 
 typedef Mb64CollisionDebugVertex Mb64CollisionVertex;
 typedef Mb64CollisionDebugFace Mb64CollisionFace;
@@ -190,6 +194,37 @@ void mb64_collision_last_water_overlap_bounds(s16 *loX, s16 *loZ, s16 *hiX, s16 
     if (hiZ != NULL) { *hiZ = sLastWaterOverlap.hiZ; }
     if (lowerY != NULL) { *lowerY = sLastWaterOverlap.y; }
     if (upperY != NULL) { *upperY = sLastWaterOverlapUpperY; }
+}
+
+f32 mb64_collision_find_water_level(f32 x, f32 y, f32 z) {
+    /* MB64 water is Y-aware; libmb64 owns the stacked-column lookup. CoopDx's
+     * stock environment-box query is X/Z-only and can choose an upper,
+     * disconnected layer when side-entering a lower water block. */
+    s32 queryY = (s32)y + 10;
+    f32 waterPlaneHeight = (sLastWaterLevel == MB64_WATER_LEVEL_NONE)
+        ? gLevelValues.floorLowerLimit
+        : (f32)mb64_water_plane_y(sLastWaterLevel);
+    if ((f32)queryY < waterPlaneHeight) {
+        return waterPlaneHeight;
+    }
+
+    int gx = (int)(((s32)x + MB64_GRID_CENTRE * MB64_TILE_SCALE) / MB64_TILE_SCALE);
+    int gy = (int)(queryY / MB64_TILE_SCALE);
+    int gz = (int)(((s32)z + MB64_GRID_CENTRE * MB64_TILE_SCALE) / MB64_TILE_SCALE);
+    if (gy >= MB64_GRID_SIZE) {
+        gy = MB64_GRID_SIZE - 1;
+    }
+    if (queryY < 0 || gx < 0 || gx >= MB64_GRID_SIZE || gz < 0 || gz >= MB64_GRID_SIZE) {
+        return waterPlaneHeight;
+    }
+
+    int waterTopGridY = -1;
+    if (!mb64_find_water_column_top(sLastLevel, gx, gy, gz, &waterTopGridY)) {
+        return waterPlaneHeight;
+    }
+
+    f32 waterBlockHeight = ((f32)waterTopGridY + 1.0f) * MB64_TILE_SCALE - MB64_WATER_FACE_SURFACE_OFFSET;
+    return waterBlockHeight > waterPlaneHeight ? waterBlockHeight : waterPlaneHeight;
 }
 
 static void mb64_collision_apply_spawn(s16 wx, s16 wy, s16 wz, s16 yaw) {
@@ -789,6 +824,9 @@ static int mb64_find_safe_spawn_tile(const mb64_level_t *lvl, int preferX, int p
 void mb64_collision_free(void) {
     if (sTerrainData) { free(sTerrainData); sTerrainData = NULL; }
     mb64_collision_debug_free();
+    memset(sSolidGrid, 0, sizeof(sSolidGrid));
+    sLastWaterLevel = MB64_WATER_LEVEL_NONE;
+    sLastLevel = NULL;
     sLastSpawnValid = false;
     sLastWaterRegionCount = 0;
     sLastDroppedWaterRegionCount = 0;
@@ -804,11 +842,13 @@ void mb64_collision_load(const mb64_level_t *lvl) {
 
     /* Build solid-tile presence grid for spawn selection. */
     memset(sSolidGrid, 0, sizeof(sSolidGrid));
+    sLastWaterLevel = lvl->header.waterlevel;
+    sLastLevel = lvl;
     u32 solid_count = 0;
     for (u32 i = 0; i < lvl->header.tile_count; i++) {
         const mb64_tile_t *t = &lvl->tiles[i];
-        if (!mb64_tile_is_collision_solid(t)) continue;
         if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) continue;
+        if (!mb64_tile_is_collision_solid(t)) continue;
         sSolidGrid[t->z][t->y][t->x] = 1;
         solid_count++;
     }

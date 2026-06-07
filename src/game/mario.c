@@ -38,6 +38,8 @@
 #include "rumble_init.h"
 #include "obj_behaviors.h"
 #include "hardcoded.h"
+#include "mb64_collision.h"
+#include "mb64_integration.h"
 #include "pc/configfile.h"
 #include "pc/network/network.h"
 #include "pc/lua/smlua.h"
@@ -46,6 +48,13 @@
 #include "first_person_cam.h"
 
 #define MAX_HANG_PREVENTION 64
+
+static f32 mario_find_water_level(struct MarioState *m, f32 x, f32 y, f32 z) {
+    if (m != NULL && mb64_integration_is_active()) {
+        return mb64_collision_find_water_level(x, y, z);
+    }
+    return find_water_level(x, z);
+}
 
 u32 unused80339F10;
 s8 filler80339F1C[20];
@@ -1541,7 +1550,7 @@ void update_mario_geometry_inputs(struct MarioState *m) {
 
     m->ceilHeight = vec3f_mario_ceil(&m->pos[0], m->floorHeight, &m->ceil);
     gasLevel = find_poison_gas_level(m->pos[0], m->pos[2]);
-    m->waterLevel = find_water_level(m->pos[0], m->pos[2]);
+    m->waterLevel = mario_find_water_level(m, m->pos[0], m->pos[1], m->pos[2]);
 
     if (m->action == ACT_DEBUG_FREE_MOVE) { return; }
 
@@ -2225,7 +2234,7 @@ void init_single_mario(struct MarioState* m) {
     m->usedObj = NULL;
     m->bubbleObj = NULL;
 
-    m->waterLevel = find_water_level(spawnInfo->startPos[0], spawnInfo->startPos[2]);
+    m->waterLevel = mario_find_water_level(m, spawnInfo->startPos[0], spawnInfo->startPos[1], spawnInfo->startPos[2]);
 
     m->area = gCurrentArea;
     m->marioObj = gMarioObjects[m->playerIndex];
