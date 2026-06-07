@@ -140,6 +140,13 @@ static f32 sMb64E2eWaterProbeActual = -10000.0f;
 static s32 sMb64E2eWaterProbeX = -1;
 static s32 sMb64E2eWaterProbeY = -1;
 static s32 sMb64E2eWaterProbeZ = -1;
+static s32 sMb64E2ePurpleSwitchBoxProbePassed = -1;
+static s32 sMb64E2ePurpleSwitchBoxProbeFrames = 0;
+static s32 sMb64E2ePurpleSwitchBoxProbeSwitches = 0;
+static s32 sMb64E2ePurpleSwitchBoxProbeBoxes = 0;
+static s32 sMb64E2ePurpleSwitchBoxProbeVisibleBoxes = 0;
+static s32 sMb64E2ePurpleSwitchBoxProbeLinkedBoxes = 0;
+static s32 sMb64E2ePurpleSwitchBoxProbeSwitchAction = -1;
 static s32 sMb64E2eTraversalNudgeFrames = 0;
 static f32 sMb64E2eTraversalNudgeZ = 0.0f;
 static bool sMb64E2eCameraSpinInitialized = false;
@@ -162,10 +169,12 @@ static bool mb64_e2e_probe_quicksand_death(void);
 static bool mb64_e2e_probe_death_plane(void);
 static bool mb64_e2e_probe_fence_ground(void);
 static bool mb64_e2e_probe_water_behavior(void);
+static bool mb64_e2e_probe_purple_switch_hidden_boxes(void);
 static s32 mb64_e2e_count_near_mario(const BehaviorScript *behavior);
 static void mb64_e2e_update_flat_seam_walk(void);
 static void mb64_e2e_update_cliff_walk(void);
 static void mb64_e2e_update_death_respawn_probe(void);
+static void mb64_e2e_update_purple_switch_hidden_boxes(void);
 
 static void mb64_e2e_init_camera_spin(void) {
     if (sMb64E2eCameraSpinInitialized) { return; }
@@ -271,6 +280,10 @@ static void mb64_e2e_update_commands(void) {
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
                 mb64_e2e_probe_water_behavior();
+            } else if (strncmp(command, "purple-switch-hidden-box-probe", 30) == 0 &&
+                isNewCommand) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_probe_purple_switch_hidden_boxes();
             } else if (isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
             }
@@ -287,6 +300,7 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_flat_seam_walk();
     mb64_e2e_update_cliff_walk();
     mb64_e2e_update_death_respawn_probe();
+    mb64_e2e_update_purple_switch_hidden_boxes();
 }
 
 void mb64_e2e_write_state(void) {
@@ -442,6 +456,12 @@ void mb64_e2e_write_state(void) {
             "water_probe_x %d\n"
             "water_probe_y %d\n"
             "water_probe_z %d\n"
+            "purple_switch_box_probe_passed %d\n"
+            "purple_switch_box_probe_switches %d\n"
+            "purple_switch_box_probe_boxes %d\n"
+            "purple_switch_box_probe_visible_boxes %d\n"
+            "purple_switch_box_probe_linked_boxes %d\n"
+            "purple_switch_box_probe_switch_action %d\n"
             "y_min %.3f\n"
             "y_max %.3f\n"
             "floor_height %.3f\n"
@@ -561,6 +581,12 @@ void mb64_e2e_write_state(void) {
             sMb64E2eWaterProbeX,
             sMb64E2eWaterProbeY,
             sMb64E2eWaterProbeZ,
+            sMb64E2ePurpleSwitchBoxProbePassed,
+            sMb64E2ePurpleSwitchBoxProbeSwitches,
+            sMb64E2ePurpleSwitchBoxProbeBoxes,
+            sMb64E2ePurpleSwitchBoxProbeVisibleBoxes,
+            sMb64E2ePurpleSwitchBoxProbeLinkedBoxes,
+            sMb64E2ePurpleSwitchBoxProbeSwitchAction,
             (double)sMinY,
             (double)sMaxY,
             (double)floorHeight,
@@ -1771,6 +1797,93 @@ static bool mb64_e2e_probe_water_behavior(void) {
            (double)probeX,
            (double)probeZ);
     return sMb64E2eWaterProbePassed == 1;
+}
+
+static void mb64_e2e_sample_purple_switch_hidden_boxes(void) {
+    uintptr_t *switchBehavior = segmented_to_virtual(bhvMb64FloorSwitchHiddenObjects);
+    uintptr_t *boxBehavior = segmented_to_virtual(bhvMb64HiddenObject);
+    struct Object *switchObj = NULL;
+
+    sMb64E2ePurpleSwitchBoxProbeSwitches = 0;
+    sMb64E2ePurpleSwitchBoxProbeBoxes = 0;
+    sMb64E2ePurpleSwitchBoxProbeVisibleBoxes = 0;
+    sMb64E2ePurpleSwitchBoxProbeLinkedBoxes = 0;
+    sMb64E2ePurpleSwitchBoxProbeSwitchAction = -1;
+
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+            continue;
+        }
+        if (obj->behavior == switchBehavior) {
+            if (switchObj == NULL) {
+                switchObj = obj;
+            }
+            sMb64E2ePurpleSwitchBoxProbeSwitches++;
+        }
+    }
+
+    if (switchObj != NULL) {
+        switchObj->oAction = PURPLE_SWITCH_TICKING;
+        switchObj->oTimer = 10;
+        sMb64E2ePurpleSwitchBoxProbeSwitchAction = switchObj->oAction;
+    }
+
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED || obj->behavior != boxBehavior) {
+            continue;
+        }
+        sMb64E2ePurpleSwitchBoxProbeBoxes++;
+        if (obj->oHiddenObjectUnkF4 == switchObj) {
+            sMb64E2ePurpleSwitchBoxProbeLinkedBoxes++;
+        }
+        if (obj->oAction == 1 && (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0) {
+            sMb64E2ePurpleSwitchBoxProbeVisibleBoxes++;
+        }
+    }
+}
+
+static bool mb64_e2e_probe_purple_switch_hidden_boxes(void) {
+    sMb64E2ePurpleSwitchBoxProbePassed = -1;
+    sMb64E2ePurpleSwitchBoxProbeFrames = 40;
+    mb64_e2e_sample_purple_switch_hidden_boxes();
+    printf("[MB64_E2E] purple switch hidden box probe started switches=%d boxes=%d linked=%d visible=%d switchAction=%d\n",
+           sMb64E2ePurpleSwitchBoxProbeSwitches,
+           sMb64E2ePurpleSwitchBoxProbeBoxes,
+           sMb64E2ePurpleSwitchBoxProbeLinkedBoxes,
+           sMb64E2ePurpleSwitchBoxProbeVisibleBoxes,
+           sMb64E2ePurpleSwitchBoxProbeSwitchAction);
+    return sMb64E2ePurpleSwitchBoxProbeSwitches > 0 &&
+           sMb64E2ePurpleSwitchBoxProbeBoxes > 0;
+}
+
+static void mb64_e2e_update_purple_switch_hidden_boxes(void) {
+    if (sMb64E2ePurpleSwitchBoxProbeFrames <= 0 ||
+        sMb64E2ePurpleSwitchBoxProbePassed >= 0) {
+        return;
+    }
+
+    mb64_e2e_sample_purple_switch_hidden_boxes();
+    if (sMb64E2ePurpleSwitchBoxProbeSwitches > 0 &&
+        sMb64E2ePurpleSwitchBoxProbeBoxes > 0 &&
+        sMb64E2ePurpleSwitchBoxProbeLinkedBoxes > 0 &&
+        sMb64E2ePurpleSwitchBoxProbeVisibleBoxes > 0 &&
+        sMb64E2ePurpleSwitchBoxProbeSwitchAction == PURPLE_SWITCH_TICKING) {
+        sMb64E2ePurpleSwitchBoxProbePassed = 1;
+    } else if (--sMb64E2ePurpleSwitchBoxProbeFrames <= 0) {
+        sMb64E2ePurpleSwitchBoxProbePassed = 0;
+    }
+
+    if (sMb64E2ePurpleSwitchBoxProbePassed >= 0) {
+        printf("[MB64_E2E] purple switch hidden box probe passed=%d switches=%d boxes=%d linked=%d visible=%d switchAction=%d\n",
+               sMb64E2ePurpleSwitchBoxProbePassed,
+               sMb64E2ePurpleSwitchBoxProbeSwitches,
+               sMb64E2ePurpleSwitchBoxProbeBoxes,
+               sMb64E2ePurpleSwitchBoxProbeLinkedBoxes,
+               sMb64E2ePurpleSwitchBoxProbeVisibleBoxes,
+               sMb64E2ePurpleSwitchBoxProbeSwitchAction);
+    }
 }
 
 static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {

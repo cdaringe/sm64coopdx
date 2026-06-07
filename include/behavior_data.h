@@ -144,6 +144,7 @@ extern const BehaviorScript bhvFloorSwitchHardcodedModel[];
 extern const BehaviorScript bhvFloorSwitchHiddenObjects[];
 extern const BehaviorScript bhvMb64FloorSwitchHiddenObjects[];
 extern const BehaviorScript bhvHiddenObject[];
+extern const BehaviorScript bhvMb64HiddenObject[];
 extern const BehaviorScript bhvBreakableBox[];
 extern const BehaviorScript bhvPushableMetalBox[];
 extern const BehaviorScript bhvHeaveHo[];

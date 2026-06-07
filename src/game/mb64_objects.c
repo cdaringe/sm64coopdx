@@ -218,7 +218,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_BOWLING_BALL] = MB64_EXT_MODEL("bowling_ball", E_MODEL_BOWLING_BALL, bhvBowlingBall, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_KOOPA_THE_QUICK] = MB64_EXT_MODEL("koopa_the_quick", E_MODEL_KOOPA_WITH_SHELL, bhvKoopa, MB64_Y_OFFSET_NONE, 3.0f, 0),
     [MB64_OBJECT_TYPE_PURPLE_SWITCH] = MB64_EXT_MODEL("purple_switch", E_MODEL_PURPLE_SWITCH, bhvMb64FloorSwitchHiddenObjects, MB64_Y_OFFSET_NONE, 1.28f, MB64_OBJ_MAKER_SCALE),
-    [MB64_OBJECT_TYPE_TIMED_BOX] = MB64_EXT_MODEL("timed_box", E_MODEL_BREAKABLE_BOX, bhvHiddenObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_TIMED_BOX] = MB64_EXT_MODEL("timed_box", E_MODEL_BREAKABLE_BOX, bhvMb64HiddenObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_RECOVERY_HEART] = MB64_EXT_MODEL("recovery_heart", E_MODEL_HEART, bhvRecoveryHeart, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_TEST_MARIO] = MB64_SKIP_OBJECT("test_mario"),
     [MB64_OBJECT_TYPE_THWOMP] = MB64_EXT_MODEL("thwomp", E_MODEL_THWOMP, bhvThwomp, MB64_Y_OFFSET_NONE, 1.5f, 0),
@@ -1689,6 +1689,83 @@ void bhv_mb64_floor_switch_hidden_objects_loop(void) {
             }
             break;
     }
+}
+
+static struct Object *mb64_nearest_floor_switch_hidden_objects(void) {
+    struct Object *best = NULL;
+    f32 bestDist = 0.0f;
+    struct Object *obj = gCurrentObject;
+    const BehaviorScript *behavior = segmented_to_virtual(bhvMb64FloorSwitchHiddenObjects);
+
+    if (obj == NULL) {
+        return NULL;
+    }
+
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *candidate = &gObjectPool[i];
+        if ((candidate->activeFlags == ACTIVE_FLAG_DEACTIVATED) ||
+            candidate->behavior != behavior) {
+            continue;
+        }
+
+        const f32 dx = candidate->oPosX - obj->oPosX;
+        const f32 dy = candidate->oPosY - obj->oPosY;
+        const f32 dz = candidate->oPosZ - obj->oPosZ;
+        const f32 dist = dx * dx + dy * dy + dz * dz;
+        if (best == NULL || dist < bestDist) {
+            best = candidate;
+            bestDist = dist;
+        }
+    }
+    return best;
+}
+
+static void mb64_hidden_breakable_box_actions(void) {
+    struct Object *floorSwitch;
+    struct Object *obj = gCurrentObject;
+    if (obj == NULL) {
+        return;
+    }
+    obj_set_hitbox(obj, &sMb64RfboxHitbox);
+    cur_obj_set_model(smlua_model_util_load(E_MODEL_BREAKABLE_BOX_SMALL));
+    if (obj->oAction == 0) {
+        cur_obj_disable_rendering();
+        cur_obj_become_intangible();
+        if (obj->oTimer == 0) {
+            breakable_box_init();
+        }
+        if (obj->oHiddenObjectUnkF4 == NULL) {
+            obj->oHiddenObjectUnkF4 = mb64_nearest_floor_switch_hidden_objects();
+        }
+        if ((floorSwitch = obj->oHiddenObjectUnkF4) != NULL && floorSwitch->oAction == PURPLE_SWITCH_TICKING) {
+            obj->oAction++;
+            cur_obj_enable_rendering();
+            cur_obj_unhide();
+        }
+    } else if (obj->oAction == 1) {
+        cur_obj_become_tangible();
+        if (cur_obj_wait_then_blink(360, 20)) {
+            obj->oAction = 0;
+        }
+        if (cur_obj_was_attacked_or_ground_pounded()) {
+            spawn_mist_particles();
+            spawn_triangle_break_particles(30, 138, 3.0f, 4);
+            obj->oAction++;
+            cur_obj_play_sound_2(SOUND_GENERAL_BREAK_BOX);
+        }
+        load_object_collision_model();
+    } else {
+        cur_obj_become_intangible();
+        cur_obj_disable_rendering();
+        obj->oInteractStatus = 0;
+        if ((floorSwitch = obj->oHiddenObjectUnkF4) != NULL && floorSwitch->oAction == PURPLE_SWITCH_IDLE) {
+            obj->oAction = 0;
+        }
+    }
+}
+
+void bhv_mb64_hidden_object_loop(void) {
+    mb64_hidden_breakable_box_actions();
 }
 
 static void mb64_spawn_bullet_bill_child(struct Object *cannon) {

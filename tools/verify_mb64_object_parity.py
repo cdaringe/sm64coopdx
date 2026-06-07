@@ -92,6 +92,7 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_THWOMP": ExceptionSpec(frozenset({"model"}), "maker Thwomp model not exported through MB64 model path yet"),
     "OBJECT_TYPE_BBOX_CRAZY": ExceptionSpec(frozenset({"model"}), "uses small box model with MB64 scale until maker model export is unified"),
     "OBJECT_TYPE_PURPLE_SWITCH": ExceptionSpec(frozenset({"behavior"}), "MB64 wrapper preserves MB64 purple-switch scale/state while converting MB64's 256-unit object world to CoopDx's 150-unit MB64 level world"),
+    "OBJECT_TYPE_TIMED_BOX": ExceptionSpec(frozenset({"behavior"}), "MB64 hidden-box wrapper preserves bhvHiddenObject semantics while linking to the MB64 purple-switch wrapper instead of vanilla bhvFloorSwitchHiddenObjects"),
     "OBJECT_TYPE_BUTTON": ExceptionSpec(frozenset({"behavior", "model"}), "uses native geo/behavior wrapper for MB64 on/off switch mesh/state"),
     "OBJECT_TYPE_ON_OFF_BLOCK": ExceptionSpec(frozenset({"behavior", "model"}), "temporary wrapper for MB64 on/off block state and maker textures"),
     "OBJECT_TYPE_WOODPLAT": ExceptionSpec(frozenset({"behavior", "model"}), "native display-list adapter attaches exact MB64 wood/fat platform meshes and static collision until bhvWoodPlat physics can be shared"),
