@@ -160,6 +160,32 @@ static f32 mb64_debug_dist2_from_mario(f32 x, f32 y, f32 z) {
     return dx * dx + dy * dy + dz * dz;
 }
 
+static void mb64_debug_face_direction_normal(u8 direction, f32 *nx, f32 *ny, f32 *nz) {
+    switch (direction) {
+        case MB64_MESH_FACE_TOP:
+            *nx = 0.0f; *ny = 1.0f; *nz = 0.0f;
+            break;
+        case MB64_MESH_FACE_BOTTOM:
+            *nx = 0.0f; *ny = -1.0f; *nz = 0.0f;
+            break;
+        case MB64_MESH_FACE_POS_X:
+            *nx = 1.0f; *ny = 0.0f; *nz = 0.0f;
+            break;
+        case MB64_MESH_FACE_NEG_X:
+            *nx = -1.0f; *ny = 0.0f; *nz = 0.0f;
+            break;
+        case MB64_MESH_FACE_POS_Z:
+            *nx = 0.0f; *ny = 0.0f; *nz = 1.0f;
+            break;
+        case MB64_MESH_FACE_NEG_Z:
+            *nx = 0.0f; *ny = 0.0f; *nz = -1.0f;
+            break;
+        default:
+            *nx = 0.0f; *ny = 0.0f; *nz = 0.0f;
+            break;
+    }
+}
+
 static bool mb64_debug_face_normal(const Mb64CollisionDebugVertex *vertices,
                                    const Mb64CollisionDebugFace *face,
                                    f32 *cx, f32 *cy, f32 *cz,
@@ -184,6 +210,15 @@ static bool mb64_debug_face_normal(const Mb64CollisionDebugVertex *vertices,
     x /= len;
     y /= len;
     z /= len;
+    f32 expectedX;
+    f32 expectedY;
+    f32 expectedZ;
+    mb64_debug_face_direction_normal(face->direction, &expectedX, &expectedY, &expectedZ);
+    if (x * expectedX + y * expectedY + z * expectedZ < 0.0f) {
+        x = -x;
+        y = -y;
+        z = -z;
+    }
     *cx = 0.0f;
     *cy = 0.0f;
     *cz = 0.0f;
@@ -221,13 +256,6 @@ static void mb64_debug_make_offset_collision_vertex(Vtx *verts, u32 index,
 }
 
 static void mb64_debug_collision_color(s16 surfaceType, u8 color[4]) {
-    if (SURFACE_IS_QUICKSAND(surfaceType)) {
-        color[0] = 255;
-        color[1] = 170;
-        color[2] = 0;
-        color[3] = 104;
-        return;
-    }
     if (surfaceType == SURFACE_BURNING) {
         color[0] = 255;
         color[1] = 48;
@@ -274,6 +302,9 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
     const f32 localRadius2 = localRadius * localRadius;
     u32 localFaceCount = 0;
     for (u32 i = 0; i < faceCount; i++) {
+        if (SURFACE_IS_QUICKSAND(faces[i].surfaceType)) {
+            continue;
+        }
         f32 cx, cy, cz, nx, ny, nz;
         if (!mb64_debug_face_normal(vertices, &faces[i], &cx, &cy, &cz, &nx, &ny, &nz)) {
             continue;
@@ -300,6 +331,9 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
 
     for (u32 i = 0; i < faceCount; i++) {
         const Mb64CollisionDebugFace *face = &faces[i];
+        if (SURFACE_IS_QUICKSAND(face->surfaceType)) {
+            continue;
+        }
         f32 cx, cy, cz, nx, ny, nz;
         if (!mb64_debug_face_normal(vertices, face, &cx, &cy, &cz, &nx, &ny, &nz)) {
             continue;
