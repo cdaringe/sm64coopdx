@@ -49,7 +49,6 @@
 
 /* ── Solid-tile presence grid [z][y][x] ──────────────────────────────── */
 static u8 sSolidGrid[MB64_GRID_SIZE][MB64_GRID_SIZE][MB64_GRID_SIZE];
-static const mb64_tile_t *sTileGrid[MB64_GRID_SIZE][MB64_GRID_SIZE][MB64_GRID_SIZE];
 
 /* ── Heap-allocated terrain data (s16 words) ─────────────────────────── */
 static s16 *sTerrainData = NULL;
@@ -97,7 +96,6 @@ static s16 mb64_world_z(u8 gridZ) {
 }
 
 static int solid_at(int x, int y, int z);
-static const mb64_tile_t *tile_at(int x, int y, int z);
 
 typedef Mb64CollisionDebugVertex Mb64CollisionVertex;
 typedef Mb64CollisionDebugFace Mb64CollisionFace;
@@ -243,13 +241,6 @@ static s16 mb64_collision_surface_for_material(u8 material) {
     }
 }
 
-static s16 mb64_collision_surface_for_tile(const mb64_level_t *level, const mb64_tile_t *tile) {
-    if (level == NULL || tile == NULL) {
-        return SURFACE_DEFAULT;
-    }
-    return mb64_collision_surface_for_material(mb64_resolve_tile_material(level, tile, TRUE));
-}
-
 static s16 mb64_collision_surface_for_face(const mb64_mesh_face_t *face) {
     if (face == NULL) {
         return SURFACE_DEFAULT;
@@ -324,10 +315,6 @@ static int mb64_collision_face_is_flat_top(const mb64_mesh_face_t *face) {
     return 1;
 }
 
-static int mb64_collision_face_is_synthesized_block_top(const mb64_mesh_face_t *face) {
-    return face->tile_type == TILE_TYPE_BLOCK && mb64_collision_face_is_flat_top(face);
-}
-
 static void mb64_collision_flat_top_bounds(const mb64_mesh_face_t *face,
                                            s16 *minX, s16 *maxX,
                                            s16 *minZ, s16 *maxZ) {
@@ -369,15 +356,6 @@ static void mb64_collision_flat_top_overlap_flags_for_face(const mb64_mesh_face_
     *posX = solid_at(x + 1, y, z);
     *negZ = solid_at(x, y, z - 1);
     *posZ = solid_at(x, y, z + 1);
-}
-
-static void mb64_collision_flat_top_overlap_flags_for_tile(const mb64_tile_t *tile,
-                                                           int *negX, int *posX,
-                                                           int *negZ, int *posZ) {
-    *negX = solid_at(tile->x - 1, tile->y, tile->z);
-    *posX = solid_at(tile->x + 1, tile->y, tile->z);
-    *negZ = solid_at(tile->x, tile->y, tile->z - 1);
-    *posZ = solid_at(tile->x, tile->y, tile->z + 1);
 }
 
 static void mb64_collision_expand_flat_top_vertex(Mb64CollisionVertex *vertex,
@@ -476,22 +454,6 @@ static int solid_at(int x, int y, int z) {
     if ((unsigned)y >= MB64_GRID_SIZE) return 0;
     if ((unsigned)z >= MB64_GRID_SIZE) return 0;
     return sSolidGrid[z][y][x];
-}
-
-static const mb64_tile_t *tile_at(int x, int y, int z) {
-    if ((unsigned)x >= MB64_GRID_SIZE) return NULL;
-    if ((unsigned)y >= MB64_GRID_SIZE) return NULL;
-    if ((unsigned)z >= MB64_GRID_SIZE) return NULL;
-    return sTileGrid[z][y][x];
-}
-
-static int mb64_collision_top_is_occluded(const mb64_level_t *level,
-                                          const mb64_tile_t *tile) {
-    if (tile == NULL) {
-        return 0;
-    }
-    const mb64_tile_t *above = tile_at(tile->x, tile->y + 1, tile->z);
-    return mb64_tile_occludes_face(level, tile, above, MB64_MESH_FACE_TOP);
 }
 
 static int mb64_spawn_floor_is_valid(struct Surface *floor, f32 floorY) {
@@ -613,14 +575,12 @@ void mb64_collision_load(const mb64_level_t *lvl) {
 
     /* Build solid-tile presence grid for spawn selection. */
     memset(sSolidGrid, 0, sizeof(sSolidGrid));
-    memset(sTileGrid, 0, sizeof(sTileGrid));
     u32 solid_count = 0;
     for (u32 i = 0; i < lvl->header.tile_count; i++) {
         const mb64_tile_t *t = &lvl->tiles[i];
         if (!mb64_tile_is_collision_solid(t)) continue;
         if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) continue;
         sSolidGrid[t->z][t->y][t->x] = 1;
-        sTileGrid[t->z][t->y][t->x] = t;
         solid_count++;
     }
 
@@ -642,24 +602,9 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         if (!mb64_mesh_face_has_collision(face)) {
             continue;
         }
-        if (mb64_collision_face_is_synthesized_block_top(face)) {
-            continue;
-        }
         face_count++;
         tri_count += face->vertex_count == 3 ? 1 : 2;
     }
-    u32 synthesized_block_top_count = 0;
-    for (u32 i = 0; i < lvl->header.tile_count; i++) {
-        const mb64_tile_t *t = &lvl->tiles[i];
-        if (t->type != TILE_TYPE_BLOCK || !mb64_tile_is_collision_solid(t)) {
-            continue;
-        }
-        if (!mb64_collision_top_is_occluded(lvl, t)) {
-            synthesized_block_top_count++;
-        }
-    }
-    face_count += synthesized_block_top_count;
-    tri_count += synthesized_block_top_count * 2u;
     mb64_boundary_face_t deathPlaneFaces[MB64_DEATH_PLANE_FACE_COUNT];
     const u32 death_plane_face_count = mb64_build_death_plane_faces(lvl, deathPlaneFaces);
     face_count += death_plane_face_count;
@@ -698,10 +643,6 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         if (!mb64_mesh_face_has_collision(face)) {
             continue;
         }
-        if (mb64_collision_face_is_synthesized_block_top(face)) {
-            continue;
-        }
-
         Mb64CollisionFace outFace;
         outFace.surfaceType = mb64_collision_surface_for_face(face);
         outFace.vertexCount = face->vertex_count;
@@ -746,57 +687,6 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         faces[emitted_face_count++] = outFace;
         emitted_tri_count += face->vertex_count == 3 ? 1 : 2;
     }
-    for (u32 i = 0; i < lvl->header.tile_count; i++) {
-        const mb64_tile_t *t = &lvl->tiles[i];
-        if (t->type != TILE_TYPE_BLOCK || !mb64_tile_is_collision_solid(t)) {
-            continue;
-        }
-        if (mb64_collision_top_is_occluded(lvl, t)) {
-            continue;
-        }
-
-        const s16 x0 = (s16)(((s32)t->x - MB64_GRID_CENTRE) * MB64_TILE_SCALE);
-        const s16 x1 = (s16)(x0 + MB64_TILE_SCALE);
-        const s16 y1 = (s16)(((s32)t->y + 1) * MB64_TILE_SCALE);
-        const s16 z0 = (s16)(((s32)t->z - MB64_GRID_CENTRE) * MB64_TILE_SCALE);
-        const s16 z1 = (s16)(z0 + MB64_TILE_SCALE);
-        const Mb64CollisionVertex topVerts[4] = {
-            { x0, y1, z1 },
-            { x0, y1, z0 },
-            { x1, y1, z1 },
-            { x1, y1, z0 },
-        };
-        Mb64CollisionFace outFace;
-        outFace.surfaceType = mb64_collision_surface_for_tile(lvl, t);
-        outFace.vertexCount = 4;
-        outFace.direction = MB64_MESH_FACE_TOP;
-        int overlapNegX = 0;
-        int overlapPosX = 0;
-        int overlapNegZ = 0;
-        int overlapPosZ = 0;
-        mb64_collision_flat_top_overlap_flags_for_tile(
-            t, &overlapNegX, &overlapPosX, &overlapNegZ, &overlapPosZ);
-        int faceFits = 1;
-        for (u32 j = 0; j < 4; j++) {
-            Mb64CollisionVertex vertex = topVerts[j];
-            mb64_collision_expand_flat_top_vertex(
-                &vertex, x0, x1, z0, z1,
-                overlapNegX, overlapPosX, overlapNegZ, overlapPosZ);
-            s32 index = mb64_collision_add_vertex(vertex, vertices, &vtx_count, maxFaceVertices, hash, hashCapacity);
-            if (index < 0) {
-                faceFits = 0;
-                break;
-            }
-            outFace.indices[j] = (s16)index;
-        }
-        if (!faceFits) {
-            skipped_index_faces++;
-            continue;
-        }
-        faces[emitted_face_count++] = outFace;
-        emitted_tri_count += 2;
-    }
-
     for (u32 i = 0; i < death_plane_face_count; i++) {
         Mb64CollisionFace outFace;
         outFace.surfaceType = SURFACE_DEATH_PLANE;
@@ -875,8 +765,8 @@ void mb64_collision_load(const mb64_level_t *lvl) {
 
     mb64_collision_debug_capture(vertices, vtx_count, faces, emitted_face_count);
     load_area_terrain(gCurrAreaIndex, sTerrainData, NULL, NULL);
-    printf("[MB64_COLLISION] built terrain: solid_tiles=%u mesh_faces=%u synthesized_block_tops=%u death_plane_faces=%u vtx=%u tri=%u skipped_index_faces=%u\n",
-           solid_count, emitted_face_count, synthesized_block_top_count, death_plane_face_count,
+    printf("[MB64_COLLISION] built terrain: solid_tiles=%u mesh_faces=%u death_plane_faces=%u vtx=%u tri=%u skipped_index_faces=%u\n",
+           solid_count, emitted_face_count, death_plane_face_count,
            vtx_count, emitted_tri_count, skipped_index_faces);
     free(vertices);
     free(faces);

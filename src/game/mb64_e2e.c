@@ -1859,6 +1859,15 @@ static bool mb64_e2e_tile_is_open_collision(const mb64_tile_t *tile) {
            !mb64_e2e_tile_top_occluded(tile);
 }
 
+static bool mb64_e2e_flat_seam_has_headroom(const mb64_tile_t *a,
+                                            const mb64_tile_t *b) {
+    if (a == NULL || b == NULL) {
+        return false;
+    }
+    return !mb64_e2e_collision_tile_at(a->x, a->y + 1, a->z) &&
+           !mb64_e2e_collision_tile_at(b->x, b->y + 1, b->z);
+}
+
 static s32 mb64_e2e_wall_collisions_at(f32 x, f32 y, f32 z) {
     struct WallCollisionData col = { 0 };
     col.x = x;
@@ -1889,6 +1898,9 @@ static Mb64E2eSeamAuditSample mb64_e2e_sample_flat_seam_pair(const mb64_tile_t *
     Mb64E2eSeamAuditSample result = { 0 };
     result.floorDelta = 99999.0f;
     if (a == NULL || b == NULL || a->y != b->y) {
+        return result;
+    }
+    if (!mb64_e2e_flat_seam_has_headroom(a, b)) {
         return result;
     }
 
@@ -2786,17 +2798,6 @@ static void mb64_e2e_update_death_respawn_probe(void) {
 }
 
 static bool mb64_e2e_probe_fence_ground(void) {
-    static const s8 kDirs[9][2] = {
-        { 0, 0 },
-        { -1, 0 },
-        { 1, 0 },
-        { 0, -1 },
-        { 0, 1 },
-        { -1, -1 },
-        { -1, 1 },
-        { 1, -1 },
-        { 1, 1 },
-    };
     sMb64E2eFenceGroundProbePassed = 0;
     sMb64E2eFenceGroundProbeTested = 0;
     sMb64E2eFenceGroundProbeFailed = 0;
@@ -2808,100 +2809,74 @@ static bool mb64_e2e_probe_fence_ground(void) {
     bool haveStandPos = false;
 
     if (gMb64Level == NULL || gMb64Level->tiles == NULL) {
-        printf("[MB64_E2E] fence ground probe failed: no active MB64 level\n");
+        printf("[MB64_E2E] collision floor coverage failed: no active MB64 level\n");
         return false;
     }
 
-    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
-        const mb64_tile_t *fence = &gMb64Level->tiles[i];
-        if (fence->type != TILE_TYPE_FENCE) {
+    mb64_mesh_t mesh = { 0 };
+    if (!mb64_build_collision_mesh(gMb64Level, &mesh)) {
+        printf("[MB64_E2E] collision floor coverage failed: libmb64 produced no collision mesh\n");
+        return false;
+    }
+
+    for (u32 i = 0; i < mesh.face_count; i++) {
+        const mb64_mesh_face_t *face = &mesh.faces[i];
+        if (face->direction != MB64_MESH_FACE_TOP ||
+            face->is_water ||
+            face->tile_type == MB64_E2E_TILE_TROLL ||
+            face->vertex_count < 3) {
             continue;
         }
-        for (u8 d = 0; d < 9; d++) {
-            s32 nx = (s32)fence->x + kDirs[d][0];
-            s32 nz = (s32)fence->z + kDirs[d][1];
-            if (nx < 0 || nx >= MB64_E2E_GRID_SIZE || nz < 0 || nz >= MB64_E2E_GRID_SIZE) {
+
+        const u8 triangleCount = face->vertex_count == 4 ? 2 : 1;
+        for (u8 triangleIndex = 0; triangleIndex < triangleCount; triangleIndex++) {
+            const u8 ia = 0;
+            const u8 ib = triangleIndex == 0 ? 1 : 2;
+            const u8 ic = triangleIndex == 0 ? 2 : 3;
+            f32 sampleX = ((f32)face->v[ia][0] + (f32)face->v[ib][0] + (f32)face->v[ic][0]) *
+                MB64_E2E_TILE_SCALE / (3.0f * MB64_E2E_TILE_SUBUNITS);
+            f32 sampleY = ((f32)face->v[ia][1] + (f32)face->v[ib][1] + (f32)face->v[ic][1]) *
+                MB64_E2E_TILE_SCALE / (3.0f * MB64_E2E_TILE_SUBUNITS);
+            f32 sampleZ = ((f32)face->v[ia][2] + (f32)face->v[ib][2] + (f32)face->v[ic][2]) *
+                MB64_E2E_TILE_SCALE / (3.0f * MB64_E2E_TILE_SUBUNITS);
+
+            struct Surface *floor = NULL;
+            f32 floorY = find_floor(sampleX, sampleY + 180.0f, sampleZ, &floor);
+            if (floor != NULL && floorY > sampleY + 30.0f) {
                 continue;
             }
-            for (s32 yOffset = -2; yOffset <= 2; yOffset++) {
-                s32 neighborY = (s32)fence->y + yOffset;
-                if (neighborY < 0 || neighborY >= MB64_E2E_GRID_SIZE) {
-                    continue;
-                }
-                const mb64_tile_t *tile = mb64_e2e_tile_at((u8)nx, neighborY, (u8)nz);
-                if (tile == NULL ||
-                    tile->type == TILE_TYPE_FENCE ||
-                    !mb64_tile_has_collision(tile) ||
-                    mb64_e2e_tile_top_occluded(tile)) {
-                    continue;
-                }
-
-                f32 centerX = mb64_e2e_grid_x(tile->x) + 75.0f;
-                f32 expectedBottom = mb64_e2e_grid_y(tile->y);
-                f32 expectedTop = mb64_e2e_grid_y(tile->y + 1);
-                f32 centerZ = mb64_e2e_grid_z(tile->z) + 75.0f;
-                Vec3f samples[3];
-                if (kDirs[d][0] != 0 && kDirs[d][1] == 0) {
-                    vec3f_set(samples[0], centerX, expectedTop, centerZ);
-                    vec3f_set(samples[1], centerX - (f32)kDirs[d][0] * 65.0f, expectedTop, centerZ - 45.0f);
-                    vec3f_set(samples[2], centerX - (f32)kDirs[d][0] * 65.0f, expectedTop, centerZ + 45.0f);
-                } else if (kDirs[d][1] != 0 && kDirs[d][0] == 0) {
-                    vec3f_set(samples[0], centerX, expectedTop, centerZ);
-                    vec3f_set(samples[1], centerX - 45.0f, expectedTop, centerZ - (f32)kDirs[d][1] * 65.0f);
-                    vec3f_set(samples[2], centerX + 45.0f, expectedTop, centerZ - (f32)kDirs[d][1] * 65.0f);
-                } else if (kDirs[d][0] != 0 || kDirs[d][1] != 0) {
-                    vec3f_set(samples[0], centerX, expectedTop, centerZ);
-                    vec3f_set(samples[1], centerX - (f32)kDirs[d][0] * 55.0f, expectedTop, centerZ);
-                    vec3f_set(samples[2], centerX, expectedTop, centerZ - (f32)kDirs[d][1] * 55.0f);
-                } else {
-                    vec3f_set(samples[0], centerX, expectedTop, centerZ);
-                    vec3f_set(samples[1], centerX - 45.0f, expectedTop, centerZ);
-                    vec3f_set(samples[2], centerX, expectedTop, centerZ - 45.0f);
-                }
-                for (u8 sampleIndex = 0; sampleIndex < 3; sampleIndex++) {
-                    struct Surface *floor = NULL;
-                    f32 floorY = find_floor(samples[sampleIndex][0], expectedTop + 180.0f, samples[sampleIndex][2], &floor);
-                    f32 gap = 100000.0f;
-                    if (floor != NULL && floorY > -10000.0f) {
-                        f32 acceptedTop = tile->type == TILE_TYPE_BLOCK ? expectedTop + 5.0f : expectedTop + MB64_E2E_TILE_SCALE;
-                        if (floorY >= expectedBottom - 900.0f && floorY <= acceptedTop) {
-                            gap = 0.0f;
-                        } else {
-                            f32 bottomGap = absf(floorY - expectedBottom);
-                            f32 topGap = absf(floorY - expectedTop);
-                            gap = bottomGap < topGap ? bottomGap : topGap;
-                        }
-                    }
-                    sMb64E2eFenceGroundProbeTested++;
-                    if (gap > sMb64E2eFenceGroundProbeWorstGap) {
-                        sMb64E2eFenceGroundProbeWorstGap = gap;
-                        sMb64E2eFenceGroundProbeWorstX = tile->x;
-                        sMb64E2eFenceGroundProbeWorstY = tile->y;
-                        sMb64E2eFenceGroundProbeWorstZ = tile->z;
-                        vec3f_copy(bestStandPos, samples[sampleIndex]);
-                        if (floor != NULL && floorY > -10000.0f) {
-                            bestStandPos[1] = floorY;
-                        }
-                        haveStandPos = true;
-                    }
-                    if (floor == NULL || floorY < -10000.0f || gap > 30.0f) {
-                        sMb64E2eFenceGroundProbeFailed++;
-                        printf("[MB64_E2E] fence ground probe missing floor fence=(%u,%u,%u) tile=(%u,%u,%u,type=%u) sample=%u pos=(%.1f,%.1f) expected_range=%.1f..%.1f floor=%.1f gap=%.1f\n",
-                               fence->x, fence->y, fence->z,
-                               tile->x, tile->y, tile->z, tile->type,
-                               sampleIndex,
-                               (double)samples[sampleIndex][0],
-                               (double)samples[sampleIndex][2],
-                               (double)expectedBottom,
-                               (double)expectedTop,
-                               (double)floorY,
-                               (double)gap);
-                        fflush(stdout);
-                    }
-                }
+            f32 gap = floor != NULL && floorY > -10000.0f
+                ? absf(floorY - sampleY)
+                : 100000.0f;
+            sMb64E2eFenceGroundProbeTested++;
+            if (!haveStandPos || gap > sMb64E2eFenceGroundProbeWorstGap) {
+                sMb64E2eFenceGroundProbeWorstGap = gap;
+                sMb64E2eFenceGroundProbeWorstX = face->tile_x;
+                sMb64E2eFenceGroundProbeWorstY = face->tile_y;
+                sMb64E2eFenceGroundProbeWorstZ = face->tile_z;
+                vec3f_set(bestStandPos, sampleX, floor != NULL && floorY > -10000.0f ? floorY : sampleY, sampleZ);
+                haveStandPos = true;
+            }
+            if (floor == NULL || floorY < -10000.0f || gap > 30.0f) {
+                sMb64E2eFenceGroundProbeFailed++;
+                printf("[MB64_E2E] collision floor coverage missing floor face=%u tri=%u tile=(%u,%u,%u,type=%u,mat=%u) pos=(%.1f,%.1f,%.1f) floor=%.1f gap=%.1f\n",
+                       i,
+                       triangleIndex,
+                       face->tile_x,
+                       face->tile_y,
+                       face->tile_z,
+                       face->tile_type,
+                       face->resolved_material,
+                       (double)sampleX,
+                       (double)sampleY,
+                       (double)sampleZ,
+                       (double)floorY,
+                       (double)gap);
+                fflush(stdout);
             }
         }
     }
+    mb64_free_render_mesh(&mesh);
 
     sMb64E2eFenceGroundProbePassed =
         sMb64E2eFenceGroundProbeTested > 0 &&
@@ -2915,9 +2890,9 @@ static bool mb64_e2e_probe_fence_ground(void) {
         sMb64E2eFocusMarioActive = true;
         sMb64E2eHideMarioForFocus = false;
         sMb64E2eFocusActive = true;
-        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "fence_ground");
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "collision_floor_coverage");
     }
-    printf("[MB64_E2E] fence ground probe passed=%d tested=%d failed=%d worst_gap=%.1f worst=(%d,%d,%d)\n",
+    printf("[MB64_E2E] collision floor coverage passed=%d tested=%d failed=%d worst_gap=%.1f worst=(%d,%d,%d)\n",
            sMb64E2eFenceGroundProbePassed,
            sMb64E2eFenceGroundProbeTested,
            sMb64E2eFenceGroundProbeFailed,
