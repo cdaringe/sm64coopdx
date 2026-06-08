@@ -461,10 +461,14 @@ void init_mario_after_warp(void) {
         }
 
         bool mb64SpawnOverride = mb64_integration_reapply_spawn_after_warp(false);
+        bool mb64DeathWarp = mb64SpawnOverride && sDelayedWarpOp == WARP_OP_DEATH;
         init_mario();
         set_mario_initial_action(gMarioState, marioSpawnType, sWarpDest.arg);
         if (mb64SpawnOverride) {
             mb64_integration_reapply_spawn_after_warp(true);
+        }
+        if (mb64DeathWarp) {
+            mb64_integration_reset_after_death_warp();
         }
 
         // remove offset from local mario during warps

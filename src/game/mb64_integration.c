@@ -226,6 +226,33 @@ bool mb64_integration_reapply_spawn_after_warp(bool moveMario) {
     return mb64_collision_reapply_last_spawn(moveMario);
 }
 
+static void mb64_integration_reset_spawned_star_state(void) {
+    for (int i = 0; i < 8; i++) {
+        gSpawnedStarDefault[i] = 0;
+        gSpawnedStarNLE[i] = 0;
+        gSpawnedStarRed[i] = 0;
+        gSpawnedStarHidden[i] = 0;
+    }
+    gSpawnedStarDefaultCount = 0;
+    gSpawnedStarNLECount = 0;
+    gSpawnedStarRedCount = 0;
+    gSpawnedStarHiddenCount = 0;
+}
+
+bool mb64_integration_reset_after_death_warp(void) {
+    if (gMb64Level == NULL || gCurrentArea == NULL) {
+        return false;
+    }
+
+    mb64_integration_reset_spawned_star_state();
+    mb64_objects_spawn(gMb64Level);
+    mb64_collision_reapply_last_spawn(false);
+    printf("[MB64_INTEGRATION] death reset applied objs=%u reds=%d\n",
+           gMb64Level->header.object_count,
+           gCurrentArea != NULL ? gCurrentArea->numRedCoins : -1);
+    return true;
+}
+
 bool mb64_integration_is_active(void) {
     return gMb64Level != NULL;
 }

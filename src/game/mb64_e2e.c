@@ -54,6 +54,9 @@
 #define MB64_E2E_SEAM_AUDIT_MAX_PUSH 0.5f
 #define MB64_E2E_NEAR_OBJECT_XZ_RADIUS 700.0f
 #define MB64_E2E_NEAR_OBJECT_Y_RADIUS 450.0f
+#define MB64_E2E_DEATH_RESET_PHASE_IDLE 0
+#define MB64_E2E_DEATH_RESET_PHASE_COLLECT 1
+#define MB64_E2E_DEATH_RESET_PHASE_DIE 2
 
 static f32 sMb64E2eNonCollisionTileTop = -100000.0f;
 static f32 sMb64E2eNonCollisionFloorY = -100000.0f;
@@ -130,6 +133,17 @@ static s32 sMb64E2eDeathRespawnProbePassed = -1;
 static s32 sMb64E2eDeathRespawnProbeFrames = 0;
 static s32 sMb64E2eDeathRespawnProbeSawWarp = 0;
 static f32 sMb64E2eDeathRespawnProbeDistance = -1.0f;
+static s32 sMb64E2eDeathStateResetProbePassed = -1;
+static s32 sMb64E2eDeathStateResetProbeFrames = 0;
+static s32 sMb64E2eDeathStateResetProbePhase = 0;
+static s32 sMb64E2eDeathStateResetProbeSawWarp = 0;
+static f32 sMb64E2eDeathStateResetProbeDistance = -1.0f;
+static s32 sMb64E2eDeathStateResetProbeAuthoredRedCoins = 0;
+static s32 sMb64E2eDeathStateResetProbeCollectedRedCoins = 0;
+static s32 sMb64E2eDeathStateResetProbeResetRedCoins = 0;
+static s32 sMb64E2eDeathStateResetProbeResetHiddenStars = 0;
+static s32 sMb64E2eDeathStateResetProbeResetHiddenCounter = -1;
+static s32 sMb64E2eDeathStateResetProbeStarDelta = 0;
 static s32 sMb64E2eFenceGroundProbePassed = -1;
 static s32 sMb64E2eFenceGroundProbeTested = 0;
 static s32 sMb64E2eFenceGroundProbeFailed = 0;
@@ -183,6 +197,7 @@ static bool mb64_e2e_probe_spire_spawn_bridge_seam(void);
 static bool mb64_e2e_visual_spire_spawn_bridge_seam(void);
 static bool mb64_e2e_probe_quicksand_death(void);
 static bool mb64_e2e_probe_death_plane(void);
+static bool mb64_e2e_probe_death_state_reset(void);
 static bool mb64_e2e_probe_fence_ground(void);
 static bool mb64_e2e_probe_bottom_collision(void);
 static bool mb64_e2e_probe_water_behavior(void);
@@ -192,6 +207,7 @@ static s32 mb64_e2e_count_near_mario(const BehaviorScript *behavior);
 static void mb64_e2e_update_flat_seam_walk(void);
 static void mb64_e2e_update_cliff_walk(void);
 static void mb64_e2e_update_death_respawn_probe(void);
+static void mb64_e2e_update_death_state_reset_probe(void);
 static void mb64_e2e_update_purple_switch_hidden_boxes(void);
 static void mb64_e2e_update_red_coin_star(void);
 
@@ -291,6 +307,10 @@ static void mb64_e2e_update_commands(void) {
                 sMb64E2eDeathRespawnProbeSawWarp = 0;
                 sMb64E2eDeathRespawnProbeDistance = -1.0f;
                 mb64_e2e_probe_death_plane();
+            } else if (strncmp(command, "death-state-reset-probe", 23) == 0 &&
+                isNewCommand) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_probe_death_state_reset();
             } else if (strncmp(command, "fence-ground-probe", 18) == 0 &&
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
@@ -327,6 +347,7 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_flat_seam_walk();
     mb64_e2e_update_cliff_walk();
     mb64_e2e_update_death_respawn_probe();
+    mb64_e2e_update_death_state_reset_probe();
     mb64_e2e_update_purple_switch_hidden_boxes();
     mb64_e2e_update_red_coin_star();
 }
@@ -480,6 +501,15 @@ void mb64_e2e_write_state(void) {
             "death_respawn_probe_passed %d\n"
             "death_respawn_probe_saw_warp %d\n"
             "death_respawn_probe_distance %.3f\n"
+            "death_state_reset_probe_passed %d\n"
+            "death_state_reset_probe_saw_warp %d\n"
+            "death_state_reset_probe_distance %.3f\n"
+            "death_state_reset_probe_authored_red_coins %d\n"
+            "death_state_reset_probe_collected_red_coins %d\n"
+            "death_state_reset_probe_reset_red_coins %d\n"
+            "death_state_reset_probe_reset_hidden_stars %d\n"
+            "death_state_reset_probe_reset_hidden_counter %d\n"
+            "death_state_reset_probe_star_delta %d\n"
             "fence_ground_probe_passed %d\n"
             "fence_ground_probe_tested %d\n"
             "fence_ground_probe_failed %d\n"
@@ -625,6 +655,15 @@ void mb64_e2e_write_state(void) {
             sMb64E2eDeathRespawnProbePassed,
             sMb64E2eDeathRespawnProbeSawWarp,
             (double)sMb64E2eDeathRespawnProbeDistance,
+            sMb64E2eDeathStateResetProbePassed,
+            sMb64E2eDeathStateResetProbeSawWarp,
+            (double)sMb64E2eDeathStateResetProbeDistance,
+            sMb64E2eDeathStateResetProbeAuthoredRedCoins,
+            sMb64E2eDeathStateResetProbeCollectedRedCoins,
+            sMb64E2eDeathStateResetProbeResetRedCoins,
+            sMb64E2eDeathStateResetProbeResetHiddenStars,
+            sMb64E2eDeathStateResetProbeResetHiddenCounter,
+            sMb64E2eDeathStateResetProbeStarDelta,
             sMb64E2eFenceGroundProbePassed,
             sMb64E2eFenceGroundProbeTested,
             sMb64E2eFenceGroundProbeFailed,
@@ -3246,6 +3285,158 @@ static void mb64_e2e_update_death_respawn_probe(void) {
                (double)sMb64E2eDeathRespawnProbeDistance,
                (double)gMarioState->pos[0], (double)gMarioState->pos[1], (double)gMarioState->pos[2],
                (double)spawnX, (double)spawnY, (double)spawnZ,
+               sDelayedWarpOp,
+               gWarpTransition.isActive ? 1 : 0);
+    }
+}
+
+static bool mb64_e2e_probe_death_state_reset(void) {
+    sMb64E2eDeathStateResetProbePassed = 0;
+    sMb64E2eDeathStateResetProbeFrames = 900;
+    sMb64E2eDeathStateResetProbePhase = MB64_E2E_DEATH_RESET_PHASE_COLLECT;
+    sMb64E2eDeathStateResetProbeSawWarp = 0;
+    sMb64E2eDeathStateResetProbeDistance = -1.0f;
+    sMb64E2eDeathStateResetProbeAuthoredRedCoins =
+        mb64_e2e_count_authored_objects(MB64_OBJECT_TYPE_RED_COIN);
+    sMb64E2eDeathStateResetProbeCollectedRedCoins = count_objects_with_behavior(bhvRedCoin);
+    sMb64E2eDeathStateResetProbeResetRedCoins = 0;
+    sMb64E2eDeathStateResetProbeResetHiddenStars = count_objects_with_behavior(bhvHiddenRedCoinStar);
+    sMb64E2eDeathStateResetProbeResetHiddenCounter = -1;
+    sMb64E2eDeathStateResetProbeStarDelta = 0;
+    sMb64E2eRedCoinStarProbeStartStars =
+        count_objects_with_behavior(bhvStar) + count_objects_with_behavior(bhvStarSpawnCoordinates);
+
+    const s32 authoredStars = mb64_e2e_count_authored_objects(MB64_OBJECT_TYPE_RED_COIN_STAR);
+    struct Object *hiddenStar = mb64_e2e_first_object_with_behavior(bhvHiddenRedCoinStar);
+    if (hiddenStar != NULL) {
+        sMb64E2eDeathStateResetProbeResetHiddenCounter = hiddenStar->oHiddenStarTriggerCounter;
+    }
+
+    if (gMb64Level == NULL ||
+        sMb64E2eDeathStateResetProbeAuthoredRedCoins <= 0 ||
+        authoredStars <= 0 ||
+        gCurrentArea == NULL ||
+        gCurrentArea->numRedCoins != sMb64E2eDeathStateResetProbeAuthoredRedCoins ||
+        sMb64E2eDeathStateResetProbeResetHiddenStars <= 0 ||
+        sMb64E2eDeathStateResetProbeCollectedRedCoins != sMb64E2eDeathStateResetProbeAuthoredRedCoins) {
+        sMb64E2eDeathStateResetProbeFrames = 0;
+        sMb64E2eDeathStateResetProbePhase = MB64_E2E_DEATH_RESET_PHASE_IDLE;
+        printf("[MB64_E2E] death state reset probe failed to start authored_reds=%d authored_stars=%d area_reds=%d live_reds=%d hidden_stars=%d counter=%d\n",
+               sMb64E2eDeathStateResetProbeAuthoredRedCoins,
+               authoredStars,
+               gCurrentArea != NULL ? gCurrentArea->numRedCoins : -1,
+               sMb64E2eDeathStateResetProbeCollectedRedCoins,
+               sMb64E2eDeathStateResetProbeResetHiddenStars,
+               sMb64E2eDeathStateResetProbeResetHiddenCounter);
+        return false;
+    }
+
+    sMb64E2eDeathStateResetProbePassed = -1;
+    printf("[MB64_E2E] death state reset probe started authored_reds=%d live_reds=%d hidden_stars=%d counter=%d start_stars=%d\n",
+           sMb64E2eDeathStateResetProbeAuthoredRedCoins,
+           sMb64E2eDeathStateResetProbeCollectedRedCoins,
+           sMb64E2eDeathStateResetProbeResetHiddenStars,
+           sMb64E2eDeathStateResetProbeResetHiddenCounter,
+           sMb64E2eRedCoinStarProbeStartStars);
+    return true;
+}
+
+static void mb64_e2e_update_death_state_reset_probe(void) {
+    if (sMb64E2eDeathStateResetProbeFrames <= 0 || gMarioState == NULL) {
+        return;
+    }
+
+    if (sMb64E2eDeathStateResetProbePhase == MB64_E2E_DEATH_RESET_PHASE_COLLECT) {
+        if ((sMb64E2eDeathStateResetProbeFrames % 5) == 0) {
+            for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+                struct Object *obj = &gObjectPool[i];
+                if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, bhvRedCoin)) {
+                    obj->oInteractStatus |= INT_STATUS_INTERACTED;
+                    break;
+                }
+            }
+        }
+
+        sMb64E2eDeathStateResetProbeCollectedRedCoins = count_objects_with_behavior(bhvRedCoin);
+        sMb64E2eDeathStateResetProbeStarDelta =
+            count_objects_with_behavior(bhvStar) +
+            count_objects_with_behavior(bhvStarSpawnCoordinates) -
+            sMb64E2eRedCoinStarProbeStartStars;
+        struct Object *hiddenStar = mb64_e2e_first_object_with_behavior(bhvHiddenRedCoinStar);
+        if (hiddenStar != NULL) {
+            sMb64E2eDeathStateResetProbeResetHiddenCounter = hiddenStar->oHiddenStarTriggerCounter;
+        }
+
+        if (sMb64E2eDeathStateResetProbeCollectedRedCoins == 0 &&
+            sMb64E2eDeathStateResetProbeStarDelta > 0 &&
+            sMb64E2eDeathStateResetProbeResetHiddenCounter >= sMb64E2eDeathStateResetProbeAuthoredRedCoins) {
+            sMb64E2eDeathStateResetProbePhase = MB64_E2E_DEATH_RESET_PHASE_DIE;
+            sMb64E2eDeathPlaneProbePassed = -1;
+            mb64_e2e_probe_death_plane();
+            printf("[MB64_E2E] death state reset probe collected reds star_delta=%d counter=%d; triggering death plane\n",
+                   sMb64E2eDeathStateResetProbeStarDelta,
+                   sMb64E2eDeathStateResetProbeResetHiddenCounter);
+        }
+    } else if (sMb64E2eDeathStateResetProbePhase == MB64_E2E_DEATH_RESET_PHASE_DIE) {
+        if (sDelayedWarpOp != WARP_OP_NONE || gWarpTransition.isActive ||
+            sMb64E2eDeathPlaneProbePassed == 1) {
+            sMb64E2eDeathStateResetProbeSawWarp = 1;
+        }
+
+        f32 spawnX = 0.0f;
+        f32 spawnY = 0.0f;
+        f32 spawnZ = 0.0f;
+        mb64_collision_last_spawn_pos(&spawnX, &spawnY, &spawnZ);
+        const f32 dx = gMarioState->pos[0] - spawnX;
+        const f32 dy = gMarioState->pos[1] - spawnY;
+        const f32 dz = gMarioState->pos[2] - spawnZ;
+        sMb64E2eDeathStateResetProbeDistance = sqrtf(dx * dx + dy * dy + dz * dz);
+
+        sMb64E2eDeathStateResetProbeResetRedCoins = count_objects_with_behavior(bhvRedCoin);
+        sMb64E2eDeathStateResetProbeResetHiddenStars = count_objects_with_behavior(bhvHiddenRedCoinStar);
+        sMb64E2eDeathStateResetProbeStarDelta =
+            count_objects_with_behavior(bhvStar) +
+            count_objects_with_behavior(bhvStarSpawnCoordinates) -
+            sMb64E2eRedCoinStarProbeStartStars;
+        struct Object *hiddenStar = mb64_e2e_first_object_with_behavior(bhvHiddenRedCoinStar);
+        sMb64E2eDeathStateResetProbeResetHiddenCounter =
+            hiddenStar != NULL ? hiddenStar->oHiddenStarTriggerCounter : -1;
+
+        if (sMb64E2eDeathStateResetProbeSawWarp &&
+            sDelayedWarpOp == WARP_OP_NONE &&
+            !gWarpTransition.isActive &&
+            sMb64E2eDeathStateResetProbeDistance <= 30.0f &&
+            sMb64E2eDeathStateResetProbeResetRedCoins == sMb64E2eDeathStateResetProbeAuthoredRedCoins &&
+            sMb64E2eDeathStateResetProbeResetHiddenStars > 0 &&
+            sMb64E2eDeathStateResetProbeResetHiddenCounter == 0 &&
+            sMb64E2eDeathStateResetProbeStarDelta == 0) {
+            sMb64E2eDeathStateResetProbePassed = 1;
+            sMb64E2eDeathStateResetProbeFrames = 0;
+            sMb64E2eDeathStateResetProbePhase = MB64_E2E_DEATH_RESET_PHASE_IDLE;
+            printf("[MB64_E2E] death state reset probe passed distance=%.3f reset_reds=%d hidden_stars=%d hidden_counter=%d star_delta=%d\n",
+                   (double)sMb64E2eDeathStateResetProbeDistance,
+                   sMb64E2eDeathStateResetProbeResetRedCoins,
+                   sMb64E2eDeathStateResetProbeResetHiddenStars,
+                   sMb64E2eDeathStateResetProbeResetHiddenCounter,
+                   sMb64E2eDeathStateResetProbeStarDelta);
+            return;
+        }
+    }
+
+    sMb64E2eDeathStateResetProbeFrames--;
+    if (sMb64E2eDeathStateResetProbeFrames == 0) {
+        sMb64E2eDeathStateResetProbePassed = 0;
+        sMb64E2eDeathStateResetProbePhase = MB64_E2E_DEATH_RESET_PHASE_IDLE;
+        printf("[MB64_E2E] death state reset probe failed phase=%d saw_warp=%d distance=%.3f authored_reds=%d collected_reds=%d reset_reds=%d hidden_stars=%d hidden_counter=%d star_delta=%d delayed=%d transition=%d\n",
+               sMb64E2eDeathStateResetProbePhase,
+               sMb64E2eDeathStateResetProbeSawWarp,
+               (double)sMb64E2eDeathStateResetProbeDistance,
+               sMb64E2eDeathStateResetProbeAuthoredRedCoins,
+               sMb64E2eDeathStateResetProbeCollectedRedCoins,
+               sMb64E2eDeathStateResetProbeResetRedCoins,
+               sMb64E2eDeathStateResetProbeResetHiddenStars,
+               sMb64E2eDeathStateResetProbeResetHiddenCounter,
+               sMb64E2eDeathStateResetProbeStarDelta,
                sDelayedWarpOp,
                gWarpTransition.isActive ? 1 : 0);
     }
