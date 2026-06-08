@@ -46,6 +46,8 @@
 #define MB64_E2E_FLAT_SEAM_WALK_SPEED 12.0f
 #define MB64_E2E_FLAT_SEAM_WALK_REQUIRED 80.0f
 #define MB64_E2E_FLAT_SEAM_WALK_MIN_FLOORS 6
+#define MB64_E2E_FLAT_SEAM_WALK_PREFLIGHT_DISTANCE 96.0f
+#define MB64_E2E_FLAT_SEAM_WALK_PREFLIGHT_SAMPLES 8
 #define MB64_E2E_CLIFF_WALK_FRAMES 75
 #define MB64_E2E_CLIFF_WALK_REQUIRED 70.0f
 #define MB64_E2E_SPIRE_BRIDGE_SEAM_MAX_RADIUS 8
@@ -120,6 +122,7 @@ static s32 sMb64E2eSeamAuditWorstMatB = -1;
 static s32 sMb64E2eSeamAuditWorstTypeA = -1;
 static s32 sMb64E2eSeamAuditWorstTypeB = -1;
 static s32 sMb64E2eSeamAuditWorstAlongX = -1;
+static s32 sMb64E2eSeamAuditWalkCandidate = -1;
 static s32 sMb64E2eSeamAuditId = -1;
 static s32 sMb64E2eQuicksandProbePassed = -1;
 static s32 sMb64E2eQuicksandProbeSurface = -1;
@@ -490,6 +493,7 @@ void mb64_e2e_write_state(void) {
             "seam_audit_worst_type_a %d\n"
             "seam_audit_worst_type_b %d\n"
             "seam_audit_worst_along_x %d\n"
+            "seam_audit_walk_candidate %d\n"
             "quicksand_probe_passed %d\n"
             "quicksand_probe_surface %d\n"
             "quicksand_probe_action %d\n"
@@ -644,6 +648,7 @@ void mb64_e2e_write_state(void) {
             sMb64E2eSeamAuditWorstTypeA,
             sMb64E2eSeamAuditWorstTypeB,
             sMb64E2eSeamAuditWorstAlongX,
+            sMb64E2eSeamAuditWalkCandidate,
             sMb64E2eQuicksandProbePassed,
             sMb64E2eQuicksandProbeSurface,
             sMb64E2eQuicksandProbeAction,
@@ -1021,6 +1026,36 @@ static bool mb64_e2e_place_mario(Vec3f pos) {
     return true;
 }
 
+static bool mb64_e2e_place_mario_for_walk(Vec3f pos) {
+    if (gMarioState == NULL || gMarioObject == NULL) { return false; }
+    struct Surface *floor = NULL;
+    f32 floorY = find_floor(pos[0], pos[1] + 120.0f, pos[2], &floor);
+    if (floor == NULL || floorY < -10000.0f || absf(floorY - pos[1]) > 24.0f) {
+        printf("[MB64_E2E] WARNING: refused seam walk start without floor pos=(%.1f,%.1f,%.1f) floor=%.1f\n",
+               (double)pos[0], (double)pos[1], (double)pos[2], (double)floorY);
+        return false;
+    }
+    Vec3f floorPos = { pos[0], floorY, pos[2] };
+    if (!mb64_e2e_space_is_clear(floorPos, 54.0f, 180.0f)) {
+        printf("[MB64_E2E] WARNING: refused occupied seam walk start (%.1f,%.1f,%.1f)\n",
+               (double)floorPos[0], (double)floorPos[1], (double)floorPos[2]);
+        return false;
+    }
+    vec3f_set(gMarioState->pos, floorPos[0], floorPos[1], floorPos[2]);
+    vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
+    gMarioState->faceAngle[1] = 0xA000;
+    mb64_e2e_restore_mario_state();
+    vec3f_set(gMarioState->pos, floorPos[0], floorPos[1], floorPos[2]);
+    vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
+    gMarioState->faceAngle[1] = 0xA000;
+    gMarioObject->oPosX = floorPos[0];
+    gMarioObject->oPosY = floorPos[1];
+    gMarioObject->oPosZ = floorPos[2];
+    vec3f_set(gMarioObject->header.gfx.pos, floorPos[0], floorPos[1], floorPos[2]);
+    gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    return true;
+}
+
 static void mb64_e2e_reset_flat_seam_walk(void) {
     sMb64E2eFlatSeamWalkPassed = -1;
     sMb64E2eFlatSeamWalkFrames = 0;
@@ -1105,7 +1140,7 @@ static void mb64_e2e_start_flat_seam_walk_with_floor_delta(f32 ax,
     }
 
     Vec3f start = { ax, floorY, az };
-    if (!mb64_e2e_place_mario(start)) {
+    if (!mb64_e2e_place_mario_for_walk(start)) {
         sMb64E2eFlatSeamWalkPassed = 0;
         return;
     }
@@ -1938,6 +1973,27 @@ static struct Object *mb64_e2e_first_object_with_behavior(const BehaviorScript *
     return NULL;
 }
 
+static struct Object *mb64_e2e_nearest_object_with_behavior(
+    const BehaviorScript *behavior, f32 x, f32 y, f32 z, f32 maxDist) {
+    struct Object *best = NULL;
+    f32 bestDist = maxDist * maxDist;
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED || !obj_has_behavior(obj, behavior)) {
+            continue;
+        }
+        f32 dx = obj->oPosX - x;
+        f32 dy = obj->oPosY - y;
+        f32 dz = obj->oPosZ - z;
+        f32 dist = dx * dx + dy * dy + dz * dz;
+        if (dist < bestDist) {
+            best = obj;
+            bestDist = dist;
+        }
+    }
+    return best;
+}
+
 static bool mb64_e2e_probe_red_coin_star(void) {
     sMb64E2eRedCoinStarProbePassed = 0;
     sMb64E2eRedCoinStarProbeAuthoredRedCoins =
@@ -2147,6 +2203,12 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstSwitch = NULL;
     const mb64_obj_t *chateauOnOffCapBlock = NULL;
     const mb64_obj_t *chateauOnOffCoinBox = NULL;
+    const mb64_obj_t *firstNoteblock = NULL;
+    const mb64_obj_t *firstConveyor = NULL;
+    const mb64_obj_t *firstTimedBlock = NULL;
+    const mb64_obj_t *firstTimedBox = NULL;
+    const mb64_obj_t *firstToad = NULL;
+    const mb64_obj_t *firstTuxie = NULL;
     if (gMb64Level == NULL || gMb64Level->objects == NULL) { return NULL; }
     for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
         const mb64_obj_t *obj = &gMb64Level->objects[i];
@@ -2211,6 +2273,24 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
         if (obj->type == MB64_OBJECT_TYPE_ON_OFF_BLOCK && firstOnOffBlock == NULL) {
             firstOnOffBlock = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_NOTEBLOCK && firstNoteblock == NULL) {
+            firstNoteblock = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_CONVEYOR && firstConveyor == NULL) {
+            firstConveyor = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_TIMEDBLOCK && firstTimedBlock == NULL) {
+            firstTimedBlock = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_TIMED_BOX && firstTimedBox == NULL) {
+            firstTimedBox = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_TOAD && firstToad == NULL) {
+            firstToad = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_TUXIE && firstTuxie == NULL) {
+            firstTuxie = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_PURPLE_SWITCH && firstPurpleSwitch == NULL) {
             firstPurpleSwitch = obj;
@@ -2304,6 +2384,12 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "chateau_on_off_coin_box") == 0) {
         return chateauOnOffCoinBox != NULL ? chateauOnOffCoinBox : firstOnOffBlock;
     }
+    if (target != NULL && strcmp(target, "chateau_noteblock") == 0) { return firstNoteblock; }
+    if (target != NULL && strcmp(target, "chateau_conveyor") == 0) { return firstConveyor; }
+    if (target != NULL && strcmp(target, "chateau_timed_block") == 0) { return firstTimedBlock; }
+    if (target != NULL && strcmp(target, "chateau_timed_box") == 0) { return firstTimedBox; }
+    if (target != NULL && strcmp(target, "chateau_toad") == 0) { return firstToad; }
+    if (target != NULL && strcmp(target, "chateau_tuxie") == 0) { return firstTuxie; }
     if (target != NULL && strcmp(target, "distant_tree") == 0) {
         return distantTree != NULL ? distantTree : firstTree;
     }
@@ -2383,7 +2469,61 @@ typedef struct {
     f32 startZ;
     bool candidate;
     bool passed;
+    bool walkCandidate;
 } Mb64E2eSeamAuditSample;
+
+static bool mb64_e2e_flat_seam_walk_path_ok(f32 startX,
+                                            f32 startY,
+                                            f32 startZ,
+                                            bool alongX,
+                                            f32 maxFloorDelta) {
+    Vec3f direction = {
+        alongX ? 1.0f : 0.0f,
+        0.0f,
+        alongX ? 0.0f : 1.0f,
+    };
+    f32 minFloor = 100000.0f;
+    f32 maxFloor = -100000.0f;
+    for (s32 i = 0; i <= MB64_E2E_FLAT_SEAM_WALK_PREFLIGHT_SAMPLES; i++) {
+        f32 distance =
+            ((f32)i / (f32)MB64_E2E_FLAT_SEAM_WALK_PREFLIGHT_SAMPLES) *
+            MB64_E2E_FLAT_SEAM_WALK_PREFLIGHT_DISTANCE;
+        f32 x = startX + direction[0] * distance;
+        f32 z = startZ + direction[2] * distance;
+        struct Surface *floor = NULL;
+        f32 floorY = find_floor(x, startY + 120.0f, z, &floor);
+        if (floor == NULL || floorY < -10000.0f) {
+            return false;
+        }
+        if (floorY < minFloor) { minFloor = floorY; }
+        if (floorY > maxFloor) { maxFloor = floorY; }
+
+        struct WallCollisionData lower = { 0 };
+        struct WallCollisionData upper = { 0 };
+        lower.x = x;
+        lower.y = floorY + 5.0f;
+        lower.z = z;
+        lower.offsetY = 30.0f;
+        lower.radius = 24.0f;
+        upper.x = x;
+        upper.y = floorY + 5.0f;
+        upper.z = z;
+        upper.offsetY = 60.0f;
+        upper.radius = 50.0f;
+        set_find_wall_direction(direction, true, false);
+        s32 lowerCols = find_wall_collisions(&lower);
+        s32 upperCols = find_wall_collisions(&upper);
+        set_find_wall_direction(direction, false, false);
+        f32 lowerPush = sqrtf(sqr(lower.x - x) + sqr(lower.z - z));
+        f32 upperPush = sqrtf(sqr(upper.x - x) + sqr(upper.z - z));
+        if (lowerCols + upperCols > 0 ||
+            lowerPush > MB64_E2E_SEAM_AUDIT_MAX_PUSH ||
+            upperPush > MB64_E2E_SEAM_AUDIT_MAX_PUSH) {
+            return false;
+        }
+    }
+    return maxFloor - minFloor <= maxFloorDelta;
+}
 
 static Mb64E2eSeamAuditSample mb64_e2e_sample_flat_seam_pair(const mb64_tile_t *a,
                                                              const mb64_tile_t *b,
@@ -2475,6 +2615,13 @@ static Mb64E2eSeamAuditSample mb64_e2e_sample_flat_seam_pair(const mb64_tile_t *
                     result.wallCount == 0 &&
                     result.floorDelta <= MB64_E2E_SEAM_AUDIT_MAX_FLAT_DELTA &&
                     result.maxPush <= MB64_E2E_SEAM_AUDIT_MAX_PUSH;
+    result.walkCandidate = result.passed &&
+                           mb64_e2e_flat_seam_walk_path_ok(
+                               result.startX,
+                               result.centerY,
+                               result.startZ,
+                               alongX,
+                               MB64_E2E_SEAM_AUDIT_MAX_FLAT_DELTA);
     return result;
 }
 
@@ -2497,6 +2644,7 @@ static s32 mb64_e2e_seam_visual_score(const mb64_tile_t *a,
     u8 matB = mb64_resolve_tile_material(gMb64Level, b, TRUE);
     s32 score = 0;
     if (sample->passed) { score += 10000; }
+    if (sample->walkCandidate) { score += 9000; }
     if (matA != matB) { score += 6000; }
     if (a->type != b->type) { score += 3000; }
     if (sample->wallCount == 0) { score += 1000; }
@@ -2545,6 +2693,7 @@ static bool mb64_e2e_audit_all_flat_seams(void) {
     sMb64E2eSeamAuditWorstTypeA = -1;
     sMb64E2eSeamAuditWorstTypeB = -1;
     sMb64E2eSeamAuditWorstAlongX = -1;
+    sMb64E2eSeamAuditWalkCandidate = -1;
 
     const mb64_tile_t *focusA = NULL;
     const mb64_tile_t *focusB = NULL;
@@ -2600,6 +2749,7 @@ static bool mb64_e2e_audit_all_flat_seams(void) {
     if (sMb64E2eSeamAuditFailed == 0 && focusA != NULL && focusB != NULL) {
         mb64_e2e_record_seam_audit_worst(focusA, focusB, focusAlongX, &focusSample);
     }
+    sMb64E2eSeamAuditWalkCandidate = focusSample.walkCandidate ? 1 : 0;
 
     if (focusA != NULL && focusB != NULL) {
         f32 ax = mb64_e2e_grid_x(focusA->x) + MB64_E2E_TILE_HALF_SCALE;
@@ -2625,16 +2775,17 @@ static bool mb64_e2e_audit_all_flat_seams(void) {
         sMb64E2eHideMarioForFocus = false;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "seam_audit");
         mb64_e2e_ack_focus("seam_audit");
-        printf("[MB64_E2E] seam audit visual walk a=(%u,%u,%u,type=%u,mat=%u) b=(%u,%u,%u,type=%u,mat=%u) score=%d along_x=%d\n",
+        printf("[MB64_E2E] seam audit visual walk a=(%u,%u,%u,type=%u,mat=%u) b=(%u,%u,%u,type=%u,mat=%u) score=%d along_x=%d walk_candidate=%d\n",
                focusA->x, focusA->y, focusA->z, focusA->type,
                mb64_resolve_tile_material(gMb64Level, focusA, TRUE),
                focusB->x, focusB->y, focusB->z, focusB->type,
                mb64_resolve_tile_material(gMb64Level, focusB, TRUE),
                focusVisualScore,
-               focusAlongX ? 1 : 0);
+               focusAlongX ? 1 : 0,
+               focusSample.walkCandidate ? 1 : 0);
     }
 
-    printf("[MB64_E2E] seam audit passed=%d tested=%d failed=%d worst_walls=%d worst_floor_delta=%.3f worst_push=%.3f a=(%d,%d,%d,type=%d,mat=%d) b=(%d,%d,%d,type=%d,mat=%d) along_x=%d\n",
+    printf("[MB64_E2E] seam audit passed=%d tested=%d failed=%d worst_walls=%d worst_floor_delta=%.3f worst_push=%.3f a=(%d,%d,%d,type=%d,mat=%d) b=(%d,%d,%d,type=%d,mat=%d) along_x=%d walk_candidate=%d\n",
            sMb64E2eSeamAuditPassed,
            sMb64E2eSeamAuditTested,
            sMb64E2eSeamAuditFailed,
@@ -2651,7 +2802,8 @@ static bool mb64_e2e_audit_all_flat_seams(void) {
            sMb64E2eSeamAuditWorstBz,
            sMb64E2eSeamAuditWorstTypeB,
            sMb64E2eSeamAuditWorstMatB,
-           sMb64E2eSeamAuditWorstAlongX);
+           sMb64E2eSeamAuditWorstAlongX,
+           sMb64E2eSeamAuditWalkCandidate);
     return sMb64E2eSeamAuditTested > 0;
 }
 
@@ -4187,6 +4339,42 @@ static void mb64_e2e_focus_object(void) {
         printf("[MB64_E2E] focused coin formation object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
+               (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
+    if (target != NULL &&
+        (strcmp(target, "chateau_toad") == 0 || strcmp(target, "chateau_tuxie") == 0)) {
+        const BehaviorScript *npcBehavior =
+            focus->type == MB64_OBJECT_TYPE_TUXIE ? bhvSmallPenguin : bhvToadMessage;
+        struct Object *liveNpc = mb64_e2e_nearest_object_with_behavior(
+            npcBehavior, focusX, mb64_e2e_object_y(focus->y), focusZ, 320.0f);
+        if (liveNpc != NULL) {
+            focusX = liveNpc->oPosX;
+            focusY = liveNpc->oPosY + (focus->type == MB64_OBJECT_TYPE_TUXIE ? 155.0f : 115.0f);
+            focusZ = liveNpc->oPosZ;
+            liveNpc->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        } else {
+            focusY = mb64_e2e_object_y(focus->y) +
+                (focus->type == MB64_OBJECT_TYPE_TUXIE ? 155.0f : 115.0f);
+        }
+        f32 x = focusX - 360.0f;
+        f32 y = focusY + 210.0f;
+        f32 z = focusZ - 620.0f;
+        vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = true;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, -360.0f, 210.0f, -620.0f);
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_objects_set_e2e_visibility(liveNpc);
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused chateau npc object type=%u bparam=%u grid=(%u,%u,%u) live=%d camera_focus=(%.1f,%.1f,%.1f) camera_offset=(-360.0,210.0,-620.0)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               liveNpc != NULL,
                (double)focusX, (double)focusY, (double)focusZ);
         return;
     }

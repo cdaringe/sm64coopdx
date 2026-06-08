@@ -256,8 +256,8 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_SHOWRUNNER] = MB64_EXT_MODEL("showrunner", E_MODEL_MAKER_SHOWRUNNER, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CROWBAR] = MB64_EXT_MODEL("crowbar", E_MODEL_MAKER_CROWBAR, bhvStaticObject, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_MASK] = MB64_EXT_MODEL("bullet_bill_mask", E_MODEL_MAKER_MASK, bhvStaticObject, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_TOAD] = MB64_EXT_MODEL("toad", E_MODEL_TOAD, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_TUXIE] = MB64_EXT_MODEL("tuxie", E_MODEL_PENGUIN, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_TOAD] = MB64_EXT_MODEL("toad", E_MODEL_TOAD, bhvToadMessage, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_TUXIE] = MB64_EXT_MODEL("tuxie", E_MODEL_PENGUIN, bhvSmallPenguin, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_UKIKI] = MB64_EXT_MODEL("ukiki", E_MODEL_UKIKI, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_MOLEMAN] = MB64_EXT_MODEL("moleman", E_MODEL_MAKER_MOLEMAN, bhvStaticObject, MB64_Y_OFFSET_65, 1.0f, 0),
     [MB64_OBJECT_TYPE_COBIE] = MB64_EXT_MODEL("cobie", E_MODEL_MAKER_COBIE, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
@@ -498,8 +498,6 @@ static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *mode
         case E_MODEL_CHECKERBOARD_PLATFORM: *model = MODEL_CHECKERBOARD_PLATFORM; return true;
         case E_MODEL_PURPLE_SWITCH: *model = MODEL_PURPLE_SWITCH; return true;
         case E_MODEL_HEART: *model = MODEL_HEART; return true;
-        case E_MODEL_TOAD: *model = MODEL_TOAD; return true;
-        case E_MODEL_PENGUIN: *model = MODEL_PENGUIN; return true;
         case E_MODEL_UKIKI: *model = MODEL_UKIKI; return true;
         case E_MODEL_BOWSER: *model = MODEL_BOWSER; return true;
         case E_MODEL_KING_BOBOMB: *model = MODEL_KING_BOBOMB; return true;
@@ -551,6 +549,8 @@ static void mb64_validate_expected_object_assets(void) {
         { MB64_OBJECT_TYPE_KING_BOBOMB, MB64_EXPECTED_KING_BOBOMB_MODEL, bhvKingBobomb, "king_bobomb" },
         { MB64_OBJECT_TYPE_BOWSER_BOMB, MB64_EXPECTED_BOWSER_BOMB_MODEL, bhvBowserBomb, "bowser_bomb" },
         { MB64_OBJECT_TYPE_BUDDY, MB64_EXPECTED_BOBOMB_BUDDY_MODEL, bhvBobombBuddy, "bobomb_buddy" },
+        { MB64_OBJECT_TYPE_TOAD, E_MODEL_TOAD, bhvToadMessage, "toad" },
+        { MB64_OBJECT_TYPE_TUXIE, E_MODEL_PENGUIN, bhvSmallPenguin, "tuxie" },
     };
 
     for (u32 i = 0; i < ARRAY_COUNT(sExpectedAssets); i++) {
