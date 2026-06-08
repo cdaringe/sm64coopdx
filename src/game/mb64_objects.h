@@ -47,5 +47,6 @@ void mb64_objects_set_e2e_visibility(struct Object *visibleObject);
 void mb64_objects_set_e2e_pokey_visibility(struct Object *visiblePokey);
 void mb64_objects_set_e2e_terrain_visibility(void);
 void mb64_objects_restore_e2e_visibility(void);
+u32 mb64_objects_e2e_exclamation_box_content_spawns(void);
 
 #endif /* MB64_OBJECTS_H */

@@ -2190,23 +2190,6 @@ static void mb64_e2e_update_purple_switch_hidden_boxes(void) {
     }
 }
 
-static s32 mb64_e2e_count_cap_contents(void) {
-    uintptr_t *wingCap = segmented_to_virtual(bhvWingCap);
-    uintptr_t *metalCap = segmented_to_virtual(bhvMetalCap);
-    uintptr_t *vanishCap = segmented_to_virtual(bhvVanishCap);
-    s32 count = 0;
-    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
-        struct Object *obj = &gObjectPool[i];
-        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
-            continue;
-        }
-        if (obj->behavior == wingCap || obj->behavior == metalCap || obj->behavior == vanishCap) {
-            count++;
-        }
-    }
-    return count;
-}
-
 static struct Object *mb64_e2e_first_cap_exclamation_box(void) {
     uintptr_t *boxBehavior = segmented_to_virtual(bhvMb64ExclamationBox);
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
@@ -2226,7 +2209,7 @@ static bool mb64_e2e_probe_exclamation_box_contents(void) {
     sMb64E2eExclamationBoxContentProbeFrames = 90;
     sMb64E2eExclamationBoxContentProbeBoxesHit = 0;
     sMb64E2eExclamationBoxContentProbeSpawnedCaps = 0;
-    sMb64E2eExclamationBoxContentProbeStartCaps = mb64_e2e_count_cap_contents();
+    sMb64E2eExclamationBoxContentProbeStartCaps = mb64_objects_e2e_exclamation_box_content_spawns();
 
     if (box == NULL) {
         sMb64E2eExclamationBoxContentProbePassed = 0;
@@ -2267,7 +2250,8 @@ static void mb64_e2e_update_exclamation_box_contents(void) {
     }
 
     sMb64E2eExclamationBoxContentProbeSpawnedCaps =
-        mb64_e2e_count_cap_contents() - sMb64E2eExclamationBoxContentProbeStartCaps;
+        mb64_objects_e2e_exclamation_box_content_spawns() -
+        sMb64E2eExclamationBoxContentProbeStartCaps;
     if (sMb64E2eExclamationBoxContentProbeBoxesHit > 0 &&
         sMb64E2eExclamationBoxContentProbeSpawnedCaps > 0) {
         sMb64E2eExclamationBoxContentProbePassed = 1;

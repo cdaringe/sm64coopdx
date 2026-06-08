@@ -175,6 +175,7 @@ static u16 sMb64FatPlatModel = MODEL_NONE;
 static struct Object *sMb64E2eBulletBillDisplay = NULL;
 static struct Object *sMb64E2eBulletBillCompare[4] = { NULL };
 static struct Waypoint sMb64Trajectories[MB64_TRAJECTORY_COUNT][MB64_TRAJECTORY_WAYPOINTS];
+static u32 sMb64ExclamationBoxContentSpawns = 0;
 
 enum Mb64ExclamationBoxAction {
     MB64_EXCLAMATION_BOX_ACT_INIT,
@@ -870,6 +871,7 @@ static void mb64_exclamation_box_spawn_contents(void) {
         smlua_model_util_load(content->model));
     struct Object *spawned = spawn_object(o, model, content->behavior);
     if (spawned != NULL) {
+        sMb64ExclamationBoxContentSpawns++;
         spawned->oVelY = 20.0f;
         spawned->oForwardVel = 3.0f;
         if (player != NULL) {
@@ -896,6 +898,10 @@ static void mb64_exclamation_box_spawn_contents(void) {
     if (content->model == E_MODEL_STAR) {
         o->oFlags |= OBJ_FLAG_PERSISTENT_RESPAWN;
     }
+}
+
+u32 mb64_objects_e2e_exclamation_box_content_spawns(void) {
+    return sMb64ExclamationBoxContentSpawns;
 }
 
 static void mb64_exclamation_box_act_init(void) {
