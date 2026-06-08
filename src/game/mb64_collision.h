@@ -73,6 +73,13 @@ void mb64_collision_last_water_overlap_bounds(s16 *loX, s16 *loZ, s16 *hiX, s16 
                                               s16 *lowerY, s16 *upperY);
 
 /**
+ * Translate an MB64 material to the CoopDx runtime surface type used in the
+ * loaded terrain. This intentionally adapts MB64 source surface IDs whose
+ * numeric values collide with different CoopDx-only surface constants.
+ */
+s16 mb64_collision_surface_for_material(u8 material);
+
+/**
  * MB64-authored water-level query with Mario Builder 64's Y-aware stacked-water
  * semantics. Use for Mario while an MB64 level is active; stock CoopDx
  * find_water_level(x,z) cannot distinguish vertically overlapping water.

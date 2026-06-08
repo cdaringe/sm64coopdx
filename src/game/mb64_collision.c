@@ -305,7 +305,7 @@ static int mb64_tile_is_collision_solid(const mb64_tile_t *t) {
     return mb64_tile_has_collision(t);
 }
 
-static s16 mb64_collision_surface_for_material(u8 material) {
+s16 mb64_collision_surface_for_material(u8 material) {
     switch (material) {
         case MB64_MAT_LAVA:
         case MB64_MAT_VANILLA_LAVA:

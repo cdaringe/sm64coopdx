@@ -129,6 +129,16 @@ static s32 sMb64E2eSeamAuditId = -1;
 static s32 sMb64E2eQuicksandProbePassed = -1;
 static s32 sMb64E2eQuicksandProbeSurface = -1;
 static s32 sMb64E2eQuicksandProbeAction = -1;
+static s32 sMb64E2eMaterialSurfaceProbePassed = -1;
+static s32 sMb64E2eMaterialSurfaceProbeTested = 0;
+static s32 sMb64E2eMaterialSurfaceProbeFailed = 0;
+static s32 sMb64E2eMaterialSurfaceProbeMissingRequired = 0;
+static s32 sMb64E2eMaterialSurfaceProbeLavaExpected = -1;
+static s32 sMb64E2eMaterialSurfaceProbeLavaActual = -1;
+static s32 sMb64E2eMaterialSurfaceProbeQuicksandExpected = -1;
+static s32 sMb64E2eMaterialSurfaceProbeQuicksandActual = -1;
+static s32 sMb64E2eMaterialSurfaceProbeSlowsandExpected = -1;
+static s32 sMb64E2eMaterialSurfaceProbeSlowsandActual = -1;
 static s32 sMb64E2eDeathPlaneProbePassed = -1;
 static s32 sMb64E2eDeathPlaneProbeSurface = -1;
 static s32 sMb64E2eDeathPlaneProbeAction = -1;
@@ -209,6 +219,7 @@ static bool mb64_e2e_audit_all_flat_seams(void);
 static bool mb64_e2e_probe_spire_spawn_bridge_seam(void);
 static bool mb64_e2e_visual_spire_spawn_bridge_seam(void);
 static bool mb64_e2e_probe_quicksand_death(void);
+static bool mb64_e2e_probe_material_surfaces(void);
 static bool mb64_e2e_probe_death_plane(void);
 static bool mb64_e2e_probe_death_state_reset(void);
 static bool mb64_e2e_probe_fence_ground(void);
@@ -310,6 +321,10 @@ static void mb64_e2e_update_commands(void) {
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
                 mb64_e2e_probe_quicksand_death();
+            } else if (strncmp(command, "material-surfaces-probe", 23) == 0 &&
+                isNewCommand) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_probe_material_surfaces();
             } else if (strncmp(command, "death-plane-probe", 17) == 0 &&
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
@@ -516,6 +531,16 @@ void mb64_e2e_write_state(void) {
             "quicksand_probe_passed %d\n"
             "quicksand_probe_surface %d\n"
             "quicksand_probe_action %d\n"
+            "material_surface_probe_passed %d\n"
+            "material_surface_probe_tested %d\n"
+            "material_surface_probe_failed %d\n"
+            "material_surface_probe_missing_required %d\n"
+            "material_surface_probe_lava_expected %d\n"
+            "material_surface_probe_lava_actual %d\n"
+            "material_surface_probe_quicksand_expected %d\n"
+            "material_surface_probe_quicksand_actual %d\n"
+            "material_surface_probe_slowsand_expected %d\n"
+            "material_surface_probe_slowsand_actual %d\n"
             "death_plane_probe_passed %d\n"
             "death_plane_probe_surface %d\n"
             "death_plane_probe_action %d\n"
@@ -683,6 +708,16 @@ void mb64_e2e_write_state(void) {
             sMb64E2eQuicksandProbePassed,
             sMb64E2eQuicksandProbeSurface,
             sMb64E2eQuicksandProbeAction,
+            sMb64E2eMaterialSurfaceProbePassed,
+            sMb64E2eMaterialSurfaceProbeTested,
+            sMb64E2eMaterialSurfaceProbeFailed,
+            sMb64E2eMaterialSurfaceProbeMissingRequired,
+            sMb64E2eMaterialSurfaceProbeLavaExpected,
+            sMb64E2eMaterialSurfaceProbeLavaActual,
+            sMb64E2eMaterialSurfaceProbeQuicksandExpected,
+            sMb64E2eMaterialSurfaceProbeQuicksandActual,
+            sMb64E2eMaterialSurfaceProbeSlowsandExpected,
+            sMb64E2eMaterialSurfaceProbeSlowsandActual,
             sMb64E2eDeathPlaneProbePassed,
             sMb64E2eDeathPlaneProbeSurface,
             sMb64E2eDeathPlaneProbeAction,
@@ -3497,6 +3532,83 @@ static bool mb64_e2e_probe_quicksand_death(void) {
     return true;
 }
 
+static bool mb64_e2e_audit_material_surface(u8 material,
+                                            bool required,
+                                            s32 *outExpected,
+                                            s32 *outActual) {
+    const s16 expected = mb64_collision_surface_for_material(material);
+    const mb64_tile_t *tile = mb64_e2e_find_surface_patch(expected, material);
+    if (outExpected != NULL) { *outExpected = expected; }
+    if (outActual != NULL) { *outActual = -1; }
+    if (tile == NULL) {
+        if (required) {
+            sMb64E2eMaterialSurfaceProbeMissingRequired++;
+            sMb64E2eMaterialSurfaceProbeFailed++;
+        }
+        return !required;
+    }
+
+    struct Surface *floor = NULL;
+    f32 floorY = 0.0f;
+    sMb64E2eMaterialSurfaceProbeTested++;
+    if (!mb64_e2e_tile_center_floor(tile, &floor, &floorY) || floor == NULL) {
+        sMb64E2eMaterialSurfaceProbeFailed++;
+        return false;
+    }
+    if (outActual != NULL) { *outActual = floor->type; }
+    if (floor->type != expected) {
+        sMb64E2eMaterialSurfaceProbeFailed++;
+        printf("[MB64_E2E] material surface mismatch material=%u grid=(%u,%u,%u) expected=%d actual=%d floorY=%.1f\n",
+               material, tile->x, tile->y, tile->z, expected, floor->type, (double)floorY);
+        return false;
+    }
+    return true;
+}
+
+static bool mb64_e2e_probe_material_surfaces(void) {
+    sMb64E2eMaterialSurfaceProbePassed = 0;
+    sMb64E2eMaterialSurfaceProbeTested = 0;
+    sMb64E2eMaterialSurfaceProbeFailed = 0;
+    sMb64E2eMaterialSurfaceProbeMissingRequired = 0;
+    sMb64E2eMaterialSurfaceProbeLavaExpected = -1;
+    sMb64E2eMaterialSurfaceProbeLavaActual = -1;
+    sMb64E2eMaterialSurfaceProbeQuicksandExpected = -1;
+    sMb64E2eMaterialSurfaceProbeQuicksandActual = -1;
+    sMb64E2eMaterialSurfaceProbeSlowsandExpected = -1;
+    sMb64E2eMaterialSurfaceProbeSlowsandActual = -1;
+
+    const bool lavaOk = mb64_e2e_audit_material_surface(
+        MB64_MAT_LAVA, true,
+        &sMb64E2eMaterialSurfaceProbeLavaExpected,
+        &sMb64E2eMaterialSurfaceProbeLavaActual);
+    const bool quicksandOk = mb64_e2e_audit_material_surface(
+        MB64_MAT_QUICKSAND, true,
+        &sMb64E2eMaterialSurfaceProbeQuicksandExpected,
+        &sMb64E2eMaterialSurfaceProbeQuicksandActual);
+    const bool slowsandOk = mb64_e2e_audit_material_surface(
+        MB64_MAT_DESERT_SLOWSAND, false,
+        &sMb64E2eMaterialSurfaceProbeSlowsandExpected,
+        &sMb64E2eMaterialSurfaceProbeSlowsandActual);
+
+    sMb64E2eMaterialSurfaceProbePassed =
+        lavaOk && quicksandOk && slowsandOk &&
+        sMb64E2eMaterialSurfaceProbeTested >= 2 &&
+        sMb64E2eMaterialSurfaceProbeFailed == 0 &&
+        sMb64E2eMaterialSurfaceProbeMissingRequired == 0;
+    printf("[MB64_E2E] material surface probe passed=%d tested=%d failed=%d missing_required=%d lava=%d/%d quicksand=%d/%d slowsand=%d/%d\n",
+           sMb64E2eMaterialSurfaceProbePassed,
+           sMb64E2eMaterialSurfaceProbeTested,
+           sMb64E2eMaterialSurfaceProbeFailed,
+           sMb64E2eMaterialSurfaceProbeMissingRequired,
+           sMb64E2eMaterialSurfaceProbeLavaActual,
+           sMb64E2eMaterialSurfaceProbeLavaExpected,
+           sMb64E2eMaterialSurfaceProbeQuicksandActual,
+           sMb64E2eMaterialSurfaceProbeQuicksandExpected,
+           sMb64E2eMaterialSurfaceProbeSlowsandActual,
+           sMb64E2eMaterialSurfaceProbeSlowsandExpected);
+    return sMb64E2eMaterialSurfaceProbePassed != 0;
+}
+
 static bool mb64_e2e_probe_death_plane(void) {
     if (gMb64Level == NULL) {
         sMb64E2eDeathPlaneProbePassed = 0;
@@ -4408,6 +4520,29 @@ static void mb64_e2e_focus_object(void) {
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
                (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
+    if (target != NULL && strcmp(target, "chateau_timed_box") == 0) {
+        f32 x = focusX + 720.0f;
+        f32 y = mb64_e2e_object_y(focus->y) + 260.0f;
+        f32 z = focusZ + 920.0f;
+        vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = false;
+        focusY = mb64_e2e_object_y(focus->y) + 90.0f;
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        Vec3f desiredOffset = { 720.0f, 360.0f, 920.0f };
+        mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused chateau timed box type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               (double)x, (double)y, (double)z,
+               (double)focusX, (double)focusY, (double)focusZ,
+               (double)sMb64E2eFocusCameraOffset[0],
+               (double)sMb64E2eFocusCameraOffset[1],
+               (double)sMb64E2eFocusCameraOffset[2]);
         return;
     }
     if (target != NULL && strcmp(target, "purple_switch") == 0) {
