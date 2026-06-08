@@ -2,9 +2,9 @@
  * mb64_collision.c — Scenario 12: SM64 collision terrain from mb64 tiles.
  *
  * Coordinate mapping (identical to mb64_render.c):
- *   world_x = (tx - 32) * 150   (centres the 64-wide grid at x=0)
- *   world_y =  ty        * 150   (y=0 → ground)
- *   world_z = (tz - 32) * 150
+ *   world_x = (tx - 32) * MB64_TILE_SCALE
+ *   world_y =  ty        * MB64_TILE_SCALE  (y=0 -> ground)
+ *   world_z = (tz - 32) * MB64_TILE_SCALE
  *
  * Terrain buffer format (s16 words, matches load_area_terrain parser):
  *   TERRAIN_LOAD_VERTICES (0x40)
@@ -37,12 +37,9 @@
 #include "mb64.h"
 #include "mb64_tile_types.h"
 #include "mb64_collision.h"
+#include "mb64_units.h"
 
 /* ── Coordinate constants (must match mb64_render.c) ─────────────────── */
-#define MB64_TILE_SCALE   150
-#define MB64_TILE_SUBUNITS 16
-#define MB64_GRID_CENTRE   32
-#define MB64_GRID_SIZE     64
 #define MB64_TILE_TROLL    22
 #define MB64_BAD_FLOOR_Y   (-10000.0f)
 #define MB64_SPAWN_FLOOR_PROBE 300.0f
@@ -337,7 +334,7 @@ static int mb64_mesh_face_has_collision(const mb64_mesh_face_t *face) {
     if (face->is_water || face->tile_type == MB64_TILE_TROLL) {
         return 0;
     }
-    return face->direction != MB64_MESH_FACE_BOTTOM;
+    return 1;
 }
 
 static u32 mb64_collision_hash_vertex(Mb64CollisionVertex vertex) {

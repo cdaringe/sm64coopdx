@@ -50,6 +50,7 @@
 #include "actors/rfbox/geo_header.h"
 
 #include "mb64_objects.h"
+#include "mb64_units.h"
 
 Gfx *geo_set_color_env(s32 callContext, struct GraphNode *node, UNUSED void *context) {
     Gfx *dlStart;
@@ -87,16 +88,14 @@ Gfx *geo_badge_material(s32 callContext, struct GraphNode *node, UNUSED void *co
     return NULL;
 }
 
-#define MB64_TILE_SCALE       150.0f
-#define MB64_GRID_CENTRE       32
 #define MB64_OBJECT_LIMIT    1024
 
 #define MB64_Y_OFFSET_NONE       0.0f
-#define MB64_Y_OFFSET_HALF_TILE (MB64_TILE_SCALE * 0.5f)
-#define MB64_Y_OFFSET_TILE       MB64_TILE_SCALE
-#define MB64_Y_OFFSET_90        ((90.0f / 256.0f) * MB64_TILE_SCALE)
-#define MB64_Y_OFFSET_65        ((65.0f / 256.0f) * MB64_TILE_SCALE)
-#define MB64_MAKER_MODEL_SCALE  (MB64_TILE_SCALE / 256.0f)
+#define MB64_Y_OFFSET_HALF_TILE MB64_TILE_HALF_SCALE_F
+#define MB64_Y_OFFSET_TILE      MB64_TILE_SCALE_F
+#define MB64_Y_OFFSET_90        ((90.0f / 256.0f) * MB64_TILE_SCALE_F)
+#define MB64_Y_OFFSET_65        ((65.0f / 256.0f) * MB64_TILE_SCALE_F)
+#define MB64_MAKER_MODEL_SCALE  (MB64_TILE_SCALE_F / 256.0f)
 #define MB64_PURPLE_SWITCH_SCALE (1.28f * MB64_MAKER_MODEL_SCALE)
 #define MB64_PURPLE_SWITCH_PRESSED_SCALE (0.2f * MB64_MAKER_MODEL_SCALE)
 #define MB64_ONOFF_COLOR_RED 0
@@ -277,23 +276,23 @@ STATIC_ASSERT(MB64_EXPECTED_BOBOMB_BUDDY_MODEL == E_MODEL_BOBOMB_BUDDY, "MB64 Bo
 static u16 mb64_resolve_model(const mb64_obj_t *src, const struct Mb64ObjectAdapter *adapter);
 
 static f32 mb64_object_x(u8 gridX) {
-    return (((s32)gridX - MB64_GRID_CENTRE) * MB64_TILE_SCALE) + (MB64_TILE_SCALE * 0.5f);
+    return (((s32)gridX - MB64_GRID_CENTRE) * MB64_TILE_SCALE_F) + MB64_TILE_HALF_SCALE_F;
 }
 
 static f32 mb64_object_y(u8 gridY, f32 yOffset) {
-    return ((s32)gridY * MB64_TILE_SCALE) + yOffset;
+    return ((s32)gridY * MB64_TILE_SCALE_F) + yOffset;
 }
 
 static f32 mb64_object_z(u8 gridZ) {
-    return (((s32)gridZ - MB64_GRID_CENTRE) * MB64_TILE_SCALE) + (MB64_TILE_SCALE * 0.5f);
+    return (((s32)gridZ - MB64_GRID_CENTRE) * MB64_TILE_SCALE_F) + MB64_TILE_HALF_SCALE_F;
 }
 
 static s16 mb64_traj_coord_xz(u8 grid) {
-    return (s16)((((s32)grid - MB64_GRID_CENTRE) * MB64_TILE_SCALE) + (MB64_TILE_SCALE * 0.5f));
+    return (s16)((((s32)grid - MB64_GRID_CENTRE) * MB64_TILE_SCALE_F) + MB64_TILE_HALF_SCALE_F);
 }
 
 static s16 mb64_traj_coord_y(u8 grid) {
-    return (s16)(((s32)grid * MB64_TILE_SCALE) + (MB64_TILE_SCALE * 0.5f));
+    return (s16)(((s32)grid * MB64_TILE_SCALE_F) + MB64_TILE_HALF_SCALE_F);
 }
 
 static const s16 sMb64CoinArrowPositions[][2] = {
@@ -2182,6 +2181,36 @@ void mb64_objects_prime_fire_piranha_for_e2e(f32 x, f32 y, f32 z) {
     obj->oIntangibleTimer = 0;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     obj_scale(obj, obj->oFirePiranhaPlantNeutralScale);
+}
+
+void mb64_objects_stage_bully_for_e2e(struct Object *obj, f32 x, f32 y, f32 z, s16 yaw) {
+    if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return;
+    }
+
+    obj->oPosX = x;
+    obj->oPosY = y;
+    obj->oPosZ = z;
+    obj->oHomeX = x;
+    obj->oHomeY = y;
+    obj->oHomeZ = z;
+    obj->oMoveAngleYaw = yaw;
+    obj->oFaceAngleYaw = yaw;
+    obj->oFaceAnglePitch = 0;
+    obj->oFaceAngleRoll = 0;
+    obj->oForwardVel = 0.0f;
+    obj->oVelX = 0.0f;
+    obj->oVelY = 0.0f;
+    obj->oVelZ = 0.0f;
+    obj->oMoveFlags = 0;
+    obj->oInteractStatus = 0;
+    obj->oIntangibleTimer = 0;
+    obj_scale(obj, 1.0f);
+    vec3f_set(obj->header.gfx.pos, x, y, z);
+    obj->header.gfx.angle[0] = 0;
+    obj->header.gfx.angle[1] = yaw;
+    obj->header.gfx.angle[2] = 0;
+    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
 void mb64_objects_set_e2e_visibility(struct Object *visibleObject) {

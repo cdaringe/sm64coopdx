@@ -5,7 +5,7 @@
  * ------------------
  *  MB64 grid position (tx, ty, tz) in [0, 63] maps to SM64 world-space:
  *    world_x = (tx - MB64_GRID_CENTRE) * MB64_TILE_SCALE
- *    world_y =  ty                     * MB64_TILE_SCALE  (y=0 → ground)
+ *    world_y =  ty                     * MB64_TILE_SCALE  (y=0 -> ground)
  *    world_z = (tz - MB64_GRID_CENTRE) * MB64_TILE_SCALE
  *  This centres the level horizontally at the SM64 world origin.
  *
@@ -44,10 +44,9 @@
 #include "game_init.h"
 #include "surface_terrains.h"
 #include "actors/maker/header.h"
+#include "mb64_units.h"
 
 /* ── Coordinate constants ─────────────────────────────────────────────── */
-#define MB64_TILE_SCALE  150     /* SM64 units per MB64 grid step         */
-#define MB64_TILE_SUBUNITS 16
 
 /* Vertex color for textured MB64 faces. CoopDx material display lists own the
  * visible texture/light setup; vertices stay white so they do not tint assets. */
@@ -247,7 +246,7 @@ static void mb64_debug_make_offset_collision_vertex(Vtx *verts, u32 index,
                                                     const Mb64CollisionDebugVertex *src,
                                                     f32 nx, f32 ny, f32 nz,
                                                     u8 r, u8 g, u8 b, u8 a) {
-    const f32 offset = 3.0f;
+    const f32 offset = 6.0f;
     make_vertex(verts, index,
                 src->x + nx * offset,
                 src->y + ny * offset,
@@ -255,7 +254,8 @@ static void mb64_debug_make_offset_collision_vertex(Vtx *verts, u32 index,
                 0, 0, r, g, b, a);
 }
 
-static void mb64_debug_collision_color(s16 surfaceType, u8 color[4]) {
+static void mb64_debug_collision_color(const Mb64CollisionDebugFace *face, u8 color[4]) {
+    s16 surfaceType = face->surfaceType;
     if (surfaceType == SURFACE_BURNING) {
         color[0] = 255;
         color[1] = 48;
@@ -275,6 +275,13 @@ static void mb64_debug_collision_color(s16 surfaceType, u8 color[4]) {
         color[1] = 255;
         color[2] = 140;
         color[3] = 88;
+        return;
+    }
+    if (face->direction == MB64_MESH_FACE_BOTTOM) {
+        color[0] = 0;
+        color[1] = 180;
+        color[2] = 255;
+        color[3] = 132;
         return;
     }
 
@@ -341,7 +348,7 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
 
         if (mb64_debug_dist2_from_mario(cx, cy, cz) <= localRadius2) {
             u8 color[4];
-            mb64_debug_collision_color(face->surfaceType, color);
+            mb64_debug_collision_color(face, color);
             mb64_debug_make_offset_collision_vertex(vtx, 0, &vertices[face->indices[0]], nx, ny, nz, color[0], color[1], color[2], color[3]);
             mb64_debug_make_offset_collision_vertex(vtx, 1, &vertices[face->indices[1]], nx, ny, nz, color[0], color[1], color[2], color[3]);
             mb64_debug_make_offset_collision_vertex(vtx, 2, &vertices[face->indices[2]], nx, ny, nz, color[0], color[1], color[2], color[3]);
