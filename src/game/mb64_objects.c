@@ -835,6 +835,10 @@ static void mb64_apply_exclamation_box_visual(struct Object *obj) {
     obj->header.gfx.scale[1] *= MB64_MAKER_MODEL_SCALE;
     obj->header.gfx.scale[2] *= MB64_MAKER_MODEL_SCALE;
     obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    if (obj->oAction == MB64_EXCLAMATION_BOX_ACT_WAIT_FOR_RESPAWN) {
+        obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        return;
+    }
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
@@ -968,6 +972,9 @@ static void mb64_exclamation_box_act_explode(void) {
 
     if (content != NULL && content->doRespawn) {
         o->oAction = MB64_EXCLAMATION_BOX_ACT_WAIT_FOR_RESPAWN;
+        cur_obj_become_intangible();
+        o->oPosY = o->oHomeY;
+        o->oGraphYOffset = 0.0f;
         cur_obj_hide();
         return;
     }
