@@ -601,6 +601,8 @@ void mb64_e2e_write_state(void) {
             "mb64_objects_failed %u\n"
             "mb64_objects_dropped %u\n"
             "mb64_objects_total_authored %u\n"
+            "mb64_objects_vanilla_removed %u\n"
+            "mb64_objects_vanilla_remaining %u\n"
             "mb64_dynamic_objects %u\n"
             "mb64_dynamic_objects_synced %u\n"
             "mb64_bullies %u\n"
@@ -766,6 +768,8 @@ void mb64_e2e_write_state(void) {
             spawnDiag.failedObjectCount,
             spawnDiag.droppedObjectCount,
             spawnDiag.totalAuthoredObjectCount,
+            spawnDiag.vanillaRemovedObjectCount,
+            spawnDiag.vanillaRemainingObjectCount,
             objectDiag.liveDynamicObjectCount,
             objectDiag.syncedDynamicObjectCount,
             bullyDiag->liveObjectCount,

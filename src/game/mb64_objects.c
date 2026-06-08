@@ -2089,6 +2089,23 @@ static u32 mb64_objects_unload_vanilla_level_objects(void) {
     return removed;
 }
 
+static u32 mb64_objects_count_vanilla_level_objects(void) {
+    u32 remaining = 0;
+    for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
+        struct ObjectNode *listHead = &gObjectLists[list];
+        struct Object *obj = (struct Object *) listHead->next;
+        while (obj != (struct Object *) listHead) {
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+                !mb64_object_is_player_object(obj) &&
+                !mb64_objects_is_spawned(obj)) {
+                remaining++;
+            }
+            obj = (struct Object *) obj->header.next;
+        }
+    }
+    return remaining;
+}
+
 void mb64_objects_free(void) {
     if (gCurrentArea != NULL) {
         mb64_objects_unload_behavior(bhvMb64BulletBill);
@@ -2866,10 +2883,13 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     sLastSpawnDiagnostics.failedObjectCount = failed;
     sLastSpawnDiagnostics.droppedObjectCount = dropped;
     sLastSpawnDiagnostics.totalAuthoredObjectCount = lvl->header.object_count;
+    sLastSpawnDiagnostics.vanillaRemovedObjectCount = vanillaRemoved;
+    sLastSpawnDiagnostics.vanillaRemainingObjectCount = mb64_objects_count_vanilla_level_objects();
 
-    printf("[MB64_OBJECTS] spawned=%u unsupported=%u skipped=%u failed=%u dropped=%u vanilla_removed=%u total=%u red_coins=%u\n",
+    printf("[MB64_OBJECTS] spawned=%u unsupported=%u skipped=%u failed=%u dropped=%u vanilla_removed=%u vanilla_remaining=%u total=%u red_coins=%u\n",
            sSpawnedObjectCount, unsupportedCount, skipped, failed, dropped,
-           vanillaRemoved, lvl->header.object_count, redCoinCount);
+           vanillaRemoved, sLastSpawnDiagnostics.vanillaRemainingObjectCount,
+           lvl->header.object_count, redCoinCount);
     for (u32 type = 0; type < MB64_OBJECT_TYPE_COUNT; type++) {
         if (unsupported[type] != 0) {
             const char *name = sAdapters[type].name != NULL ? sAdapters[type].name : "unknown";

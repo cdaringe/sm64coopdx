@@ -32,6 +32,8 @@ struct Mb64ObjectSpawnDiagnostics {
     u32 failedObjectCount;
     u32 droppedObjectCount;
     u32 totalAuthoredObjectCount;
+    u32 vanillaRemovedObjectCount;
+    u32 vanillaRemainingObjectCount;
 };
 
 void mb64_objects_spawn(const mb64_level_t *lvl);
