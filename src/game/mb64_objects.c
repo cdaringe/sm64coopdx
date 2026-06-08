@@ -176,6 +176,7 @@ static struct Object *sMb64E2eBulletBillDisplay = NULL;
 static struct Object *sMb64E2eBulletBillCompare[4] = { NULL };
 static struct Waypoint sMb64Trajectories[MB64_TRAJECTORY_COUNT][MB64_TRAJECTORY_WAYPOINTS];
 static u32 sMb64ExclamationBoxContentSpawns = 0;
+static struct Mb64ObjectSpawnDiagnostics sLastSpawnDiagnostics = { 0 };
 
 enum Mb64ExclamationBoxAction {
     MB64_EXCLAMATION_BOX_ACT_INIT,
@@ -2222,6 +2223,13 @@ void mb64_objects_get_network_diagnostics(struct Mb64ObjectNetworkDiagnostics *d
     }
 }
 
+void mb64_objects_get_spawn_diagnostics(struct Mb64ObjectSpawnDiagnostics *diag) {
+    if (diag == NULL) {
+        return;
+    }
+    *diag = sLastSpawnDiagnostics;
+}
+
 struct Object *mb64_objects_find_nearest_pokey(f32 x, f32 y, f32 z) {
     struct Object *nearest = NULL;
     f32 nearestDist = 0.0f;
@@ -2743,10 +2751,14 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     mb64_objects_free();
     mb64_validate_expected_object_assets();
     mb64_prepare_trajectories(lvl);
+    sLastSpawnDiagnostics = (struct Mb64ObjectSpawnDiagnostics) { 0 };
 
     if (lvl == NULL || lvl->objects == NULL || lvl->header.object_count == 0 || gMarioObject == NULL) {
         if (gCurrentArea != NULL) {
             gCurrentArea->numRedCoins = 0;
+        }
+        if (lvl != NULL) {
+            sLastSpawnDiagnostics.totalAuthoredObjectCount = lvl->header.object_count;
         }
         return;
     }
@@ -2848,6 +2860,12 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     }
 
     u32 vanillaRemoved = mb64_objects_unload_vanilla_level_objects();
+    sLastSpawnDiagnostics.spawnedObjectCount = sSpawnedObjectCount;
+    sLastSpawnDiagnostics.unsupportedObjectCount = unsupportedCount;
+    sLastSpawnDiagnostics.skippedObjectCount = skipped;
+    sLastSpawnDiagnostics.failedObjectCount = failed;
+    sLastSpawnDiagnostics.droppedObjectCount = dropped;
+    sLastSpawnDiagnostics.totalAuthoredObjectCount = lvl->header.object_count;
 
     printf("[MB64_OBJECTS] spawned=%u unsupported=%u skipped=%u failed=%u dropped=%u vanilla_removed=%u total=%u red_coins=%u\n",
            sSpawnedObjectCount, unsupportedCount, skipped, failed, dropped,

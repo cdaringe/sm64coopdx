@@ -402,6 +402,8 @@ void mb64_e2e_write_state(void) {
 
     struct Mb64ObjectNetworkDiagnostics objectDiag;
     mb64_objects_get_network_diagnostics(&objectDiag);
+    struct Mb64ObjectSpawnDiagnostics spawnDiag;
+    mb64_objects_get_spawn_diagnostics(&spawnDiag);
     const struct Mb64ObjectNetworkDiagnosticCount *bullyDiag =
         mb64_objects_network_diagnostic(&objectDiag, MB64_OBJECT_NETWORK_DIAG_BULLY);
     const struct Mb64ObjectNetworkDiagnosticCount *thwompDiag =
@@ -593,6 +595,12 @@ void mb64_e2e_write_state(void) {
             "network_players %u\n"
             "mb64_objects_active %u\n"
             "mb64_objects_synced %u\n"
+            "mb64_objects_spawned %u\n"
+            "mb64_objects_unsupported %u\n"
+            "mb64_objects_skipped %u\n"
+            "mb64_objects_failed %u\n"
+            "mb64_objects_dropped %u\n"
+            "mb64_objects_total_authored %u\n"
             "mb64_dynamic_objects %u\n"
             "mb64_dynamic_objects_synced %u\n"
             "mb64_bullies %u\n"
@@ -752,6 +760,12 @@ void mb64_e2e_write_state(void) {
             (unsigned int)network_player_connected_count(),
             objectDiag.liveObjectCount,
             objectDiag.syncedObjectCount,
+            spawnDiag.spawnedObjectCount,
+            spawnDiag.unsupportedObjectCount,
+            spawnDiag.skippedObjectCount,
+            spawnDiag.failedObjectCount,
+            spawnDiag.droppedObjectCount,
+            spawnDiag.totalAuthoredObjectCount,
             objectDiag.liveDynamicObjectCount,
             objectDiag.syncedDynamicObjectCount,
             bullyDiag->liveObjectCount,

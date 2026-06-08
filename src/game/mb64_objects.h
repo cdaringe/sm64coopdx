@@ -25,9 +25,19 @@ struct Mb64ObjectNetworkDiagnostics {
     struct Mb64ObjectNetworkDiagnosticCount categories[MB64_OBJECT_NETWORK_DIAG_COUNT];
 };
 
+struct Mb64ObjectSpawnDiagnostics {
+    u32 spawnedObjectCount;
+    u32 unsupportedObjectCount;
+    u32 skippedObjectCount;
+    u32 failedObjectCount;
+    u32 droppedObjectCount;
+    u32 totalAuthoredObjectCount;
+};
+
 void mb64_objects_spawn(const mb64_level_t *lvl);
 void mb64_objects_free(void);
 int mb64_objects_is_spawned(const struct Object *obj);
+void mb64_objects_get_spawn_diagnostics(struct Mb64ObjectSpawnDiagnostics *diag);
 void mb64_objects_get_network_diagnostics(struct Mb64ObjectNetworkDiagnostics *diag);
 const struct Mb64ObjectNetworkDiagnosticCount *mb64_objects_network_diagnostic(
     const struct Mb64ObjectNetworkDiagnostics *diag,
