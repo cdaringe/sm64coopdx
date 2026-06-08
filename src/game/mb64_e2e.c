@@ -180,6 +180,11 @@ static s32 sMb64E2ePurpleSwitchBoxProbeBoxes = 0;
 static s32 sMb64E2ePurpleSwitchBoxProbeVisibleBoxes = 0;
 static s32 sMb64E2ePurpleSwitchBoxProbeLinkedBoxes = 0;
 static s32 sMb64E2ePurpleSwitchBoxProbeSwitchAction = -1;
+static s32 sMb64E2eExclamationBoxContentProbePassed = -1;
+static s32 sMb64E2eExclamationBoxContentProbeFrames = 0;
+static s32 sMb64E2eExclamationBoxContentProbeBoxesHit = 0;
+static s32 sMb64E2eExclamationBoxContentProbeSpawnedCaps = 0;
+static s32 sMb64E2eExclamationBoxContentProbeStartCaps = 0;
 static s32 sMb64E2eTraversalNudgeFrames = 0;
 static f32 sMb64E2eTraversalNudgeZ = 0.0f;
 static bool sMb64E2eCameraSpinInitialized = false;
@@ -206,12 +211,14 @@ static bool mb64_e2e_probe_bottom_collision(void);
 static bool mb64_e2e_probe_water_behavior(void);
 static bool mb64_e2e_probe_red_coin_star(void);
 static bool mb64_e2e_probe_purple_switch_hidden_boxes(void);
+static bool mb64_e2e_probe_exclamation_box_contents(void);
 static s32 mb64_e2e_count_near_mario(const BehaviorScript *behavior);
 static void mb64_e2e_update_flat_seam_walk(void);
 static void mb64_e2e_update_cliff_walk(void);
 static void mb64_e2e_update_death_respawn_probe(void);
 static void mb64_e2e_update_death_state_reset_probe(void);
 static void mb64_e2e_update_purple_switch_hidden_boxes(void);
+static void mb64_e2e_update_exclamation_box_contents(void);
 static void mb64_e2e_update_red_coin_star(void);
 
 static void mb64_e2e_init_camera_spin(void) {
@@ -334,6 +341,10 @@ static void mb64_e2e_update_commands(void) {
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
                 mb64_e2e_probe_purple_switch_hidden_boxes();
+            } else if (strncmp(command, "exclamation-box-content-probe", 29) == 0 &&
+                isNewCommand) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_probe_exclamation_box_contents();
             } else if (isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
             }
@@ -352,6 +363,7 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_death_respawn_probe();
     mb64_e2e_update_death_state_reset_probe();
     mb64_e2e_update_purple_switch_hidden_boxes();
+    mb64_e2e_update_exclamation_box_contents();
     mb64_e2e_update_red_coin_star();
 }
 
@@ -553,6 +565,9 @@ void mb64_e2e_write_state(void) {
             "purple_switch_box_probe_visible_boxes %d\n"
             "purple_switch_box_probe_linked_boxes %d\n"
             "purple_switch_box_probe_switch_action %d\n"
+            "exclamation_box_content_probe_passed %d\n"
+            "exclamation_box_content_probe_boxes_hit %d\n"
+            "exclamation_box_content_probe_spawned_caps %d\n"
             "y_min %.3f\n"
             "y_max %.3f\n"
             "floor_height %.3f\n"
@@ -708,6 +723,9 @@ void mb64_e2e_write_state(void) {
             sMb64E2ePurpleSwitchBoxProbeVisibleBoxes,
             sMb64E2ePurpleSwitchBoxProbeLinkedBoxes,
             sMb64E2ePurpleSwitchBoxProbeSwitchAction,
+            sMb64E2eExclamationBoxContentProbePassed,
+            sMb64E2eExclamationBoxContentProbeBoxesHit,
+            sMb64E2eExclamationBoxContentProbeSpawnedCaps,
             (double)sMinY,
             (double)sMaxY,
             (double)floorHeight,
@@ -2169,6 +2187,100 @@ static void mb64_e2e_update_purple_switch_hidden_boxes(void) {
                sMb64E2ePurpleSwitchBoxProbeLinkedBoxes,
                sMb64E2ePurpleSwitchBoxProbeVisibleBoxes,
                sMb64E2ePurpleSwitchBoxProbeSwitchAction);
+    }
+}
+
+static s32 mb64_e2e_count_cap_contents(void) {
+    uintptr_t *wingCap = segmented_to_virtual(bhvWingCap);
+    uintptr_t *metalCap = segmented_to_virtual(bhvMetalCap);
+    uintptr_t *vanishCap = segmented_to_virtual(bhvVanishCap);
+    s32 count = 0;
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+            continue;
+        }
+        if (obj->behavior == wingCap || obj->behavior == metalCap || obj->behavior == vanishCap) {
+            count++;
+        }
+    }
+    return count;
+}
+
+static struct Object *mb64_e2e_first_cap_exclamation_box(void) {
+    uintptr_t *boxBehavior = segmented_to_virtual(bhvMb64ExclamationBox);
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj->behavior == boxBehavior &&
+            obj->oBehParams2ndByte < 3) {
+            return obj;
+        }
+    }
+    return NULL;
+}
+
+static bool mb64_e2e_probe_exclamation_box_contents(void) {
+    struct Object *box = mb64_e2e_first_cap_exclamation_box();
+    sMb64E2eExclamationBoxContentProbePassed = -1;
+    sMb64E2eExclamationBoxContentProbeFrames = 90;
+    sMb64E2eExclamationBoxContentProbeBoxesHit = 0;
+    sMb64E2eExclamationBoxContentProbeSpawnedCaps = 0;
+    sMb64E2eExclamationBoxContentProbeStartCaps = mb64_e2e_count_cap_contents();
+
+    if (box == NULL) {
+        sMb64E2eExclamationBoxContentProbePassed = 0;
+        sMb64E2eExclamationBoxContentProbeFrames = 0;
+        printf("[MB64_E2E] exclamation box content probe failed: no MB64 cap box\n");
+        return false;
+    }
+
+    Vec3f marioPos;
+    vec3f_set(marioPos, box->oPosX + 90.0f, box->oPosY - 90.0f, box->oPosZ + 90.0f);
+    mb64_e2e_place_mario(marioPos);
+    set_mario_action(gMarioState, ACT_IDLE, 0);
+    box->oInteractStatus |= INT_STATUS_INTERACTED | INT_STATUS_WAS_ATTACKED;
+    sMb64E2eExclamationBoxContentProbeBoxesHit = 1;
+
+    vec3f_set(sMb64E2eFocusPoint, box->oPosX, box->oPosY + 80.0f, box->oPosZ);
+    vec3f_set(sMb64E2eFocusMarioPoint, marioPos[0], marioPos[1], marioPos[2]);
+    vec3f_set(sMb64E2eFocusCameraOffset, 650.0f, 420.0f, 760.0f);
+    sMb64E2eFocusMarioActive = true;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "exclamation_box_content");
+    mb64_e2e_ack_focus("exclamation_box_content");
+
+    printf("[MB64_E2E] exclamation box content probe started bparam=%d start_caps=%d box=(%.1f,%.1f,%.1f)\n",
+           box->oBehParams2ndByte,
+           sMb64E2eExclamationBoxContentProbeStartCaps,
+           (double)box->oPosX,
+           (double)box->oPosY,
+           (double)box->oPosZ);
+    return true;
+}
+
+static void mb64_e2e_update_exclamation_box_contents(void) {
+    if (sMb64E2eExclamationBoxContentProbeFrames <= 0 ||
+        sMb64E2eExclamationBoxContentProbePassed >= 0) {
+        return;
+    }
+
+    sMb64E2eExclamationBoxContentProbeSpawnedCaps =
+        mb64_e2e_count_cap_contents() - sMb64E2eExclamationBoxContentProbeStartCaps;
+    if (sMb64E2eExclamationBoxContentProbeBoxesHit > 0 &&
+        sMb64E2eExclamationBoxContentProbeSpawnedCaps > 0) {
+        sMb64E2eExclamationBoxContentProbePassed = 1;
+    } else if (--sMb64E2eExclamationBoxContentProbeFrames <= 0) {
+        sMb64E2eExclamationBoxContentProbePassed = 0;
+    }
+
+    if (sMb64E2eExclamationBoxContentProbePassed >= 0) {
+        printf("[MB64_E2E] exclamation box content probe passed=%d boxes_hit=%d spawned_caps=%d start_caps=%d\n",
+               sMb64E2eExclamationBoxContentProbePassed,
+               sMb64E2eExclamationBoxContentProbeBoxesHit,
+               sMb64E2eExclamationBoxContentProbeSpawnedCaps,
+               sMb64E2eExclamationBoxContentProbeStartCaps);
     }
 }
 

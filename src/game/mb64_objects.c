@@ -39,6 +39,7 @@
 #include "area.h"
 #include "pc/lua/smlua_hooks.h"
 #include "pc/lua/utils/smlua_model_utils.h"
+#include "pc/network/sync_object.h"
 #include "actors/common1.h"
 #include "actors/group2.h"
 #include "actors/onoffblock1/geo_header.h"
@@ -105,6 +106,11 @@ Gfx *geo_badge_material(s32 callContext, struct GraphNode *node, UNUSED void *co
 #define MB64_ONOFF_INACTIVE_INDEX 0
 #define MB64_ONOFF_ACTIVE_INDEX 1
 #define MB64_ONOFF_STATE_COUNT 2
+#define MB64_EXCLAMATION_BOX_TYPE_COUNT 7
+#define MB64_EXCLAMATION_BOX_SCALE_ANGLE_START 0x4000
+#define MB64_EXCLAMATION_BOX_SCALE_ANGLE_STEP 0x1000
+#define MB64_EXCLAMATION_BOX_EXPLODE_FRAME 7
+#define MB64_EXCLAMATION_BOX_RESPAWN_FRAMES 300
 
 #define MB64_OBJ_BILLBOARD (1u << 0)
 #define MB64_OBJ_TREE_VARIANT (1u << 1)
@@ -132,6 +138,8 @@ enum Mb64ModelSource {
 #define MB64_EXPECTED_BOBOMB_BUDDY_MODEL E_MODEL_BOBOMB_BUDDY
 
 #define o gCurrentObject
+
+extern struct ObjectHitbox sExclamationBoxHitbox;
 
 struct Mb64ObjectAdapter {
     const char *name;
@@ -167,6 +175,40 @@ static u16 sMb64FatPlatModel = MODEL_NONE;
 static struct Object *sMb64E2eBulletBillDisplay = NULL;
 static struct Object *sMb64E2eBulletBillCompare[4] = { NULL };
 static struct Waypoint sMb64Trajectories[MB64_TRAJECTORY_COUNT][MB64_TRAJECTORY_WAYPOINTS];
+
+enum Mb64ExclamationBoxAction {
+    MB64_EXCLAMATION_BOX_ACT_INIT,
+    MB64_EXCLAMATION_BOX_ACT_OUTLINE,
+    MB64_EXCLAMATION_BOX_ACT_ACTIVE,
+    MB64_EXCLAMATION_BOX_ACT_SCALING,
+    MB64_EXCLAMATION_BOX_ACT_EXPLODE,
+    MB64_EXCLAMATION_BOX_ACT_WAIT_FOR_RESPAWN,
+};
+
+enum Mb64ExclamationBoxAnimState {
+    MB64_EXCLAMATION_BOX_ANIM_RED,
+    MB64_EXCLAMATION_BOX_ANIM_GREEN,
+    MB64_EXCLAMATION_BOX_ANIM_BLUE,
+    MB64_EXCLAMATION_BOX_ANIM_YELLOW,
+};
+
+struct Mb64ExclamationBoxContent {
+    u8 firstByte;
+    enum ModelExtendedId model;
+    const BehaviorScript *behavior;
+    u8 animState;
+    bool doRespawn;
+};
+
+static const struct Mb64ExclamationBoxContent sMb64ExclamationBoxContents[MB64_EXCLAMATION_BOX_TYPE_COUNT] = {
+    { 0, E_MODEL_MARIOS_WING_CAP,  bhvWingCap,              MB64_EXCLAMATION_BOX_ANIM_RED,    true },
+    { 6, E_MODEL_MARIOS_METAL_CAP, bhvMetalCap,             MB64_EXCLAMATION_BOX_ANIM_GREEN,  true },
+    { 0, E_MODEL_MARIOS_CAP,       bhvVanishCap,            MB64_EXCLAMATION_BOX_ANIM_BLUE,   true },
+    { 0, E_MODEL_KOOPA_SHELL,      bhvKoopaShell,           MB64_EXCLAMATION_BOX_ANIM_YELLOW, true },
+    { 0, E_MODEL_YELLOW_COIN,      bhvSingleCoinGetsSpawned, MB64_EXCLAMATION_BOX_ANIM_YELLOW, false },
+    { 0, E_MODEL_NONE,             bhvThreeCoinsSpawn,      MB64_EXCLAMATION_BOX_ANIM_YELLOW, false },
+    { 0, E_MODEL_NONE,             bhvTenCoinsSpawn,        MB64_EXCLAMATION_BOX_ANIM_YELLOW, false },
+};
 
 static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_SETTINGS] = MB64_SKIP_OBJECT("settings"),
@@ -596,8 +638,16 @@ static struct GraphNodeDisplayList *mb64_tree_display_list_node(const mb64_obj_t
     return mb64_native_display_list_node((Gfx *) tree_seg3_dl_mb64_palm_transparent, LAYER_TRANSPARENT_INTER);
 }
 
+static const struct Mb64ExclamationBoxContent *mb64_exclamation_box_content(u8 bparam) {
+    if (bparam >= MB64_EXCLAMATION_BOX_TYPE_COUNT) {
+        return NULL;
+    }
+    return &sMb64ExclamationBoxContents[bparam];
+}
+
 static u8 mb64_exclamation_box_anim_state(u8 bparam) {
-    return bparam < 3 ? bparam : 3;
+    const struct Mb64ExclamationBoxContent *content = mb64_exclamation_box_content(bparam);
+    return content != NULL ? content->animState : MB64_EXCLAMATION_BOX_ANIM_YELLOW;
 }
 
 static struct GraphNodeDisplayList *mb64_exclamation_box_display_list_node_for_param(u8 bparam) {
@@ -787,6 +837,171 @@ static void mb64_apply_exclamation_box_visual(struct Object *obj) {
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
+static s32 mb64_exclamation_box_player_cap_model(struct MarioState *m, s32 model) {
+    if (m == NULL) {
+        return model;
+    }
+
+    switch (model) {
+        case MODEL_MARIOS_CAP:
+            return m->character->capModelId;
+        case MODEL_MARIOS_METAL_CAP:
+            return m->character->capMetalModelId;
+        case MODEL_MARIOS_WING_CAP:
+            return m->character->capWingModelId;
+        default:
+            return model;
+    }
+}
+
+static void mb64_exclamation_box_spawn_contents(void) {
+    const struct Mb64ExclamationBoxContent *content =
+        mb64_exclamation_box_content(o->oBehParams2ndByte);
+    if (content == NULL) {
+        printf("[MB64_OBJECTS] exclamation_box_unknown_content bparam=%d pos=(%.1f,%.1f,%.1f)\n",
+               o->oBehParams2ndByte, o->oPosX, o->oPosY, o->oPosZ);
+        return;
+    }
+
+    struct MarioState *marioState = nearest_mario_state_to_object(o);
+    struct Object *player = marioState != NULL ? marioState->marioObj : NULL;
+    s32 model = mb64_exclamation_box_player_cap_model(
+        marioState,
+        smlua_model_util_load(content->model));
+    struct Object *spawned = spawn_object(o, model, content->behavior);
+    if (spawned != NULL) {
+        spawned->oVelY = 20.0f;
+        spawned->oForwardVel = 3.0f;
+        if (player != NULL) {
+            spawned->oMoveAngleYaw = player->oMoveAngleYaw;
+            spawned->globalPlayerIndex = player->globalPlayerIndex;
+        }
+
+        enum BehaviorId behaviorId = get_id_from_behavior(content->behavior);
+        if (behaviorId != id_bhvSpawnedStar) {
+            sync_object_set_id(spawned);
+            struct SyncObject *syncObject = sync_object_get(spawned->oSyncID);
+            if (syncObject != NULL) {
+                syncObject->extendedModelId = content->model;
+            }
+
+            struct Object *spawnObjects[] = { spawned };
+            u32 models[] = { model };
+            network_send_spawn_objects(spawnObjects, models, 1);
+        }
+    }
+
+    o->oBehParams &= 0x00FFFFFF;
+    o->oBehParams |= (u32) content->firstByte << 24;
+    if (content->model == E_MODEL_STAR) {
+        o->oFlags |= OBJ_FLAG_PERSISTENT_RESPAWN;
+    }
+}
+
+static void mb64_exclamation_box_act_init(void) {
+    o->oAction = MB64_EXCLAMATION_BOX_ACT_ACTIVE;
+    o->oAnimState = mb64_exclamation_box_anim_state(o->oBehParams2ndByte);
+}
+
+static void mb64_exclamation_box_act_outline(void) {
+    o->oAction = MB64_EXCLAMATION_BOX_ACT_ACTIVE;
+    cur_obj_set_model(smlua_model_util_load(E_MODEL_EXCLAMATION_BOX));
+}
+
+static void mb64_exclamation_box_act_active(void) {
+    obj_set_hitbox(o, &sExclamationBoxHitbox);
+    if (o->oTimer == 0) {
+        cur_obj_unhide();
+        cur_obj_become_tangible();
+        o->oInteractStatus = 0;
+        o->oPosY = o->oHomeY;
+        o->oGraphYOffset = 0.0f;
+    }
+
+    if (nearest_mario_state_to_object(o) == &gMarioStates[0] &&
+        cur_obj_was_attacked_or_ground_pounded()) {
+        cur_obj_become_intangible();
+        o->oExclamationBoxUnkFC = MB64_EXCLAMATION_BOX_SCALE_ANGLE_START;
+        o->oVelY = 30.0f;
+        o->oGravity = -8.0f;
+        o->oFloorHeight = o->oPosY;
+        o->oAction = MB64_EXCLAMATION_BOX_ACT_SCALING;
+        network_send_object(o);
+        queue_rumble_data_object(o, 5, 80);
+    }
+    load_object_collision_model();
+}
+
+static void mb64_exclamation_box_act_scaling(void) {
+    cur_obj_move_using_fvel_and_gravity();
+    if (o->oVelY < 0.0f) {
+        o->oVelY = 0.0f;
+        o->oGravity = 0.0f;
+    }
+
+    o->oExclamationBoxUnkF8 = (sins(o->oExclamationBoxUnkFC) + 1.0f) * 0.3f;
+    o->oExclamationBoxUnkF4 = (-sins(o->oExclamationBoxUnkFC) + 1.0f) * 0.5f + 1.0f;
+    o->oGraphYOffset = (-sins(o->oExclamationBoxUnkFC) + 1.0f) * 26.0f;
+    o->oExclamationBoxUnkFC += MB64_EXCLAMATION_BOX_SCALE_ANGLE_STEP;
+    o->header.gfx.scale[0] = o->oExclamationBoxUnkF4 * 2.0f;
+    o->header.gfx.scale[1] = o->oExclamationBoxUnkF8 * 2.0f;
+    o->header.gfx.scale[2] = o->oExclamationBoxUnkF4 * 2.0f;
+
+    if (o->oTimer == MB64_EXCLAMATION_BOX_EXPLODE_FRAME) {
+        o->oAction = MB64_EXCLAMATION_BOX_ACT_EXPLODE;
+    }
+}
+
+static void mb64_exclamation_box_act_explode(void) {
+    const struct Mb64ExclamationBoxContent *content =
+        mb64_exclamation_box_content(o->oBehParams2ndByte);
+    mb64_exclamation_box_spawn_contents();
+    spawn_mist_particles_variable(0, 0, 46.0f);
+    spawn_triangle_break_particles(20, 139, 0.3f, o->oAnimState);
+    create_sound_spawner(SOUND_GENERAL_BREAK_BOX);
+
+    if (content != NULL && content->doRespawn) {
+        o->oAction = MB64_EXCLAMATION_BOX_ACT_WAIT_FOR_RESPAWN;
+        cur_obj_hide();
+        return;
+    }
+
+    obj_mark_for_deletion(o);
+}
+
+static void mb64_exclamation_box_act_wait_for_respawn(void) {
+    if (o->oTimer > MB64_EXCLAMATION_BOX_RESPAWN_FRAMES) {
+        o->oAction = MB64_EXCLAMATION_BOX_ACT_ACTIVE;
+        sync_object_forget_last_reliable_packet(o->oSyncID);
+    }
+}
+
+static void mb64_exclamation_box_update(void) {
+    switch (o->oAction) {
+        case MB64_EXCLAMATION_BOX_ACT_INIT:
+            mb64_exclamation_box_act_init();
+            break;
+        case MB64_EXCLAMATION_BOX_ACT_OUTLINE:
+            mb64_exclamation_box_act_outline();
+            break;
+        case MB64_EXCLAMATION_BOX_ACT_ACTIVE:
+            mb64_exclamation_box_act_active();
+            break;
+        case MB64_EXCLAMATION_BOX_ACT_SCALING:
+            mb64_exclamation_box_act_scaling();
+            break;
+        case MB64_EXCLAMATION_BOX_ACT_EXPLODE:
+            mb64_exclamation_box_act_explode();
+            break;
+        case MB64_EXCLAMATION_BOX_ACT_WAIT_FOR_RESPAWN:
+            mb64_exclamation_box_act_wait_for_respawn();
+            break;
+        default:
+            o->oAction = MB64_EXCLAMATION_BOX_ACT_INIT;
+            break;
+    }
+}
+
 static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, const struct Mb64ObjectAdapter *adapter) {
     if (obj == NULL || src == NULL) {
         return;
@@ -861,12 +1076,22 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
 }
 
 void bhv_mb64_exclamation_box_init(void) {
-    bhv_exclamation_box_init();
+    struct SyncObject* so = sync_object_init(o, SYNC_DISTANCE_ONLY_EVENTS);
+    if (so != NULL) {
+        so->syncDeathEvent = FALSE;
+        sync_object_init_field(o, &o->oAction);
+        sync_object_init_field(o, &o->oTimer);
+        sync_object_init_field(o, &o->oPosX);
+        sync_object_init_field(o, &o->oPosY);
+        sync_object_init_field(o, &o->oPosZ);
+        sync_object_init_field(o, &o->oExclamationBoxUnkFC);
+    }
     mb64_apply_exclamation_box_visual(o);
 }
 
 void bhv_mb64_exclamation_box_loop(void) {
-    bhv_exclamation_box_loop();
+    cur_obj_scale(2.0f);
+    mb64_exclamation_box_update();
     mb64_apply_exclamation_box_visual(o);
 }
 
@@ -2586,9 +2811,6 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         obj->oMoveAngleYaw = (s16)(src->rot * 0x4000);
         obj->oBehParams2ndByte = src->bparam;
         obj->oBehParams = ((u32)src->bparam << 16);
-        if (src->type == MB64_OBJECT_TYPE_EXCL_BOX) {
-            obj->oBehParams |= (1u << 24);
-        }
         f32 scale = adapter->scale;
         if ((adapter->flags & MB64_OBJ_MAKER_SCALE) != 0) {
             scale *= MB64_MAKER_MODEL_SCALE;
