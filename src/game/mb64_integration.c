@@ -34,9 +34,6 @@ static int sMb64PendingLoad = 0;
 static char sMb64PendingLoadPath[4096] = { 0 };
 static char sMb64LoadedPath[4096] = { 0 };
 
-#define MB64_MUSIC_INDEX_SKYLOFT 76
-#define MB64_SEQ_SKYLOFT 0x6B
-
 static const s8 sMb64SkyboxMap[] = {
     BACKGROUND_OCEAN_SKY,       /* Ocean Hills */
     BACKGROUND_BELOW_CLOUDS,    /* Cloudy Sky */
@@ -58,26 +55,6 @@ static const s32 sMb64EnvFxMap[MB64_ENVFX_COUNT] = {
     [MB64_ENVFX_SANDSTORM] = ENVFX_SANDSTORM,
 };
 
-/* MB64 saves music as an index into seq_musicmenu_array. Keep this table in
- * the same save-format order so the loader does not invent per-level aliases. */
-static const u8 sMb64MusicSeqMap[] = {
-    0x03, /* Bob-omb Battlefield */
-    0x09, /* Slider */
-    0x05, /* Dire, Dire Docks */
-    0x05, /* Dire, Dire Docks (Underwater) */
-    0x06, /* Lethal Lava Land */
-    0x08, /* Cool, Cool Mountain */
-    0x0A, /* Big Boo's Haunt */
-    0x0C, /* Hazy Maze Cave */
-    0x0C, /* Hazy Maze Cave (Haze) */
-    0x11, /* Koopa's Road */
-    0x16, /* Stage Boss */
-    0x07, /* Koopa's Theme */
-    0x19, /* Ultimate Koopa */
-    0x04, /* Inside the Castle Walls */
-    [MB64_MUSIC_INDEX_SKYLOFT] = MB64_SEQ_SKYLOFT, /* Skyloft (Skyward Sword) */
-};
-
 /* Convert libmb64 save-format envfx ids to CoopDx runtime particle modes. */
 int mb64_integration_envfx_mode_for_e2e(u8 mb64EnvFx) {
     if (mb64EnvFx >= ARRAY_COUNT(sMb64EnvFxMap)) {
@@ -87,9 +64,11 @@ int mb64_integration_envfx_mode_for_e2e(u8 mb64EnvFx) {
 }
 
 u16 mb64_integration_music_sequence_for_e2e(u8 mb64Seq) {
-    if (mb64Seq < ARRAY_COUNT(sMb64MusicSeqMap) && sMb64MusicSeqMap[mb64Seq] != 0) {
-        return sMb64MusicSeqMap[mb64Seq];
+    const u8 seq = mb64_music_sequence_from_index(mb64Seq);
+    if (seq != 0) {
+        return seq;
     }
+    printf("[MB64_THEME] invalid_music_index=%u fallback_seq=%u\n", mb64Seq, SEQ_LEVEL_GRASS);
     return SEQ_LEVEL_GRASS;
 }
 
