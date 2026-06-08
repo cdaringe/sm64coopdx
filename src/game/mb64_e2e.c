@@ -59,6 +59,8 @@
 #define MB64_E2E_DEATH_RESET_PHASE_IDLE 0
 #define MB64_E2E_DEATH_RESET_PHASE_COLLECT 1
 #define MB64_E2E_DEATH_RESET_PHASE_DIE 2
+#define MB64_E2E_EXCLAMATION_BOX_PROBE_FRAMES 120
+#define MB64_E2E_EXCLAMATION_BOX_HIT_FRAMES 30
 
 static f32 sMb64E2eNonCollisionTileTop = -100000.0f;
 static f32 sMb64E2eNonCollisionFloorY = -100000.0f;
@@ -185,6 +187,8 @@ static s32 sMb64E2eExclamationBoxContentProbeFrames = 0;
 static s32 sMb64E2eExclamationBoxContentProbeBoxesHit = 0;
 static s32 sMb64E2eExclamationBoxContentProbeSpawnedCaps = 0;
 static s32 sMb64E2eExclamationBoxContentProbeStartCaps = 0;
+static s32 sMb64E2eExclamationBoxContentProbeHitFrames = 0;
+static struct Object *sMb64E2eExclamationBoxContentProbeBox = NULL;
 static s32 sMb64E2eTraversalNudgeFrames = 0;
 static f32 sMb64E2eTraversalNudgeZ = 0.0f;
 static bool sMb64E2eCameraSpinInitialized = false;
@@ -2206,10 +2210,12 @@ static struct Object *mb64_e2e_first_cap_exclamation_box(void) {
 static bool mb64_e2e_probe_exclamation_box_contents(void) {
     struct Object *box = mb64_e2e_first_cap_exclamation_box();
     sMb64E2eExclamationBoxContentProbePassed = -1;
-    sMb64E2eExclamationBoxContentProbeFrames = 90;
+    sMb64E2eExclamationBoxContentProbeFrames = MB64_E2E_EXCLAMATION_BOX_PROBE_FRAMES;
     sMb64E2eExclamationBoxContentProbeBoxesHit = 0;
     sMb64E2eExclamationBoxContentProbeSpawnedCaps = 0;
     sMb64E2eExclamationBoxContentProbeStartCaps = mb64_objects_e2e_exclamation_box_content_spawns();
+    sMb64E2eExclamationBoxContentProbeHitFrames = 0;
+    sMb64E2eExclamationBoxContentProbeBox = NULL;
 
     if (box == NULL) {
         sMb64E2eExclamationBoxContentProbePassed = 0;
@@ -2222,8 +2228,8 @@ static bool mb64_e2e_probe_exclamation_box_contents(void) {
     vec3f_set(marioPos, box->oPosX + 90.0f, box->oPosY - 90.0f, box->oPosZ + 90.0f);
     mb64_e2e_place_mario(marioPos);
     set_mario_action(gMarioState, ACT_IDLE, 0);
-    box->oInteractStatus |= INT_STATUS_INTERACTED | INT_STATUS_WAS_ATTACKED;
-    sMb64E2eExclamationBoxContentProbeBoxesHit = 1;
+    sMb64E2eExclamationBoxContentProbeBox = box;
+    sMb64E2eExclamationBoxContentProbeHitFrames = MB64_E2E_EXCLAMATION_BOX_HIT_FRAMES;
 
     vec3f_set(sMb64E2eFocusPoint, box->oPosX, box->oPosY + 80.0f, box->oPosZ);
     vec3f_set(sMb64E2eFocusMarioPoint, marioPos[0], marioPos[1], marioPos[2]);
@@ -2247,6 +2253,19 @@ static void mb64_e2e_update_exclamation_box_contents(void) {
     if (sMb64E2eExclamationBoxContentProbeFrames <= 0 ||
         sMb64E2eExclamationBoxContentProbePassed >= 0) {
         return;
+    }
+
+    if (sMb64E2eExclamationBoxContentProbeHitFrames > 0) {
+        struct Object *box = sMb64E2eExclamationBoxContentProbeBox;
+        if (box == NULL || box->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+            box = mb64_e2e_first_cap_exclamation_box();
+            sMb64E2eExclamationBoxContentProbeBox = box;
+        }
+        if (box != NULL && box->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+            box->oInteractStatus |= INT_STATUS_INTERACTED | INT_STATUS_WAS_ATTACKED;
+            sMb64E2eExclamationBoxContentProbeBoxesHit++;
+        }
+        sMb64E2eExclamationBoxContentProbeHitFrames--;
     }
 
     sMb64E2eExclamationBoxContentProbeSpawnedCaps =
