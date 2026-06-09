@@ -416,6 +416,8 @@ local function collision_probe_blocked(probe)
         or (pushX + pushZ > 0.5)
 end
 
+local collision_debug_line
+
 local function update_collision_stuck_logging(probe)
     if probe == nil then return end
     local frame = tonumber(probe.frame) or 0
@@ -461,7 +463,7 @@ local function collision_probe_signature(probe)
         tostring(wall.object and "object" or "terrain"))
 end
 
-local function collision_debug_line(probe)
+function collision_debug_line(probe)
     if probe == nil then return "MB64 COLLISION PROBE UNAVAILABLE" end
     local walls = probe.walls or {}
     local aheadWalls = probe.aheadWalls or {}
