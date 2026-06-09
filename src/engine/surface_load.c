@@ -804,8 +804,22 @@ static void load_object_collision_model_internal(bool isSOC) {
         f32 tangibleDist = gCurrentObject->oCollisionDistance;
 
         for (s32 i = 0; i < MAX_PLAYERS; i++) {
-            f32 dist = dist_between_objects(gCurrentObject, gMarioStates[i].marioObj);
-            if (dist < tangibleDist) { anyPlayerInTangibleRange = TRUE; }
+            struct Object *player = gMarioStates[i].marioObj;
+            if (player == NULL) { continue; }
+            if (gCurrentObject->oFlags & OBJ_FLAG_EXACT_TILE_SIZE) {
+                f32 xDist = absf(gCurrentObject->oPosX - player->oPosX) - 70.0f - 0.1f;
+                f32 zDist = absf(gCurrentObject->oPosZ - player->oPosZ) - 70.0f - 0.1f;
+                f32 yDist = player->oPosY - gCurrentObject->oPosY;
+                if (xDist < 128.0f &&
+                    zDist < 128.0f &&
+                    yDist > -288.0f &&
+                    yDist < tangibleDist + 1000.0f) {
+                    anyPlayerInTangibleRange = TRUE;
+                }
+            } else {
+                f32 dist = dist_between_objects(gCurrentObject, player);
+                if (dist < tangibleDist) { anyPlayerInTangibleRange = TRUE; }
+            }
         }
 
         // If the object collision is supposed to be loaded more than the
@@ -815,11 +829,15 @@ static void load_object_collision_model_internal(bool isSOC) {
         }
     }
 
-    // Update if no Time Stop, in range, and in the current room. (or if static)
+    bool exactTileCollision = (gCurrentObject->oFlags & OBJ_FLAG_EXACT_TILE_SIZE) != 0;
+
+    // Update if no Time Stop, in range, and in the current room. MB64 exact-tile
+    // objects are authored outside SM64 room volumes, so their collision must
+    // follow the exact-tile range test instead of vanilla room membership.
     if (isSOC ||
         (!(gTimeStopState & TIME_STOP_ACTIVE)
         && (anyPlayerInTangibleRange)
-        && !(gCurrentObject->activeFlags & ACTIVE_FLAG_IN_DIFFERENT_ROOM))
+        && (exactTileCollision || !(gCurrentObject->activeFlags & ACTIVE_FLAG_IN_DIFFERENT_ROOM)))
     ) {
         collisionData++;
         transform_object_vertices(&collisionData, sVertexData);

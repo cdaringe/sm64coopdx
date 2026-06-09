@@ -61,6 +61,7 @@
 #define MB64_E2E_DEATH_RESET_PHASE_DIE 2
 #define MB64_E2E_EXCLAMATION_BOX_PROBE_FRAMES 120
 #define MB64_E2E_EXCLAMATION_BOX_HIT_FRAMES 30
+#define MB64_E2E_NOTEBLOCK_PROBE_FRAMES 90
 
 static f32 sMb64E2eNonCollisionTileTop = -100000.0f;
 static f32 sMb64E2eNonCollisionFloorY = -100000.0f;
@@ -201,6 +202,23 @@ static s32 sMb64E2eExclamationBoxContentProbeVisibleCaps = 0;
 static s32 sMb64E2eExclamationBoxContentProbeStartCaps = 0;
 static s32 sMb64E2eExclamationBoxContentProbeHitFrames = 0;
 static struct Object *sMb64E2eExclamationBoxContentProbeBox = NULL;
+static s32 sMb64E2eNoteblockProbePassed = -1;
+static s32 sMb64E2eNoteblockProbeStarted = 0;
+static s32 sMb64E2eNoteblockProbeFrames = 0;
+static s32 sMb64E2eNoteblockProbeAction = 0;
+static f32 sMb64E2eNoteblockProbeMarioVelY = 0.0f;
+static f32 sMb64E2eNoteblockProbeBlockVelY = 0.0f;
+static f32 sMb64E2eNoteblockProbeOffset = 0.0f;
+static s32 sMb64E2eNoteblockProbePlatformIsBlock = 0;
+static s32 sMb64E2eNoteblockProbeFloorIsBlock = 0;
+static f32 sMb64E2eNoteblockProbeBlockX = 0.0f;
+static f32 sMb64E2eNoteblockProbeBlockY = 0.0f;
+static f32 sMb64E2eNoteblockProbeBlockZ = 0.0f;
+static f32 sMb64E2eNoteblockProbeMarioBlockYGap = 0.0f;
+static s32 sMb64E2eNoteblockProbeBlockFlags = 0;
+static s32 sMb64E2eNoteblockProbeBlockActiveFlags = 0;
+static s32 sMb64E2eNoteblockProbeBlockSurfaces = 0;
+static struct Object *sMb64E2eNoteblockProbeBlock = NULL;
 static s32 sMb64E2eTraversalNudgeFrames = 0;
 static f32 sMb64E2eTraversalNudgeZ = 0.0f;
 static bool sMb64E2eCameraSpinInitialized = false;
@@ -229,6 +247,7 @@ static bool mb64_e2e_probe_water_behavior(void);
 static bool mb64_e2e_probe_red_coin_star(void);
 static bool mb64_e2e_probe_purple_switch_hidden_boxes(void);
 static bool mb64_e2e_probe_exclamation_box_contents(void);
+static bool mb64_e2e_probe_noteblock_bounce(void);
 static s32 mb64_e2e_count_near_mario(const BehaviorScript *behavior);
 static void mb64_e2e_update_flat_seam_walk(void);
 static void mb64_e2e_update_cliff_walk(void);
@@ -236,6 +255,7 @@ static void mb64_e2e_update_death_respawn_probe(void);
 static void mb64_e2e_update_death_state_reset_probe(void);
 static void mb64_e2e_update_purple_switch_hidden_boxes(void);
 static void mb64_e2e_update_exclamation_box_contents(void);
+static void mb64_e2e_update_noteblock_bounce(void);
 static void mb64_e2e_update_red_coin_star(void);
 
 static void mb64_e2e_init_camera_spin(void) {
@@ -366,6 +386,10 @@ static void mb64_e2e_update_commands(void) {
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
                 mb64_e2e_probe_exclamation_box_contents();
+            } else if (strncmp(command, "noteblock-bounce-probe", 22) == 0 &&
+                isNewCommand) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_probe_noteblock_bounce();
             } else if (isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
             }
@@ -385,6 +409,7 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_death_state_reset_probe();
     mb64_e2e_update_purple_switch_hidden_boxes();
     mb64_e2e_update_exclamation_box_contents();
+    mb64_e2e_update_noteblock_bounce();
     mb64_e2e_update_red_coin_star();
 }
 
@@ -603,6 +628,21 @@ void mb64_e2e_write_state(void) {
             "exclamation_box_content_probe_spawned_caps %d\n"
             "exclamation_box_content_probe_box_hidden %d\n"
             "exclamation_box_content_probe_visible_caps %d\n"
+            "noteblock_probe_passed %d\n"
+            "noteblock_probe_started %d\n"
+            "noteblock_probe_action %d\n"
+            "noteblock_probe_mario_vel_y %.3f\n"
+            "noteblock_probe_block_vel_y %.3f\n"
+            "noteblock_probe_offset %.3f\n"
+            "noteblock_probe_platform_is_block %d\n"
+            "noteblock_probe_floor_is_block %d\n"
+            "noteblock_probe_block_x %.3f\n"
+            "noteblock_probe_block_y %.3f\n"
+            "noteblock_probe_block_z %.3f\n"
+            "noteblock_probe_mario_block_y_gap %.3f\n"
+            "noteblock_probe_block_flags %d\n"
+            "noteblock_probe_block_active_flags %d\n"
+            "noteblock_probe_block_surfaces %d\n"
             "y_min %.3f\n"
             "y_max %.3f\n"
             "floor_height %.3f\n"
@@ -781,6 +821,21 @@ void mb64_e2e_write_state(void) {
             sMb64E2eExclamationBoxContentProbeSpawnedCaps,
             sMb64E2eExclamationBoxContentProbeBoxHidden,
             sMb64E2eExclamationBoxContentProbeVisibleCaps,
+            sMb64E2eNoteblockProbePassed,
+            sMb64E2eNoteblockProbeStarted,
+            sMb64E2eNoteblockProbeAction,
+            (double)sMb64E2eNoteblockProbeMarioVelY,
+            (double)sMb64E2eNoteblockProbeBlockVelY,
+            (double)sMb64E2eNoteblockProbeOffset,
+            sMb64E2eNoteblockProbePlatformIsBlock,
+            sMb64E2eNoteblockProbeFloorIsBlock,
+            (double)sMb64E2eNoteblockProbeBlockX,
+            (double)sMb64E2eNoteblockProbeBlockY,
+            (double)sMb64E2eNoteblockProbeBlockZ,
+            (double)sMb64E2eNoteblockProbeMarioBlockYGap,
+            sMb64E2eNoteblockProbeBlockFlags,
+            sMb64E2eNoteblockProbeBlockActiveFlags,
+            sMb64E2eNoteblockProbeBlockSurfaces,
             (double)sMinY,
             (double)sMaxY,
             (double)floorHeight,
@@ -2379,6 +2434,156 @@ static void mb64_e2e_update_exclamation_box_contents(void) {
                sMb64E2eExclamationBoxContentProbeVisibleCaps,
                sMb64E2eExclamationBoxContentProbeBoxHidden,
                sMb64E2eExclamationBoxContentProbeStartCaps);
+    }
+}
+
+static struct Object *mb64_e2e_first_noteblock(void) {
+    uintptr_t *noteblockBehavior = segmented_to_virtual(bhvMb64Noteblock);
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj->behavior == noteblockBehavior) {
+            return obj;
+        }
+    }
+    return NULL;
+}
+
+static void mb64_e2e_place_mario_on_noteblock(struct Object *block) {
+    if (block == NULL || gMarioState == NULL || gMarioObject == NULL) { return; }
+    const f32 topY = block->oPosY + 127.0f;
+    mb64_e2e_restore_mario_state();
+    vec3f_set(gMarioState->pos, block->oPosX, topY + 6.0f, block->oPosZ);
+    vec3f_set(gMarioState->vel, 0.0f, -1.0f, 0.0f);
+    gMarioState->forwardVel = 0.0f;
+    gMarioState->faceAngle[1] = 0;
+    gMarioState->intendedMag = 0.0f;
+    gMarioState->controller->stickMag = 0.0f;
+    gMarioObject->oPosX = gMarioState->pos[0];
+    gMarioObject->oPosY = gMarioState->pos[1];
+    gMarioObject->oPosZ = gMarioState->pos[2];
+    vec3f_copy(gMarioObject->header.gfx.pos, gMarioState->pos);
+    gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+}
+
+static bool mb64_e2e_probe_noteblock_bounce(void) {
+    struct Object *block = mb64_e2e_first_noteblock();
+    sMb64E2eNoteblockProbePassed = -1;
+    sMb64E2eNoteblockProbeStarted = 1;
+    sMb64E2eNoteblockProbeFrames = MB64_E2E_NOTEBLOCK_PROBE_FRAMES;
+    sMb64E2eNoteblockProbeAction = 0;
+    sMb64E2eNoteblockProbeMarioVelY = 0.0f;
+    sMb64E2eNoteblockProbeBlockVelY = 0.0f;
+    sMb64E2eNoteblockProbeOffset = 0.0f;
+    sMb64E2eNoteblockProbePlatformIsBlock = 0;
+    sMb64E2eNoteblockProbeFloorIsBlock = 0;
+    sMb64E2eNoteblockProbeBlockX = block != NULL ? block->oPosX : 0.0f;
+    sMb64E2eNoteblockProbeBlockY = block != NULL ? block->oPosY : 0.0f;
+    sMb64E2eNoteblockProbeBlockZ = block != NULL ? block->oPosZ : 0.0f;
+    sMb64E2eNoteblockProbeMarioBlockYGap = 0.0f;
+    sMb64E2eNoteblockProbeBlockFlags = block != NULL ? (s32)block->oFlags : 0;
+    sMb64E2eNoteblockProbeBlockActiveFlags = block != NULL ? block->activeFlags : 0;
+    sMb64E2eNoteblockProbeBlockSurfaces = block != NULL ? block->numSurfaces : 0;
+    sMb64E2eNoteblockProbeBlock = block;
+
+    if (block == NULL) {
+        sMb64E2eNoteblockProbePassed = 0;
+        sMb64E2eNoteblockProbeFrames = 0;
+        printf("[MB64_E2E] noteblock bounce probe failed: no MB64 noteblock\n");
+        return false;
+    }
+
+    mb64_e2e_place_mario_on_noteblock(block);
+    vec3f_set(sMb64E2eFocusPoint, block->oPosX, block->oPosY + 150.0f, block->oPosZ);
+    vec3f_set(sMb64E2eFocusMarioPoint, gMarioState->pos[0], gMarioState->pos[1], gMarioState->pos[2]);
+    vec3f_set(sMb64E2eFocusCameraOffset, 520.0f, 360.0f, 620.0f);
+    sMb64E2eFocusMarioActive = true;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "noteblock_bounce");
+    mb64_e2e_ack_focus("noteblock_bounce");
+    printf("[MB64_E2E] noteblock bounce probe started block=(%.1f,%.1f,%.1f) mario=(%.1f,%.1f,%.1f)\n",
+           (double)block->oPosX,
+           (double)block->oPosY,
+           (double)block->oPosZ,
+           (double)gMarioState->pos[0],
+           (double)gMarioState->pos[1],
+           (double)gMarioState->pos[2]);
+    return true;
+}
+
+static void mb64_e2e_update_noteblock_bounce(void) {
+    if (sMb64E2eNoteblockProbeFrames <= 0 ||
+        sMb64E2eNoteblockProbePassed >= 0) {
+        return;
+    }
+
+    struct Object *block = sMb64E2eNoteblockProbeBlock;
+    if (block == NULL || block->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        block = mb64_e2e_first_noteblock();
+        sMb64E2eNoteblockProbeBlock = block;
+    }
+    if (block == NULL || gMarioState == NULL) {
+        sMb64E2eNoteblockProbePassed = 0;
+        sMb64E2eNoteblockProbeFrames = 0;
+        return;
+    }
+
+    if (block->oVelY <= 0.0f &&
+        sMb64E2eNoteblockProbeFrames > MB64_E2E_NOTEBLOCK_PROBE_FRAMES - 12) {
+        mb64_e2e_place_mario_on_noteblock(block);
+    }
+
+    if (gMarioState->vel[1] > sMb64E2eNoteblockProbeMarioVelY) {
+        sMb64E2eNoteblockProbeMarioVelY = gMarioState->vel[1];
+        sMb64E2eNoteblockProbeAction = (s32)gMarioState->action;
+    }
+    if (block->oVelY > sMb64E2eNoteblockProbeBlockVelY) {
+        sMb64E2eNoteblockProbeBlockVelY = block->oVelY;
+    }
+    sMb64E2eNoteblockProbeOffset = block->oGraphYOffset;
+    sMb64E2eNoteblockProbeBlockX = block->oPosX;
+    sMb64E2eNoteblockProbeBlockY = block->oPosY;
+    sMb64E2eNoteblockProbeBlockZ = block->oPosZ;
+    sMb64E2eNoteblockProbeMarioBlockYGap = gMarioState->pos[1] - block->oPosY;
+    sMb64E2eNoteblockProbeBlockFlags = (s32)block->oFlags;
+    sMb64E2eNoteblockProbeBlockActiveFlags = block->activeFlags;
+    if ((s32)block->numSurfaces > sMb64E2eNoteblockProbeBlockSurfaces) {
+        sMb64E2eNoteblockProbeBlockSurfaces = block->numSurfaces;
+    }
+    if (gMarioObject != NULL && gMarioObject->platform == block) {
+        sMb64E2eNoteblockProbePlatformIsBlock = 1;
+    }
+    struct Surface *floor = NULL;
+    find_floor(gMarioState->pos[0], gMarioState->pos[1] + 120.0f, gMarioState->pos[2], &floor);
+    if (floor != NULL && floor->object == block) {
+        sMb64E2eNoteblockProbeFloorIsBlock = 1;
+    }
+    if (sMb64E2eNoteblockProbeMarioVelY >= 20.0f &&
+        sMb64E2eNoteblockProbeBlockVelY >= 45.0f &&
+        sMb64E2eNoteblockProbeAction == ACT_DOUBLE_JUMP &&
+        sMb64E2eNoteblockProbePlatformIsBlock &&
+        sMb64E2eNoteblockProbeFloorIsBlock &&
+        sMb64E2eNoteblockProbeBlockSurfaces >= 12 &&
+        sMb64E2eNoteblockProbeMarioBlockYGap >= 220.0f) {
+        sMb64E2eNoteblockProbePassed = 1;
+    } else if (--sMb64E2eNoteblockProbeFrames <= 0) {
+        sMb64E2eNoteblockProbePassed = 0;
+    }
+
+    if (sMb64E2eNoteblockProbePassed >= 0) {
+        printf("[MB64_E2E] noteblock bounce probe passed=%d action=0x%x mario_vel_y=%.1f block_vel_y=%.1f offset=%.1f platform=%d floor=%d y_gap=%.1f block=(%.1f,%.1f,%.1f)\n",
+               sMb64E2eNoteblockProbePassed,
+               sMb64E2eNoteblockProbeAction,
+               (double)sMb64E2eNoteblockProbeMarioVelY,
+               (double)sMb64E2eNoteblockProbeBlockVelY,
+               (double)sMb64E2eNoteblockProbeOffset,
+               sMb64E2eNoteblockProbePlatformIsBlock,
+               sMb64E2eNoteblockProbeFloorIsBlock,
+               (double)sMb64E2eNoteblockProbeMarioBlockYGap,
+               (double)sMb64E2eNoteblockProbeBlockX,
+               (double)sMb64E2eNoteblockProbeBlockY,
+               (double)sMb64E2eNoteblockProbeBlockZ);
     }
 }
 

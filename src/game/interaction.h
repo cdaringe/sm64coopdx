@@ -344,6 +344,8 @@ Useful when changing Mario's state after certain actions, transitions, or to pre
 |descriptionEnd| */
 void mario_stop_riding_and_holding(struct MarioState *m);
 
+void reset_mario_pitch(struct MarioState *m);
+
 /* |description|
 Checks if Mario is currently wearing his normal cap on his head. 
 Returns true if Mario's flag state matches that of having the normal cap equipped on his head, otherwise false.

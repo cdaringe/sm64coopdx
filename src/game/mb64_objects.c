@@ -28,6 +28,7 @@
 #include "hardcoded.h"
 #include "interaction.h"
 #include "level_update.h"
+#include "mario.h"
 #include "memory.h"
 #include "spawn_object.h"
 #include "spawn_sound.h"
@@ -52,6 +53,10 @@
 
 #include "mb64_objects.h"
 #include "mb64_units.h"
+
+#ifndef SOUND_GENERAL_CRAZY_BOX_BOING_SLOW
+#define SOUND_GENERAL_CRAZY_BOX_BOING_SLOW SOUND_ARG_LOAD(SOUND_BANK_GENERAL, 0x6C, 0x80, SOUND_DISCRETE)
+#endif
 
 Gfx *geo_set_color_env(s32 callContext, struct GraphNode *node, UNUSED void *context) {
     Gfx *dlStart;
@@ -1343,7 +1348,50 @@ void bhv_mb64_woodplat_init(void) {
 }
 
 void bhv_mb64_noteblock_init(void) {
+    o->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
     mb64_apply_noteblock_visual(o);
+}
+
+void bhv_mb64_noteblock_loop(void) {
+    load_object_collision_model();
+    o->oGraphYOffset = sins(o->oTimer * 5000) * o->oVelY;
+    o->oVelY *= 0.95f;
+    o->header.gfx.throwMatrix = NULL;
+
+    if ((gMarioState->action & ACT_FLAG_INTANGIBLE) ||
+        (gMarioState->action & ACT_FLAG_SWIMMING) ||
+        gMarioState->health <= 0x100 ||
+        !cur_obj_is_mario_on_platform()) {
+        return;
+    }
+
+    o->oTimer = 0;
+    o->oVelY = 50.0f;
+    cur_obj_play_sound_2(SOUND_GENERAL_CRAZY_BOX_BOING_SLOW);
+    reset_mario_pitch(gMarioState);
+
+    u32 targetAction = ACT_DOUBLE_JUMP;
+    u32 targetSubaction = 0;
+    const u32 metalMario = gMarioState->action & ACT_FLAG_METAL_WATER;
+
+    if (gMarioState->heldObj != NULL) {
+        if (obj_has_behavior(gMarioState->heldObj, bhvJumpingBox)) {
+            targetAction = ACT_CRAZY_BOX_BOUNCE;
+            targetSubaction = 2;
+        } else if (obj_has_behavior(gMarioState->heldObj, bhvBreakableBoxSmall)) {
+            targetAction = metalMario ? ACT_HOLD_METAL_WATER_JUMP : ACT_HOLD_JUMP;
+        } else {
+            mario_stop_riding_and_holding(gMarioState);
+        }
+    } else if (gMarioState->riddenObj != NULL) {
+        targetAction = ACT_RIDING_SHELL_JUMP;
+    } else if (metalMario) {
+        targetAction = ACT_METAL_WATER_JUMP;
+    }
+
+    set_mario_action(gMarioState, targetAction, targetSubaction);
+    gMarioState->vel[1] = 95.0f;
+    gMarioState->squishTimer = 0;
 }
 
 void bhv_mb64_conveyor_init(void) {

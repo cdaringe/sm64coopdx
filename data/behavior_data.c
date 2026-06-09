@@ -538,15 +538,18 @@ const BehaviorScript bhvMb64WoodPlat[] = {
 };
 
 extern void bhv_mb64_noteblock_init(void);
+extern void bhv_mb64_noteblock_loop(void);
 const BehaviorScript bhvMb64Noteblock[] = {
     BEGIN(OBJ_LIST_SURFACE),
     OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW),
     LOAD_COLLISION_DATA(noteblock_collision),
     SET_FLOAT(oCollisionDistance, 128),
     SET_HOME(),
+    SCALE(0, 127),
     CALL_NATIVE(bhv_mb64_noteblock_init),
+    DELAY(1),
     BEGIN_LOOP(),
-        CALL_NATIVE(load_object_collision_model),
+        CALL_NATIVE(bhv_mb64_noteblock_loop),
     END_LOOP(),
 };
 
