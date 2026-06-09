@@ -1,5 +1,5 @@
 -- name: MB64 Level Loader
--- description: Load Mario Builder 64 (.mb64) levels into sm64coopdx.\nUse the in-game selector or the mod menu to choose a level. For automated runs, set MB64_LEVEL or MB64_LEVEL_PATH before enabling this mod.\nThe loaded level data is available to other mods via mb64_get_loaded_info().
+-- description: Load Mario Builder 64 (.mb64) levels into sm64coopdx.\nUse the in-game selector or the mod menu to choose a level. For automated runs, set MB64_LEVEL or MB64_LEVEL_PATH before enabling this mod.\nThe loaded level data is available to other mods via mb64_get_loaded_level_info().
 
 local MB64_EXTERNAL_LEVEL_DIR = "../../../assets"
 local MB64_DEFAULT_PATH = "../../../assets/Gargamel's Getaway.mb64"
@@ -68,6 +68,7 @@ local gSelectorOpen = not gShouldAutoLoad
 local gFrameCount = 0
 local gSelectorOpenedFrame = 0
 local gLastE2eCommand = ""
+local SELECTOR_PAGE_SIZE = 7
 local HUD_STATUS_X = 4
 local HUD_STATUS_Y = 72
 local HUD_SUMMARY_Y = 91
@@ -150,6 +151,19 @@ local function open_selector()
     gSelectorOpenedFrame = gFrameCount
 end
 
+local function close_selector()
+    gSelectorOpen = false
+end
+
+local function selector_page_count()
+    return math.max(1, math.ceil(#gLevels / SELECTOR_PAGE_SIZE))
+end
+
+local function selector_page()
+    if #gLevels == 0 then return 1 end
+    return math.floor((gSelectedIndex - 1) / SELECTOR_PAGE_SIZE) + 1
+end
+
 local function selected_level()
     return gLevels[gSelectedIndex]
 end
@@ -166,10 +180,22 @@ local function select_delta(delta)
     end
 end
 
+local function select_page_delta(delta)
+    if #gLevels == 0 then return end
+    gSelectedIndex = gSelectedIndex + delta * SELECTOR_PAGE_SIZE
+    if gSelectedIndex < 1 then gSelectedIndex = 1 end
+    if gSelectedIndex > #gLevels then gSelectedIndex = #gLevels end
+    local level = selected_level()
+    if level ~= nil then
+        gCurrentPath = level.path
+        gLoadStatus = "selected " .. level_label(level)
+    end
+end
+
 local function do_load()
     local ok = mb64_load_file(gCurrentPath)
     if ok then
-        gLevelInfo = mb64_get_loaded_info()
+        gLevelInfo = mb64_get_loaded_level_info()
         gLoadStatus = "loaded " .. basename(gCurrentPath)
         gQueuedPath = nil
         gSelectorOpen = false
@@ -216,6 +242,8 @@ end)
 hook_mod_menu_button("Open MB64 selector", function()
     open_selector()
 end)
+
+hook_mod_menu_text("Controller: L + R + D-Up opens selector; A loads; B closes; D-left/right pages")
 
 hook_mod_menu_checkbox("Show MB64 debug HUD", gShowDebugHud, function(_, value)
     gShowDebugHud = value
@@ -288,6 +316,21 @@ local function update_selector()
             end
         end
     end
+    local m = gMarioStates[0]
+    if m ~= nil and m.controller ~= nil then
+        local pressed = tonumber(m.controller.buttonPressed) or 0
+        local down = tonumber(m.controller.buttonDown) or 0
+        local selectorHotkey = (pressed & U_JPAD) ~= 0 and (down & L_TRIG) ~= 0 and (down & R_TRIG) ~= 0
+        if selectorHotkey then
+            if gSelectorOpen then
+                close_selector()
+            else
+                open_selector()
+            end
+            return
+        end
+    end
+
     if not gSelectorOpen then return end
 
     if (djui_hud_get_mouse_buttons_pressed() & L_MOUSE_BUTTON) ~= 0 then
@@ -295,14 +338,20 @@ local function update_selector()
         return
     end
 
-    local m = gMarioStates[0]
-    if m ~= nil then
-        if (m.controller.buttonPressed & U_JPAD) ~= 0 then
+    if m ~= nil and m.controller ~= nil then
+        local pressed = tonumber(m.controller.buttonPressed) or 0
+        if (pressed & U_JPAD) ~= 0 then
             select_delta(-1)
-        elseif (m.controller.buttonPressed & D_JPAD) ~= 0 then
+        elseif (pressed & D_JPAD) ~= 0 then
             select_delta(1)
-        elseif (m.controller.buttonPressed & A_BUTTON) ~= 0 then
+        elseif (pressed & L_JPAD) ~= 0 then
+            select_page_delta(-1)
+        elseif (pressed & R_JPAD) ~= 0 then
+            select_page_delta(1)
+        elseif (pressed & A_BUTTON) ~= 0 then
             load_selected()
+        elseif (pressed & B_BUTTON) ~= 0 then
+            close_selector()
         end
     end
 
@@ -344,7 +393,7 @@ hook_event(HOOK_UPDATE, update_input_debug)
 local function refresh_queued_load_status()
     if gQueuedPath == nil then return end
     if gFrameCount - gQueuedFrame < 8 then return end
-    local info = mb64_get_loaded_info()
+    local info = mb64_get_loaded_level_info()
     if info == nil then return end
     gLevelInfo = info
     gLoadStatus = "loaded " .. basename(gQueuedPath)
@@ -617,29 +666,31 @@ local function render_selector()
 
     djui_hud_set_resolution(RESOLUTION_N64)
     djui_hud_set_font(FONT_NORMAL)
-    djui_hud_set_color(0, 0, 0, 205)
-    djui_hud_render_rect(28, 30, 264, 134)
-    djui_hud_set_color(255, 255, 255, 255)
-    djui_hud_print_text("MB64 LEVELS", 38, 40, 0.48)
-    djui_hud_set_color(190, 190, 190, 230)
-    djui_hud_print_text("A LOAD   D-PAD CHOOSE", 38, 54, 0.34)
+    djui_hud_set_color(245, 245, 245, 238)
+    djui_hud_render_rect(26, 24, 270, 170)
+    djui_hud_set_color(0, 0, 0, 255)
+    djui_hud_print_text("MB64 LEVELS", 38, 36, 0.48)
+    djui_hud_set_color(70, 70, 70, 240)
+    djui_hud_print_text("A LOAD  B CLOSE  D-PAD CHOOSE/PAGE", 38, 51, 0.30)
 
-    local startIndex = math.max(1, math.min(gSelectedIndex - 2, math.max(1, #gLevels - 4)))
-    for i = startIndex, math.min(#gLevels, startIndex + 4) do
-        local y = 72 + (i - startIndex) * 15
+    local page = selector_page()
+    local startIndex = ((page - 1) * SELECTOR_PAGE_SIZE) + 1
+    local endIndex = math.min(#gLevels, startIndex + SELECTOR_PAGE_SIZE - 1)
+    for i = startIndex, endIndex do
+        local y = 70 + (i - startIndex) * 15
         if i == gSelectedIndex then
-            djui_hud_set_color(245, 245, 245, 245)
+            djui_hud_set_color(0, 0, 0, 235)
             djui_hud_render_rect(36, y - 2, 246, 12)
-            djui_hud_set_color(0, 0, 0, 255)
+            djui_hud_set_color(255, 255, 255, 255)
             djui_hud_print_text(level_label(gLevels[i]), 42, y, 0.36)
         else
-            djui_hud_set_color(215, 215, 215, 230)
+            djui_hud_set_color(30, 30, 30, 235)
             djui_hud_print_text(level_label(gLevels[i]), 42, y, 0.36)
         end
     end
 
-    djui_hud_set_color(185, 185, 185, 210)
-    djui_hud_print_text(string.format("%d LEVELS", #gLevels), 38, 148, 0.32)
+    djui_hud_set_color(70, 70, 70, 240)
+    djui_hud_print_text(string.format("PAGE %d/%d   %d LEVELS", page, selector_page_count(), #gLevels), 38, 178, 0.32)
     mb64_e2e_mark_selector_visible(#gLevels, level_label(gLevels[gSelectedIndex]))
 end
 

@@ -1220,13 +1220,13 @@ int smlua_func_mb64_e2e_read_command(lua_State* L) {
 }
 
 /**
- * mb64_get_loaded_info() → table or nil
+ * mb64_get_loaded_level_info() → table or nil
  *
  * Returns a Lua table with summary fields of the currently loaded level,
  * or nil if no level is loaded.
  * Fields: tile_count, object_count, theme, author, version
  */
-int smlua_func_mb64_get_loaded_info(lua_State* L) {
+int smlua_func_mb64_get_loaded_level_info(lua_State* L) {
     (void)L;
     if (gMb64Level == NULL) {
         lua_pushnil(L);
@@ -1693,6 +1693,6 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_list_levels", smlua_func_mb64_list_levels);
     smlua_bind_function(L, "mb64_e2e_mark_selector_visible", smlua_func_mb64_e2e_mark_selector_visible);
     smlua_bind_function(L, "mb64_e2e_read_command", smlua_func_mb64_e2e_read_command);
-    smlua_bind_function(L, "mb64_get_loaded_info", smlua_func_mb64_get_loaded_info);
+    smlua_bind_function(L, "mb64_get_loaded_level_info", smlua_func_mb64_get_loaded_level_info);
     smlua_bind_function(L, "mb64_get_collision_probe", smlua_func_mb64_get_collision_probe);
 }
