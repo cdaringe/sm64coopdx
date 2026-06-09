@@ -49,6 +49,16 @@ class ExceptionSpec:
     reason: str
 
 
+@dataclass(frozen=True)
+class ExceptionReportRow:
+    type_name: str
+    field: str
+    expected: str
+    actual: str
+    category: str
+    reason: str
+
+
 # Keep every known divergence explicit. This is technical debt, not permission
 # for new fallbacks: unsupported objects must stay unsupported until an MB64
 # behavior/model path exists, and supported mismatches must be listed here.
@@ -363,15 +373,54 @@ def field_allowed(type_name: str, field: str) -> bool:
     return exception is not None and field in exception.fields
 
 
+def classify_exception(field: str, expected: str | None, actual: str | None) -> str:
+    if field == "behavior" and actual == "bhvStaticObject" and expected not in {None, "bhvStaticObject"}:
+        return "static_behavior_standin"
+    if field == "behavior":
+        return "behavior_adapter"
+    if field == "model" and actual == "MODEL_NONE":
+        return "native_geo_or_behavior_owned_model"
+    if field == "model":
+        return "model_binding_gap"
+    return "semantic_adapter_gap"
+
+
+def write_exception_report(path: Path, rows: list[ExceptionReportRow]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+
+    def cell(value: str) -> str:
+        return value.replace("\t", " ").replace("\n", " ")
+
+    lines = [
+        "\t".join(["type", "field", "category", "mb64", "coopdx", "reason"]),
+    ]
+    for row in rows:
+        lines.append("\t".join([
+            cell(row.type_name),
+            cell(row.field),
+            cell(row.category),
+            cell(row.expected),
+            cell(row.actual),
+            cell(row.reason),
+        ]))
+    path.write_text("\n".join(lines) + "\n")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mb64-data", type=Path, required=True)
     parser.add_argument("--coop-adapter", type=Path, required=True)
+    parser.add_argument(
+        "--report",
+        type=Path,
+        help="write a TSV report of all explicitly allowed MB64 adapter gaps",
+    )
     args = parser.parse_args()
 
     mb64_specs = parse_mb64_specs(args.mb64_data)
     coop_adapters = parse_coop_adapters(args.coop_adapter)
     failures: list[str] = []
+    exception_rows: list[ExceptionReportRow] = []
 
     for type_name, mb64 in sorted(mb64_specs.items()):
         coop = coop_adapters.get(type_name)
@@ -396,6 +445,15 @@ def main() -> int:
             if expected == actual:
                 continue
             if field_allowed(type_name, field):
+                exception = PARITY_EXCEPTIONS[type_name]
+                exception_rows.append(ExceptionReportRow(
+                    type_name=type_name,
+                    field=field,
+                    expected=expected or "",
+                    actual=actual or "",
+                    category=classify_exception(field, expected, actual),
+                    reason=exception.reason,
+                ))
                 continue
             failures.append(
                 f"{type_name}: {field} mismatch: MB64={expected} coop={actual}; "
@@ -411,6 +469,16 @@ def main() -> int:
         for failure in failures:
             print(f"  - {failure}", file=sys.stderr)
         return 1
+
+    if args.report is not None:
+        write_exception_report(args.report, exception_rows)
+        static_behavior_standins = sum(
+            1 for row in exception_rows if row.category == "static_behavior_standin"
+        )
+        print(
+            f"MB64 object parity report wrote {len(exception_rows)} allowed gap(s) "
+            f"({static_behavior_standins} static behavior stand-in(s)) to {args.report}"
+        )
 
     print(f"MB64 object parity check passed ({len(mb64_specs)} MB64 specs checked)")
     return 0

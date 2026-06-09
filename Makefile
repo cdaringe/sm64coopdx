@@ -461,6 +461,7 @@ TOOLS_DIR := tools
 PYTHON := python3
 MB64_SOURCE_DIR ?= ../Mario-Builder-64
 MB64_OBJECT_PARITY_STAMP = $(BUILD_DIR)/mb64_object_parity.stamp
+MB64_OBJECT_PARITY_REPORT = $(BUILD_DIR)/mb64_object_parity_report.tsv
 MB64_ACTOR_ASSET_PARITY_STAMP = $(BUILD_DIR)/mb64_actor_asset_parity.stamp
 MB64_ACTOR_ASSET_DEPS = \
 	$(shell $(PYTHON) tools/verify_mb64_actor_assets.py \
@@ -1255,7 +1256,8 @@ $(MB64_OBJECT_PARITY_STAMP): tools/verify_mb64_object_parity.py src/game/mb64_ob
 	@mkdir -p $(@D)
 	$(V)$(PYTHON) tools/verify_mb64_object_parity.py \
 		--mb64-data $(MB64_SOURCE_DIR)/src/mb64/data.c \
-		--coop-adapter src/game/mb64_objects.c
+		--coop-adapter src/game/mb64_objects.c \
+		--report $(MB64_OBJECT_PARITY_REPORT)
 	@touch $@
 
 $(BUILD_DIR)/src/game/mb64_objects.o: $(MB64_OBJECT_PARITY_STAMP)
