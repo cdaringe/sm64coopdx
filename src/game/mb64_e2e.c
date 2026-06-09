@@ -197,6 +197,7 @@ static s32 sMb64E2eExclamationBoxContentProbeFrames = 0;
 static s32 sMb64E2eExclamationBoxContentProbeBoxesHit = 0;
 static s32 sMb64E2eExclamationBoxContentProbeSpawnedCaps = 0;
 static s32 sMb64E2eExclamationBoxContentProbeBoxHidden = 0;
+static s32 sMb64E2eExclamationBoxContentProbeVisibleCaps = 0;
 static s32 sMb64E2eExclamationBoxContentProbeStartCaps = 0;
 static s32 sMb64E2eExclamationBoxContentProbeHitFrames = 0;
 static struct Object *sMb64E2eExclamationBoxContentProbeBox = NULL;
@@ -601,6 +602,7 @@ void mb64_e2e_write_state(void) {
             "exclamation_box_content_probe_boxes_hit %d\n"
             "exclamation_box_content_probe_spawned_caps %d\n"
             "exclamation_box_content_probe_box_hidden %d\n"
+            "exclamation_box_content_probe_visible_caps %d\n"
             "y_min %.3f\n"
             "y_max %.3f\n"
             "floor_height %.3f\n"
@@ -778,6 +780,7 @@ void mb64_e2e_write_state(void) {
             sMb64E2eExclamationBoxContentProbeBoxesHit,
             sMb64E2eExclamationBoxContentProbeSpawnedCaps,
             sMb64E2eExclamationBoxContentProbeBoxHidden,
+            sMb64E2eExclamationBoxContentProbeVisibleCaps,
             (double)sMinY,
             (double)sMaxY,
             (double)floorHeight,
@@ -2263,6 +2266,30 @@ static struct Object *mb64_e2e_first_cap_exclamation_box(void) {
     return NULL;
 }
 
+static s32 mb64_e2e_visible_spawned_cap_count(void) {
+    const BehaviorScript *capBehaviors[] = {
+        bhvWingCap,
+        bhvMetalCap,
+        bhvVanishCap,
+    };
+    s32 count = 0;
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            obj->header.gfx.sharedChild == NULL ||
+            (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) != 0) {
+            continue;
+        }
+        for (u32 j = 0; j < ARRAY_COUNT(capBehaviors); j++) {
+            if (obj_has_behavior(obj, capBehaviors[j])) {
+                count++;
+                break;
+            }
+        }
+    }
+    return count;
+}
+
 static bool mb64_e2e_probe_exclamation_box_contents(void) {
     struct Object *box = mb64_e2e_first_cap_exclamation_box();
     sMb64E2eExclamationBoxContentProbePassed = -1;
@@ -2270,6 +2297,7 @@ static bool mb64_e2e_probe_exclamation_box_contents(void) {
     sMb64E2eExclamationBoxContentProbeBoxesHit = 0;
     sMb64E2eExclamationBoxContentProbeSpawnedCaps = 0;
     sMb64E2eExclamationBoxContentProbeBoxHidden = 0;
+    sMb64E2eExclamationBoxContentProbeVisibleCaps = 0;
     sMb64E2eExclamationBoxContentProbeStartCaps = mb64_objects_e2e_exclamation_box_content_spawns();
     sMb64E2eExclamationBoxContentProbeHitFrames = 0;
     sMb64E2eExclamationBoxContentProbeBox = NULL;
@@ -2328,6 +2356,7 @@ static void mb64_e2e_update_exclamation_box_contents(void) {
     sMb64E2eExclamationBoxContentProbeSpawnedCaps =
         mb64_objects_e2e_exclamation_box_content_spawns() -
         sMb64E2eExclamationBoxContentProbeStartCaps;
+    sMb64E2eExclamationBoxContentProbeVisibleCaps = mb64_e2e_visible_spawned_cap_count();
     struct Object *box = sMb64E2eExclamationBoxContentProbeBox;
     sMb64E2eExclamationBoxContentProbeBoxHidden =
         box == NULL ||
@@ -2335,6 +2364,7 @@ static void mb64_e2e_update_exclamation_box_contents(void) {
         (box->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) != 0;
     if (sMb64E2eExclamationBoxContentProbeBoxesHit > 0 &&
         sMb64E2eExclamationBoxContentProbeSpawnedCaps > 0 &&
+        sMb64E2eExclamationBoxContentProbeVisibleCaps > 0 &&
         sMb64E2eExclamationBoxContentProbeBoxHidden) {
         sMb64E2eExclamationBoxContentProbePassed = 1;
     } else if (--sMb64E2eExclamationBoxContentProbeFrames <= 0) {
@@ -2342,10 +2372,11 @@ static void mb64_e2e_update_exclamation_box_contents(void) {
     }
 
     if (sMb64E2eExclamationBoxContentProbePassed >= 0) {
-        printf("[MB64_E2E] exclamation box content probe passed=%d boxes_hit=%d spawned_caps=%d box_hidden=%d start_caps=%d\n",
+        printf("[MB64_E2E] exclamation box content probe passed=%d boxes_hit=%d spawned_caps=%d visible_caps=%d box_hidden=%d start_caps=%d\n",
                sMb64E2eExclamationBoxContentProbePassed,
                sMb64E2eExclamationBoxContentProbeBoxesHit,
                sMb64E2eExclamationBoxContentProbeSpawnedCaps,
+               sMb64E2eExclamationBoxContentProbeVisibleCaps,
                sMb64E2eExclamationBoxContentProbeBoxHidden,
                sMb64E2eExclamationBoxContentProbeStartCaps);
     }
