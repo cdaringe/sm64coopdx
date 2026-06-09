@@ -448,6 +448,21 @@ bool mario_can_bubble(struct MarioState* m) {
     return true;
 }
 
+static void mario_ensure_bubble_object(struct MarioState* m) {
+    if (m == NULL || m->marioObj == NULL || m->bubbleObj != NULL || !is_player_in_local_area(m)) {
+        return;
+    }
+
+    m->bubbleObj = spawn_object(m->marioObj, MODEL_BUBBLE_PLAYER, bhvBubblePlayer);
+    if (m->bubbleObj != NULL) {
+        m->bubbleObj->heldByPlayerIndex = m->playerIndex;
+        m->bubbleObj->activeFlags &= ~ACTIVE_FLAG_IN_DIFFERENT_ROOM;
+        m->bubbleObj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+        m->bubbleObj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        m->bubbleObj->oDrawingDistance = 20000.0f;
+    }
+}
+
 void mario_set_bubbled(struct MarioState* m) {
     if (!m) { return; }
     if (m->playerIndex != 0) { return; }
@@ -465,6 +480,7 @@ void mario_set_bubbled(struct MarioState* m) {
     m->statusForCamera->action = m->action;
     m->statusForCamera->cameraEvent = 0;
     m->marioObj->activeFlags |= ACTIVE_FLAG_MOVE_THROUGH_GRATE;
+    mario_ensure_bubble_object(m);
 
     extern s16 gCutsceneTimer;
     gCutsceneTimer = 0;

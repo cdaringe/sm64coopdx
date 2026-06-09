@@ -2400,6 +2400,8 @@ void mario_process_interactions(struct MarioState *m) {
         }
     }
 
+    mb64_integration_check_pole_interaction(m);
+
     if (!(m->action & ACT_FLAG_INTANGIBLE) && is_player_active(m)) {
         for (s32 i = 0; i < MAX_PLAYERS; i++) {
             struct NetworkPlayer* np2 = &gNetworkPlayers[i];

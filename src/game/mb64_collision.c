@@ -302,6 +302,9 @@ bool mb64_collision_reapply_last_spawn(bool moveMario) {
 /* ── Internal helpers ─────────────────────────────────────────────────── */
 
 static int mb64_tile_is_collision_solid(const mb64_tile_t *t) {
+    if (t != NULL && t->type == TILE_TYPE_POLE) {
+        return 0;
+    }
     return mb64_tile_has_collision(t);
 }
 
@@ -331,7 +334,9 @@ static s16 mb64_collision_surface_for_face(const mb64_mesh_face_t *face) {
 }
 
 static int mb64_mesh_face_has_collision(const mb64_mesh_face_t *face) {
-    if (face->is_water || face->tile_type == MB64_TILE_TROLL) {
+    if (face->is_water ||
+        face->tile_type == MB64_TILE_TROLL ||
+        face->tile_type == TILE_TYPE_POLE) {
         return 0;
     }
     return 1;

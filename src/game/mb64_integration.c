@@ -12,17 +12,26 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
+#include <time.h>
 #include "mb64.h"
 #include "mb64_integration.h"
 #include "mb64_render.h"
 #include "mb64_collision.h"
 #include "mb64_objects.h"
+#include "mb64_tile_types.h"
+#include "mb64_units.h"
 #include "audio/external.h"
 #include "area.h"
+#include "behavior_data.h"
 #include "debug_hud.h"
 #include "envfx.h"
 #include "geo_commands.h"
+#include "interaction.h"
 #include "level_geo.h"
+#include "mario.h"
+#include "object_fields.h"
+#include "object_helpers.h"
 #include "seq_ids.h"
 #include "sound_init.h"
 #include "skybox.h"
@@ -34,6 +43,11 @@ static int sMb64PendingLoad = 0;
 static int sMb64PendingLoadForce = 0;
 static char sMb64PendingLoadPath[4096] = { 0 };
 static char sMb64LoadedPath[4096] = { 0 };
+static struct Object sMb64TilePoleObject;
+
+static u32 mb64_integration_now_ms(void) {
+    return (u32)((clock() * 1000) / CLOCKS_PER_SEC);
+}
 
 static const s8 sMb64SkyboxMap[] = {
     BACKGROUND_OCEAN_SKY,       /* Ocean Hills */
@@ -124,9 +138,11 @@ static int mb64_integration_load_internal(const char *path, bool force) {
     gMb64Level = NULL;
     sMb64LoadedPath[0] = '\0';
 
+    const u32 loadStartMs = mb64_integration_now_ms();
     gMb64Level = mb64_load(path);
+    const u32 loadMs = mb64_integration_now_ms() - loadStartMs;
     if (gMb64Level == NULL) {
-        printf("[MB64_INTEGRATION] ERROR: failed to load %s\n", path);
+        printf("[MB64_INTEGRATION] ERROR: failed to load %s load_ms=%u\n", path, loadMs);
         return 0;
     }
     snprintf(sMb64LoadedPath, sizeof(sMb64LoadedPath), "%s", path);
@@ -145,12 +161,15 @@ static int mb64_integration_load_internal(const char *path, bool force) {
 
     mb64_integration_apply_theme(gMb64Level);
 
-    printf("[MB64_INTEGRATION] loaded %s tiles=%u objs=%u render_build=starting\n",
+    printf("[MB64_INTEGRATION] loaded %s tiles=%u objs=%u load_ms=%u render_build=starting\n",
            path, gMb64Level->header.tile_count,
-           gMb64Level->header.object_count);
+           gMb64Level->header.object_count, loadMs);
 
     /* Build 3-D geometry display list (scenario 11). */
+    const u32 renderStartMs = mb64_integration_now_ms();
     mb64_render_build(gMb64Level);
+    printf("[MB64_INTEGRATION] render_build complete render_ms=%u\n",
+           mb64_integration_now_ms() - renderStartMs);
     return 1;
 }
 
@@ -189,14 +208,20 @@ int mb64_integration_update(void) {
     }
 
     sMb64PendingActiveAreaApply = 0;
+    const u32 applyStartMs = mb64_integration_now_ms();
     mb64_integration_apply_theme(gMb64Level);
     mb64_render_on_level_init();
+    const u32 collisionStartMs = mb64_integration_now_ms();
     mb64_collision_load(gMb64Level);
+    const u32 collisionMs = mb64_integration_now_ms() - collisionStartMs;
     mb64_collision_set_spawn(gMb64Level);
+    const u32 objectsStartMs = mb64_integration_now_ms();
     mb64_objects_spawn(gMb64Level);
+    const u32 objectsMs = mb64_integration_now_ms() - objectsStartMs;
 
-    printf("[MB64_INTEGRATION] active area applied tiles=%u objs=%u\n",
-           gMb64Level->header.tile_count, gMb64Level->header.object_count);
+    printf("[MB64_INTEGRATION] active area applied tiles=%u objs=%u collision_ms=%u objects_ms=%u total_ms=%u\n",
+           gMb64Level->header.tile_count, gMb64Level->header.object_count,
+           collisionMs, objectsMs, mb64_integration_now_ms() - applyStartMs);
     return 1;
 }
 
@@ -242,6 +267,101 @@ bool mb64_integration_reset_after_death_warp(void) {
 
 bool mb64_integration_is_active(void) {
     return gMb64Level != NULL;
+}
+
+static s32 mb64_integration_col_pos_to_grid(f32 pos) {
+    return (s32)((pos + (MB64_GRID_CENTRE * MB64_TILE_SCALE_F)) / MB64_TILE_SCALE_F);
+}
+
+static f32 mb64_integration_grid_xz_center(u8 grid) {
+    return (((s32)grid - MB64_GRID_CENTRE) * MB64_TILE_SCALE_F) + MB64_TILE_HALF_SCALE_F;
+}
+
+static f32 mb64_integration_grid_y_bottom(s32 gridY) {
+    return (f32)gridY * MB64_TILE_SCALE_F;
+}
+
+static const mb64_tile_t *mb64_integration_tile_at(u8 x, s32 y, u8 z) {
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL || y < 0 || y >= MB64_GRID_SIZE) {
+        return NULL;
+    }
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (tile->x == x && tile->y == (u8)y && tile->z == z) {
+            return tile;
+        }
+    }
+    return NULL;
+}
+
+static bool mb64_integration_tile_is_pole(u8 x, s32 y, u8 z) {
+    const mb64_tile_t *tile = mb64_integration_tile_at(x, y, z);
+    return tile != NULL && tile->type == TILE_TYPE_POLE;
+}
+
+static bool mb64_integration_check_pole_at(struct MarioState *m, s32 x, s32 y, s32 z) {
+    if (m == NULL || x < 0 || x >= MB64_GRID_SIZE || y < 0 || y >= MB64_GRID_SIZE ||
+        z < 0 || z >= MB64_GRID_SIZE || !mb64_integration_tile_is_pole((u8)x, y, (u8)z)) {
+        return false;
+    }
+
+    const f32 poleX = mb64_integration_grid_xz_center((u8)x);
+    const f32 poleZ = mb64_integration_grid_xz_center((u8)z);
+    const f32 dx = m->pos[0] - poleX;
+    const f32 dz = m->pos[2] - poleZ;
+    const f32 horizDist = sqrtf(dx * dx + dz * dz);
+    if (horizDist >= 118.0f) {
+        return false;
+    }
+
+    s32 bottomY = y;
+    while (bottomY - 1 >= 0 && mb64_integration_tile_is_pole((u8)x, bottomY - 1, (u8)z)) {
+        bottomY--;
+    }
+    s32 topY = y;
+    while (topY + 1 < MB64_GRID_SIZE && mb64_integration_tile_is_pole((u8)x, topY + 1, (u8)z)) {
+        topY++;
+    }
+
+    const f32 poleBottom = mb64_integration_grid_y_bottom(bottomY);
+    const f32 poleHeight = (f32)(topY - bottomY + 1) * MB64_TILE_SCALE_F;
+    if (m->pos[1] <= poleBottom || m->pos[1] + 160.0f >= poleBottom + poleHeight) {
+        return false;
+    }
+
+    memset(&sMb64TilePoleObject, 0, sizeof(sMb64TilePoleObject));
+    sMb64TilePoleObject.activeFlags = ACTIVE_FLAG_ACTIVE;
+    sMb64TilePoleObject.behavior = segmented_to_virtual(bhvPoleGrabbing);
+    sMb64TilePoleObject.oPosX = poleX;
+    sMb64TilePoleObject.oPosY = poleBottom;
+    sMb64TilePoleObject.oPosZ = poleZ;
+    sMb64TilePoleObject.oHomeX = poleX;
+    sMb64TilePoleObject.oHomeY = poleBottom;
+    sMb64TilePoleObject.oHomeZ = poleZ;
+    sMb64TilePoleObject.oInteractType = INTERACT_POLE;
+    sMb64TilePoleObject.hitboxRadius = 80.0f;
+    sMb64TilePoleObject.hitboxHeight = poleHeight;
+    sMb64TilePoleObject.oIntangibleTimer = 0;
+    return interact_pole(m, INTERACT_POLE, &sMb64TilePoleObject) != FALSE;
+}
+
+bool mb64_integration_check_pole_interaction(struct MarioState *m) {
+    if (gMb64Level == NULL || m == NULL || (m->action & ACT_FLAG_INTANGIBLE)) {
+        return false;
+    }
+
+    s32 x = mb64_integration_col_pos_to_grid(m->pos[0]);
+    s32 y = mb64_integration_col_pos_to_grid(m->pos[1]);
+    s32 z = mb64_integration_col_pos_to_grid(m->pos[2]);
+    if (mb64_integration_check_pole_at(m, x, y, z)) {
+        return true;
+    }
+
+    s32 topY = mb64_integration_col_pos_to_grid(m->pos[1] + 160.0f);
+    if (topY != y) {
+        return mb64_integration_check_pole_at(m, x, topY, z);
+    }
+    return false;
 }
 
 /**

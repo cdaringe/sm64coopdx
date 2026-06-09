@@ -24,10 +24,12 @@
 #include "pc/configfile.h"
 #include "pc/network/network.h"
 #include "pc/lua/smlua.h"
+#include "mb64_e2e.h"
 
 #define POLE_NONE          0
 #define POLE_TOUCHED_FLOOR 1
 #define POLE_FELL_OFF      2
+#define BUBBLED_PLAYER_BUBBLE_SCALE 1.15f
 
 #define HANG_NONE            0
 #define HANG_HIT_CEIL_OR_OOB 1
@@ -1075,7 +1077,7 @@ s32 act_bubbled(struct MarioState* m) {
                 break;
             }
         }
-        if (allInBubble) {
+        if (allInBubble && !mb64_e2e_holding_death_bubble_probe()) {
             level_trigger_warp(m, WARP_OP_DEATH);
             return set_mario_action(m, ACT_SOFT_BONK, 0);
         }
@@ -1086,6 +1088,10 @@ s32 act_bubbled(struct MarioState* m) {
         m->bubbleObj = spawn_object(m->marioObj, MODEL_BUBBLE_PLAYER, bhvBubblePlayer);
         if (m->bubbleObj != NULL) {
             m->bubbleObj->heldByPlayerIndex = m->playerIndex;
+            m->bubbleObj->activeFlags &= ~ACTIVE_FLAG_IN_DIFFERENT_ROOM;
+            m->bubbleObj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            m->bubbleObj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            m->bubbleObj->oDrawingDistance = 20000.0f;
         }
     }
 
@@ -1143,6 +1149,18 @@ s32 act_bubbled(struct MarioState* m) {
 
     // offset the player model to be in the center of the bubble
     bubbled_offset_visual(m);
+    if (m->bubbleObj != NULL) {
+        m->bubbleObj->oPosX = m->marioObj->header.gfx.pos[0];
+        m->bubbleObj->oPosY = m->marioObj->header.gfx.pos[1] + 35.0f;
+        m->bubbleObj->oPosZ = m->marioObj->header.gfx.pos[2];
+        vec3f_set(m->bubbleObj->header.gfx.pos,
+                  m->bubbleObj->oPosX,
+                  m->bubbleObj->oPosY,
+                  m->bubbleObj->oPosZ);
+        m->bubbleObj->header.gfx.scale[0] = BUBBLED_PLAYER_BUBBLE_SCALE;
+        m->bubbleObj->header.gfx.scale[1] = BUBBLED_PLAYER_BUBBLE_SCALE;
+        m->bubbleObj->header.gfx.scale[2] = BUBBLED_PLAYER_BUBBLE_SCALE;
+    }
 
     // make invisible on -1 lives
     if (m->playerIndex == 0) {

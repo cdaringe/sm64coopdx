@@ -9,6 +9,7 @@ enum Mb64ObjectNetworkDiagnosticKind {
     MB64_OBJECT_NETWORK_DIAG_BULLY,
     MB64_OBJECT_NETWORK_DIAG_THWOMP,
     MB64_OBJECT_NETWORK_DIAG_BULLET_BILL,
+    MB64_OBJECT_NETWORK_DIAG_FLY_GUY,
     MB64_OBJECT_NETWORK_DIAG_COUNT,
 };
 
@@ -46,6 +47,7 @@ const struct Mb64ObjectNetworkDiagnosticCount *mb64_objects_network_diagnostic(
     enum Mb64ObjectNetworkDiagnosticKind kind);
 struct Object *mb64_objects_find_nearest_pokey(f32 x, f32 y, f32 z);
 struct Object *mb64_objects_find_nearest_pokey_part(f32 x, f32 y, f32 z);
+struct Object *mb64_objects_find_nearest_authored_type(u8 type, f32 x, f32 y, f32 z);
 struct Object *mb64_objects_find_nearest_bully(f32 x, f32 y, f32 z);
 struct Object *mb64_objects_find_nearest_thwomp_family(f32 x, f32 y, f32 z);
 struct Object *mb64_objects_find_nearest_fly_guy(f32 x, f32 y, f32 z);
@@ -55,6 +57,7 @@ void mb64_objects_prime_fire_piranha_for_e2e(f32 x, f32 y, f32 z);
 void mb64_objects_stage_bully_for_e2e(struct Object *obj, f32 x, f32 y, f32 z, s16 yaw);
 struct Object *mb64_objects_stage_bullet_bill_for_e2e(f32 x, f32 y, f32 z, s16 yaw);
 struct Object *mb64_objects_stage_bullet_bill_comparison_for_e2e(f32 x, f32 y, f32 z, s16 yaw);
+u32 mb64_objects_stage_static_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing);
 void mb64_objects_set_e2e_visibility(struct Object *visibleObject);
 void mb64_objects_set_e2e_pokey_visibility(struct Object *visiblePokey);
 void mb64_objects_set_e2e_terrain_visibility(void);

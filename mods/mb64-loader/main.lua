@@ -2,6 +2,7 @@
 -- description: Load Mario Builder 64 (.mb64) levels into sm64coopdx.\nUse the in-game selector or the mod menu to choose a level. For automated runs, set MB64_LEVEL or MB64_LEVEL_PATH before enabling this mod.\nThe loaded level data is available to other mods via mb64_get_loaded_level_info().
 
 local MB64_EXTERNAL_LEVEL_DIR = "../../../assets"
+local MB64_DISTRIBUTION_LEVEL_DIR = "../../mb64"
 local MB64_DEFAULT_PATH = "../../../assets/Gargamel's Getaway.mb64"
 local MB64_PACKAGED_LEVEL_DIR = "levels"
 local MB64_PACKAGED_LEVEL_PATH = "levels/e2e.mb64"
@@ -34,7 +35,7 @@ end
 local gEnvLevelPath = mb64_get_env("MB64_LEVEL_PATH") or mb64_get_env("MB64_LEVEL")
 local gPreferredLevelPath = mb64_get_env("MB64_LEVEL_SELECT_PATH")
 local gPreferredLevelName = mb64_get_env("MB64_LEVEL_SELECT_NAME")
-local gLevelDir = mb64_get_env("MB64_LEVEL_DIR") or packaged_level_dir() or MB64_EXTERNAL_LEVEL_DIR
+local gLevelDir = mb64_get_env("MB64_LEVEL_DIR") or MB64_DISTRIBUTION_LEVEL_DIR
 local gE2eCommandFile = mb64_get_env("MB64_E2E_COMMAND_FILE")
 local gPackagedLevelPath = nil
 local gPackagedAutoload = mb64_get_env("MB64_E2E_PACKAGED_AUTOLOAD") ~= nil
@@ -119,8 +120,28 @@ local function level_label(level)
     return (name:gsub("%.mb64$", ""))
 end
 
+local function append_levels_from(dir, seen)
+    if dir == nil or dir == "" or mb64_list_levels == nil then return end
+    local levels = mb64_list_levels(dir)
+    for i = 1, #levels do
+        local level = levels[i]
+        local key = level.path or level.name
+        if key ~= nil and seen[key] == nil then
+            seen[key] = true
+            table.insert(gLevels, level)
+        end
+    end
+end
+
 local function refresh_levels()
-    gLevels = mb64_list_levels(gLevelDir)
+    gLevels = {}
+    local seen = {}
+    append_levels_from(gLevelDir, seen)
+    if mb64_get_env("MB64_LEVEL_DIR") == nil then
+        append_levels_from(MB64_DISTRIBUTION_LEVEL_DIR, seen)
+        append_levels_from(packaged_level_dir(), seen)
+        append_levels_from(MB64_EXTERNAL_LEVEL_DIR, seen)
+    end
     table.sort(gLevels, function(a, b) return (a.name or "") < (b.name or "") end)
     if #gLevels == 0 then
         gLevels = {
@@ -260,7 +281,7 @@ local function on_mods_loaded()
         gPackagedLevelPath = packaged_level_path()
     end
     if mb64_get_env("MB64_LEVEL_DIR") == nil then
-        gLevelDir = packaged_level_dir() or MB64_EXTERNAL_LEVEL_DIR
+        gLevelDir = MB64_DISTRIBUTION_LEVEL_DIR
         refresh_levels()
     end
     if gPackagedAutoload and gEnvLevelPath == nil and gPackagedLevelPath ~= nil then

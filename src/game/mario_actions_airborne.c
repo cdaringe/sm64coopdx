@@ -14,6 +14,7 @@
 #include "save_file.h"
 #include "rumble_init.h"
 #include "bettercamera.h"
+#include "behavior_data.h"
 #include "behavior_table.h"
 #include "object_helpers.h"
 #include "pc/debuglog.h"
@@ -103,6 +104,13 @@ s32 check_fall_damage(struct MarioState *m, u32 hardFallAction) {
     f32 damageHeight;
 
     fallHeight = m->peakHeight - m->pos[1];
+
+    if (m->floor && m->floor->object) {
+        struct Object *floorObject = m->floor->object;
+        if (obj_has_behavior(floorObject, bhvMb64Noteblock)) {
+            return FALSE;
+        }
+    }
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wtype-limits"

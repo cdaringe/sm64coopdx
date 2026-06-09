@@ -5,6 +5,8 @@
 #include "types.h"
 #include "mb64.h"
 
+struct MarioState;
+
 /* The currently loaded level (NULL until an .mb64 is loaded). */
 extern mb64_level_t *gMb64Level;
 
@@ -28,6 +30,9 @@ bool mb64_integration_reset_after_death_warp(void);
 
 /* True when an MB64 level is currently active in the CoopDx area. */
 bool mb64_integration_is_active(void);
+
+/* Apply MB64 tile-stack pole interactions before generic wall pushback wins. */
+bool mb64_integration_check_pole_interaction(struct MarioState *m);
 
 /* Free the currently loaded level. */
 void mb64_integration_free(void);

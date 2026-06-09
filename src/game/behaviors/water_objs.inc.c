@@ -1,6 +1,8 @@
 // water_objs.c.inc
 // TODO: Better name, please
 
+#define PLAYER_BUBBLE_BASE_SCALE 1.15f
+
 void bhv_water_air_bubble_init(void) {
     cur_obj_scale(4.0f);
 }
@@ -75,10 +77,15 @@ void bhv_bubble_player_loop(void) {
     struct MarioState* marioState = &gMarioStates[o->heldByPlayerIndex];
     if (!marioState) { return; }
 
-    // set position
-    o->oPosX = marioState->pos[0];
-    o->oPosY = marioState->pos[1] + 35;
-    o->oPosZ = marioState->pos[2];
+    o->activeFlags &= ~ACTIVE_FLAG_IN_DIFFERENT_ROOM;
+    o->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    o->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    o->oDrawingDistance = 20000.0f;
+
+    o->oPosX = marioState->marioObj->header.gfx.pos[0];
+    o->oPosY = marioState->marioObj->header.gfx.pos[1] + 35.0f;
+    o->oPosZ = marioState->marioObj->header.gfx.pos[2];
+    vec3f_set(o->header.gfx.pos, o->oPosX, o->oPosY, o->oPosZ);
 
     // slowly rotate the bubble
     o->oFaceAnglePitch += 300;
@@ -87,7 +94,7 @@ void bhv_bubble_player_loop(void) {
 
     // scale the bubble
     extern u32 gGlobalTimer;
-    f32 scale = sins(gGlobalTimer * 800) * 0.1f + 1.4f;
+    f32 scale = sins(gGlobalTimer * 800) * 0.1f + PLAYER_BUBBLE_BASE_SCALE;
     o->header.gfx.scale[0] = scale;
     o->header.gfx.scale[1] = sins(gGlobalTimer * 1500) * 0.2f + scale;
     o->header.gfx.scale[2] = scale;
