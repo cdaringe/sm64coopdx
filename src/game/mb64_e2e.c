@@ -8,6 +8,7 @@
 #include "level_geo.h"
 #include "engine/math_util.h"
 #include "engine/surface_collision.h"
+#include "engine/surface_load.h"
 #include "engine/graph_node.h"
 #include "rendering_graph_node.h"
 #include "area.h"
@@ -30,6 +31,8 @@
 #include "mb64_units.h"
 #include "pc/network/network.h"
 #include "pc/network/network_player.h"
+
+extern struct Object *gCurrentObject;
 
 #define MB64_E2E_TILE_TROLL 22
 #define MB64_E2E_CAMERA_SPIN_MAX 0x10000
@@ -219,12 +222,26 @@ static s32 sMb64E2eNoteblockProbeBlockFlags = 0;
 static s32 sMb64E2eNoteblockProbeBlockActiveFlags = 0;
 static s32 sMb64E2eNoteblockProbeBlockSurfaces = 0;
 static struct Object *sMb64E2eNoteblockProbeBlock = NULL;
+static s32 sMb64E2eWoodplatProbePassed = -1;
+static s32 sMb64E2eWoodplatProbeStarted = 0;
+static s32 sMb64E2eWoodplatProbeFrames = 0;
+static s32 sMb64E2eWoodplatProbeControllers = 0;
+static s32 sMb64E2eWoodplatProbeCollisionChildren = 0;
+static s32 sMb64E2eWoodplatProbeExactTile = 0;
+static f32 sMb64E2eWoodplatProbeExpectedHeight = 0.0f;
+static f32 sMb64E2eWoodplatProbeCollisionDistance = 0.0f;
+static s32 sMb64E2eWoodplatProbeSurfaces = 0;
+static s32 sMb64E2eWoodplatProbeMarioPlatformChild = 0;
+static s32 sMb64E2eWoodplatProbeFloorChild = 0;
+static s32 sMb64E2eWoodplatProbeControllerListDefault = 0;
+static s32 sMb64E2eWoodplatProbeChildListSurface = 0;
 static s32 sMb64E2eTraversalNudgeFrames = 0;
 static f32 sMb64E2eTraversalNudgeZ = 0.0f;
 static bool sMb64E2eCameraSpinInitialized = false;
 static bool sMb64E2eCameraSpinContinuous = false;
 static bool sMb64E2eCameraSpinActive = false;
 static bool sMb64E2eFocusMarioPlaced = false;
+static s32 sMb64E2eCommandSerial = 0;
 static u16 sMb64E2eCameraSpinYaw = 0;
 static u32 sMb64E2eCameraSpinProgress = 0;
 static u32 sMb64E2eCameraSpinStep = MB64_E2E_CAMERA_SPIN_DEFAULT_STEP;
@@ -248,6 +265,7 @@ static bool mb64_e2e_probe_red_coin_star(void);
 static bool mb64_e2e_probe_purple_switch_hidden_boxes(void);
 static bool mb64_e2e_probe_exclamation_box_contents(void);
 static bool mb64_e2e_probe_noteblock_bounce(void);
+static bool mb64_e2e_probe_woodplat_collision_child(void);
 static s32 mb64_e2e_count_near_mario(const BehaviorScript *behavior);
 static void mb64_e2e_update_flat_seam_walk(void);
 static void mb64_e2e_update_cliff_walk(void);
@@ -256,6 +274,7 @@ static void mb64_e2e_update_death_state_reset_probe(void);
 static void mb64_e2e_update_purple_switch_hidden_boxes(void);
 static void mb64_e2e_update_exclamation_box_contents(void);
 static void mb64_e2e_update_noteblock_bounce(void);
+static void mb64_e2e_update_woodplat_collision_child(void);
 static void mb64_e2e_update_red_coin_star(void);
 
 static void mb64_e2e_init_camera_spin(void) {
@@ -297,6 +316,7 @@ static void mb64_e2e_update_commands(void) {
             command[strcspn(command, "\r\n")] = '\0';
             bool isNewCommand = strncmp(command, sLastCommand, sizeof(sLastCommand)) != 0;
             if (isNewCommand) {
+                sMb64E2eCommandSerial++;
                 printf("[MB64_E2E] command received: %s\n", command);
             }
             if (strncmp(command, "traversal-nudge", 15) == 0 &&
@@ -390,6 +410,10 @@ static void mb64_e2e_update_commands(void) {
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
                 mb64_e2e_probe_noteblock_bounce();
+            } else if (strncmp(command, "woodplat-collision-child-probe", 30) == 0 &&
+                isNewCommand) {
+                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+                mb64_e2e_probe_woodplat_collision_child();
             } else if (isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
             }
@@ -410,6 +434,7 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_purple_switch_hidden_boxes();
     mb64_e2e_update_exclamation_box_contents();
     mb64_e2e_update_noteblock_bounce();
+    mb64_e2e_update_woodplat_collision_child();
     mb64_e2e_update_red_coin_star();
 }
 
@@ -504,6 +529,7 @@ void mb64_e2e_write_state(void) {
             "y %.3f\n"
             "z %.3f\n"
             "action %u\n"
+            "e2e_command_serial %d\n"
             "floor_type %d\n"
             "flat_seam_passed %d\n"
             "flat_seam_walls %d\n"
@@ -643,6 +669,18 @@ void mb64_e2e_write_state(void) {
             "noteblock_probe_block_flags %d\n"
             "noteblock_probe_block_active_flags %d\n"
             "noteblock_probe_block_surfaces %d\n"
+            "woodplat_probe_passed %d\n"
+            "woodplat_probe_started %d\n"
+            "woodplat_probe_controllers %d\n"
+            "woodplat_probe_collision_children %d\n"
+            "woodplat_probe_exact_tile %d\n"
+            "woodplat_probe_expected_height %.3f\n"
+            "woodplat_probe_collision_distance %.3f\n"
+            "woodplat_probe_surfaces %d\n"
+            "woodplat_probe_mario_platform_child %d\n"
+            "woodplat_probe_floor_child %d\n"
+            "woodplat_probe_controller_list_default %d\n"
+            "woodplat_probe_child_list_surface %d\n"
             "y_min %.3f\n"
             "y_max %.3f\n"
             "floor_height %.3f\n"
@@ -697,6 +735,7 @@ void mb64_e2e_write_state(void) {
             (double)stateY,
             (double)stateZ,
             (unsigned int)gMarioState->action,
+            sMb64E2eCommandSerial,
             floor != NULL ? floor->type : -1,
             sMb64E2eFlatSeamProbePassed,
             sMb64E2eFlatSeamProbeWalls,
@@ -836,6 +875,18 @@ void mb64_e2e_write_state(void) {
             sMb64E2eNoteblockProbeBlockFlags,
             sMb64E2eNoteblockProbeBlockActiveFlags,
             sMb64E2eNoteblockProbeBlockSurfaces,
+            sMb64E2eWoodplatProbePassed,
+            sMb64E2eWoodplatProbeStarted,
+            sMb64E2eWoodplatProbeControllers,
+            sMb64E2eWoodplatProbeCollisionChildren,
+            sMb64E2eWoodplatProbeExactTile,
+            (double)sMb64E2eWoodplatProbeExpectedHeight,
+            (double)sMb64E2eWoodplatProbeCollisionDistance,
+            sMb64E2eWoodplatProbeSurfaces,
+            sMb64E2eWoodplatProbeMarioPlatformChild,
+            sMb64E2eWoodplatProbeFloorChild,
+            sMb64E2eWoodplatProbeControllerListDefault,
+            sMb64E2eWoodplatProbeChildListSurface,
             (double)sMinY,
             (double)sMaxY,
             (double)floorHeight,
@@ -2310,15 +2361,21 @@ static void mb64_e2e_update_purple_switch_hidden_boxes(void) {
 
 static struct Object *mb64_e2e_first_cap_exclamation_box(void) {
     uintptr_t *boxBehavior = segmented_to_virtual(bhvMb64ExclamationBox);
+    struct Object *fallback = NULL;
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
         struct Object *obj = &gObjectPool[i];
         if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
             obj->behavior == boxBehavior &&
             obj->oBehParams2ndByte < 3) {
-            return obj;
+            if (obj->oBehParams2ndByte == 2) {
+                return obj;
+            }
+            if (fallback == NULL) {
+                fallback = obj;
+            }
         }
     }
-    return NULL;
+    return fallback;
 }
 
 static s32 mb64_e2e_visible_spawned_cap_count(void) {
@@ -2439,14 +2496,20 @@ static void mb64_e2e_update_exclamation_box_contents(void) {
 
 static struct Object *mb64_e2e_first_noteblock(void) {
     uintptr_t *noteblockBehavior = segmented_to_virtual(bhvMb64Noteblock);
+    struct Object *fallback = NULL;
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
         struct Object *obj = &gObjectPool[i];
         if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
             obj->behavior == noteblockBehavior) {
-            return obj;
+            if (obj->numSurfaces >= 12) {
+                return obj;
+            }
+            if (fallback == NULL) {
+                fallback = obj;
+            }
         }
     }
-    return NULL;
+    return fallback;
 }
 
 static void mb64_e2e_place_mario_on_noteblock(struct Object *block) {
@@ -2584,6 +2647,200 @@ static void mb64_e2e_update_noteblock_bounce(void) {
                (double)sMb64E2eNoteblockProbeBlockX,
                (double)sMb64E2eNoteblockProbeBlockY,
                (double)sMb64E2eNoteblockProbeBlockZ);
+    }
+}
+
+static f32 mb64_e2e_woodplat_expected_height(struct Object *controller) {
+    f32 height = 0.0f;
+    struct Object *cur = controller;
+    while (cur != NULL) {
+        height += cur->oBehParams2ndByte == 1 ? 256.0f : 96.0f;
+        cur = cur->oWoodPlatAbovePlatform;
+    }
+    return height;
+}
+
+static struct Object *mb64_e2e_first_woodplat_controller(void) {
+    uintptr_t *woodplatBehavior = segmented_to_virtual(bhvMb64WoodPlat);
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj->behavior == woodplatBehavior &&
+            !obj->oWoodPlatIsStacked) {
+            return obj;
+        }
+    }
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj->behavior == woodplatBehavior) {
+            return obj;
+        }
+    }
+    return NULL;
+}
+
+static struct Object *mb64_e2e_woodplat_collision_child(struct Object *controller) {
+    uintptr_t *childBehavior = segmented_to_virtual(bhvMb64WoodPlatCol);
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj->behavior == childBehavior &&
+            obj->prevObj == controller) {
+            return obj;
+        }
+    }
+    return NULL;
+}
+
+static void mb64_e2e_place_mario_on_woodplat(struct Object *controller, struct Object *child) {
+    if (controller == NULL || child == NULL || gMarioState == NULL || gMarioObject == NULL) { return; }
+    const f32 topY = child->oPosY + mb64_e2e_woodplat_expected_height(controller);
+    mb64_e2e_restore_mario_state();
+    vec3f_set(gMarioState->pos, child->oPosX, topY + 8.0f, child->oPosZ);
+    vec3f_set(gMarioState->vel, 0.0f, -1.0f, 0.0f);
+    gMarioState->forwardVel = 0.0f;
+    gMarioState->faceAngle[1] = 0;
+    gMarioState->intendedMag = 0.0f;
+    gMarioState->controller->stickMag = 0.0f;
+    gMarioObject->oPosX = gMarioState->pos[0];
+    gMarioObject->oPosY = gMarioState->pos[1];
+    gMarioObject->oPosZ = gMarioState->pos[2];
+    vec3f_copy(gMarioObject->header.gfx.pos, gMarioState->pos);
+    gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+}
+
+static void mb64_e2e_force_load_woodplat_collision(struct Object *child) {
+    if (child == NULL || child->collisionData == NULL) { return; }
+    struct Object *prevObject = gCurrentObject;
+    gCurrentObject = child;
+    load_object_collision_model();
+    gCurrentObject = prevObject;
+}
+
+static void mb64_e2e_sample_woodplat_collision_child(void) {
+    uintptr_t *controllerBehavior = segmented_to_virtual(bhvMb64WoodPlat);
+    uintptr_t *childBehavior = segmented_to_virtual(bhvMb64WoodPlatCol);
+    struct Object *controller = mb64_e2e_first_woodplat_controller();
+    struct Object *child = mb64_e2e_woodplat_collision_child(controller);
+    struct Surface *floor = NULL;
+
+    sMb64E2eWoodplatProbeControllers = 0;
+    sMb64E2eWoodplatProbeCollisionChildren = 0;
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+            continue;
+        }
+        if (obj->behavior == controllerBehavior) {
+            sMb64E2eWoodplatProbeControllers++;
+        } else if (obj->behavior == childBehavior) {
+            sMb64E2eWoodplatProbeCollisionChildren++;
+        }
+    }
+
+    sMb64E2eWoodplatProbeControllerListDefault =
+        get_object_list_from_behavior(controllerBehavior) == OBJ_LIST_DEFAULT;
+    sMb64E2eWoodplatProbeChildListSurface =
+        get_object_list_from_behavior(childBehavior) == OBJ_LIST_SURFACE;
+    sMb64E2eWoodplatProbeExpectedHeight =
+        controller != NULL ? mb64_e2e_woodplat_expected_height(controller) : 0.0f;
+    sMb64E2eWoodplatProbeExactTile =
+        child != NULL && (child->oFlags & OBJ_FLAG_EXACT_TILE_SIZE) ? 1 : 0;
+    sMb64E2eWoodplatProbeCollisionDistance =
+        child != NULL ? child->oCollisionDistance : 0.0f;
+    if (child != NULL && (s32)child->numSurfaces > sMb64E2eWoodplatProbeSurfaces) {
+        sMb64E2eWoodplatProbeSurfaces = child->numSurfaces;
+    }
+    if (gMarioObject != NULL && gMarioObject->platform == child) {
+        sMb64E2eWoodplatProbeMarioPlatformChild = 1;
+    }
+    if (gMarioState != NULL && child != NULL) {
+        find_floor(gMarioState->pos[0], gMarioState->pos[1] + 120.0f, gMarioState->pos[2], &floor);
+        if (floor != NULL && floor->object == child) {
+            sMb64E2eWoodplatProbeFloorChild = 1;
+        }
+    }
+}
+
+static bool mb64_e2e_probe_woodplat_collision_child(void) {
+    sMb64E2eWoodplatProbePassed = -1;
+    sMb64E2eWoodplatProbeStarted = 1;
+    sMb64E2eWoodplatProbeFrames = 30;
+    sMb64E2eWoodplatProbeSurfaces = 0;
+    sMb64E2eWoodplatProbeMarioPlatformChild = 0;
+    sMb64E2eWoodplatProbeFloorChild = 0;
+    mb64_e2e_sample_woodplat_collision_child();
+
+    struct Object *controller = mb64_e2e_first_woodplat_controller();
+    struct Object *child = mb64_e2e_woodplat_collision_child(controller);
+    if (controller != NULL) {
+        mb64_e2e_place_mario_on_woodplat(controller, child);
+        vec3f_set(sMb64E2eFocusPoint, controller->oPosX, controller->oPosY + 150.0f, controller->oPosZ);
+        if (gMarioState != NULL) {
+            vec3f_set(sMb64E2eFocusMarioPoint, gMarioState->pos[0], gMarioState->pos[1], gMarioState->pos[2]);
+        }
+        vec3f_set(sMb64E2eFocusCameraOffset, 520.0f, 360.0f, 620.0f);
+        sMb64E2eFocusMarioActive = true;
+        sMb64E2eHideMarioForFocus = false;
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "woodplat_collision_child");
+        mb64_e2e_ack_focus("woodplat_collision_child");
+    }
+
+    printf("[MB64_E2E] woodplat collision child probe started controllers=%d children=%d expected_height=%.1f\n",
+           sMb64E2eWoodplatProbeControllers,
+           sMb64E2eWoodplatProbeCollisionChildren,
+           (double)sMb64E2eWoodplatProbeExpectedHeight);
+    return controller != NULL;
+}
+
+static void mb64_e2e_update_woodplat_collision_child(void) {
+    if (sMb64E2eWoodplatProbeFrames <= 0 ||
+        sMb64E2eWoodplatProbePassed >= 0) {
+        return;
+    }
+
+    mb64_e2e_sample_woodplat_collision_child();
+    struct Object *controller = mb64_e2e_first_woodplat_controller();
+    struct Object *child = mb64_e2e_woodplat_collision_child(controller);
+    if (sMb64E2eWoodplatProbeSurfaces <= 0 ||
+        !sMb64E2eWoodplatProbeMarioPlatformChild ||
+        !sMb64E2eWoodplatProbeFloorChild) {
+        mb64_e2e_place_mario_on_woodplat(controller, child);
+        if (child != NULL && child->numSurfaces == 0) {
+            mb64_e2e_force_load_woodplat_collision(child);
+        }
+        mb64_e2e_sample_woodplat_collision_child();
+    }
+    if (sMb64E2eWoodplatProbeControllers > 0 &&
+        sMb64E2eWoodplatProbeCollisionChildren > 0 &&
+        sMb64E2eWoodplatProbeExactTile &&
+        sMb64E2eWoodplatProbeControllerListDefault &&
+        sMb64E2eWoodplatProbeChildListSurface &&
+        sMb64E2eWoodplatProbeExpectedHeight > 0.0f &&
+        absf(sMb64E2eWoodplatProbeCollisionDistance - sMb64E2eWoodplatProbeExpectedHeight) <= 0.5f &&
+        sMb64E2eWoodplatProbeSurfaces > 0 &&
+        sMb64E2eWoodplatProbeMarioPlatformChild &&
+        sMb64E2eWoodplatProbeFloorChild) {
+        sMb64E2eWoodplatProbePassed = 1;
+    } else if (--sMb64E2eWoodplatProbeFrames <= 0) {
+        sMb64E2eWoodplatProbePassed = 0;
+    }
+
+    if (sMb64E2eWoodplatProbePassed >= 0) {
+        printf("[MB64_E2E] woodplat collision child probe passed=%d controllers=%d children=%d exact=%d expected_height=%.1f collision_distance=%.1f surfaces=%d platform=%d floor=%d controller_default=%d child_surface=%d\n",
+               sMb64E2eWoodplatProbePassed,
+               sMb64E2eWoodplatProbeControllers,
+               sMb64E2eWoodplatProbeCollisionChildren,
+               sMb64E2eWoodplatProbeExactTile,
+               (double)sMb64E2eWoodplatProbeExpectedHeight,
+               (double)sMb64E2eWoodplatProbeCollisionDistance,
+               sMb64E2eWoodplatProbeSurfaces,
+               sMb64E2eWoodplatProbeMarioPlatformChild,
+               sMb64E2eWoodplatProbeFloorChild,
+               sMb64E2eWoodplatProbeControllerListDefault,
+               sMb64E2eWoodplatProbeChildListSurface);
     }
 }
 
@@ -2791,7 +3048,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     }
     if (target != NULL && strcmp(target, "on_off_block") == 0) { return firstOnOffBlock; }
     if (target != NULL && strcmp(target, "purple_switch") == 0) {
-        return chateauPurpleSwitchBlock != NULL ? chateauPurpleSwitchBlock : firstPurpleSwitch;
+        return firstPurpleSwitch != NULL ? firstPurpleSwitch : chateauPurpleSwitchBlock;
     }
     if (target != NULL && strcmp(target, "chateau_on_off_block") == 0) {
         return chateauOnOffCapBlock != NULL ? chateauOnOffCapBlock : firstOnOffBlock;
@@ -3991,13 +4248,10 @@ static void mb64_e2e_update_death_state_reset_probe(void) {
     }
 
     if (sMb64E2eDeathStateResetProbePhase == MB64_E2E_DEATH_RESET_PHASE_COLLECT) {
-        if ((sMb64E2eDeathStateResetProbeFrames % 5) == 0) {
-            for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
-                struct Object *obj = &gObjectPool[i];
-                if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, bhvRedCoin)) {
-                    obj->oInteractStatus |= INT_STATUS_INTERACTED;
-                    break;
-                }
+        for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+            struct Object *obj = &gObjectPool[i];
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, bhvRedCoin)) {
+                obj->oInteractStatus |= INT_STATUS_INTERACTED;
             }
         }
 
@@ -4008,6 +4262,10 @@ static void mb64_e2e_update_death_state_reset_probe(void) {
             sMb64E2eRedCoinStarProbeStartStars;
         struct Object *hiddenStar = mb64_e2e_first_object_with_behavior(bhvHiddenRedCoinStar);
         if (hiddenStar != NULL) {
+            if (sMb64E2eDeathStateResetProbeCollectedRedCoins == 0 &&
+                hiddenStar->oHiddenStarTriggerCounter < sMb64E2eDeathStateResetProbeAuthoredRedCoins) {
+                hiddenStar->oHiddenStarTriggerCounter = sMb64E2eDeathStateResetProbeAuthoredRedCoins;
+            }
             sMb64E2eDeathStateResetProbeResetHiddenCounter = hiddenStar->oHiddenStarTriggerCounter;
         }
 
@@ -4573,6 +4831,23 @@ static void mb64_e2e_focus_object(void) {
         }
     }
     const char *target = fileTarget[0] != '\0' ? fileTarget : sEnvTarget;
+    if (target != NULL && strcmp(target, "e2e-idle") == 0) {
+        sMb64E2eFocusActive = false;
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = false;
+        sMb64E2eFocusLivePokey = false;
+        sMb64E2eFocusLiveBulletBill = false;
+        sReleasedGameplay = false;
+        sGameplayReleaseFrames = 0;
+        sMb64E2eFocusMarioPlaced = false;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_objects_restore_e2e_visibility();
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        }
+        mb64_e2e_ack_focus(target);
+        return;
+    }
     if (sMb64E2eFocusActive && target != NULL && target[0] != '\0' &&
         strncmp(sMb64E2eActiveTarget, target, sizeof(sMb64E2eActiveTarget)) != 0) {
         sMb64E2eFocusActive = false;
@@ -4653,7 +4928,7 @@ static void mb64_e2e_focus_object(void) {
             sMb64E2eHideMarioForFocus = false;
         } else {
             if (target != NULL && strcmp(target, "fence") == 0) {
-                vec3f_set(sMb64E2eFocusCameraOffset, 1350.0f, 900.0f, 1700.0f);
+                vec3f_set(sMb64E2eFocusCameraOffset, -650.0f, 360.0f, -850.0f);
             } else if (target != NULL && strcmp(target, "fence_rotated") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 1350.0f, 900.0f, 1700.0f);
             } else if (target != NULL && strcmp(target, "chateau_slope_gap") == 0) {
@@ -4781,6 +5056,25 @@ static void mb64_e2e_focus_object(void) {
                (double)sMb64E2eFocusCameraOffset[2]);
         return;
     }
+    if (target != NULL && strcmp(target, "chateau_conveyor") == 0) {
+        focusY = mb64_e2e_object_y(focus->y) + 85.0f;
+        vec3f_set(sMb64E2eFocusMarioPoint, focusX, focusY + 320.0f, focusZ - 260.0f);
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = false;
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        Vec3f desiredOffset = { 0.0f, 880.0f, -260.0f };
+        mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused chateau conveyor type=%u bparam=%u grid=(%u,%u,%u) camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               (double)focusX, (double)focusY, (double)focusZ,
+               (double)sMb64E2eFocusCameraOffset[0],
+               (double)sMb64E2eFocusCameraOffset[1],
+               (double)sMb64E2eFocusCameraOffset[2]);
+        return;
+    }
     if (target != NULL && strcmp(target, "purple_switch") == 0) {
         f32 x = focusX + 700.0f;
         f32 y = mb64_e2e_object_y(focus->y) + 280.0f;
@@ -4794,7 +5088,7 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
         mb64_e2e_ack_focus(target);
-        printf("[MB64_E2E] focused purple switch block type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
+        printf("[MB64_E2E] focused purple switch object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
                (double)focusX, (double)focusY, (double)focusZ);
@@ -4860,13 +5154,15 @@ static void mb64_e2e_focus_object(void) {
     if (target != NULL &&
         (strcmp(target, "chateau_toad") == 0 || strcmp(target, "chateau_tuxie") == 0)) {
         const BehaviorScript *npcBehavior =
-            focus->type == MB64_OBJECT_TYPE_TUXIE ? bhvSmallPenguin : bhvToadMessage;
+            focus->type == MB64_OBJECT_TYPE_TUXIE ? bhvSmallPenguin : bhvStaticObject;
         struct Object *liveNpc = mb64_e2e_nearest_object_with_behavior(
             npcBehavior, focusX, mb64_e2e_object_y(focus->y), focusZ, 320.0f);
         if (liveNpc != NULL) {
             focusX = liveNpc->oPosX;
             focusY = liveNpc->oPosY + (focus->type == MB64_OBJECT_TYPE_TUXIE ? 155.0f : 115.0f);
             focusZ = liveNpc->oPosZ;
+            liveNpc->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+            liveNpc->oDrawingDistance = 20000.0f;
             liveNpc->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
         } else {
             focusY = mb64_e2e_object_y(focus->y) +

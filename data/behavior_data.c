@@ -525,15 +525,25 @@ const BehaviorScript bhvMb64BulletBill[] = {
 };
 
 extern void bhv_mb64_woodplat_init(void);
-const BehaviorScript bhvMb64WoodPlat[] = {
+extern void bhv_mb64_woodplat_loop(void);
+extern void bhv_mb64_woodplat_col_init(void);
+const BehaviorScript bhvMb64WoodPlatCol[] = {
     BEGIN(OBJ_LIST_SURFACE),
-    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
     LOAD_COLLISION_DATA(woodplat_collision),
-    SET_FLOAT(oCollisionDistance, 1024),
-    SET_HOME(),
-    CALL_NATIVE(bhv_mb64_woodplat_init),
+    CALL_NATIVE(bhv_mb64_woodplat_col_init),
     BEGIN_LOOP(),
         CALL_NATIVE(load_object_collision_model),
+    END_LOOP(),
+};
+
+const BehaviorScript bhvMb64WoodPlat[] = {
+    BEGIN(OBJ_LIST_DEFAULT),
+    OR_INT(oFlags, OBJ_FLAG_ACTIVE_FROM_AFAR | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_woodplat_init),
+    DELAY(1),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_woodplat_loop),
     END_LOOP(),
 };
 

@@ -31,6 +31,7 @@
 mb64_level_t *gMb64Level = NULL;
 static int sMb64PendingActiveAreaApply = 0;
 static int sMb64PendingLoad = 0;
+static int sMb64PendingLoadForce = 0;
 static char sMb64PendingLoadPath[4096] = { 0 };
 static char sMb64LoadedPath[4096] = { 0 };
 
@@ -107,11 +108,11 @@ static void mb64_integration_apply_theme(const mb64_level_t *lvl) {
  * and fills the debug-HUD globals (scenario 5).
  * Returns 1 on success, 0 on failure.
  */
-int mb64_integration_load(const char *path) {
+static int mb64_integration_load_internal(const char *path, bool force) {
     if (path == NULL || path[0] == '\0') {
         return 0;
     }
-    if (gMb64Level != NULL && strcmp(sMb64LoadedPath, path) == 0) {
+    if (!force && gMb64Level != NULL && strcmp(sMb64LoadedPath, path) == 0) {
         printf("[MB64_INTEGRATION] load skipped: already active %s\n", path);
         return 1;
     }
@@ -153,12 +154,17 @@ int mb64_integration_load(const char *path) {
     return 1;
 }
 
+int mb64_integration_load(const char *path) {
+    return mb64_integration_load_internal(path, false);
+}
+
 int mb64_integration_request_load(const char *path) {
     if (path == NULL || path[0] == '\0') {
         return 0;
     }
     snprintf(sMb64PendingLoadPath, sizeof(sMb64PendingLoadPath), "%s", path);
     sMb64PendingLoad = 1;
+    sMb64PendingLoadForce = 1;
     printf("[MB64_INTEGRATION] queued load %s\n", sMb64PendingLoadPath);
     return 1;
 }
@@ -167,10 +173,12 @@ int mb64_integration_update(void) {
     int changed = 0;
     if (sMb64PendingLoad) {
         char path[sizeof(sMb64PendingLoadPath)];
+        int force = sMb64PendingLoadForce;
         snprintf(path, sizeof(path), "%s", sMb64PendingLoadPath);
         sMb64PendingLoad = 0;
+        sMb64PendingLoadForce = 0;
         sMb64PendingLoadPath[0] = '\0';
-        if (!mb64_integration_load(path)) {
+        if (!mb64_integration_load_internal(path, force != 0)) {
             return 0;
         }
         changed = 1;

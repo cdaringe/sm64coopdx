@@ -50,8 +50,10 @@
 #include "actors/loopingp/geo_header.h"
 #include "actors/loopingp/collision_header.h"
 #include "actors/rfbox/geo_header.h"
+#include "actors/woodplat/collision_header.h"
 
 #include "mb64_objects.h"
+#include "mb64_collision.h"
 #include "mb64_units.h"
 
 #ifndef SOUND_GENERAL_CRAZY_BOX_BOING_SLOW
@@ -116,6 +118,21 @@ Gfx *geo_badge_material(s32 callContext, struct GraphNode *node, UNUSED void *co
 #define MB64_EXCLAMATION_BOX_SCALE_ANGLE_STEP 0x1000
 #define MB64_EXCLAMATION_BOX_EXPLODE_FRAME 7
 #define MB64_EXCLAMATION_BOX_RESPAWN_FRAMES 300
+#define MB64_WOODPLAT_THIN_HEIGHT 96.0f
+#define MB64_WOODPLAT_FAT_HEIGHT 256.0f
+#define MB64_WOODPLAT_STACK_DIST_EPSILON 5.0f
+#define MB64_WOODPLAT_WALL_HITBOX_RADIUS 127.8f
+#define MB64_WOODPLAT_GRAVITY -4.0f
+#define MB64_WOODPLAT_WATER_PROBE_Y 80.0f
+#define MB64_WOODPLAT_WATER_SURFACE_OFFSET 64.0f
+#define MB64_WOODPLAT_MARIO_WEIGHT_VEL -1.0f
+#define MB64_WOODPLAT_GROUND_POUND_WEIGHT_VEL -2.0f
+#define MB64_WOODPLAT_WATER_DRAG 0.9f
+#define MB64_WOODPLAT_WATER_FLOAT_BASE 4.0f
+#define MB64_WOODPLAT_WATER_FLOAT_MIN -2.0f
+#define MB64_WOODPLAT_WATER_FLOAT_MAX 2.0f
+#define MB64_WOODPLAT_STEEP_SLOPE_DEGREES -20
+#define MB64_WOODPLAT_DEATH_Y -12000.0f
 
 #define MB64_OBJ_BILLBOARD (1u << 0)
 #define MB64_OBJ_TREE_VARIANT (1u << 1)
@@ -305,7 +322,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_SHOWRUNNER] = MB64_EXT_MODEL("showrunner", E_MODEL_MAKER_SHOWRUNNER, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CROWBAR] = MB64_EXT_MODEL("crowbar", E_MODEL_MAKER_CROWBAR, bhvStaticObject, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_MASK] = MB64_EXT_MODEL("bullet_bill_mask", E_MODEL_MAKER_MASK, bhvStaticObject, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_TOAD] = MB64_EXT_MODEL("toad", E_MODEL_TOAD, bhvToadMessage, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_TOAD] = MB64_EXT_MODEL("toad", E_MODEL_TOAD, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_TUXIE] = MB64_EXT_MODEL("tuxie", E_MODEL_PENGUIN, bhvSmallPenguin, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_UKIKI] = MB64_EXT_MODEL("ukiki", E_MODEL_UKIKI, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_MOLEMAN] = MB64_EXT_MODEL("moleman", E_MODEL_MAKER_MOLEMAN, bhvStaticObject, MB64_Y_OFFSET_65, 1.0f, 0),
@@ -598,7 +615,7 @@ static void mb64_validate_expected_object_assets(void) {
         { MB64_OBJECT_TYPE_KING_BOBOMB, MB64_EXPECTED_KING_BOBOMB_MODEL, bhvKingBobomb, "king_bobomb" },
         { MB64_OBJECT_TYPE_BOWSER_BOMB, MB64_EXPECTED_BOWSER_BOMB_MODEL, bhvBowserBomb, "bowser_bomb" },
         { MB64_OBJECT_TYPE_BUDDY, MB64_EXPECTED_BOBOMB_BUDDY_MODEL, bhvBobombBuddy, "bobomb_buddy" },
-        { MB64_OBJECT_TYPE_TOAD, E_MODEL_TOAD, bhvToadMessage, "toad" },
+        { MB64_OBJECT_TYPE_TOAD, E_MODEL_TOAD, bhvStaticObject, "toad" },
         { MB64_OBJECT_TYPE_TUXIE, E_MODEL_PENGUIN, bhvSmallPenguin, "tuxie" },
     };
 
@@ -1341,10 +1358,148 @@ void bhv_mb64_bullet_bill_init(void) {
     }
 }
 
+static f32 mb64_clampf(f32 value, f32 min, f32 max) {
+    if (value < min) {
+        return min;
+    }
+    if (value > max) {
+        return max;
+    }
+    return value;
+}
+
+static f32 mb64_woodplat_stack_height(struct Object *basePlat) {
+    f32 stackHeight = 0.0f;
+    struct Object *cur = basePlat;
+
+    while (cur != NULL) {
+        stackHeight += cur->oBehParams2ndByte == 1 ? MB64_WOODPLAT_FAT_HEIGHT : MB64_WOODPLAT_THIN_HEIGHT;
+        cur = cur->oWoodPlatAbovePlatform;
+    }
+
+    return stackHeight;
+}
+
+static void mb64_woodplat_apply_visual(struct Object *obj) {
+    if (obj == NULL) {
+        return;
+    }
+    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_woodplat_display_list_node_for_param(obj->oBehParams2ndByte);
+    obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+}
+
+static void mb64_woodplat_check_above(void) {
+    struct Object *platform;
+    f32 dist;
+
+    if (o->oBehParams2ndByte != 1) {
+        return;
+    }
+
+    o->oPosY += MB64_WOODPLAT_FAT_HEIGHT;
+    platform = cur_obj_nearest_object_with_behavior(bhvMb64WoodPlat);
+    if (platform == NULL) {
+        o->oPosY -= MB64_WOODPLAT_FAT_HEIGHT;
+        return;
+    }
+
+    dist = dist_between_objects(o, platform);
+    o->oPosY -= MB64_WOODPLAT_FAT_HEIGHT;
+    if (dist < MB64_WOODPLAT_STACK_DIST_EPSILON) {
+        o->oWoodPlatAbovePlatform = platform;
+        platform->oWoodPlatIsStacked = TRUE;
+    }
+}
+
 void bhv_mb64_woodplat_init(void) {
-    o->header.gfx.sharedChild = (struct GraphNode *) mb64_woodplat_display_list_node_for_param(o->oBehParams2ndByte);
-    o->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
-    o->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    mb64_woodplat_apply_visual(o);
+    o->oWallHitboxRadius = MB64_WOODPLAT_WALL_HITBOX_RADIUS;
+    o->hitboxDownOffset = 0.0f;
+    o->oGravity = MB64_WOODPLAT_GRAVITY;
+    o->oBuoyancy = 0.0f;
+    mb64_woodplat_check_above();
+}
+
+void bhv_mb64_woodplat_loop(void) {
+    f32 waterLevel;
+    Vec3f oldCollisionPos;
+    struct Object *curPlat;
+
+    if (o->oWoodPlatIsStacked) {
+        return;
+    }
+
+    if (o->oTimer == 1 && o->prevObj == NULL) {
+        o->prevObj = spawn_object(o, MODEL_NONE, bhvMb64WoodPlatCol);
+        if (o->prevObj != NULL) {
+            o->prevObj->prevObj = o;
+            obj_copy_pos(o->prevObj, o);
+            o->hitboxHeight = mb64_woodplat_stack_height(o);
+        }
+    }
+
+    if (o->prevObj == NULL || o->prevObj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return;
+    }
+
+    waterLevel = mb64_collision_find_water_level(o->oPosX, o->oPosY + MB64_WOODPLAT_WATER_PROBE_Y, o->oPosZ);
+    if (waterLevel > o->oPosY) {
+        o->oVelY *= MB64_WOODPLAT_WATER_DRAG;
+        o->oVelY += MB64_WOODPLAT_WATER_FLOAT_BASE +
+            mb64_clampf((waterLevel - MB64_WOODPLAT_WATER_SURFACE_OFFSET - o->oPosY) * 0.1f,
+                        MB64_WOODPLAT_WATER_FLOAT_MIN,
+                        MB64_WOODPLAT_WATER_FLOAT_MAX);
+        if (gMarioObject != NULL && gMarioObject->platform == o->prevObj) {
+            o->oVelY += MB64_WOODPLAT_MARIO_WEIGHT_VEL;
+            if (gMarioState->action == ACT_GROUND_POUND_LAND) {
+                o->oVelY += MB64_WOODPLAT_GROUND_POUND_WEIGHT_VEL;
+            }
+        }
+    }
+
+    cur_obj_update_floor();
+    cur_obj_move_standard(MB64_WOODPLAT_STEEP_SLOPE_DEGREES);
+    cur_obj_resolve_wall_collisions();
+
+    if (o->oPosY < MB64_WOODPLAT_DEATH_Y) {
+        o->prevObj->activeFlags = ACTIVE_FLAG_DEACTIVATED;
+        curPlat = o;
+        while (curPlat != NULL) {
+            curPlat->activeFlags = ACTIVE_FLAG_DEACTIVATED;
+            curPlat = curPlat->oWoodPlatAbovePlatform;
+        }
+        return;
+    }
+
+    vec3f_set(oldCollisionPos, o->prevObj->oPosX, o->prevObj->oPosY, o->prevObj->oPosZ);
+    obj_copy_pos(o->prevObj, o);
+    vec3f_copy(o->header.gfx.pos, oldCollisionPos);
+    o->header.gfx.angle[0] = o->oFaceAnglePitch;
+    o->header.gfx.angle[1] = o->oFaceAngleYaw;
+    o->header.gfx.angle[2] = o->oFaceAngleRoll;
+
+    curPlat = o;
+    while (curPlat->oWoodPlatAbovePlatform != NULL) {
+        curPlat->oWoodPlatAbovePlatform->oPosX = curPlat->header.gfx.pos[0];
+        curPlat->oWoodPlatAbovePlatform->oPosY = curPlat->header.gfx.pos[1];
+        curPlat->oWoodPlatAbovePlatform->oPosZ = curPlat->header.gfx.pos[2];
+        curPlat = curPlat->oWoodPlatAbovePlatform;
+        curPlat->oPosY += MB64_WOODPLAT_FAT_HEIGHT;
+        vec3f_set(curPlat->header.gfx.pos, curPlat->oPosX, curPlat->oPosY, curPlat->oPosZ);
+        curPlat->header.gfx.angle[0] = curPlat->oFaceAnglePitch;
+        curPlat->header.gfx.angle[1] = curPlat->oFaceAngleYaw;
+        curPlat->header.gfx.angle[2] = curPlat->oFaceAngleRoll;
+    }
+}
+
+void bhv_mb64_woodplat_col_init(void) {
+    f32 height = mb64_woodplat_stack_height(o->prevObj);
+
+    o->collisionData = (Collision *) segmented_to_virtual(woodplat_collision);
+    o->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
+    o->oCollisionDistance = height;
+    o->header.gfx.scale[1] = height / 100.0f;
 }
 
 void bhv_mb64_noteblock_init(void) {
@@ -2157,6 +2312,7 @@ static u32 mb64_objects_count_vanilla_level_objects(void) {
 void mb64_objects_free(void) {
     if (gCurrentArea != NULL) {
         mb64_objects_unload_behavior(bhvMb64BulletBill);
+        mb64_objects_unload_behavior(bhvMb64WoodPlatCol);
         mb64_objects_unload_active(sMb64E2eBulletBillDisplay);
         for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eBulletBillCompare); i++) {
             mb64_objects_unload_active(sMb64E2eBulletBillCompare[i]);
@@ -2911,6 +3067,11 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         }
         if (src->type == MB64_OBJECT_TYPE_BUTTON || src->type == MB64_OBJECT_TYPE_ON_OFF_BLOCK) {
             obj->oAnimState = src->bparam;
+        }
+        if (src->type == MB64_OBJECT_TYPE_TOAD) {
+            obj->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+            obj->oDrawingDistance = 20000.0f;
+            obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
         }
         if (src->type == MB64_OBJECT_TYPE_PLATFORM_TRACK || src->type == MB64_OBJECT_TYPE_PLATFORM_LOOPING) {
             mb64_init_platform_trajectory(obj, src);
