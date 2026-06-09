@@ -7,6 +7,14 @@
 
 struct MarioState;
 
+struct Mb64IntegrationTiming {
+    u32 loadMs;
+    u32 renderMs;
+    u32 collisionMs;
+    u32 objectsMs;
+    u32 activeAreaTotalMs;
+};
+
 /* The currently loaded level (NULL until an .mb64 is loaded). */
 extern mb64_level_t *gMb64Level;
 
@@ -42,5 +50,8 @@ int mb64_integration_envfx_mode_for_e2e(u8 mb64EnvFx);
 
 /* E2E-visible mapping from MB64 music menu index to CoopDx sequence id. */
 u16 mb64_integration_music_sequence_for_e2e(u8 mb64Seq);
+
+/* Latest MB64 integration timing breakdown for observability/E2E reports. */
+void mb64_integration_get_timing(struct Mb64IntegrationTiming *timing);
 
 #endif /* MB64_INTEGRATION_H */

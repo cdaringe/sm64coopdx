@@ -548,6 +548,8 @@ void mb64_e2e_write_state(void) {
     f32 spawnZ = 0.0f;
     struct Surface *floor = NULL;
     f32 floorHeight = find_floor(stateX, stateY + 100.0f, actualZ, &floor);
+    struct Mb64IntegrationTiming timing;
+    mb64_integration_get_timing(&timing);
     if (sMb64E2eQuicksandProbePassed >= 0) {
         sMb64E2eQuicksandProbeSurface = floor != NULL ? floor->type : -1;
         sMb64E2eQuicksandProbeAction = (s32)gMarioState->action;
@@ -807,6 +809,11 @@ void mb64_e2e_write_state(void) {
             "mb64_music_expected_seq %u\n"
             "mb64_music_expected_args %u\n"
             "mb64_music_current_args %u\n"
+            "mb64_load_ms %u\n"
+            "mb64_render_ms %u\n"
+            "mb64_collision_ms %u\n"
+            "mb64_objects_ms %u\n"
+            "mb64_active_area_total_ms %u\n"
             "hud_flags %u\n"
             "hud_coin_count_visible %u\n"
             "mb64_live_stars %d\n"
@@ -1045,6 +1052,11 @@ void mb64_e2e_write_state(void) {
             (unsigned int)mb64_integration_music_sequence_for_e2e(gMb64Level->header.seq[0]),
             (unsigned int)SEQUENCE_ARGS(4, mb64_integration_music_sequence_for_e2e(gMb64Level->header.seq[0])),
             (unsigned int)get_current_background_music(),
+            timing.loadMs,
+            timing.renderMs,
+            timing.collisionMs,
+            timing.objectsMs,
+            timing.activeAreaTotalMs,
             (unsigned int)gHudDisplay.flags,
             (unsigned int)((gHudDisplay.flags & HUD_DISPLAY_FLAG_COIN_COUNT) != 0),
             liveStars,

@@ -44,6 +44,7 @@ static int sMb64PendingLoadForce = 0;
 static char sMb64PendingLoadPath[4096] = { 0 };
 static char sMb64LoadedPath[4096] = { 0 };
 static struct Object sMb64TilePoleObject;
+static struct Mb64IntegrationTiming sMb64IntegrationTiming = { 0 };
 
 static u32 mb64_integration_now_ms(void) {
     return (u32)((clock() * 1000) / CLOCKS_PER_SEC);
@@ -137,10 +138,12 @@ static int mb64_integration_load_internal(const char *path, bool force) {
     mb64_free(gMb64Level);
     gMb64Level = NULL;
     sMb64LoadedPath[0] = '\0';
+    sMb64IntegrationTiming = (struct Mb64IntegrationTiming) { 0 };
 
     const u32 loadStartMs = mb64_integration_now_ms();
     gMb64Level = mb64_load(path);
     const u32 loadMs = mb64_integration_now_ms() - loadStartMs;
+    sMb64IntegrationTiming.loadMs = loadMs;
     if (gMb64Level == NULL) {
         printf("[MB64_INTEGRATION] ERROR: failed to load %s load_ms=%u\n", path, loadMs);
         return 0;
@@ -168,8 +171,9 @@ static int mb64_integration_load_internal(const char *path, bool force) {
     /* Build 3-D geometry display list (scenario 11). */
     const u32 renderStartMs = mb64_integration_now_ms();
     mb64_render_build(gMb64Level);
+    sMb64IntegrationTiming.renderMs = mb64_integration_now_ms() - renderStartMs;
     printf("[MB64_INTEGRATION] render_build complete render_ms=%u\n",
-           mb64_integration_now_ms() - renderStartMs);
+           sMb64IntegrationTiming.renderMs);
     return 1;
 }
 
@@ -214,14 +218,17 @@ int mb64_integration_update(void) {
     const u32 collisionStartMs = mb64_integration_now_ms();
     mb64_collision_load(gMb64Level);
     const u32 collisionMs = mb64_integration_now_ms() - collisionStartMs;
+    sMb64IntegrationTiming.collisionMs = collisionMs;
     mb64_collision_set_spawn(gMb64Level);
     const u32 objectsStartMs = mb64_integration_now_ms();
     mb64_objects_spawn(gMb64Level);
     const u32 objectsMs = mb64_integration_now_ms() - objectsStartMs;
+    sMb64IntegrationTiming.objectsMs = objectsMs;
+    sMb64IntegrationTiming.activeAreaTotalMs = mb64_integration_now_ms() - applyStartMs;
 
     printf("[MB64_INTEGRATION] active area applied tiles=%u objs=%u collision_ms=%u objects_ms=%u total_ms=%u\n",
            gMb64Level->header.tile_count, gMb64Level->header.object_count,
-           collisionMs, objectsMs, mb64_integration_now_ms() - applyStartMs);
+           collisionMs, objectsMs, sMb64IntegrationTiming.activeAreaTotalMs);
     return 1;
 }
 
@@ -267,6 +274,13 @@ bool mb64_integration_reset_after_death_warp(void) {
 
 bool mb64_integration_is_active(void) {
     return gMb64Level != NULL;
+}
+
+void mb64_integration_get_timing(struct Mb64IntegrationTiming *timing) {
+    if (timing == NULL) {
+        return;
+    }
+    *timing = sMb64IntegrationTiming;
 }
 
 static s32 mb64_integration_col_pos_to_grid(f32 pos) {
@@ -378,6 +392,7 @@ void mb64_integration_free(void) {
     sMb64PendingActiveAreaApply = 0;
     sMb64PendingLoad = 0;
     sMb64PendingLoadPath[0] = '\0';
+    sMb64IntegrationTiming = (struct Mb64IntegrationTiming) { 0 };
     gMb64TileCount   = 0;
     gMb64ObjectCount = 0;
     gMb64LevelName[0] = '\0';
