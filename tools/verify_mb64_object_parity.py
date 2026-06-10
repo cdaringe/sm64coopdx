@@ -200,6 +200,31 @@ TYPE_ALIASES = {
     "OBJECT_TYPE_TIMED_BLOCK": "OBJECT_TYPE_TIMEDBLOCK",
 }
 
+# MB64-only catalog rows must keep their exact MB64 model token or an explicit
+# MB64-owned native display adapter. These rows are where visually plausible
+# vanilla stand-ins are most dangerous: a future model exception must not let a
+# marker, enemy, or placeholder silently masquerade as the MB64-authored asset.
+EXACT_MODEL_REQUIRED_TYPES = frozenset({
+    "OBJECT_TYPE_MOTOS",
+    "OBJECT_TYPE_REX",
+    "OBJECT_TYPE_PODOBOO",
+    "OBJECT_TYPE_CRABLET",
+    "OBJECT_TYPE_HAMMER_BRO",
+    "OBJECT_TYPE_FIRE_BRO",
+    "OBJECT_TYPE_CHICKEN",
+    "OBJECT_TYPE_PHANTASM",
+    "OBJECT_TYPE_BADGE",
+    "OBJECT_TYPE_SHOWRUNNER",
+    "OBJECT_TYPE_CROWBAR",
+    "OBJECT_TYPE_MASK",
+    "OBJECT_TYPE_MOLEMAN",
+    "OBJECT_TYPE_COBIE",
+})
+
+EXACT_NATIVE_MODEL_TYPES = frozenset({
+    "OBJECT_TYPE_RFBOX",
+})
+
 
 def split_fields(text: str) -> list[str]:
     fields: list[str] = []
@@ -434,9 +459,22 @@ def main() -> int:
         if coop.support in {"skip", "unsupported"}:
             continue
 
+        expected_model = normalize_model(mb64.model)
+        actual_model = normalize_model(coop.model)
+        if type_name in EXACT_MODEL_REQUIRED_TYPES and expected_model != actual_model:
+            failures.append(
+                f"{type_name}: exact MB64-only model required: "
+                f"MB64={expected_model} coop={actual_model}; do not use vanilla stand-ins"
+            )
+        if type_name in EXACT_NATIVE_MODEL_TYPES and coop.macro != "MB64_NATIVE_GEO":
+            failures.append(
+                f"{type_name}: exact MB64-owned native display adapter required, "
+                f"got {coop.macro}"
+            )
+
         checks = {
             "behavior": (normalize_expr(mb64.behavior), normalize_expr(coop.behavior)),
-            "model": (normalize_model(mb64.model), normalize_model(coop.model)),
+            "model": (expected_model, actual_model),
             "y_offset": (normalize_y(mb64.y_offset), normalize_y(coop.y_offset)),
             "scale": (normalize_scale(mb64.scale), normalize_scale(coop.scale)),
             "billboard": (str(mb64.billboard), str(coop.billboard)),
