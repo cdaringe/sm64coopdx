@@ -102,6 +102,16 @@ ALLOWED_C_MB64_E2E_COMMAND_PREFIXES: frozenset[str] = frozenset(
     }
 )
 
+REQUIRED_WOODPLAT_LIBMB64_CALLS: frozenset[str] = frozenset(
+    {
+        "mb64_woodplat_config",
+        "mb64_woodplat_stack_height",
+        "mb64_woodplat_should_stack",
+        "mb64_woodplat_water_velocity",
+        "mb64_woodplat_should_die_on_death_barrier",
+    }
+)
+
 
 def read_text(path: Path) -> str:
     try:
@@ -198,6 +208,47 @@ def verify_mb64_e2e_command_surface(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_woodplat_engine_gap_inventory(coop_root: Path) -> list[str]:
+    mb64_objects_path = coop_root / "src/game/mb64_objects.c"
+    object_helpers_path = coop_root / "src/game/object_helpers.c"
+    object_constants_path = coop_root / "include/object_constants.h"
+    mb64_objects = read_text(mb64_objects_path)
+    object_helpers = read_text(object_helpers_path)
+    object_constants = read_text(object_constants_path)
+
+    failures: list[str] = []
+    missing_calls = sorted(call for call in REQUIRED_WOODPLAT_LIBMB64_CALLS if call not in mb64_objects)
+    if missing_calls:
+        failures.append(
+            "MB64 wooden-platform adapter must keep portable MB64 constants and "
+            "predicates owned by libmb64; missing calls in mb64_objects.c: "
+            f"{', '.join(missing_calls)}"
+        )
+
+    engine_helpers = {
+        "add_obj_to_physics_list": "add_obj_to_physics_list(" in object_helpers,
+        "cur_obj_update_ceiling": "cur_obj_update_ceiling(" in object_helpers,
+    }
+    for helper, exists in engine_helpers.items():
+        if exists and f"{helper}(" not in mb64_objects:
+            failures.append(
+                "CoopDx now exposes the MB64 wooden-platform engine helper "
+                f"{helper}; wire it into bhv_mb64_woodplat_loop before claiming "
+                "wood-platform behavior parity."
+            )
+
+    has_simple_wall_flag = "OBJ_FLAG_SIMPLE_WALL_CHECKS" in object_constants
+    uses_simple_wall_predicate = "mb64_woodplat_should_use_simple_wall_checks" in mb64_objects
+    if has_simple_wall_flag and not uses_simple_wall_predicate:
+        failures.append(
+            "CoopDx now exposes OBJ_FLAG_SIMPLE_WALL_CHECKS; wire "
+            "mb64_woodplat_should_use_simple_wall_checks into "
+            "bhv_mb64_woodplat_loop before claiming wood-platform behavior parity."
+        )
+
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--coop-root", required=True, type=Path)
@@ -208,6 +259,7 @@ def main() -> int:
     failures.extend(verify_mb64_behavior_port_allowlist(args.coop_root))
     failures.extend(verify_mb64_theme_boundary(args.coop_root))
     failures.extend(verify_mb64_e2e_command_surface(args.coop_root))
+    failures.extend(verify_woodplat_engine_gap_inventory(args.coop_root))
     if failures:
         print("MB64 architecture check failed:", file=sys.stderr)
         for failure in failures:
