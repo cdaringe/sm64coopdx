@@ -31,6 +31,33 @@ FORBIDDEN_CORE_E2E_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
 )
 
+ALLOWED_COOPDX_MB64_BEHAVIOR_CALLBACKS: frozenset[str] = frozenset(
+    {
+        # Temporary CoopDx-side MB64 ports. Keep this set small and shrink it as
+        # behavior logic moves behind libmb64/MB64-owned helper APIs.
+        "bhv_mb64_breakable_box_rf_init",
+        "bhv_mb64_breakable_box_rf_loop",
+        "bhv_mb64_bullet_bill_init",
+        "bhv_mb64_bullet_bill_loop",
+        "bhv_mb64_conveyor_init",
+        "bhv_mb64_exclamation_box_init",
+        "bhv_mb64_exclamation_box_loop",
+        "bhv_mb64_floor_switch_hidden_objects_loop",
+        "bhv_mb64_hidden_object_loop",
+        "bhv_mb64_noteblock_init",
+        "bhv_mb64_noteblock_loop",
+        "bhv_mb64_onoff_block_init",
+        "bhv_mb64_onoff_block_loop",
+        "bhv_mb64_onoff_button_loop",
+        "bhv_mb64_pokey_body_part_update",
+        "bhv_mb64_pokey_update",
+        "bhv_mb64_timed_block_init",
+        "bhv_mb64_woodplat_col_init",
+        "bhv_mb64_woodplat_init",
+        "bhv_mb64_woodplat_loop",
+    }
+)
+
 
 def read_text(path: Path) -> str:
     try:
@@ -62,6 +89,33 @@ def verify_core_e2e_boundary(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_mb64_behavior_port_allowlist(coop_root: Path) -> list[str]:
+    paths = [
+        coop_root / "src/game/mb64_objects.c",
+        coop_root / "data/behavior_data.c",
+        coop_root / "include/behavior_data.h",
+    ]
+    found: set[str] = set()
+    for path in paths:
+        found.update(re.findall(r"\bbhv_mb64_[A-Za-z0-9_]+\b", read_text(path)))
+
+    unexpected = sorted(found - ALLOWED_COOPDX_MB64_BEHAVIOR_CALLBACKS)
+    missing = sorted(ALLOWED_COOPDX_MB64_BEHAVIOR_CALLBACKS - found)
+
+    failures: list[str] = []
+    if unexpected:
+        failures.append(
+            "new CoopDx-side MB64 behavior callbacks must not be added without "
+            f"an explicit architecture decision: {', '.join(unexpected)}"
+        )
+    if missing:
+        failures.append(
+            "MB64 behavior callback allowlist contains stale entries; remove "
+            f"or update them: {', '.join(missing)}"
+        )
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--coop-root", required=True, type=Path)
@@ -69,6 +123,7 @@ def main() -> int:
 
     failures = verify_level_update_boundary(args.coop_root)
     failures.extend(verify_core_e2e_boundary(args.coop_root))
+    failures.extend(verify_mb64_behavior_port_allowlist(args.coop_root))
     if failures:
         print("MB64 architecture check failed:", file=sys.stderr)
         for failure in failures:
