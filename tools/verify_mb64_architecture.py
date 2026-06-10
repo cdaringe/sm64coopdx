@@ -58,6 +58,21 @@ ALLOWED_COOPDX_MB64_BEHAVIOR_CALLBACKS: frozenset[str] = frozenset(
     }
 )
 
+FORBIDDEN_COOPDX_THEME_BRANCH_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "CoopDx MB64 code must not switch on level->header.theme directly; use libmb64 theme/material APIs",
+        re.compile(r"\bswitch\s*\([^)]*header\.theme[^)]*\)"),
+    ),
+    (
+        "CoopDx MB64 code must not compare level->header.theme directly; use libmb64 theme/material APIs",
+        re.compile(r"\bheader\.theme\s*(?:==|!=|<=|>=|<|>)"),
+    ),
+    (
+        "CoopDx MB64 code must not compare against raw MB64 theme constants; use libmb64 theme/material APIs",
+        re.compile(r"(?:==|!=|<=|>=|<|>)\s*MB64_THEME_[A-Z0-9_]+"),
+    ),
+)
+
 
 def read_text(path: Path) -> str:
     try:
@@ -116,6 +131,22 @@ def verify_mb64_behavior_port_allowlist(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_mb64_theme_boundary(coop_root: Path) -> list[str]:
+    paths = [
+        coop_root / "src/game/mb64_collision.c",
+        coop_root / "src/game/mb64_integration.c",
+        coop_root / "src/game/mb64_objects.c",
+        coop_root / "src/game/mb64_render.c",
+    ]
+    failures: list[str] = []
+    for path in paths:
+        text = read_text(path)
+        for reason, pattern in FORBIDDEN_COOPDX_THEME_BRANCH_PATTERNS:
+            if pattern.search(text):
+                failures.append(f"{path}: {reason}")
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--coop-root", required=True, type=Path)
@@ -124,6 +155,7 @@ def main() -> int:
     failures = verify_level_update_boundary(args.coop_root)
     failures.extend(verify_core_e2e_boundary(args.coop_root))
     failures.extend(verify_mb64_behavior_port_allowlist(args.coop_root))
+    failures.extend(verify_mb64_theme_boundary(args.coop_root))
     if failures:
         print("MB64 architecture check failed:", file=sys.stderr)
         for failure in failures:
