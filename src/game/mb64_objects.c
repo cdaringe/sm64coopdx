@@ -1905,20 +1905,24 @@ static s32 mb64_cur_obj_was_attacked_not_by_mario(void) {
 }
 
 void bhv_mb64_breakable_box_rf_init(void) {
+    const mb64_reinforced_box_config_t *config = mb64_reinforced_box_config();
+
     breakable_box_init();
     o->oNumLootCoins = 0;
-    o->oTimer = 15;
+    o->oTimer = config->init_timer;
     mb64_apply_rfbox_visual(o);
 }
 
 void bhv_mb64_breakable_box_rf_loop(void) {
+    const mb64_reinforced_box_config_t *config = mb64_reinforced_box_config();
+
     obj_set_hitbox(o, &sMb64RfboxHitbox);
 
     if (mb64_cur_obj_was_attacked_not_by_mario()) {
         create_sound_spawner(SOUND_OBJ_POUNDING_LOUD);
-        obj_explode_and_spawn_coins(46.0f, 1);
+        obj_explode_and_spawn_coins(config->break_coin_radius, 1);
     } else if (cur_obj_was_attacked_or_ground_pounded()) {
-        if (o->oTimer > 15) {
+        if (mb64_reinforced_box_should_clank(o->oTimer)) {
             create_sound_spawner(SOUND_OBJ_BULLY_METAL);
             o->oTimer = 1;
             o->oIntangibleTimer = -1;
@@ -1928,10 +1932,10 @@ void bhv_mb64_breakable_box_rf_loop(void) {
     o->oPosX = o->oHomeX;
     o->oPosY = o->oHomeY;
     o->oPosZ = o->oHomeZ;
-    if (o->oTimer < 10) {
-        o->oPosX += random_float() * 6.0f - 3.0f;
-        o->oPosY += random_float() * 6.0f - 3.0f;
-        o->oPosZ += random_float() * 6.0f - 3.0f;
+    if (mb64_reinforced_box_should_shake(o->oTimer)) {
+        o->oPosX += mb64_reinforced_box_shake_offset(random_float());
+        o->oPosY += mb64_reinforced_box_shake_offset(random_float());
+        o->oPosZ += mb64_reinforced_box_shake_offset(random_float());
     } else {
         o->oIntangibleTimer = 0;
     }
