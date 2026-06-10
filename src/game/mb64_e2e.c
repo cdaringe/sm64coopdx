@@ -5291,6 +5291,47 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
     if (sectionTile != NULL) {
         return sectionTile;
     }
+    struct Mb64E2eTileTarget {
+        const char *name;
+        u8 type;
+        u8 rot;
+    };
+    static const struct Mb64E2eTileTarget shapedTargets[] = {
+        { "shaped_slope_rot1", TILE_TYPE_SLOPE, 1 },
+        { "shaped_slope_rot2", TILE_TYPE_SLOPE, 2 },
+        { "shaped_slope_rot3", TILE_TYPE_SLOPE, 3 },
+        { "shaped_dslope_rot1", TILE_TYPE_DSLOPE, 1 },
+        { "shaped_dslope_rot2", TILE_TYPE_DSLOPE, 2 },
+        { "shaped_dslope_rot3", TILE_TYPE_DSLOPE, 3 },
+        { "shaped_slab_rot1", TILE_TYPE_SLAB, 1 },
+        { "shaped_slab_rot2", TILE_TYPE_SLAB, 2 },
+        { "shaped_slab_rot3", TILE_TYPE_SLAB, 3 },
+        { "shaped_corner_rot1", TILE_TYPE_CORNER, 1 },
+        { "shaped_corner_rot2", TILE_TYPE_CORNER, 2 },
+        { "shaped_corner_rot3", TILE_TYPE_CORNER, 3 },
+        { "shaped_ugentle_rot1", TILE_TYPE_UGENTLE, 1 },
+        { "shaped_ugentle_rot2", TILE_TYPE_UGENTLE, 2 },
+        { "shaped_ugentle_rot3", TILE_TYPE_UGENTLE, 3 },
+        { "shaped_sslope_rot1", TILE_TYPE_SSLOPE, 1 },
+        { "shaped_sslope_rot2", TILE_TYPE_SSLOPE, 2 },
+        { "shaped_sslope_rot3", TILE_TYPE_SSLOPE, 3 },
+        { "shaped_sslab_rot1", TILE_TYPE_SSLAB, 1 },
+        { "shaped_sslab_rot2", TILE_TYPE_SSLAB, 2 },
+        { "shaped_sslab_rot3", TILE_TYPE_SSLAB, 3 },
+    };
+    for (u32 targetIndex = 0; targetIndex < ARRAY_COUNT(shapedTargets); targetIndex++) {
+        const struct Mb64E2eTileTarget *spec = &shapedTargets[targetIndex];
+        if (strcmp(target, spec->name) != 0) {
+            continue;
+        }
+        for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+            const mb64_tile_t *tile = &gMb64Level->tiles[i];
+            if (tile->type == spec->type && tile->rot == spec->rot && mb64_tile_has_collision(tile)) {
+                return tile;
+            }
+        }
+        return NULL;
+    }
     if (strcmp(target, "chateau_ground") == 0) {
         const mb64_tile_t *best = NULL;
         s32 bestScore = 0x7fffffff;
