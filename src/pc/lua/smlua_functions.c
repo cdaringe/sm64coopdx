@@ -9,6 +9,7 @@
 
 #include "game/mb64_integration.h"
 #include "game/mb64_collision.h"
+#include "game/mb64_e2e.h"
 #include "game/level_update.h"
 #include "game/area.h"
 #include "game/mario.h"
@@ -1220,6 +1221,20 @@ int smlua_func_mb64_e2e_read_command(lua_State* L) {
 }
 
 /**
+ * mb64_e2e_apply_command(command) -> nil
+ *
+ * Test-only command dispatch used by the MB64 loader mod. Lua owns the command
+ * file boundary; C only receives the already decoded command string.
+ */
+int smlua_func_mb64_e2e_apply_command(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
+    const char* command = smlua_to_string(L, 1);
+    if (!gSmLuaConvertSuccess || command == NULL) { return 0; }
+    mb64_e2e_apply_command(command);
+    return 0;
+}
+
+/**
  * mb64_get_loaded_level_info() → table or nil
  *
  * Returns a Lua table with summary fields of the currently loaded level,
@@ -1693,6 +1708,7 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_list_levels", smlua_func_mb64_list_levels);
     smlua_bind_function(L, "mb64_e2e_mark_selector_visible", smlua_func_mb64_e2e_mark_selector_visible);
     smlua_bind_function(L, "mb64_e2e_read_command", smlua_func_mb64_e2e_read_command);
+    smlua_bind_function(L, "mb64_e2e_apply_command", smlua_func_mb64_e2e_apply_command);
     smlua_bind_function(L, "mb64_get_loaded_level_info", smlua_func_mb64_get_loaded_level_info);
     smlua_bind_function(L, "mb64_get_collision_probe", smlua_func_mb64_get_collision_probe);
 }

@@ -205,6 +205,12 @@ def verify_mb64_e2e_command_surface(coop_root: Path) -> list[str]:
             "MB64 E2E C command allowlist contains stale entries; remove or "
             f"update them: {', '.join(missing)}"
         )
+    if "MB64_E2E_COMMAND_FILE" in text:
+        failures.append(
+            "mb64_e2e.c must not read MB64_E2E_COMMAND_FILE directly; "
+            "the mb64-loader Lua mod owns command-file polling and forwards "
+            "decoded commands through mb64_e2e_apply_command()."
+        )
     return failures
 
 

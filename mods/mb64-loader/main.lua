@@ -314,6 +314,9 @@ local function update_selector()
             command = command:gsub("^%s+", ""):gsub("%s+$", "")
             if command ~= "" and command ~= gLastE2eCommand then
                 gLastE2eCommand = command
+                if mb64_e2e_apply_command ~= nil then
+                    mb64_e2e_apply_command(command)
+                end
                 local path = command:match("^load:(.+)$")
                 if path ~= nil and path ~= "" then
                     gCurrentPath = path

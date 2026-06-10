@@ -366,135 +366,80 @@ static bool mb64_e2e_command_starts_with(const char *command, const char *prefix
     return command != NULL && prefix != NULL && strncmp(command, prefix, strlen(prefix)) == 0;
 }
 
-static void mb64_e2e_update_commands(void) {
+void mb64_e2e_apply_command(const char *command) {
     static char sLastCommand[128] = { 0 };
-    const char *path = getenv("MB64_E2E_COMMAND_FILE");
-    if (path == NULL || path[0] == '\0') { return; }
+    if (command == NULL || command[0] == '\0') { return; }
 
-    FILE *fp = fopen(path, "r");
-    if (fp != NULL) {
-        char command[128] = { 0 };
-        if (fgets(command, sizeof(command), fp) != NULL) {
-            command[strcspn(command, "\r\n")] = '\0';
-            bool isNewCommand = strncmp(command, sLastCommand, sizeof(sLastCommand)) != 0;
-            if (isNewCommand) {
-                sMb64E2eCommandSerial++;
-                printf("[MB64_E2E] command received: %s\n", command);
-            }
-            if (strncmp(command, "traversal-nudge", 15) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                sMb64E2eTraversalNudgeFrames = 90;
-                sMb64E2eTraversalNudgeZ = 0.0f;
-            } else if (strncmp(command, "camera-spin-once", 16) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_start_camera_spin_once();
-            } else if (strncmp(command, "flat-seam-probe", 15) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_flat_seam();
-            } else if (strncmp(command, "walk-off-cliff-probe", 20) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_walk_off_cliff();
-            } else if (mb64_e2e_command_starts_with(command, "spire-spawn-back-cliff-probe") &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_spire_spawn_back_cliff();
-            } else if (strncmp(command, "cliff-audit", 11) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_audit_all_cliff_edges();
-            } else if (strncmp(command, "seam-audit", 10) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                const char *idText = strchr(command, ':');
-                sMb64E2eSeamAuditId = idText != NULL ? atoi(idText + 1) : sMb64E2eSeamAuditId + 1;
-                mb64_e2e_audit_all_flat_seams();
-            } else if (mb64_e2e_command_starts_with(command, "spire-spawn-bridge-seam-probe") &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_spire_spawn_bridge_seam();
-            } else if (mb64_e2e_command_starts_with(command, "spire-spawn-bridge-seam-visual") &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_visual_spire_spawn_bridge_seam();
-            } else if (strncmp(command, "quicksand-death-probe", 21) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_quicksand_death();
-            } else if (strncmp(command, "material-surfaces-probe", 23) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_material_surfaces();
-            } else if (strncmp(command, "death-plane-probe", 17) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_death_plane();
-            } else if (strncmp(command, "death-bubble-probe", 18) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_death_bubble();
-            } else if (strncmp(command, "death-respawn-probe", 19) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                sMb64E2eDeathRespawnProbePassed = -1;
-                sMb64E2eDeathRespawnProbeFrames = 900;
-                sMb64E2eDeathRespawnProbeSawWarp = 0;
-                sMb64E2eDeathRespawnProbeDistance = -1.0f;
-                mb64_e2e_probe_death_plane();
-            } else if (strncmp(command, "death-state-reset-probe", 23) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_death_state_reset();
-            } else if (strncmp(command, "fence-ground-probe", 18) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_fence_ground();
-            } else if (strncmp(command, "bottom-collision-probe", 22) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_bottom_collision();
-            } else if (strncmp(command, "water-behavior-probe", 20) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_water_behavior();
-            } else if (strncmp(command, "red-coin-star-probe", 19) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_red_coin_star();
-            } else if (strncmp(command, "purple-switch-hidden-box-probe", 30) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_purple_switch_hidden_boxes();
-            } else if (strncmp(command, "exclamation-box-content-probe", 29) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_exclamation_box_contents();
-            } else if (strncmp(command, "noteblock-bounce-probe", 22) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_noteblock_bounce();
-            } else if (strncmp(command, "woodplat-collision-child-probe", 30) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                if (strstr(command, ":water") != NULL) {
-                    mb64_e2e_probe_woodplat_water();
-                } else {
-                    mb64_e2e_probe_woodplat_collision_child();
-                }
-            } else if (strncmp(command, "pole-climb-probe", 16) == 0 &&
-                isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_pole_climb();
-            } else if (isNewCommand) {
-                snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-            }
+    bool isNewCommand = strncmp(command, sLastCommand, sizeof(sLastCommand)) != 0;
+    if (!isNewCommand) { return; }
+
+    sMb64E2eCommandSerial++;
+    printf("[MB64_E2E] command received: %s\n", command);
+    snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+
+    if (strncmp(command, "traversal-nudge", 15) == 0) {
+        sMb64E2eTraversalNudgeFrames = 90;
+        sMb64E2eTraversalNudgeZ = 0.0f;
+    } else if (strncmp(command, "camera-spin-once", 16) == 0) {
+        mb64_e2e_start_camera_spin_once();
+    } else if (strncmp(command, "flat-seam-probe", 15) == 0) {
+        mb64_e2e_probe_flat_seam();
+    } else if (strncmp(command, "walk-off-cliff-probe", 20) == 0) {
+        mb64_e2e_probe_walk_off_cliff();
+    } else if (mb64_e2e_command_starts_with(command, "spire-spawn-back-cliff-probe")) {
+        mb64_e2e_probe_spire_spawn_back_cliff();
+    } else if (strncmp(command, "cliff-audit", 11) == 0) {
+        mb64_e2e_audit_all_cliff_edges();
+    } else if (strncmp(command, "seam-audit", 10) == 0) {
+        const char *idText = strchr(command, ':');
+        sMb64E2eSeamAuditId = idText != NULL ? atoi(idText + 1) : sMb64E2eSeamAuditId + 1;
+        mb64_e2e_audit_all_flat_seams();
+    } else if (mb64_e2e_command_starts_with(command, "spire-spawn-bridge-seam-probe")) {
+        mb64_e2e_probe_spire_spawn_bridge_seam();
+    } else if (mb64_e2e_command_starts_with(command, "spire-spawn-bridge-seam-visual")) {
+        mb64_e2e_visual_spire_spawn_bridge_seam();
+    } else if (strncmp(command, "quicksand-death-probe", 21) == 0) {
+        mb64_e2e_probe_quicksand_death();
+    } else if (strncmp(command, "material-surfaces-probe", 23) == 0) {
+        mb64_e2e_probe_material_surfaces();
+    } else if (strncmp(command, "death-plane-probe", 17) == 0) {
+        mb64_e2e_probe_death_plane();
+    } else if (strncmp(command, "death-bubble-probe", 18) == 0) {
+        mb64_e2e_probe_death_bubble();
+    } else if (strncmp(command, "death-respawn-probe", 19) == 0) {
+        sMb64E2eDeathRespawnProbePassed = -1;
+        sMb64E2eDeathRespawnProbeFrames = 900;
+        sMb64E2eDeathRespawnProbeSawWarp = 0;
+        sMb64E2eDeathRespawnProbeDistance = -1.0f;
+        mb64_e2e_probe_death_plane();
+    } else if (strncmp(command, "death-state-reset-probe", 23) == 0) {
+        mb64_e2e_probe_death_state_reset();
+    } else if (strncmp(command, "fence-ground-probe", 18) == 0) {
+        mb64_e2e_probe_fence_ground();
+    } else if (strncmp(command, "bottom-collision-probe", 22) == 0) {
+        mb64_e2e_probe_bottom_collision();
+    } else if (strncmp(command, "water-behavior-probe", 20) == 0) {
+        mb64_e2e_probe_water_behavior();
+    } else if (strncmp(command, "red-coin-star-probe", 19) == 0) {
+        mb64_e2e_probe_red_coin_star();
+    } else if (strncmp(command, "purple-switch-hidden-box-probe", 30) == 0) {
+        mb64_e2e_probe_purple_switch_hidden_boxes();
+    } else if (strncmp(command, "exclamation-box-content-probe", 29) == 0) {
+        mb64_e2e_probe_exclamation_box_contents();
+    } else if (strncmp(command, "noteblock-bounce-probe", 22) == 0) {
+        mb64_e2e_probe_noteblock_bounce();
+    } else if (strncmp(command, "woodplat-collision-child-probe", 30) == 0) {
+        if (strstr(command, ":water") != NULL) {
+            mb64_e2e_probe_woodplat_water();
+        } else {
+            mb64_e2e_probe_woodplat_collision_child();
         }
-        fclose(fp);
+    } else if (strncmp(command, "pole-climb-probe", 16) == 0) {
+        mb64_e2e_probe_pole_climb();
     }
+}
 
+static void mb64_e2e_update_commands(void) {
     if (sMb64E2eTraversalNudgeFrames > 0) {
         sMb64E2eTraversalNudgeZ += 18.0f;
         sMb64E2eTraversalNudgeFrames--;
