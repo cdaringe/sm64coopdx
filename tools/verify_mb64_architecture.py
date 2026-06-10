@@ -73,6 +73,35 @@ FORBIDDEN_COOPDX_THEME_BRANCH_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] 
     ),
 )
 
+ALLOWED_C_MB64_E2E_COMMAND_PREFIXES: frozenset[str] = frozenset(
+    {
+        # Existing C-owned proof commands. Do not add to this set by default:
+        # move new orchestration into mods/mb64-loader/main.lua or expose a
+        # narrow C query hook for Lua to drive.
+        "bottom-collision-probe",
+        "camera-spin-once",
+        "cliff-audit",
+        "death-bubble-probe",
+        "death-plane-probe",
+        "death-respawn-probe",
+        "death-state-reset-probe",
+        "exclamation-box-content-probe",
+        "fence-ground-probe",
+        "flat-seam-probe",
+        "material-surfaces-probe",
+        "noteblock-bounce-probe",
+        "pole-climb-probe",
+        "purple-switch-hidden-box-probe",
+        "quicksand-death-probe",
+        "red-coin-star-probe",
+        "seam-audit",
+        "traversal-nudge",
+        "walk-off-cliff-probe",
+        "water-behavior-probe",
+        "woodplat-collision-child-probe",
+    }
+)
+
 
 def read_text(path: Path) -> str:
     try:
@@ -147,6 +176,28 @@ def verify_mb64_theme_boundary(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_mb64_e2e_command_surface(coop_root: Path) -> list[str]:
+    path = coop_root / "src/game/mb64_e2e.c"
+    text = read_text(path)
+    found = set(re.findall(r'\bstrncmp\s*\(\s*command\s*,\s*"([^"]+)"', text))
+    unexpected = sorted(found - ALLOWED_C_MB64_E2E_COMMAND_PREFIXES)
+    missing = sorted(ALLOWED_C_MB64_E2E_COMMAND_PREFIXES - found)
+
+    failures: list[str] = []
+    if unexpected:
+        failures.append(
+            "new MB64 E2E commands must not be added to C orchestration by default; "
+            "drive them from mb64-loader Lua or expose narrow C query hooks: "
+            f"{', '.join(unexpected)}"
+        )
+    if missing:
+        failures.append(
+            "MB64 E2E C command allowlist contains stale entries; remove or "
+            f"update them: {', '.join(missing)}"
+        )
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--coop-root", required=True, type=Path)
@@ -156,6 +207,7 @@ def main() -> int:
     failures.extend(verify_core_e2e_boundary(args.coop_root))
     failures.extend(verify_mb64_behavior_port_allowlist(args.coop_root))
     failures.extend(verify_mb64_theme_boundary(args.coop_root))
+    failures.extend(verify_mb64_e2e_command_surface(args.coop_root))
     if failures:
         print("MB64 architecture check failed:", file=sys.stderr)
         for failure in failures:
