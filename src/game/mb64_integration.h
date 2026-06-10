@@ -27,6 +27,12 @@ int mb64_integration_request_load(const char *path);
 /* Apply a pending active-area MB64 reload outside Lua callbacks. */
 int mb64_integration_update(void);
 
+/* MB64 lifecycle hooks used by CoopDx's core area update loop. */
+void mb64_integration_before_area_update(void);
+void mb64_integration_after_area_update(void);
+void mb64_integration_update_camera(void);
+void mb64_integration_after_play_mode_update(void);
+
 /* Re-apply the loaded MB64 level after a CoopDx level transition. */
 void mb64_integration_on_level_init(void);
 

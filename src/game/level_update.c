@@ -60,7 +60,6 @@
 #include "mb64_render.h"
 #include "mb64_collision.h"
 #include "mb64_objects.h"
-#include "mb64_e2e.h"
 #include "mb64_integration.h"
 
 #define MENU_LEVEL_MIN 0
@@ -1214,15 +1213,12 @@ void update_hud_values(void) {
  * warp twice.
  */
 void basic_update(UNUSED s16 *arg) {
-    if (mb64_integration_update()) {
-        mb64_e2e_on_level_init();
-    }
-    mb64_e2e_before_area_update();
+    mb64_integration_before_area_update();
     area_update_objects();
-    mb64_e2e_after_area_update();
+    mb64_integration_after_area_update();
     update_hud_values();
 
-    mb64_e2e_update_camera();
+    mb64_integration_update_camera();
 }
 
 bool find_demo_number(void) {
@@ -1335,15 +1331,12 @@ s32 play_mode_normal(void) {
         }
     }
 
-    if (mb64_integration_update()) {
-        mb64_e2e_on_level_init();
-    }
-    mb64_e2e_before_area_update();
+    mb64_integration_before_area_update();
     area_update_objects();
-    mb64_e2e_after_area_update();
+    mb64_integration_after_area_update();
     update_hud_values();
 
-    mb64_e2e_update_camera();
+    mb64_integration_update_camera();
 
     initiate_painting_warp(-1);
     initiate_delayed_warp();
@@ -1776,7 +1769,7 @@ s32 update_level(void) {
         enable_background_sound();
     }
 
-    mb64_e2e_write_state();
+    mb64_integration_after_play_mode_update();
     return changeLevel;
 }
 

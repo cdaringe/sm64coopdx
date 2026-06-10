@@ -19,6 +19,7 @@
 #include "mb64_render.h"
 #include "mb64_collision.h"
 #include "mb64_objects.h"
+#include "mb64_e2e.h"
 #include "mb64_tile_types.h"
 #include "mb64_units.h"
 #include "audio/external.h"
@@ -230,6 +231,25 @@ int mb64_integration_update(void) {
            gMb64Level->header.tile_count, gMb64Level->header.object_count,
            collisionMs, objectsMs, sMb64IntegrationTiming.activeAreaTotalMs);
     return 1;
+}
+
+void mb64_integration_before_area_update(void) {
+    if (mb64_integration_update()) {
+        mb64_e2e_on_level_init();
+    }
+    mb64_e2e_before_area_update();
+}
+
+void mb64_integration_after_area_update(void) {
+    mb64_e2e_after_area_update();
+}
+
+void mb64_integration_update_camera(void) {
+    mb64_e2e_update_camera();
+}
+
+void mb64_integration_after_play_mode_update(void) {
+    mb64_e2e_write_state();
 }
 
 void mb64_integration_on_level_init(void) {
