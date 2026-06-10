@@ -12,7 +12,7 @@
 #include "levels/scripts.h"
 
 #include "actors/common1.h"
-
+#include "actors/group2.h"
 #include "make_const_nonconst.h"
 #include "levels/bob/header.h"
 
@@ -69,6 +69,18 @@ const LevelScript level_bob_entry[] = {
     JUMP_LINK(script_func_global_1),
     JUMP_LINK(script_func_global_4),
     JUMP_LINK(script_func_global_15),
+    LOAD_MODEL_FROM_GEO(MODEL_MB64_MAKER_MOTOS,     RCP_HmsEnemymotos_basedata_A),
+    LOAD_MODEL_FROM_GEO(MODEL_MB64_REX,             rex_geo),
+    LOAD_MODEL_FROM_GEO(MODEL_MB64_PODOBOO,         podoboo_geo),
+    LOAD_MODEL_FROM_GEO(MODEL_MB64_MAKER_CRABLET,   crab_geo),
+    LOAD_MODEL_FROM_GEO(MODEL_MB64_HAMMER_BRO,      HammerBroGeo),
+    LOAD_MODEL_FROM_GEO(MODEL_MB64_MAKER_CHICKEN,   chicken_geo),
+    LOAD_MODEL_FROM_GEO(MODEL_MB64_BADGE,           badge_geo),
+    LOAD_MODEL_FROM_GEO(MODEL_MB64_MAKER_SHOWRUNNER, showrunner_geo),
+    LOAD_MODEL_FROM_GEO(MODEL_MB64_MAKER_CROWBAR,   crowbar_geo),
+    LOAD_MODEL_FROM_GEO(MODEL_MB64_MAKER_MASK,      billmask_geo),
+    LOAD_MODEL_FROM_GEO(MODEL_MB64_MAKER_MOLEMAN,   moleman3_geo),
+    LOAD_MODEL_FROM_GEO(MODEL_MB64_MAKER_COBIE,     cobie2_geo),
     LOAD_MODEL_FROM_GEO(MODEL_BOB_BUBBLY_TREE,      bubbly_tree_geo),
     LOAD_MODEL_FROM_GEO(MODEL_BOB_CHAIN_CHOMP_GATE, bob_geo_000440),
     LOAD_MODEL_FROM_GEO(MODEL_BOB_SEESAW_PLATFORM,  bob_geo_000458),

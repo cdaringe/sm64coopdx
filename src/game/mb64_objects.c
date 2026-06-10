@@ -622,6 +622,18 @@ static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *mode
         case E_MODEL_BLACK_BOBOMB: *model = MODEL_BLACK_BOBOMB; return true;
         case E_MODEL_CHUCKYA: *model = MODEL_CHUCKYA; return true;
         case E_MODEL_HEAVE_HO: *model = MODEL_HEAVE_HO; return true;
+        case E_MODEL_MAKER_MOTOS: *model = MODEL_MB64_MAKER_MOTOS; return true;
+        case E_MODEL_REX: *model = MODEL_MB64_REX; return true;
+        case E_MODEL_PODOBOO: *model = MODEL_MB64_PODOBOO; return true;
+        case E_MODEL_MAKER_CRABLET: *model = MODEL_MB64_MAKER_CRABLET; return true;
+        case E_MODEL_HAMMER_BRO: *model = MODEL_MB64_HAMMER_BRO; return true;
+        case E_MODEL_MAKER_CHICKEN: *model = MODEL_MB64_MAKER_CHICKEN; return true;
+        case E_MODEL_BADGE: *model = MODEL_MB64_BADGE; return true;
+        case E_MODEL_MAKER_SHOWRUNNER: *model = MODEL_MB64_MAKER_SHOWRUNNER; return true;
+        case E_MODEL_MAKER_CROWBAR: *model = MODEL_MB64_MAKER_CROWBAR; return true;
+        case E_MODEL_MAKER_MASK: *model = MODEL_MB64_MAKER_MASK; return true;
+        case E_MODEL_MAKER_MOLEMAN: *model = MODEL_MB64_MAKER_MOLEMAN; return true;
+        case E_MODEL_MAKER_COBIE: *model = MODEL_MB64_MAKER_COBIE; return true;
         case E_MODEL_ENEMY_LAKITU: *model = MODEL_ENEMY_LAKITU; return true;
         case E_MODEL_AMP: *model = MODEL_AMP; return true;
         case E_MODEL_BOO: *model = MODEL_BOO; return true;
@@ -3000,17 +3012,6 @@ static void mb64_objects_set_e2e_catalog_visibility(void) {
     }
 }
 
-static const char *mb64_static_catalog_blocked_model_reason(u8 type) {
-    switch (type) {
-        case MB64_OBJECT_TYPE_MOTOS:
-            return "motos_geo_dynos_loader_hangs";
-        case MB64_OBJECT_TYPE_REX:
-            return "rex_geo_dynos_loader_hangs";
-        default:
-            return NULL;
-    }
-}
-
 u32 mb64_objects_stage_static_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing) {
     static const u8 sCatalogTypes[] = {
         MB64_OBJECT_TYPE_MOTOS,
@@ -3036,7 +3037,6 @@ u32 mb64_objects_stage_static_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing) 
     }
 
     u32 staged = 0;
-    u32 blocked = 0;
     for (u32 i = 0; i < ARRAY_COUNT(sCatalogTypes); i++) {
         u8 type = sCatalogTypes[i];
         const struct Mb64ObjectAdapter *adapter = &sAdapters[type];
@@ -3048,16 +3048,6 @@ u32 mb64_objects_stage_static_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing) 
         printf("[MB64_E2E_CATALOG] row_start index=%u type=%u name=%s\n",
                i, type, adapter->name != NULL ? adapter->name : "unknown");
         fflush(stdout);
-        const char *blockedReason = mb64_static_catalog_blocked_model_reason(type);
-        if (blockedReason != NULL) {
-            blocked++;
-            printf("[MB64_E2E_CATALOG] blocked type=%u name=%s reason=%s\n",
-                   type,
-                   adapter->name != NULL ? adapter->name : "unknown",
-                   blockedReason);
-            fflush(stdout);
-            continue;
-        }
         u16 model = mb64_resolve_model(&src, adapter);
         printf("[MB64_E2E_CATALOG] row_resolved index=%u type=%u model=%u\n", i, type, model);
         fflush(stdout);
@@ -3123,8 +3113,8 @@ u32 mb64_objects_stage_static_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing) 
     }
 
     mb64_objects_set_e2e_catalog_visibility();
-    printf("[MB64_E2E_CATALOG] staged=%u expected=%u blocked=%u pos=(%.1f,%.1f,%.1f) spacing=%.1f\n",
-           staged, (u32)ARRAY_COUNT(sCatalogTypes), blocked, (double)x, (double)y, (double)z, (double)spacing);
+    printf("[MB64_E2E_CATALOG] staged=%u expected=%u pos=(%.1f,%.1f,%.1f) spacing=%.1f\n",
+           staged, (u32)ARRAY_COUNT(sCatalogTypes), (double)x, (double)y, (double)z, (double)spacing);
     fflush(stdout);
     return staged;
 }

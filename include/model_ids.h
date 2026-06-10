@@ -50,6 +50,22 @@
 #define MODEL_LEVEL_GEOMETRY_15                0x15
 #define MODEL_LEVEL_GEOMETRY_16                0x16
 
+// MB64 runs inside the BOB host level and reserves otherwise-unused level
+// geometry slots for exact MB64 actor geos that are unsafe as transient DynOS
+// session models.
+#define MODEL_MB64_MAKER_MOTOS                 MODEL_LEVEL_GEOMETRY_03
+#define MODEL_MB64_REX                         MODEL_LEVEL_GEOMETRY_04
+#define MODEL_MB64_PODOBOO                     MODEL_LEVEL_GEOMETRY_05
+#define MODEL_MB64_MAKER_CRABLET               MODEL_LEVEL_GEOMETRY_06
+#define MODEL_MB64_HAMMER_BRO                  MODEL_LEVEL_GEOMETRY_07
+#define MODEL_MB64_MAKER_CHICKEN               MODEL_LEVEL_GEOMETRY_08
+#define MODEL_MB64_BADGE                       MODEL_LEVEL_GEOMETRY_09
+#define MODEL_MB64_MAKER_SHOWRUNNER            MODEL_LEVEL_GEOMETRY_0A
+#define MODEL_MB64_MAKER_CROWBAR               MODEL_LEVEL_GEOMETRY_0B
+#define MODEL_MB64_MAKER_MASK                  MODEL_LEVEL_GEOMETRY_0C
+#define MODEL_MB64_MAKER_MOLEMAN               MODEL_LEVEL_GEOMETRY_0D
+#define MODEL_MB64_MAKER_COBIE                 MODEL_LEVEL_GEOMETRY_0E
+
 #define MODEL_BOB_BUBBLY_TREE                  0x17        // bubbly_tree_geo
 #define MODEL_WDW_BUBBLY_TREE                  0x17        // bubbly_tree_geo
 #define MODEL_CASTLE_GROUNDS_BUBBLY_TREE       0x17        // bubbly_tree_geo
