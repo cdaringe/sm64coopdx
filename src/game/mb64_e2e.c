@@ -5677,16 +5677,16 @@ static void mb64_e2e_focus_object(void) {
         if (stagedConveyor != NULL) {
             mb64_objects_set_e2e_visibility(stagedConveyor);
             focusX = stagedConveyor->oPosX;
-            focusY = stagedConveyor->oPosY + 20.0f;
+            focusY = stagedConveyor->oPosY + 70.0f;
             focusZ = stagedConveyor->oPosZ;
         }
-        vec3f_set(sMb64E2eFocusMarioPoint, focusX + 420.0f, focusY + 180.0f, focusZ + 620.0f);
+        vec3f_set(sMb64E2eFocusMarioPoint, focusX + 620.0f, focusY + 120.0f, focusZ + 880.0f);
         sMb64E2eFocusMarioActive = false;
         sMb64E2eHideMarioForFocus = false;
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        vec3f_set(sMb64E2eFocusCameraOffset, 420.0f, 260.0f, 620.0f);
+        vec3f_set(sMb64E2eFocusCameraOffset, 620.0f, 160.0f, 880.0f);
         sMb64E2eForceFocusCameraOffset = true;
-        gOverrideFOV = 30.0f;
+        gOverrideFOV = 45.0f;
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
         mb64_e2e_ack_focus(target);
