@@ -1774,14 +1774,10 @@ void bhv_mb64_woodplat_loop(void) {
 
     waterLevel = mb64_collision_find_water_level(o->oPosX, o->oPosY + config->water_probe_y, o->oPosZ);
     if (waterLevel > o->oPosY) {
-        o->oVelY *= config->water_drag;
-        o->oVelY += mb64_woodplat_water_float_accel(waterLevel, o->oPosY);
-        if (gMarioObject != NULL && gMarioObject->platform == o->prevObj) {
-            o->oVelY += config->mario_weight_vel;
-            if (gMarioState->action == ACT_GROUND_POUND_LAND) {
-                o->oVelY += config->ground_pound_weight_vel;
-            }
-        }
+        o->oVelY = mb64_woodplat_water_velocity(
+            o->oVelY, waterLevel, o->oPosY,
+            gMarioObject != NULL && gMarioObject->platform == o->prevObj,
+            gMarioState->action == ACT_GROUND_POUND_LAND);
     }
 
     cur_obj_update_floor();
