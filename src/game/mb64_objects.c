@@ -270,7 +270,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_EXCL_BOX] = MB64_NATIVE_GEO("exclamation_box", bhvMb64ExclamationBox, MB64_Y_OFFSET_HALF_TILE, 2.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_MARIO_SPAWN] = MB64_SKIP_OBJECT("mario_spawn"),
     [MB64_OBJECT_TYPE_REX] = MB64_EXT_MODEL("rex", E_MODEL_REX, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.5f, 0),
-    [MB64_OBJECT_TYPE_PODOBOO] = MB64_EXT_MODEL("podoboo", E_MODEL_PODOBOO, bhvStaticObject, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_PODOBOO] = MB64_EXT_MODEL("podoboo", E_MODEL_PODOBOO, bhvMb64Podoboo, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CRABLET] = MB64_EXT_MODEL("crablet", E_MODEL_MAKER_CRABLET, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_HAMMER_BRO] = MB64_EXT_MODEL("hammer_bro", E_MODEL_HAMMER_BRO, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_FIRE_BRO] = MB64_EXT_MODEL("fire_bro", E_MODEL_HAMMER_BRO, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
@@ -1692,6 +1692,72 @@ void bhv_mb64_bullet_bill_init(void) {
         sync_object_init_field(o, &o->oFaceAngleRoll);
         sync_object_init_field(o, &o->oForwardVel);
         sync_object_init_field(o, &o->oMoveFlags);
+    }
+}
+
+void bhv_mb64_podoboo_loop(void) {
+    const mb64_podoboo_config_t *config = mb64_podoboo_config();
+    struct Surface *floor = NULL;
+    struct Object *flame = NULL;
+
+    switch (o->oAction) {
+        case MB64_PODOBOO_ACT_INIT:
+            o->oHomeX = find_floor(o->oPosX, o->oPosY, o->oPosZ, &floor);
+            o->oAction = MB64_PODOBOO_ACT_FALL_INTO_LAVA;
+            o->oFaceAngleRoll = config->landing_roll_angle;
+            o->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+            break;
+        case MB64_PODOBOO_ACT_FALL_INTO_LAVA:
+            o->oVelY -= config->gravity;
+            o->oPosY += o->oVelY;
+            if (o->oFaceAngleRoll < config->landing_roll_angle) {
+                o->oFaceAngleRoll += config->roll_step;
+            } else {
+                o->oFaceAngleRoll = config->landing_roll_angle;
+            }
+            if (o->oPosY < o->oHomeX) {
+                for (int i = 0; i < config->splash_flame_count; i++) {
+                    flame = spawn_object(o, MODEL_RED_FLAME, bhvKoopaShellFlame);
+                    if (flame != NULL) {
+                        flame->oPosY += config->flame_y_offset;
+                    }
+                }
+                cur_obj_play_sound_2(SOUND_OBJ_DIVING_INTO_WATER);
+                o->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+                o->oAction = MB64_PODOBOO_ACT_IDLE_IN_LAVA;
+                o->oTimer = 0;
+                o->oPosY = o->oHomeX;
+                o->oVelY = 0.0f;
+            }
+            break;
+        case MB64_PODOBOO_ACT_IDLE_IN_LAVA:
+            cur_obj_become_intangible();
+            if (mb64_podoboo_should_reset_idle_timer(o->oDistanceToMario)) {
+                o->oTimer = 0;
+            }
+            if (mb64_podoboo_should_spawn_warmup_flame(o->oTimer)) {
+                flame = spawn_object(o, MODEL_RED_FLAME, bhvKoopaShellFlame);
+                if (flame != NULL) {
+                    flame->oPosY += config->flame_y_offset;
+                }
+            }
+            if (mb64_podoboo_should_launch(o->oTimer)) {
+                o->oHomeZ = o->oPosY;
+                o->oVelY = mb64_podoboo_launch_velocity(o->oHomeZ, o->oHomeY);
+                cur_obj_become_tangible();
+                o->oAction = MB64_PODOBOO_ACT_JUMP;
+                o->oFaceAngleRoll = 0;
+                cur_obj_play_sound_2(SOUND_OBJ_FLAME_BLOWN);
+                o->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            }
+            break;
+        case MB64_PODOBOO_ACT_JUMP:
+            o->oPosY += o->oVelY;
+            o->oVelY -= config->gravity;
+            if (o->oVelY < 0.0f) {
+                o->oAction = MB64_PODOBOO_ACT_FALL_INTO_LAVA;
+            }
+            break;
     }
 }
 
