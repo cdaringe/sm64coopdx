@@ -1695,16 +1695,17 @@ void bhv_mb64_bullet_bill_init(void) {
     }
 }
 
-static f32 mb64_woodplat_stack_height(struct Object *basePlat) {
-    f32 stackHeight = 0.0f;
+static f32 mb64_woodplat_stack_height_for_object_list(struct Object *basePlat) {
+    uint8_t bparams[MB64_OBJECT_LIMIT];
+    size_t count = 0;
     struct Object *cur = basePlat;
 
-    while (cur != NULL) {
-        stackHeight += mb64_woodplat_piece_height(cur->oBehParams2ndByte);
+    while (cur != NULL && count < sizeof(bparams) / sizeof(bparams[0])) {
+        bparams[count++] = cur->oBehParams2ndByte;
         cur = cur->oWoodPlatAbovePlatform;
     }
 
-    return stackHeight;
+    return mb64_woodplat_stack_height(bparams, count);
 }
 
 static void mb64_woodplat_apply_visual(struct Object *obj) {
@@ -1734,7 +1735,7 @@ static void mb64_woodplat_check_above(void) {
 
     dist = dist_between_objects(o, platform);
     o->oPosY -= config->fat_height;
-    if (dist < config->stack_dist_epsilon) {
+    if (mb64_woodplat_should_stack(o->oBehParams2ndByte, dist)) {
         o->oWoodPlatAbovePlatform = platform;
         platform->oWoodPlatIsStacked = TRUE;
     }
@@ -1766,7 +1767,7 @@ void bhv_mb64_woodplat_loop(void) {
         if (o->prevObj != NULL) {
             o->prevObj->prevObj = o;
             obj_copy_pos(o->prevObj, o);
-            o->hitboxHeight = mb64_woodplat_stack_height(o);
+            o->hitboxHeight = mb64_woodplat_stack_height_for_object_list(o);
         }
     }
 
@@ -1830,7 +1831,7 @@ void bhv_mb64_woodplat_loop(void) {
 }
 
 void bhv_mb64_woodplat_col_init(void) {
-    f32 height = mb64_woodplat_stack_height(o->prevObj);
+    f32 height = mb64_woodplat_stack_height_for_object_list(o->prevObj);
 
     o->collisionData = (Collision *) segmented_to_virtual(woodplat_collision);
     o->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
