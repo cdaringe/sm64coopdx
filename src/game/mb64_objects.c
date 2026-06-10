@@ -119,7 +119,6 @@ Gfx *geo_badge_material(s32 callContext, struct GraphNode *node, UNUSED void *co
 #define MB64_EXCLAMATION_BOX_SCALE_ANGLE_STEP 0x1000
 #define MB64_EXCLAMATION_BOX_EXPLODE_FRAME 7
 #define MB64_EXCLAMATION_BOX_RESPAWN_FRAMES 300
-#define MB64_WOODPLAT_DEATH_Y -12000.0f
 
 #define MB64_OBJ_BILLBOARD (1u << 0)
 #define MB64_OBJ_TREE_VARIANT (1u << 1)
@@ -1784,7 +1783,11 @@ void bhv_mb64_woodplat_loop(void) {
     cur_obj_move_standard(config->steep_slope_degrees);
     cur_obj_resolve_wall_collisions();
 
-    if (o->oPosY < MB64_WOODPLAT_DEATH_Y) {
+    if (mb64_woodplat_should_die_on_death_barrier(
+            o->oFloor != NULL,
+            o->oFloorType == SURFACE_DEATH_PLANE,
+            o->oPosY,
+            o->oFloorHeight)) {
         o->prevObj->activeFlags = ACTIVE_FLAG_DEACTIVATED;
         curPlat = o;
         while (curPlat != NULL) {
