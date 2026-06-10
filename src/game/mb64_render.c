@@ -62,6 +62,7 @@ static Gfx  *sMb64FrameGfx[2] = { NULL, NULL };
 int          gMb64RenderReady = 0;
 static Vtx  *sMb64WaterVtx = NULL;
 static u32   sMb64WaterVtxCount = 0;
+static u32   sMb64DuplicateFaceCount = 0;
 
 struct Mb64AnimatedMaterial {
     /* Display-list material setup patched each frame for scrolling textures. */
@@ -110,6 +111,53 @@ static void mb64_copy_frame_buffers(Vtx **frameVtx, Gfx **frameGfx);
 static void mb64_rebind_vertex_commands(Vtx *frameVtx, Gfx *frameGfx);
 static void mb64_update_water_vertices(void);
 static Gfx *mb64_render_collision_debug_overlay(void);
+
+u32 mb64_render_last_duplicate_face_count(void) {
+    return sMb64DuplicateFaceCount;
+}
+
+static bool mb64_mesh_vertices_match_unordered(const mb64_mesh_face_t *a, const mb64_mesh_face_t *b) {
+    if (a->vertex_count != b->vertex_count) {
+        return false;
+    }
+
+    for (u8 i = 0; i < a->vertex_count; i++) {
+        bool matched = false;
+        for (u8 j = 0; j < b->vertex_count; j++) {
+            if (a->v[i][0] == b->v[j][0] &&
+                a->v[i][1] == b->v[j][1] &&
+                a->v[i][2] == b->v[j][2]) {
+                matched = true;
+                break;
+            }
+        }
+        if (!matched) {
+            return false;
+        }
+    }
+    return true;
+}
+
+static u32 mb64_count_duplicate_render_faces(const mb64_mesh_t *mesh) {
+    u32 duplicates = 0;
+    if (mesh == NULL || mesh->faces == NULL) {
+        return 0;
+    }
+
+    for (u32 i = 0; i < mesh->face_count; i++) {
+        const mb64_mesh_face_t *a = &mesh->faces[i];
+        for (u32 j = i + 1; j < mesh->face_count; j++) {
+            const mb64_mesh_face_t *b = &mesh->faces[j];
+            if (a->direction == b->direction &&
+                a->is_water == b->is_water &&
+                a->resolved_material == b->resolved_material &&
+                mb64_mesh_vertices_match_unordered(a, b)) {
+                duplicates++;
+            }
+        }
+    }
+    return duplicates;
+}
 
 /* ── Geo callback ─────────────────────────────────────────────────────── */
 
@@ -804,6 +852,7 @@ void mb64_render_build(const mb64_level_t *lvl) {
         printf("[MB64_RENDER] build skipped: libmb64 produced no render mesh\n");
         return;
     }
+    sMb64DuplicateFaceCount = mb64_count_duplicate_render_faces(&mesh);
 
     /* One quad owns four verts; one draw pair emits two triangles. */
     sMb64Vtx = (Vtx *) malloc(mesh.face_count * 4 * sizeof(Vtx));
@@ -934,10 +983,10 @@ void mb64_render_build(const mb64_level_t *lvl) {
     }
 
     gMb64RenderReady = 1;
-    printf("[MB64_RENDER] built display list: solid_tiles=%u water_tiles=%u faces=%u emitted_faces=%u gfx_cmds=%u/%u vtx=%u animated_materials=%u animated_faces=%u vertex_cmds=%u\n",
+    printf("[MB64_RENDER] built display list: solid_tiles=%u water_tiles=%u faces=%u emitted_faces=%u duplicate_faces=%u gfx_cmds=%u/%u vtx=%u animated_materials=%u animated_faces=%u vertex_cmds=%u\n",
            mesh.solid_tile_count, mesh.water_tile_count, mesh.face_count, emittedFaces,
-           sMb64GfxCmdCount, gfxCount, sMb64VtxCount, sMb64AnimatedMaterialCount,
-           sMb64AnimatedFaceCount, sMb64VertexCommandCount);
+           sMb64DuplicateFaceCount, sMb64GfxCmdCount, gfxCount, sMb64VtxCount,
+           sMb64AnimatedMaterialCount, sMb64AnimatedFaceCount, sMb64VertexCommandCount);
     mb64_free_render_mesh(&mesh);
 }
 
@@ -965,6 +1014,7 @@ void mb64_render_free(void) {
     if (sMb64VertexCommands) { free(sMb64VertexCommands); sMb64VertexCommands = NULL; }
     sMb64WaterVtx = NULL;
     sMb64WaterVtxCount = 0;
+    sMb64DuplicateFaceCount = 0;
     sMb64AnimatedMaterialCount = 0;
     sMb64AnimatedFaceCount = 0;
     sMb64AnimatedFaceCapacity = 0;

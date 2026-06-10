@@ -27,6 +27,7 @@
 #include "mb64_integration.h"
 #include "mb64_collision.h"
 #include "mb64_objects.h"
+#include "mb64_render.h"
 #include "mb64_e2e.h"
 #include "mb64_units.h"
 #include "pc/network/network.h"
@@ -811,6 +812,7 @@ void mb64_e2e_write_state(void) {
             "mb64_music_current_args %u\n"
             "mb64_load_ms %u\n"
             "mb64_render_ms %u\n"
+            "mb64_render_duplicate_faces %u\n"
             "mb64_collision_ms %u\n"
             "mb64_objects_ms %u\n"
             "mb64_active_area_total_ms %u\n"
@@ -1054,6 +1056,7 @@ void mb64_e2e_write_state(void) {
             (unsigned int)get_current_background_music(),
             timing.loadMs,
             timing.renderMs,
+            mb64_render_last_duplicate_face_count(),
             timing.collisionMs,
             timing.objectsMs,
             timing.activeAreaTotalMs,
