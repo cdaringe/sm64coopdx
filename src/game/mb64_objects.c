@@ -128,6 +128,7 @@ Gfx *geo_badge_material(s32 callContext, struct GraphNode *node, UNUSED void *co
 #define MB64_TRAJECTORY_COUNT 20
 #define MB64_TRAJECTORY_LENGTH 50
 #define MB64_TRAJECTORY_WAYPOINTS (MB64_TRAJECTORY_LENGTH + 1)
+#define MB64_OBJECT_SEMANTIC_BUFFER_SIZE 160
 
 enum Mb64ObjectSupport {
     MB64_OBJECT_SPAWN,
@@ -139,6 +140,22 @@ enum Mb64ModelSource {
     MB64_MODEL_EXTENDED,
     MB64_MODEL_LEVEL_SCRIPT,
     MB64_MODEL_NATIVE_GEO,
+};
+
+enum Mb64ImbueType {
+    MB64_IMBUE_NONE,
+    MB64_IMBUE_STAR,
+    MB64_IMBUE_THREE_COINS,
+    MB64_IMBUE_ONE_COIN,
+    MB64_IMBUE_GREEN_COIN,
+    MB64_IMBUE_BLUE_COIN,
+    MB64_IMBUE_RED_SWITCH,
+    MB64_IMBUE_BLUE_SWITCH,
+    MB64_IMBUE_RED_COIN,
+    MB64_IMBUE_TRIGGER,
+    MB64_IMBUE_CROWBAR,
+    MB64_IMBUE_BULLET_MASK,
+    MB64_IMBUE_BADGE_BASE,
 };
 
 #define MB64_EXPECTED_BOBOMB_MODEL E_MODEL_BLACK_BOBOMB
@@ -334,6 +351,166 @@ static f32 mb64_object_x(u8 gridX);
 static f32 mb64_object_y(u8 gridY, f32 yOffset);
 static f32 mb64_object_z(u8 gridZ);
 
+static const char *mb64_imbue_name(u8 imbue) {
+    switch (imbue) {
+        case MB64_IMBUE_NONE: return "none";
+        case MB64_IMBUE_STAR: return "star";
+        case MB64_IMBUE_THREE_COINS: return "three_coins";
+        case MB64_IMBUE_ONE_COIN: return "one_coin";
+        case MB64_IMBUE_GREEN_COIN: return "green_coin";
+        case MB64_IMBUE_BLUE_COIN: return "blue_coin";
+        case MB64_IMBUE_RED_SWITCH: return "red_switch";
+        case MB64_IMBUE_BLUE_SWITCH: return "blue_switch";
+        case MB64_IMBUE_RED_COIN: return "red_coin";
+        case MB64_IMBUE_TRIGGER: return "trigger";
+        case MB64_IMBUE_CROWBAR: return "crowbar";
+        case MB64_IMBUE_BULLET_MASK: return "bullet_bill_mask";
+        default:
+            return imbue >= MB64_IMBUE_BADGE_BASE ? "badge" : "unknown";
+    }
+}
+
+static const char *mb64_tree_variant_name(u8 bparam) {
+    switch (bparam) {
+        case 0: return "bubbly";
+        case 1: return "palm";
+        case 2: return "spiky";
+        case 3: return "snow";
+        default: return "unknown";
+    }
+}
+
+static const char *mb64_exclamation_box_content_name(u8 bparam) {
+    switch (bparam) {
+        case 0: return "wing_cap";
+        case 1: return "metal_cap";
+        case 2: return "vanish_cap";
+        case 3: return "koopa_shell";
+        case 4: return "yellow_coin";
+        case 5: return "three_coins";
+        case 6: return "ten_coins";
+        default: return "unknown";
+    }
+}
+
+static const char *mb64_onoff_color_name(u8 bparam) {
+    switch (bparam) {
+        case MB64_ONOFF_COLOR_RED: return "red";
+        case MB64_ONOFF_COLOR_BLUE: return "blue";
+        case MB64_ONOFF_COLOR_YELLOW: return "yellow";
+        default: return "unknown";
+    }
+}
+
+static const char *mb64_coin_formation_shape_name(u8 bparam) {
+    switch (bparam & 0x07) {
+        case 0: return "horizontal_line";
+        case COIN_FORMATION_FLAG_VERTICAL: return "vertical_line";
+        case COIN_FORMATION_FLAG_RING: return "horizontal_ring";
+        case COIN_FORMATION_FLAG_RING | COIN_FORMATION_FLAG_VERTICAL: return "vertical_ring";
+        case COIN_FORMATION_FLAG_ARROW: return "arrow";
+        case 5: return "reservoir";
+        default: return "unknown";
+    }
+}
+
+static const char *mb64_conveyor_shape_name(u8 bparam) {
+    switch (bparam & 0x03) {
+        case 1: return "full";
+        case 2: return "slope";
+        case 3: return "down_slope";
+        default: return "half";
+    }
+}
+
+static const char *mb64_conveyor_state_name(u8 bparam) {
+    switch ((bparam >> 2) & 0x03) {
+        case 1: return "red";
+        case 2: return "blue";
+        default: return "neutral";
+    }
+}
+
+static s32 mb64_trajectory_point_count(u8 pathIndex) {
+    if (pathIndex >= MB64_TRAJECTORY_COUNT) {
+        return -1;
+    }
+
+    s32 count = 0;
+    while (count < MB64_TRAJECTORY_LENGTH &&
+           sMb64Trajectories[pathIndex][count].flags != WAYPOINT_FLAGS_END) {
+        count++;
+    }
+    return count;
+}
+
+static void mb64_object_semantic_summary(const mb64_obj_t *src, char *out, size_t outSize) {
+    if (out == NULL || outSize == 0) {
+        return;
+    }
+    out[0] = '\0';
+    if (src == NULL) {
+        snprintf(out, outSize, "semantic=invalid imbue_semantic=none");
+        return;
+    }
+
+    const char *semantic = "none";
+    switch (src->type) {
+        case MB64_OBJECT_TYPE_TREE:
+            snprintf(out, outSize, "semantic=tree_variant:%s imbue_semantic=%s",
+                     mb64_tree_variant_name(src->bparam), mb64_imbue_name(src->imbue));
+            return;
+        case MB64_OBJECT_TYPE_EXCL_BOX:
+            snprintf(out, outSize, "semantic=box_content:%s respawns=%d imbue_semantic=%s",
+                     mb64_exclamation_box_content_name(src->bparam),
+                     src->bparam < MB64_EXCLAMATION_BOX_TYPE_COUNT &&
+                         sMb64ExclamationBoxContents[src->bparam].doRespawn ? 1 : 0,
+                     mb64_imbue_name(src->imbue));
+            return;
+        case MB64_OBJECT_TYPE_BUTTON:
+        case MB64_OBJECT_TYPE_ON_OFF_BLOCK:
+            snprintf(out, outSize, "semantic=onoff_color:%s imbue_semantic=%s",
+                     mb64_onoff_color_name(src->bparam), mb64_imbue_name(src->imbue));
+            return;
+        case MB64_OBJECT_TYPE_WOODPLAT:
+            snprintf(out, outSize, "semantic=woodplat_variant:%s height=%.1f imbue_semantic=%s",
+                     src->bparam == 1 ? "fat" : "thin",
+                     mb64_woodplat_piece_height(src->bparam), mb64_imbue_name(src->imbue));
+            return;
+        case MB64_OBJECT_TYPE_CONVEYOR:
+            snprintf(out, outSize, "semantic=conveyor_shape:%s conveyor_state:%s imbue_semantic=%s",
+                     mb64_conveyor_shape_name(src->bparam),
+                     mb64_conveyor_state_name(src->bparam), mb64_imbue_name(src->imbue));
+            return;
+        case MB64_OBJECT_TYPE_COIN_FORMATION:
+            snprintf(out, outSize, "semantic=coin_formation:%s flying=%d imbue_semantic=%s",
+                     mb64_coin_formation_shape_name(src->bparam),
+                     (src->bparam & COIN_FORMATION_FLAG_FLYING) != 0 ? 1 : 0,
+                     mb64_imbue_name(src->imbue));
+            return;
+        case MB64_OBJECT_TYPE_PLATFORM_TRACK:
+        case MB64_OBJECT_TYPE_PLATFORM_LOOPING: {
+            const s32 pointCount = mb64_trajectory_point_count(src->bparam);
+            snprintf(out, outSize, "semantic=trajectory:path_%u points=%d valid=%d imbue_semantic=%s",
+                     src->bparam, pointCount, pointCount >= 2 ? 1 : 0,
+                     mb64_imbue_name(src->imbue));
+            return;
+        }
+        case MB64_OBJECT_TYPE_TRIGGER:
+        case MB64_OBJECT_TYPE_TRIGGER_STAR:
+            semantic = "linked_trigger_pair";
+            break;
+        case MB64_OBJECT_TYPE_TIMED_BOX:
+        case MB64_OBJECT_TYPE_TIMEDBLOCK:
+            semantic = "timed_switch_link";
+            break;
+        default:
+            break;
+    }
+
+    snprintf(out, outSize, "semantic=%s imbue_semantic=%s", semantic, mb64_imbue_name(src->imbue));
+}
+
 static const char *mb64_object_support_name(enum Mb64ObjectSupport support) {
     switch (support) {
         case MB64_OBJECT_SPAWN: return "spawn";
@@ -376,19 +553,21 @@ static void mb64_log_object_binding(const mb64_obj_t *src, const struct Mb64Obje
     const f32 adapterScale = adapter != NULL ? adapter->scale : 0.0f;
     const f32 adapterYOffset = adapter != NULL ? adapter->yOffset : 0.0f;
     const u32 adapterFlags = adapter != NULL ? adapter->flags : 0;
+    char semantic[MB64_OBJECT_SEMANTIC_BUFFER_SIZE];
+    mb64_object_semantic_summary(src, semantic, sizeof(semantic));
 
     if (src == NULL) {
-        printf("[MB64_OBJECT_BINDING] decision=%s type=invalid name=%s support=%s model_source=%s adapter_model=%d resolved_model=%u behavior_id=%d bparam=0 rot=0 imbue=0 grid=(0,0,0) world=(0.0,0.0,0.0) y_offset=%.2f scale=%.3f flags=0x%x object=%p\n",
+        printf("[MB64_OBJECT_BINDING] decision=%s type=invalid name=%s support=%s model_source=%s adapter_model=%d resolved_model=%u behavior_id=%d bparam=0 rot=0 imbue=0 %s grid=(0,0,0) world=(0.0,0.0,0.0) y_offset=%.2f scale=%.3f flags=0x%x object=%p\n",
                decision, name, mb64_object_support_name(support),
                mb64_object_model_source_name(modelSource), adapterModel, resolvedModel,
-               behaviorId, adapterYOffset, adapterScale, adapterFlags, (const void *)obj);
+               behaviorId, semantic, adapterYOffset, adapterScale, adapterFlags, (const void *)obj);
         return;
     }
 
-    printf("[MB64_OBJECT_BINDING] decision=%s type=%u name=%s support=%s model_source=%s adapter_model=%d resolved_model=%u behavior_id=%d bparam=%u rot=%u imbue=%u grid=(%u,%u,%u) world=(%.1f,%.1f,%.1f) y_offset=%.2f scale=%.3f flags=0x%x object=%p\n",
+    printf("[MB64_OBJECT_BINDING] decision=%s type=%u name=%s support=%s model_source=%s adapter_model=%d resolved_model=%u behavior_id=%d bparam=%u rot=%u imbue=%u %s grid=(%u,%u,%u) world=(%.1f,%.1f,%.1f) y_offset=%.2f scale=%.3f flags=0x%x object=%p\n",
            decision, src->type, name, mb64_object_support_name(support),
            mb64_object_model_source_name(modelSource), adapterModel, resolvedModel,
-           behaviorId, src->bparam, src->rot, src->imbue, src->x, src->y, src->z,
+           behaviorId, src->bparam, src->rot, src->imbue, semantic, src->x, src->y, src->z,
            mb64_object_x(src->x), mb64_object_y(src->y, adapterYOffset), mb64_object_z(src->z),
            adapterYOffset, adapterScale, adapterFlags, (const void *)obj);
 }
