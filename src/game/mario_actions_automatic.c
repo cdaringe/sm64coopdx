@@ -24,7 +24,7 @@
 #include "pc/configfile.h"
 #include "pc/network/network.h"
 #include "pc/lua/smlua.h"
-#include "mb64_e2e.h"
+#include "mb64_integration.h"
 
 #define POLE_NONE          0
 #define POLE_TOUCHED_FLOOR 1
@@ -1077,7 +1077,7 @@ s32 act_bubbled(struct MarioState* m) {
                 break;
             }
         }
-        if (allInBubble && !mb64_e2e_holding_death_bubble_probe()) {
+        if (allInBubble && !mb64_integration_holding_death_bubble_probe()) {
             level_trigger_warp(m, WARP_OP_DEATH);
             return set_mario_action(m, ACT_SOFT_BONK, 0);
         }

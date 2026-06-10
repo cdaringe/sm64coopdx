@@ -20,6 +20,17 @@ FORBIDDEN_LEVEL_UPDATE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ),
 )
 
+FORBIDDEN_CORE_E2E_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        'core gameplay modules must not include mb64_e2e.h directly; use mb64_integration.h hooks',
+        re.compile(r'^\s*#\s*include\s+"mb64_e2e\.h"', re.MULTILINE),
+    ),
+    (
+        "core gameplay modules must not call mb64_e2e_* directly; use mb64_integration_* hooks",
+        re.compile(r"\bmb64_e2e_[A-Za-z0-9_]+\s*\("),
+    ),
+)
+
 
 def read_text(path: Path) -> str:
     try:
@@ -38,12 +49,26 @@ def verify_level_update_boundary(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_core_e2e_boundary(coop_root: Path) -> list[str]:
+    game_dir = coop_root / "src/game"
+    failures: list[str] = []
+    for path in sorted(game_dir.glob("*.[ch]")):
+        if path.name.startswith("mb64_"):
+            continue
+        text = read_text(path)
+        for reason, pattern in FORBIDDEN_CORE_E2E_PATTERNS:
+            if pattern.search(text):
+                failures.append(f"{path}: {reason}")
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--coop-root", required=True, type=Path)
     args = parser.parse_args()
 
     failures = verify_level_update_boundary(args.coop_root)
+    failures.extend(verify_core_e2e_boundary(args.coop_root))
     if failures:
         print("MB64 architecture check failed:", file=sys.stderr)
         for failure in failures:

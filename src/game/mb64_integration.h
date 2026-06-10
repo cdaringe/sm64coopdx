@@ -48,6 +48,9 @@ bool mb64_integration_is_active(void);
 /* Apply MB64 tile-stack pole interactions before generic wall pushback wins. */
 bool mb64_integration_check_pole_interaction(struct MarioState *m);
 
+/* True when MB64 proof harness is intentionally holding Mario in death bubble. */
+bool mb64_integration_holding_death_bubble_probe(void);
+
 /* Free the currently loaded level. */
 void mb64_integration_free(void);
 

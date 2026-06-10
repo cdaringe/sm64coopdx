@@ -296,6 +296,10 @@ bool mb64_integration_is_active(void) {
     return gMb64Level != NULL;
 }
 
+bool mb64_integration_holding_death_bubble_probe(void) {
+    return mb64_e2e_holding_death_bubble_probe();
+}
+
 void mb64_integration_get_timing(struct Mb64IntegrationTiming *timing) {
     if (timing == NULL) {
         return;
