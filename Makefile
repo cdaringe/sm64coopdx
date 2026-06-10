@@ -463,6 +463,7 @@ MB64_SOURCE_DIR ?= ../Mario-Builder-64
 MB64_OBJECT_PARITY_STAMP = $(BUILD_DIR)/mb64_object_parity.stamp
 MB64_OBJECT_PARITY_REPORT = $(BUILD_DIR)/mb64_object_parity_report.tsv
 MB64_ACTOR_ASSET_PARITY_STAMP = $(BUILD_DIR)/mb64_actor_asset_parity.stamp
+MB64_ARCHITECTURE_STAMP = $(BUILD_DIR)/mb64_architecture.stamp
 MB64_ACTOR_ASSET_DEPS = \
 	$(shell $(PYTHON) tools/verify_mb64_actor_assets.py \
 		--mb64-root $(MB64_SOURCE_DIR) \
@@ -1272,6 +1273,13 @@ $(MB64_ACTOR_ASSET_PARITY_STAMP): tools/verify_mb64_actor_assets.py $(MB64_ACTOR
 $(BUILD_DIR)/actors/group2_geo.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
 $(BUILD_DIR)/actors/mb64_maker.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
 $(BUILD_DIR)/src/game/mb64_objects.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
+
+$(MB64_ARCHITECTURE_STAMP): tools/verify_mb64_architecture.py src/game/level_update.c
+	@mkdir -p $(@D)
+	$(V)$(PYTHON) tools/verify_mb64_architecture.py --coop-root .
+	@touch $@
+
+$(BUILD_DIR)/src/game/level_update.o: $(MB64_ARCHITECTURE_STAMP)
 
 ifeq ($(VERSION),sh)
   $(BUILD_DIR)/src/audio/load.o: $(SOUND_BIN_DIR)/bank_sets.inc.c $(SOUND_BIN_DIR)/sequences_header.inc.c $(SOUND_BIN_DIR)/ctl_header.inc.c $(SOUND_BIN_DIR)/tbl_header.inc.c
