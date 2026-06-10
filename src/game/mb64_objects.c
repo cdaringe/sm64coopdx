@@ -198,6 +198,8 @@ static u16 sMb64FatPlatModel = MODEL_NONE;
 static struct Object *sMb64E2eBulletBillDisplay = NULL;
 static struct Object *sMb64E2eBulletBillCompare[4] = { NULL };
 static struct Object *sMb64E2eStaticCatalog[15] = { NULL };
+static struct Object *sMb64E2eBigChillBully = NULL;
+static struct Object *sMb64E2eConveyor = NULL;
 static struct Waypoint sMb64Trajectories[MB64_TRAJECTORY_COUNT][MB64_TRAJECTORY_WAYPOINTS];
 static u32 sMb64ExclamationBoxContentSpawns = 0;
 static struct Mb64ObjectSpawnDiagnostics sLastSpawnDiagnostics = { 0 };
@@ -277,7 +279,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_KING_WHOMP] = MB64_EXT_MODEL("king_whomp", E_MODEL_WHOMP, bhvWhompKingBoss, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [MB64_OBJECT_TYPE_BIG_BOO] = MB64_EXT_MODEL("big_boo", E_MODEL_BOO, bhvBoo, MB64_Y_OFFSET_TILE, 3.0f, 0),
     [MB64_OBJECT_TYPE_BIG_BULLY] = MB64_EXT_MODEL("big_bully", E_MODEL_BULLY, bhvBigBully, MB64_Y_OFFSET_NONE, 2.0f, 0),
-    [MB64_OBJECT_TYPE_BIG_CHILL_BULLY] = MB64_EXT_MODEL("big_chill_bully", E_MODEL_CHILL_BULLY, bhvBigBully, MB64_Y_OFFSET_NONE, 2.0f, 0),
+    [MB64_OBJECT_TYPE_BIG_CHILL_BULLY] = MB64_EXT_MODEL("big_chill_bully", E_MODEL_BIG_CHILL_BULLY, bhvBigBully, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [MB64_OBJECT_TYPE_WIGGLER] = MB64_EXT_MODEL("wiggler", E_MODEL_WIGGLER_HEAD, bhvWigglerHead, MB64_Y_OFFSET_NONE, 4.0f, 0),
     [MB64_OBJECT_TYPE_BOWSER] = MB64_EXT_MODEL("bowser", E_MODEL_BOWSER, bhvBowser, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_PLATFORM_TRACK] = MB64_EXT_MODEL("platform_track", E_MODEL_CHECKERBOARD_PLATFORM, bhvPlatformOnTrack, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
@@ -710,7 +712,7 @@ static void mb64_validate_expected_object_assets(void) {
         { MB64_OBJECT_TYPE_TUXIE, E_MODEL_PENGUIN, bhvSmallPenguin, "tuxie" },
         { MB64_OBJECT_TYPE_CHILL_BULLY, E_MODEL_CHILL_BULLY, bhvSmallBully, "chill_bully" },
         { MB64_OBJECT_TYPE_BIG_BULLY, E_MODEL_BULLY, bhvBigBully, "big_bully" },
-        { MB64_OBJECT_TYPE_BIG_CHILL_BULLY, E_MODEL_CHILL_BULLY, bhvBigBully, "big_chill_bully" },
+        { MB64_OBJECT_TYPE_BIG_CHILL_BULLY, E_MODEL_BIG_CHILL_BULLY, bhvBigBully, "big_chill_bully" },
     };
 
     for (u32 i = 0; i < ARRAY_COUNT(sExpectedAssets); i++) {
@@ -2408,6 +2410,8 @@ void mb64_objects_free(void) {
         mb64_objects_unload_behavior(bhvMb64BulletBill);
         mb64_objects_unload_behavior(bhvMb64WoodPlatCol);
         mb64_objects_unload_active(sMb64E2eBulletBillDisplay);
+        mb64_objects_unload_active(sMb64E2eBigChillBully);
+        mb64_objects_unload_active(sMb64E2eConveyor);
         for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eStaticCatalog); i++) {
             mb64_objects_unload_active(sMb64E2eStaticCatalog[i]);
         }
@@ -2432,6 +2436,8 @@ void mb64_objects_free(void) {
     sMb64WoodPlatModel = MODEL_NONE;
     sMb64FatPlatModel = MODEL_NONE;
     sMb64E2eBulletBillDisplay = NULL;
+    sMb64E2eBigChillBully = NULL;
+    sMb64E2eConveyor = NULL;
     for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eStaticCatalog); i++) {
         sMb64E2eStaticCatalog[i] = NULL;
     }
@@ -2444,7 +2450,8 @@ int mb64_objects_is_spawned(const struct Object *obj) {
     if (obj == NULL) {
         return FALSE;
     }
-    if (obj == sMb64E2eBulletBillDisplay || mb64_e2e_compare_contains((struct Object *)obj)) {
+    if (obj == sMb64E2eBulletBillDisplay || obj == sMb64E2eBigChillBully || obj == sMb64E2eConveyor ||
+        mb64_e2e_compare_contains((struct Object *)obj)) {
         return TRUE;
     }
     if (obj_has_behavior((struct Object *)obj, bhvMb64BulletBill)) {
@@ -2787,8 +2794,9 @@ void mb64_objects_stage_bully_for_e2e(struct Object *obj, f32 x, f32 y, f32 z, s
         return;
     }
 
-    if (obj->oMb64AuthoredType == MB64_OBJECT_TYPE_CHILL_BULLY ||
-        obj->oMb64AuthoredType == MB64_OBJECT_TYPE_BIG_CHILL_BULLY) {
+    if (obj->oMb64AuthoredType == MB64_OBJECT_TYPE_BIG_CHILL_BULLY) {
+        obj_set_model(obj, smlua_model_util_load(E_MODEL_BIG_CHILL_BULLY));
+    } else if (obj->oMb64AuthoredType == MB64_OBJECT_TYPE_CHILL_BULLY) {
         obj_set_model(obj, smlua_model_util_load(E_MODEL_CHILL_BULLY));
     } else if (obj->oMb64AuthoredType == MB64_OBJECT_TYPE_BULLY ||
                obj->oMb64AuthoredType == MB64_OBJECT_TYPE_BIG_BULLY) {
@@ -2830,6 +2838,69 @@ void mb64_objects_stage_bully_for_e2e(struct Object *obj, f32 x, f32 y, f32 z, s
     obj->header.gfx.angle[1] = yaw;
     obj->header.gfx.angle[2] = 0;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+}
+
+struct Object *mb64_objects_stage_big_chill_bully_for_e2e(f32 x, f32 y, f32 z, s16 yaw) {
+    if (gMarioObject == NULL) {
+        return NULL;
+    }
+
+    if (sMb64E2eBigChillBully == NULL || sMb64E2eBigChillBully->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        sMb64E2eBigChillBully = spawn_object(gMarioObject, smlua_model_util_load(E_MODEL_BIG_CHILL_BULLY), bhvBigBully);
+    }
+    struct Object *obj = sMb64E2eBigChillBully;
+    if (obj == NULL) {
+        return NULL;
+    }
+
+    obj->oMb64AuthoredType = MB64_OBJECT_TYPE_BIG_CHILL_BULLY;
+    obj->oBehParams2ndByte = BULLY_BP_SIZE_BIG;
+    obj->oBehParams = ((u32)BULLY_BP_SIZE_BIG << 16);
+    mb64_objects_stage_bully_for_e2e(obj, x, y, z, yaw);
+    return obj;
+}
+
+struct Object *mb64_objects_stage_conveyor_for_e2e(u8 bparam, f32 x, f32 y, f32 z, s16 yaw) {
+    const struct Mb64ObjectAdapter *adapter = &sAdapters[MB64_OBJECT_TYPE_CONVEYOR];
+    if (gMarioObject == NULL || adapter->behavior == NULL) {
+        return NULL;
+    }
+
+    if (sMb64E2eConveyor == NULL || sMb64E2eConveyor->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        sMb64E2eConveyor = spawn_object(gMarioObject, mb64_resolve_model(NULL, adapter), adapter->behavior);
+    }
+    struct Object *obj = sMb64E2eConveyor;
+    if (obj == NULL) {
+        return NULL;
+    }
+
+    obj->activeFlags = ACTIVE_FLAG_ACTIVE | ACTIVE_FLAG_UNK8;
+    obj->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    obj->oDrawingDistance = 20000.0f;
+    obj->oPosX = x;
+    obj->oPosY = y;
+    obj->oPosZ = z;
+    obj->oHomeX = x;
+    obj->oHomeY = y;
+    obj->oHomeZ = z;
+    obj->oFaceAngleYaw = yaw;
+    obj->oMoveAngleYaw = yaw;
+    obj->oBehParams2ndByte = bparam;
+    obj->oBehParams = ((u32)bparam << 16);
+    obj->oMb64AuthoredType = MB64_OBJECT_TYPE_CONVEYOR;
+
+    f32 scale = adapter->scale;
+    if ((adapter->flags & MB64_OBJ_MAKER_SCALE) != 0) {
+        scale *= MB64_MAKER_MODEL_SCALE;
+    }
+    obj_scale(obj, scale);
+    mb64_apply_conveyor_visual(obj);
+    vec3f_set(obj->header.gfx.pos, x, y, z);
+    obj->header.gfx.angle[0] = 0;
+    obj->header.gfx.angle[1] = yaw;
+    obj->header.gfx.angle[2] = 0;
+    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    return obj;
 }
 
 void mb64_objects_set_e2e_visibility(struct Object *visibleObject) {

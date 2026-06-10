@@ -2004,15 +2004,18 @@ static bool mb64_e2e_focus_stands_on_block(const char *target) {
     mb64_collision_last_spawn_grid(&gridX, &gridY, &gridZ);
 
     mb64_objects_restore_e2e_visibility();
+    mb64_collision_reapply_last_spawn(true);
     if (gMarioObject != NULL) {
         gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     }
 
     vec3f_set(sMb64E2eFocusPoint,
               gMarioState->pos[0],
-              gMarioState->pos[1] + 120.0f,
+              gMarioState->pos[1] + 140.0f,
               gMarioState->pos[2]);
-    vec3f_set(sMb64E2eFocusCameraOffset, 720.0f, 360.0f, 980.0f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 620.0f, 760.0f, 900.0f);
+    sMb64E2eForceFocusCameraOffset = true;
+    gOverrideFOV = 35.0f;
     sMb64E2eFocusMarioActive = false;
     sMb64E2eHideMarioForFocus = false;
     sMb64E2eFocusLivePokey = false;
@@ -5655,13 +5658,32 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
     if (target != NULL && strcmp(target, "chateau_conveyor") == 0) {
-        focusY = mb64_e2e_object_y(focus->y) + 85.0f;
-        vec3f_set(sMb64E2eFocusMarioPoint, focusX, focusY + 320.0f, focusZ - 260.0f);
+        f32 spawnX = focusX;
+        f32 spawnY = mb64_e2e_object_y(focus->y);
+        f32 spawnZ = focusZ;
+        mb64_collision_last_spawn_pos(&spawnX, &spawnY, &spawnZ);
+        f32 stageX = spawnX;
+        f32 stageY = spawnY + 320.0f;
+        f32 stageZ = spawnZ - 620.0f;
+        struct Object *stagedConveyor = mb64_objects_stage_conveyor_for_e2e(
+            focus->bparam,
+            stageX,
+            stageY,
+            stageZ,
+            (s16)(focus->rot * 0x4000));
+        if (stagedConveyor != NULL) {
+            mb64_objects_set_e2e_visibility(stagedConveyor);
+            focusX = stagedConveyor->oPosX;
+            focusY = stagedConveyor->oPosY + 20.0f;
+            focusZ = stagedConveyor->oPosZ;
+        }
+        vec3f_set(sMb64E2eFocusMarioPoint, focusX + 420.0f, focusY + 180.0f, focusZ + 620.0f);
         sMb64E2eFocusMarioActive = false;
         sMb64E2eHideMarioForFocus = false;
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        Vec3f desiredOffset = { 0.0f, 880.0f, -260.0f };
-        mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+        vec3f_set(sMb64E2eFocusCameraOffset, 420.0f, 260.0f, 620.0f);
+        sMb64E2eForceFocusCameraOffset = true;
+        gOverrideFOV = 30.0f;
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
         mb64_e2e_ack_focus(target);
@@ -5896,10 +5918,19 @@ static void mb64_e2e_focus_object(void) {
                 f32 spawnY = 0.0f;
                 f32 spawnZ = 0.0f;
                 mb64_collision_last_spawn_pos(&spawnX, &spawnY, &spawnZ);
-                focusX = spawnX + 650.0f;
-                focusY = spawnY + 1180.0f;
-                focusZ = spawnZ + 900.0f;
+                focusX = spawnX;
+                focusY = spawnY + 2400.0f;
+                focusZ = spawnZ;
                 vec3f_set(sMb64E2eBullyStagePoint, focusX, focusY - 95.0f, focusZ);
+                struct Object *stagedBully =
+                    mb64_objects_stage_big_chill_bully_for_e2e(
+                        sMb64E2eBullyStagePoint[0],
+                        sMb64E2eBullyStagePoint[1],
+                        sMb64E2eBullyStagePoint[2],
+                        0x8000);
+                if (stagedBully != NULL) {
+                    liveBully = stagedBully;
+                }
                 sMb64E2eFocusLiveBully = true;
                 sMb64E2eForceFocusCameraOffset = true;
                 sMb64E2eFocusLiveBullyObject = liveBully;
@@ -5940,10 +5971,10 @@ static void mb64_e2e_focus_object(void) {
         f32 cameraX = getenv("MB64_E2E_BULLY_CAMERA_X") != NULL ? (f32)atof(getenv("MB64_E2E_BULLY_CAMERA_X")) : 0.0f;
         f32 cameraY = getenv("MB64_E2E_BULLY_CAMERA_Y") != NULL
             ? (f32)atof(getenv("MB64_E2E_BULLY_CAMERA_Y"))
-            : (isChateauBigChill ? 180.0f : 230.0f);
+            : (isChateauBigChill ? 260.0f : 230.0f);
         f32 cameraZ = getenv("MB64_E2E_BULLY_CAMERA_Z") != NULL
             ? (f32)atof(getenv("MB64_E2E_BULLY_CAMERA_Z"))
-            : (isChateauBigChill ? 520.0f : -720.0f);
+            : (isChateauBigChill ? 1200.0f : -720.0f);
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
         vec3f_set(sMb64E2eFocusCameraOffset, cameraX, cameraY, cameraZ);
         sMb64E2eFocusActive = true;

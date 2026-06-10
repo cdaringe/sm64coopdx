@@ -242,18 +242,6 @@ static void mb64_debug_make_collision_vertex(Vtx *verts, u32 index,
     make_vertex(verts, index, src->x, src->y, src->z, 0, 0, r, g, b, a);
 }
 
-static void mb64_debug_make_offset_collision_vertex(Vtx *verts, u32 index,
-                                                    const Mb64CollisionDebugVertex *src,
-                                                    f32 nx, f32 ny, f32 nz,
-                                                    u8 r, u8 g, u8 b, u8 a) {
-    const f32 offset = 6.0f;
-    make_vertex(verts, index,
-                src->x + nx * offset,
-                src->y + ny * offset,
-                src->z + nz * offset,
-                0, 0, r, g, b, a);
-}
-
 static void mb64_debug_collision_color(const Mb64CollisionDebugFace *face, u8 color[4]) {
     s16 surfaceType = face->surfaceType;
     if (surfaceType == SURFACE_BURNING) {
@@ -334,7 +322,7 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
     gSPClearGeometryMode(dl++, G_LIGHTING | G_CULL_BOTH | G_TEXTURE_GEN | G_TEXTURE_GEN_LINEAR);
     gSPSetGeometryMode(dl++, G_SHADE | G_ZBUFFER);
     gDPSetCombineMode(dl++, G_CC_SHADE, G_CC_SHADE);
-    gDPSetRenderMode(dl++, G_RM_AA_ZB_XLU_SURF, G_RM_AA_ZB_XLU_SURF2);
+    gDPSetRenderMode(dl++, G_RM_AA_ZB_XLU_DECAL, G_RM_AA_ZB_XLU_DECAL2);
 
     for (u32 i = 0; i < faceCount; i++) {
         const Mb64CollisionDebugFace *face = &faces[i];
@@ -349,13 +337,13 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
         if (mb64_debug_dist2_from_mario(cx, cy, cz) <= localRadius2) {
             u8 color[4];
             mb64_debug_collision_color(face, color);
-            mb64_debug_make_offset_collision_vertex(vtx, 0, &vertices[face->indices[0]], nx, ny, nz, color[0], color[1], color[2], color[3]);
-            mb64_debug_make_offset_collision_vertex(vtx, 1, &vertices[face->indices[1]], nx, ny, nz, color[0], color[1], color[2], color[3]);
-            mb64_debug_make_offset_collision_vertex(vtx, 2, &vertices[face->indices[2]], nx, ny, nz, color[0], color[1], color[2], color[3]);
+            mb64_debug_make_collision_vertex(vtx, 0, &vertices[face->indices[0]], color[0], color[1], color[2], color[3]);
+            mb64_debug_make_collision_vertex(vtx, 1, &vertices[face->indices[1]], color[0], color[1], color[2], color[3]);
+            mb64_debug_make_collision_vertex(vtx, 2, &vertices[face->indices[2]], color[0], color[1], color[2], color[3]);
             if (face->vertexCount == 4) {
-                mb64_debug_make_offset_collision_vertex(vtx, 3, &vertices[face->indices[3]], nx, ny, nz, color[0], color[1], color[2], color[3]);
+                mb64_debug_make_collision_vertex(vtx, 3, &vertices[face->indices[3]], color[0], color[1], color[2], color[3]);
             } else {
-                mb64_debug_make_offset_collision_vertex(vtx, 3, &vertices[face->indices[2]], nx, ny, nz, color[0], color[1], color[2], color[3]);
+                mb64_debug_make_collision_vertex(vtx, 3, &vertices[face->indices[2]], color[0], color[1], color[2], color[3]);
             }
             gSPVertexNonGlobal(dl++, vtx, 4, 0);
             gSP2Triangles(dl++, 0, 1, 2, 0, 1, 3, 2, 0);

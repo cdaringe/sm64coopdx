@@ -55,6 +55,8 @@ struct Object *mb64_objects_find_nearest_bullet_bill(f32 x, f32 y, f32 z);
 struct Object *mb64_objects_find_nearest_fire_piranha(f32 x, f32 y, f32 z);
 void mb64_objects_prime_fire_piranha_for_e2e(f32 x, f32 y, f32 z);
 void mb64_objects_stage_bully_for_e2e(struct Object *obj, f32 x, f32 y, f32 z, s16 yaw);
+struct Object *mb64_objects_stage_big_chill_bully_for_e2e(f32 x, f32 y, f32 z, s16 yaw);
+struct Object *mb64_objects_stage_conveyor_for_e2e(u8 bparam, f32 x, f32 y, f32 z, s16 yaw);
 struct Object *mb64_objects_stage_bullet_bill_for_e2e(f32 x, f32 y, f32 z, s16 yaw);
 struct Object *mb64_objects_stage_bullet_bill_comparison_for_e2e(f32 x, f32 y, f32 z, s16 yaw);
 u32 mb64_objects_stage_static_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing);
