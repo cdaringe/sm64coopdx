@@ -119,20 +119,6 @@ Gfx *geo_badge_material(s32 callContext, struct GraphNode *node, UNUSED void *co
 #define MB64_EXCLAMATION_BOX_SCALE_ANGLE_STEP 0x1000
 #define MB64_EXCLAMATION_BOX_EXPLODE_FRAME 7
 #define MB64_EXCLAMATION_BOX_RESPAWN_FRAMES 300
-#define MB64_WOODPLAT_THIN_HEIGHT 96.0f
-#define MB64_WOODPLAT_FAT_HEIGHT 256.0f
-#define MB64_WOODPLAT_STACK_DIST_EPSILON 5.0f
-#define MB64_WOODPLAT_WALL_HITBOX_RADIUS 127.8f
-#define MB64_WOODPLAT_GRAVITY -4.0f
-#define MB64_WOODPLAT_WATER_PROBE_Y 80.0f
-#define MB64_WOODPLAT_WATER_SURFACE_OFFSET 64.0f
-#define MB64_WOODPLAT_MARIO_WEIGHT_VEL -1.0f
-#define MB64_WOODPLAT_GROUND_POUND_WEIGHT_VEL -2.0f
-#define MB64_WOODPLAT_WATER_DRAG 0.9f
-#define MB64_WOODPLAT_WATER_FLOAT_BASE 4.0f
-#define MB64_WOODPLAT_WATER_FLOAT_MIN -2.0f
-#define MB64_WOODPLAT_WATER_FLOAT_MAX 2.0f
-#define MB64_WOODPLAT_STEEP_SLOPE_DEGREES -20
 #define MB64_WOODPLAT_DEATH_Y -12000.0f
 
 #define MB64_OBJ_BILLBOARD (1u << 0)
@@ -1454,22 +1440,12 @@ void bhv_mb64_bullet_bill_init(void) {
     }
 }
 
-static f32 mb64_clampf(f32 value, f32 min, f32 max) {
-    if (value < min) {
-        return min;
-    }
-    if (value > max) {
-        return max;
-    }
-    return value;
-}
-
 static f32 mb64_woodplat_stack_height(struct Object *basePlat) {
     f32 stackHeight = 0.0f;
     struct Object *cur = basePlat;
 
     while (cur != NULL) {
-        stackHeight += cur->oBehParams2ndByte == 1 ? MB64_WOODPLAT_FAT_HEIGHT : MB64_WOODPLAT_THIN_HEIGHT;
+        stackHeight += mb64_woodplat_piece_height(cur->oBehParams2ndByte);
         cur = cur->oWoodPlatAbovePlatform;
     }
 
@@ -1486,6 +1462,7 @@ static void mb64_woodplat_apply_visual(struct Object *obj) {
 }
 
 static void mb64_woodplat_check_above(void) {
+    const mb64_woodplat_config_t *config = mb64_woodplat_config();
     struct Object *platform;
     f32 dist;
 
@@ -1493,31 +1470,34 @@ static void mb64_woodplat_check_above(void) {
         return;
     }
 
-    o->oPosY += MB64_WOODPLAT_FAT_HEIGHT;
+    o->oPosY += config->fat_height;
     platform = cur_obj_nearest_object_with_behavior(bhvMb64WoodPlat);
     if (platform == NULL) {
-        o->oPosY -= MB64_WOODPLAT_FAT_HEIGHT;
+        o->oPosY -= config->fat_height;
         return;
     }
 
     dist = dist_between_objects(o, platform);
-    o->oPosY -= MB64_WOODPLAT_FAT_HEIGHT;
-    if (dist < MB64_WOODPLAT_STACK_DIST_EPSILON) {
+    o->oPosY -= config->fat_height;
+    if (dist < config->stack_dist_epsilon) {
         o->oWoodPlatAbovePlatform = platform;
         platform->oWoodPlatIsStacked = TRUE;
     }
 }
 
 void bhv_mb64_woodplat_init(void) {
+    const mb64_woodplat_config_t *config = mb64_woodplat_config();
+
     mb64_woodplat_apply_visual(o);
-    o->oWallHitboxRadius = MB64_WOODPLAT_WALL_HITBOX_RADIUS;
+    o->oWallHitboxRadius = config->wall_hitbox_radius;
     o->hitboxDownOffset = 0.0f;
-    o->oGravity = MB64_WOODPLAT_GRAVITY;
-    o->oBuoyancy = 0.0f;
+    o->oGravity = config->gravity;
+    o->oBuoyancy = config->buoyancy;
     mb64_woodplat_check_above();
 }
 
 void bhv_mb64_woodplat_loop(void) {
+    const mb64_woodplat_config_t *config = mb64_woodplat_config();
     f32 waterLevel;
     Vec3f oldCollisionPos;
     struct Object *curPlat;
@@ -1539,23 +1519,20 @@ void bhv_mb64_woodplat_loop(void) {
         return;
     }
 
-    waterLevel = mb64_collision_find_water_level(o->oPosX, o->oPosY + MB64_WOODPLAT_WATER_PROBE_Y, o->oPosZ);
+    waterLevel = mb64_collision_find_water_level(o->oPosX, o->oPosY + config->water_probe_y, o->oPosZ);
     if (waterLevel > o->oPosY) {
-        o->oVelY *= MB64_WOODPLAT_WATER_DRAG;
-        o->oVelY += MB64_WOODPLAT_WATER_FLOAT_BASE +
-            mb64_clampf((waterLevel - MB64_WOODPLAT_WATER_SURFACE_OFFSET - o->oPosY) * 0.1f,
-                        MB64_WOODPLAT_WATER_FLOAT_MIN,
-                        MB64_WOODPLAT_WATER_FLOAT_MAX);
+        o->oVelY *= config->water_drag;
+        o->oVelY += mb64_woodplat_water_float_accel(waterLevel, o->oPosY);
         if (gMarioObject != NULL && gMarioObject->platform == o->prevObj) {
-            o->oVelY += MB64_WOODPLAT_MARIO_WEIGHT_VEL;
+            o->oVelY += config->mario_weight_vel;
             if (gMarioState->action == ACT_GROUND_POUND_LAND) {
-                o->oVelY += MB64_WOODPLAT_GROUND_POUND_WEIGHT_VEL;
+                o->oVelY += config->ground_pound_weight_vel;
             }
         }
     }
 
     cur_obj_update_floor();
-    cur_obj_move_standard(MB64_WOODPLAT_STEEP_SLOPE_DEGREES);
+    cur_obj_move_standard(config->steep_slope_degrees);
     cur_obj_resolve_wall_collisions();
 
     if (o->oPosY < MB64_WOODPLAT_DEATH_Y) {
@@ -1581,7 +1558,7 @@ void bhv_mb64_woodplat_loop(void) {
         curPlat->oWoodPlatAbovePlatform->oPosY = curPlat->header.gfx.pos[1];
         curPlat->oWoodPlatAbovePlatform->oPosZ = curPlat->header.gfx.pos[2];
         curPlat = curPlat->oWoodPlatAbovePlatform;
-        curPlat->oPosY += MB64_WOODPLAT_FAT_HEIGHT;
+        curPlat->oPosY += config->fat_height;
         vec3f_set(curPlat->header.gfx.pos, curPlat->oPosX, curPlat->oPosY, curPlat->oPosZ);
         curPlat->header.gfx.angle[0] = curPlat->oFaceAnglePitch;
         curPlat->header.gfx.angle[1] = curPlat->oFaceAngleYaw;
