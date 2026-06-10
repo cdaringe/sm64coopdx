@@ -18,6 +18,7 @@
 #include "interaction.h"
 #include "object_list_processor.h"
 #include "object_helpers.h"
+#include "spawn_object.h"
 #include "screen_transition.h"
 #include "audio/external.h"
 #include "libc/stdlib.h"
@@ -262,6 +263,23 @@ static s32 sMb64E2eWoodplatProbeMarioPlatformChild = 0;
 static s32 sMb64E2eWoodplatProbeFloorChild = 0;
 static s32 sMb64E2eWoodplatProbeControllerListDefault = 0;
 static s32 sMb64E2eWoodplatProbeChildListSurface = 0;
+static s32 sMb64E2eWoodplatWaterProbePassed = -1;
+static s32 sMb64E2eWoodplatWaterProbeStarted = 0;
+static s32 sMb64E2eWoodplatWaterProbeFrames = 0;
+static f32 sMb64E2eWoodplatWaterProbeLevel = -10000.0f;
+static f32 sMb64E2eWoodplatWaterProbePreviousVelY = 0.0f;
+static f32 sMb64E2eWoodplatWaterProbeExpectedVelY = 0.0f;
+static f32 sMb64E2eWoodplatWaterProbeActualVelY = 0.0f;
+static f32 sMb64E2eWoodplatWaterProbeDelta = 10000.0f;
+static f32 sMb64E2eWoodplatWaterProbeX = 0.0f;
+static f32 sMb64E2eWoodplatWaterProbeY = 0.0f;
+static f32 sMb64E2eWoodplatWaterProbeZ = 0.0f;
+static s32 sMb64E2eWoodplatWaterProbeMarioOnPlatform = 0;
+static s32 sMb64E2eWoodplatWaterProbeGroundPound = 0;
+static struct Object *sMb64E2eWoodplatWaterProbeController = NULL;
+static s32 sMb64E2eWoodplatWaterProbeSamples = 0;
+static s32 sMb64E2eWoodplatWaterProbeHasChild = 0;
+static s32 sMb64E2eWoodplatWaterProbeIsStacked = 0;
 static s32 sMb64E2ePoleClimbProbePassed = -1;
 static s32 sMb64E2ePoleClimbProbeStarted = 0;
 static s32 sMb64E2ePoleClimbProbeFrames = 0;
@@ -304,6 +322,7 @@ static bool mb64_e2e_probe_purple_switch_hidden_boxes(void);
 static bool mb64_e2e_probe_exclamation_box_contents(void);
 static bool mb64_e2e_probe_noteblock_bounce(void);
 static bool mb64_e2e_probe_woodplat_collision_child(void);
+static bool mb64_e2e_probe_woodplat_water(void);
 static bool mb64_e2e_probe_pole_climb(void);
 static s32 mb64_e2e_count_near_mario(const BehaviorScript *behavior);
 static void mb64_e2e_update_flat_seam_walk(void);
@@ -316,6 +335,7 @@ static void mb64_e2e_update_exclamation_box_contents(void);
 static void mb64_e2e_hold_exclamation_box_content_cap(void);
 static void mb64_e2e_update_noteblock_bounce(void);
 static void mb64_e2e_update_woodplat_collision_child(void);
+static void mb64_e2e_update_woodplat_water(void);
 static void mb64_e2e_update_pole_climb(void);
 static void mb64_e2e_update_red_coin_star(void);
 
@@ -459,7 +479,11 @@ static void mb64_e2e_update_commands(void) {
             } else if (strncmp(command, "woodplat-collision-child-probe", 30) == 0 &&
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-                mb64_e2e_probe_woodplat_collision_child();
+                if (strstr(command, ":water") != NULL) {
+                    mb64_e2e_probe_woodplat_water();
+                } else {
+                    mb64_e2e_probe_woodplat_collision_child();
+                }
             } else if (strncmp(command, "pole-climb-probe", 16) == 0 &&
                 isNewCommand) {
                 snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
@@ -485,6 +509,7 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_exclamation_box_contents();
     mb64_e2e_update_noteblock_bounce();
     mb64_e2e_update_woodplat_collision_child();
+    mb64_e2e_update_woodplat_water();
     mb64_e2e_update_pole_climb();
     mb64_e2e_update_red_coin_star();
 }
@@ -758,6 +783,18 @@ void mb64_e2e_write_state(void) {
             "woodplat_probe_floor_child %d\n"
             "woodplat_probe_controller_list_default %d\n"
             "woodplat_probe_child_list_surface %d\n"
+            "woodplat_water_probe_passed %d\n"
+            "woodplat_water_probe_started %d\n"
+            "woodplat_water_probe_level %.3f\n"
+            "woodplat_water_probe_previous_vel_y %.3f\n"
+            "woodplat_water_probe_expected_vel_y %.3f\n"
+            "woodplat_water_probe_actual_vel_y %.3f\n"
+            "woodplat_water_probe_delta %.3f\n"
+            "woodplat_water_probe_x %.3f\n"
+            "woodplat_water_probe_y %.3f\n"
+            "woodplat_water_probe_z %.3f\n"
+            "woodplat_water_probe_mario_on_platform %d\n"
+            "woodplat_water_probe_ground_pound %d\n"
             "pole_climb_probe_passed %d\n"
             "pole_climb_probe_started %d\n"
             "pole_climb_probe_action %d\n"
@@ -1002,6 +1039,18 @@ void mb64_e2e_write_state(void) {
             sMb64E2eWoodplatProbeFloorChild,
             sMb64E2eWoodplatProbeControllerListDefault,
             sMb64E2eWoodplatProbeChildListSurface,
+            sMb64E2eWoodplatWaterProbePassed,
+            sMb64E2eWoodplatWaterProbeStarted,
+            (double)sMb64E2eWoodplatWaterProbeLevel,
+            (double)sMb64E2eWoodplatWaterProbePreviousVelY,
+            (double)sMb64E2eWoodplatWaterProbeExpectedVelY,
+            (double)sMb64E2eWoodplatWaterProbeActualVelY,
+            (double)sMb64E2eWoodplatWaterProbeDelta,
+            (double)sMb64E2eWoodplatWaterProbeX,
+            (double)sMb64E2eWoodplatWaterProbeY,
+            (double)sMb64E2eWoodplatWaterProbeZ,
+            sMb64E2eWoodplatWaterProbeMarioOnPlatform,
+            sMb64E2eWoodplatWaterProbeGroundPound,
             sMb64E2ePoleClimbProbePassed,
             sMb64E2ePoleClimbProbeStarted,
             sMb64E2ePoleClimbProbeAction,
@@ -3144,6 +3193,195 @@ static void mb64_e2e_update_woodplat_collision_child(void) {
                sMb64E2eWoodplatProbeFloorChild,
                sMb64E2eWoodplatProbeControllerListDefault,
                sMb64E2eWoodplatProbeChildListSurface);
+    }
+}
+
+static const mb64_tile_t *mb64_e2e_first_water_column_bottom(void) {
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) {
+        return NULL;
+    }
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (!mb64_e2e_tile_is_water(tile)) {
+            continue;
+        }
+        if (mb64_e2e_tile_is_water(mb64_e2e_tile_at(tile->x, tile->y - 1, tile->z))) {
+            continue;
+        }
+        return tile;
+    }
+    return NULL;
+}
+
+void mb64_e2e_record_woodplat_water_update(struct Object *obj, float waterLevel,
+                                           float previousVelY, float expectedVelY,
+                                           unsigned char marioOnPlatform,
+                                           unsigned char groundPoundLanding) {
+    if (sMb64E2eWoodplatWaterProbePassed >= 0 ||
+        sMb64E2eWoodplatWaterProbeController == NULL ||
+        obj != sMb64E2eWoodplatWaterProbeController) {
+        return;
+    }
+
+    const f32 actualVelY = mb64_woodplat_water_velocity(
+        previousVelY, waterLevel, obj->oPosY, marioOnPlatform, groundPoundLanding);
+    sMb64E2eWoodplatWaterProbeLevel = waterLevel;
+    sMb64E2eWoodplatWaterProbePreviousVelY = previousVelY;
+    sMb64E2eWoodplatWaterProbeExpectedVelY = expectedVelY;
+    sMb64E2eWoodplatWaterProbeActualVelY = actualVelY;
+    sMb64E2eWoodplatWaterProbeDelta = absf(expectedVelY - actualVelY);
+    sMb64E2eWoodplatWaterProbeX = obj->oPosX;
+    sMb64E2eWoodplatWaterProbeY = obj->oPosY;
+    sMb64E2eWoodplatWaterProbeZ = obj->oPosZ;
+    sMb64E2eWoodplatWaterProbeMarioOnPlatform = marioOnPlatform ? 1 : 0;
+    sMb64E2eWoodplatWaterProbeGroundPound = groundPoundLanding ? 1 : 0;
+    sMb64E2eWoodplatWaterProbePassed =
+        waterLevel > obj->oPosY &&
+        sMb64E2eWoodplatWaterProbeDelta <= 0.001f &&
+        expectedVelY > previousVelY ? 1 : 0;
+}
+
+void mb64_e2e_record_woodplat_water_sample(struct Object *obj, float waterLevel,
+                                           unsigned char hasCollisionChild,
+                                           unsigned char isStacked) {
+    if (sMb64E2eWoodplatWaterProbePassed >= 0 ||
+        sMb64E2eWoodplatWaterProbeController == NULL ||
+        obj != sMb64E2eWoodplatWaterProbeController) {
+        return;
+    }
+
+    sMb64E2eWoodplatWaterProbeSamples++;
+    sMb64E2eWoodplatWaterProbeLevel = waterLevel;
+    sMb64E2eWoodplatWaterProbeX = obj->oPosX;
+    sMb64E2eWoodplatWaterProbeY = obj->oPosY;
+    sMb64E2eWoodplatWaterProbeZ = obj->oPosZ;
+    sMb64E2eWoodplatWaterProbeHasChild = hasCollisionChild ? 1 : 0;
+    sMb64E2eWoodplatWaterProbeIsStacked = isStacked ? 1 : 0;
+    printf("[MB64_E2E] woodplat water sample water=%.3f pos=(%.1f,%.1f,%.1f) child=%d stacked=%d timer=%d active=%d\n",
+           (double)waterLevel,
+           (double)obj->oPosX,
+           (double)obj->oPosY,
+           (double)obj->oPosZ,
+           sMb64E2eWoodplatWaterProbeHasChild,
+           sMb64E2eWoodplatWaterProbeIsStacked,
+           obj->oTimer,
+           obj->activeFlags);
+}
+
+static bool mb64_e2e_probe_woodplat_water(void) {
+    const mb64_woodplat_config_t *config = mb64_woodplat_config();
+    const mb64_tile_t *waterTile = mb64_e2e_first_water_column_bottom();
+    struct Object *controller = mb64_e2e_first_woodplat_controller();
+
+    sMb64E2eWoodplatWaterProbePassed = -1;
+    sMb64E2eWoodplatWaterProbeStarted = 1;
+    sMb64E2eWoodplatWaterProbeFrames = 30;
+    sMb64E2eWoodplatWaterProbeLevel = -10000.0f;
+    sMb64E2eWoodplatWaterProbePreviousVelY = 0.0f;
+    sMb64E2eWoodplatWaterProbeExpectedVelY = 0.0f;
+    sMb64E2eWoodplatWaterProbeActualVelY = 0.0f;
+    sMb64E2eWoodplatWaterProbeDelta = 10000.0f;
+    sMb64E2eWoodplatWaterProbeMarioOnPlatform = 0;
+    sMb64E2eWoodplatWaterProbeGroundPound = 0;
+    sMb64E2eWoodplatWaterProbeSamples = 0;
+    sMb64E2eWoodplatWaterProbeHasChild = 0;
+    sMb64E2eWoodplatWaterProbeIsStacked = 0;
+    sMb64E2eWoodplatWaterProbeController = controller;
+
+    if (controller == NULL || waterTile == NULL) {
+        sMb64E2eWoodplatWaterProbePassed = 0;
+        printf("[MB64_E2E] woodplat water probe failed: controller=%d water_tile=%d\n",
+               controller != NULL, waterTile != NULL);
+        return false;
+    }
+
+    const f32 waterLevel = mb64_e2e_expected_water_level_for_tile(waterTile);
+    const f32 platformY = waterLevel - config->water_probe_y - 24.0f;
+    controller->oPosX = mb64_e2e_grid_x(waterTile->x) + MB64_E2E_TILE_HALF_SCALE;
+    controller->oPosY = platformY;
+    controller->oPosZ = mb64_e2e_grid_z(waterTile->z) + MB64_E2E_TILE_HALF_SCALE;
+    const s32 queryY = (s32)(controller->oPosY + config->water_probe_y) + 10;
+    const s32 queryGridX = (s32)(((s32)controller->oPosX + MB64_E2E_GRID_CENTRE * MB64_E2E_TILE_SCALE) / MB64_E2E_TILE_SCALE);
+    const s32 queryGridY = (s32)(queryY / MB64_E2E_TILE_SCALE);
+    const s32 queryGridZ = (s32)(((s32)controller->oPosZ + MB64_E2E_GRID_CENTRE * MB64_E2E_TILE_SCALE) / MB64_E2E_TILE_SCALE);
+    s32 directTopY = -1;
+    const s32 directFound = mb64_find_water_column_top(gMb64Level, queryGridX, queryGridY, queryGridZ, &directTopY);
+    const f32 directWrapperWater = mb64_collision_find_water_level(
+        controller->oPosX, controller->oPosY + config->water_probe_y, controller->oPosZ);
+    printf("[MB64_E2E] woodplat water setup query=(%d,%d,%d) cell_water=%d direct_found=%d direct_top=%d wrapper=%.3f\n",
+           (int)queryGridX,
+           (int)queryGridY,
+           (int)queryGridZ,
+           mb64_e2e_tile_is_water(mb64_e2e_tile_at((s32)queryGridX, (s32)queryGridY, (s32)queryGridZ)) ? 1 : 0,
+           (int)directFound,
+           (int)directTopY,
+           (double)directWrapperWater);
+    controller->oVelY = 0.0f;
+    controller->oForwardVel = 0.0f;
+    controller->oMoveFlags = 0;
+    controller->oWoodPlatIsStacked = FALSE;
+    vec3f_set(controller->header.gfx.pos, controller->oPosX, controller->oPosY, controller->oPosZ);
+    if (controller->prevObj == NULL || controller->prevObj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        controller->prevObj = spawn_object(controller, MODEL_NONE, bhvMb64WoodPlatCol);
+        if (controller->prevObj != NULL) {
+            controller->prevObj->prevObj = controller;
+            controller->hitboxHeight = mb64_e2e_woodplat_expected_height(controller);
+        }
+    }
+    if (controller->prevObj != NULL && controller->prevObj->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+        obj_copy_pos(controller->prevObj, controller);
+        if (controller->prevObj->collisionData != NULL && controller->prevObj->numSurfaces == 0) {
+            mb64_e2e_force_load_woodplat_collision(controller->prevObj);
+        }
+    }
+    if (gMarioObject != NULL) {
+        gMarioObject->platform = NULL;
+    }
+    if (gMarioState != NULL) {
+        gMarioState->action = ACT_IDLE;
+    }
+
+    vec3f_set(sMb64E2eFocusPoint, controller->oPosX, controller->oPosY + 120.0f, controller->oPosZ);
+    vec3f_set(sMb64E2eFocusCameraOffset, 520.0f, 360.0f, 620.0f);
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "woodplat_water");
+    mb64_e2e_ack_focus("woodplat_water");
+
+    printf("[MB64_E2E] woodplat water probe started tile=(%d,%d,%d) water=%.1f platform=(%.1f,%.1f,%.1f)\n",
+           waterTile->x, waterTile->y, waterTile->z,
+           (double)waterLevel,
+           (double)controller->oPosX,
+           (double)controller->oPosY,
+           (double)controller->oPosZ);
+    return true;
+}
+
+static void mb64_e2e_update_woodplat_water(void) {
+    if (sMb64E2eWoodplatWaterProbeFrames <= 0 ||
+        sMb64E2eWoodplatWaterProbePassed >= 0) {
+        return;
+    }
+    if (--sMb64E2eWoodplatWaterProbeFrames <= 0) {
+        sMb64E2eWoodplatWaterProbePassed = 0;
+    }
+    if (sMb64E2eWoodplatWaterProbePassed >= 0) {
+        printf("[MB64_E2E] woodplat water probe passed=%d samples=%d water=%.3f previous=%.3f expected=%.3f actual=%.3f delta=%.4f pos=(%.1f,%.1f,%.1f) child=%d stacked=%d mario=%d ground_pound=%d\n",
+               sMb64E2eWoodplatWaterProbePassed,
+               sMb64E2eWoodplatWaterProbeSamples,
+               (double)sMb64E2eWoodplatWaterProbeLevel,
+               (double)sMb64E2eWoodplatWaterProbePreviousVelY,
+               (double)sMb64E2eWoodplatWaterProbeExpectedVelY,
+               (double)sMb64E2eWoodplatWaterProbeActualVelY,
+               (double)sMb64E2eWoodplatWaterProbeDelta,
+               (double)sMb64E2eWoodplatWaterProbeX,
+               (double)sMb64E2eWoodplatWaterProbeY,
+               (double)sMb64E2eWoodplatWaterProbeZ,
+               sMb64E2eWoodplatWaterProbeHasChild,
+               sMb64E2eWoodplatWaterProbeIsStacked,
+               sMb64E2eWoodplatWaterProbeMarioOnPlatform,
+               sMb64E2eWoodplatWaterProbeGroundPound);
     }
 }
 

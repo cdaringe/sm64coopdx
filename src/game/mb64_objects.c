@@ -54,6 +54,7 @@
 
 #include "mb64_objects.h"
 #include "mb64_collision.h"
+#include "mb64_e2e.h"
 #include "mb64_tile_types.h"
 #include "mb64_units.h"
 
@@ -1774,11 +1775,19 @@ void bhv_mb64_woodplat_loop(void) {
     }
 
     waterLevel = mb64_collision_find_water_level(o->oPosX, o->oPosY + config->water_probe_y, o->oPosZ);
+    mb64_e2e_record_woodplat_water_sample(
+        o, waterLevel,
+        o->prevObj != NULL && o->prevObj->activeFlags != ACTIVE_FLAG_DEACTIVATED,
+        o->oWoodPlatIsStacked);
     if (waterLevel > o->oPosY) {
-        o->oVelY = mb64_woodplat_water_velocity(
-            o->oVelY, waterLevel, o->oPosY,
-            gMarioObject != NULL && gMarioObject->platform == o->prevObj,
-            gMarioState->action == ACT_GROUND_POUND_LAND);
+        const f32 previousVelY = o->oVelY;
+        const u8 marioOnPlatform = gMarioObject != NULL && gMarioObject->platform == o->prevObj;
+        const u8 groundPoundLanding = gMarioState->action == ACT_GROUND_POUND_LAND;
+        const f32 nextVelY = mb64_woodplat_water_velocity(
+            previousVelY, waterLevel, o->oPosY, marioOnPlatform, groundPoundLanding);
+        mb64_e2e_record_woodplat_water_update(
+            o, waterLevel, previousVelY, nextVelY, marioOnPlatform, groundPoundLanding);
+        o->oVelY = nextVelY;
     }
 
     cur_obj_update_floor();

@@ -842,6 +842,8 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         return;
     }
 
+    mb64_collision_free();
+
     /* Build solid-tile presence grid for spawn selection. */
     memset(sSolidGrid, 0, sizeof(sSolidGrid));
     sLastWaterLevel = lvl->header.waterlevel;
@@ -1004,7 +1006,6 @@ void mb64_collision_load(const mb64_level_t *lvl) {
                  + (waterRegionCount > 0 ? 1 + 1 + waterRegionCount * 6 : 0)
                  + 1;
 
-    mb64_collision_free();
     sTerrainData = (s16 *) malloc(buf_size * sizeof(s16));
     if (sTerrainData == NULL) {
         printf("[MB64_COLLISION] ERROR: malloc failed (buf_size=%u)\n", buf_size);
