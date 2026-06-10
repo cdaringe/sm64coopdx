@@ -330,6 +330,68 @@ STATIC_ASSERT(MB64_EXPECTED_BOWSER_BOMB_MODEL == E_MODEL_BOWSER_BOMB, "MB64 Bows
 STATIC_ASSERT(MB64_EXPECTED_BOBOMB_BUDDY_MODEL == E_MODEL_BOBOMB_BUDDY, "MB64 Bob-omb buddy must use the Bob-omb buddy model asset");
 
 static u16 mb64_resolve_model(const mb64_obj_t *src, const struct Mb64ObjectAdapter *adapter);
+static f32 mb64_object_x(u8 gridX);
+static f32 mb64_object_y(u8 gridY, f32 yOffset);
+static f32 mb64_object_z(u8 gridZ);
+
+static const char *mb64_object_support_name(enum Mb64ObjectSupport support) {
+    switch (support) {
+        case MB64_OBJECT_SPAWN: return "spawn";
+        case MB64_OBJECT_SKIP: return "skip";
+        case MB64_OBJECT_UNSUPPORTED: return "unsupported";
+        default: return "unknown";
+    }
+}
+
+static const char *mb64_object_model_source_name(enum Mb64ModelSource source) {
+    switch (source) {
+        case MB64_MODEL_EXTENDED: return "extended";
+        case MB64_MODEL_LEVEL_SCRIPT: return "level_script";
+        case MB64_MODEL_NATIVE_GEO: return "native_geo";
+        default: return "unknown";
+    }
+}
+
+static bool mb64_object_binding_log_enabled(void) {
+    static s8 sEnabled = -1;
+    if (sEnabled < 0) {
+        sEnabled = getenv("MB64_OBJECT_BINDING_LOG") != NULL ? 1 : 0;
+    }
+    return sEnabled != 0;
+}
+
+static void mb64_log_object_binding(const mb64_obj_t *src, const struct Mb64ObjectAdapter *adapter,
+                                    const char *decision, u16 resolvedModel, const struct Object *obj) {
+    if (!mb64_object_binding_log_enabled()) {
+        return;
+    }
+
+    const char *name = adapter != NULL && adapter->name != NULL ? adapter->name : "unknown";
+    const enum Mb64ObjectSupport support = adapter != NULL ? adapter->support : MB64_OBJECT_UNSUPPORTED;
+    const enum Mb64ModelSource modelSource = adapter != NULL ? adapter->modelSource : MB64_MODEL_LEVEL_SCRIPT;
+    const s32 adapterModel = adapter != NULL ? adapter->model : MODEL_NONE;
+    const s32 behaviorId = adapter != NULL && adapter->behavior != NULL
+        ? (s32)get_id_from_behavior(adapter->behavior)
+        : -1;
+    const f32 adapterScale = adapter != NULL ? adapter->scale : 0.0f;
+    const f32 adapterYOffset = adapter != NULL ? adapter->yOffset : 0.0f;
+    const u32 adapterFlags = adapter != NULL ? adapter->flags : 0;
+
+    if (src == NULL) {
+        printf("[MB64_OBJECT_BINDING] decision=%s type=invalid name=%s support=%s model_source=%s adapter_model=%d resolved_model=%u behavior_id=%d bparam=0 rot=0 imbue=0 grid=(0,0,0) world=(0.0,0.0,0.0) y_offset=%.2f scale=%.3f flags=0x%x object=%p\n",
+               decision, name, mb64_object_support_name(support),
+               mb64_object_model_source_name(modelSource), adapterModel, resolvedModel,
+               behaviorId, adapterYOffset, adapterScale, adapterFlags, (const void *)obj);
+        return;
+    }
+
+    printf("[MB64_OBJECT_BINDING] decision=%s type=%u name=%s support=%s model_source=%s adapter_model=%d resolved_model=%u behavior_id=%d bparam=%u rot=%u imbue=%u grid=(%u,%u,%u) world=(%.1f,%.1f,%.1f) y_offset=%.2f scale=%.3f flags=0x%x object=%p\n",
+           decision, src->type, name, mb64_object_support_name(support),
+           mb64_object_model_source_name(modelSource), adapterModel, resolvedModel,
+           behaviorId, src->bparam, src->rot, src->imbue, src->x, src->y, src->z,
+           mb64_object_x(src->x), mb64_object_y(src->y, adapterYOffset), mb64_object_z(src->z),
+           adapterYOffset, adapterScale, adapterFlags, (const void *)obj);
+}
 
 static f32 mb64_object_x(u8 gridX) {
     return (((s32)gridX - MB64_GRID_CENTRE) * MB64_TILE_SCALE_F) + MB64_TILE_HALF_SCALE_F;
@@ -3355,6 +3417,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         const mb64_obj_t *src = &lvl->objects[i];
         if (src->type >= MB64_OBJECT_TYPE_COUNT) {
             unsupportedCount++;
+            mb64_log_object_binding(src, NULL, "invalid_type", MODEL_ERROR_MODEL, NULL);
             printf("[MB64_OBJECTS] invalid object type=%u grid=(%u,%u,%u)\n",
                    src->type, src->x, src->y, src->z);
             continue;
@@ -3363,32 +3426,38 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         const char *name = adapter->name != NULL ? adapter->name : "unknown";
 
         if (src->type == MB64_OBJECT_TYPE_COIN_FORMATION) {
+            mb64_log_object_binding(src, adapter, "expand_coin_formation", MODEL_NONE, NULL);
             mb64_expand_coin_formation(src, &failed, &dropped);
             continue;
         }
         if (adapter->support == MB64_OBJECT_SKIP) {
+            mb64_log_object_binding(src, adapter, "skip", MODEL_NONE, NULL);
             skipped++;
             continue;
         }
         if ((src->type == MB64_OBJECT_TYPE_TRIGGER && !hasTriggerStar) ||
             (src->type == MB64_OBJECT_TYPE_TRIGGER_STAR && !hasTrigger)) {
+            mb64_log_object_binding(src, adapter, "skip_unpaired_trigger", MODEL_NONE, NULL);
             printf("[MB64_OBJECTS] skipped_unpaired_trigger type=%u name=%s grid=(%u,%u,%u)\n",
                    src->type, name, src->x, src->y, src->z);
             skipped++;
             continue;
         }
         if (adapter->support != MB64_OBJECT_SPAWN || adapter->behavior == NULL) {
+            mb64_log_object_binding(src, adapter, "unsupported", MODEL_NONE, NULL);
             unsupported[src->type]++;
             unsupportedCount++;
             continue;
         }
         if (sSpawnedObjectCount >= MB64_OBJECT_LIMIT) {
+            mb64_log_object_binding(src, adapter, "drop_limit", MODEL_NONE, NULL);
             dropped++;
             continue;
         }
 
         u16 model = mb64_resolve_model(src, adapter);
         if (model == MODEL_ERROR_MODEL) {
+            mb64_log_object_binding(src, adapter, "error_model", model, NULL);
             printf("[MB64_OBJECTS] error_model type=%u name=%s ext_model=%d grid=(%u,%u,%u)\n",
                    src->type, name, adapter->model, src->x, src->y, src->z);
             failed++;
@@ -3396,6 +3465,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         }
         struct Object *obj = spawn_object(gMarioObject, model, adapter->behavior);
         if (obj == NULL) {
+            mb64_log_object_binding(src, adapter, "spawn_failed", model, NULL);
             failed++;
             continue;
         }
@@ -3437,6 +3507,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
 
         obj->oMb64AuthoredType = src->type;
         sSpawnedObjects[sSpawnedObjectCount++] = obj;
+        mb64_log_object_binding(src, adapter, "spawned", model, obj);
     }
 
     mb64_spawn_pole_tile_stacks(lvl, &failed, &dropped);
