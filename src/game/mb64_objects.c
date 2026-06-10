@@ -1580,8 +1580,10 @@ static bool mb64_e2e_debug_bullet(void) {
 
 static f32 mb64_bullet_bill_launch_speed(void) {
     static bool sInitialized = false;
-    static f32 sSpeed = 30.0f;
+    static f32 sSpeed = 0.0f;
     if (!sInitialized) {
+        const mb64_bullet_bill_config_t *config = mb64_bullet_bill_config();
+        sSpeed = config->launch_forward_speed;
         const char *value = getenv("MB64_E2E_BULLET_SPEED");
         if (value != NULL && value[0] != '\0') {
             f32 parsed = (f32)atof(value);
@@ -1957,8 +1959,7 @@ static void mb64_bullet_bill_act_wait_for_player(void) {
                (o->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) != 0);
     }
 
-    if (angleDiff < 0x2000
-        && 400.0f < distanceToPlayer && distanceToPlayer < 1500.0f) {
+    if (mb64_bullet_bill_should_wake(angleDiff, (f32) distanceToPlayer)) {
         cur_obj_unhide();
         o->oAction = 2;
         if (mb64_e2e_debug_bullet()) {
@@ -1973,13 +1974,13 @@ static void mb64_bullet_bill_act_fire(void) {
     struct Object *player = nearest_player_to_object(o);
     s32 distanceToPlayer = player ? dist_between_objects(o, player) : 10000;
     s32 angleToPlayer = player ? obj_angle_to_object(o, player) : 0;
+    const mb64_bullet_bill_config_t *config = mb64_bullet_bill_config();
 
-    if (o->oTimer < 40) {
-        o->oForwardVel = 3.0f;
-    } else if (o->oTimer < 50) {
-        o->oForwardVel = (o->oTimer & 1) ? 3.0f : -3.0f;
+    if (!mb64_bullet_bill_should_launch(o->oTimer) &&
+        o->oTimer < config->launch_frame) {
+        o->oForwardVel = mb64_bullet_bill_forward_velocity(o->oTimer, mb64_bullet_bill_launch_speed());
     } else {
-        if (o->oTimer == 50) {
+        if (mb64_bullet_bill_should_launch(o->oTimer)) {
             cur_obj_become_tangible();
             cur_obj_play_sound_2(SOUND_OBJ_POUNDING_CANNON);
             cur_obj_shake_screen(SHAKE_POS_SMALL);
@@ -1991,24 +1992,24 @@ static void mb64_bullet_bill_act_fire(void) {
         }
 
         spawn_object(o, MODEL_SMOKE, bhvWhitePuffSmoke);
-        o->oForwardVel = mb64_bullet_bill_launch_speed();
+        o->oForwardVel = mb64_bullet_bill_forward_velocity(o->oTimer, mb64_bullet_bill_launch_speed());
 
-        if (o->oTimer >= 51) {
-            o->oPosY -= 127.0f;
-            o->hitboxDownOffset -= 127.0f;
+        if (mb64_bullet_bill_should_floor_probe(o->oTimer)) {
+            o->oPosY -= config->floor_probe_offset_y;
+            o->hitboxDownOffset -= config->floor_probe_offset_y;
             cur_obj_update_floor_and_walls();
             if (o->oPosY < o->oFloorHeight) {
                 o->oMoveFlags |= OBJ_MOVE_ON_GROUND;
             }
-            o->oPosY += 127.0f;
-            o->hitboxDownOffset += 127.0f;
+            o->oPosY += config->floor_probe_offset_y;
+            o->hitboxDownOffset += config->floor_probe_offset_y;
         }
 
-        if (distanceToPlayer > 300.0f) {
-            cur_obj_rotate_yaw_toward(angleToPlayer, 0x100);
+        if (mb64_bullet_bill_should_rotate_toward_player((f32) distanceToPlayer)) {
+            cur_obj_rotate_yaw_toward(angleToPlayer, config->rotate_step);
         }
 
-        if (o->oTimer > 150) {
+        if (mb64_bullet_bill_should_timeout(o->oTimer)) {
             o->oAction = 3;
             spawn_mist_particles();
         }
@@ -2038,7 +2039,7 @@ static void mb64_bullet_bill_act_explode(void) {
         }
     }
 
-    if (o->oTimer > 90) {
+    if (mb64_bullet_bill_should_reset_after_explosion(o->oTimer)) {
         o->oAction = 0;
     }
 }
