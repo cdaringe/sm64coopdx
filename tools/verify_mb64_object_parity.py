@@ -225,6 +225,28 @@ EXACT_NATIVE_MODEL_TYPES = frozenset({
     "OBJECT_TYPE_RFBOX",
 })
 
+# Keep temporary static behavior ports as a shrinking, reviewed inventory. These
+# rows already have exact/accepted visuals; gameplay parity still needs
+# MB64-owned behavior exports instead of CoopDx bhvStaticObject stand-ins.
+STATIC_BEHAVIOR_STANDIN_TYPES = frozenset({
+    "OBJECT_TYPE_BADGE",
+    "OBJECT_TYPE_CHICKEN",
+    "OBJECT_TYPE_COBIE",
+    "OBJECT_TYPE_CRABLET",
+    "OBJECT_TYPE_CROWBAR",
+    "OBJECT_TYPE_FIRE_BRO",
+    "OBJECT_TYPE_HAMMER_BRO",
+    "OBJECT_TYPE_MASK",
+    "OBJECT_TYPE_MOLEMAN",
+    "OBJECT_TYPE_MOTOS",
+    "OBJECT_TYPE_PHANTASM",
+    "OBJECT_TYPE_PODOBOO",
+    "OBJECT_TYPE_REX",
+    "OBJECT_TYPE_SHOWRUNNER",
+    "OBJECT_TYPE_TOAD",
+    "OBJECT_TYPE_UKIKI",
+})
+
 
 def split_fields(text: str) -> list[str]:
     fields: list[str] = []
@@ -502,6 +524,24 @@ def main() -> int:
     for type_name in stale_exceptions:
         failures.append(f"{type_name}: stale parity exception, no such MB64 object")
 
+    static_behavior_standins = {
+        row.type_name for row in exception_rows if row.category == "static_behavior_standin"
+    }
+    unexpected_static = sorted(static_behavior_standins - STATIC_BEHAVIOR_STANDIN_TYPES)
+    missing_static = sorted(STATIC_BEHAVIOR_STANDIN_TYPES - static_behavior_standins)
+    for type_name in unexpected_static:
+        failures.append(
+            f"{type_name}: new bhvStaticObject stand-in is not in "
+            "STATIC_BEHAVIOR_STANDIN_TYPES; export/share MB64 behavior or add "
+            "an explicit shrinking-debt entry"
+        )
+    for type_name in missing_static:
+        failures.append(
+            f"{type_name}: listed as static behavior debt but no longer reports "
+            "a static behavior stand-in; remove it from STATIC_BEHAVIOR_STANDIN_TYPES "
+            "and update TASKS.md"
+        )
+
     if failures:
         print("MB64 object parity check failed:", file=sys.stderr)
         for failure in failures:
@@ -510,12 +550,9 @@ def main() -> int:
 
     if args.report is not None:
         write_exception_report(args.report, exception_rows)
-        static_behavior_standins = sum(
-            1 for row in exception_rows if row.category == "static_behavior_standin"
-        )
         print(
             f"MB64 object parity report wrote {len(exception_rows)} allowed gap(s) "
-            f"({static_behavior_standins} static behavior stand-in(s)) to {args.report}"
+            f"({len(static_behavior_standins)} static behavior stand-in(s)) to {args.report}"
         )
 
     print(f"MB64 object parity check passed ({len(mb64_specs)} MB64 specs checked)")
