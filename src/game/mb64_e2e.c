@@ -5605,6 +5605,10 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
     if (strcmp(target, "quicksand") == 0) {
         return mb64_e2e_find_material_patch(MB64_MAT_QUICKSAND);
     }
+    s32 targetFenceRot = -1;
+    if (strncmp(target, "fence_rot", 9) == 0 && target[9] >= '0' && target[9] <= '3' && target[10] == '\0') {
+        targetFenceRot = target[9] - '0';
+    }
     for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
         const mb64_tile_t *tile = &gMb64Level->tiles[i];
         if (strcmp(target, "slope_rot2") == 0 &&
@@ -5612,7 +5616,10 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
             tile->rot == 2) {
             return tile;
         }
-        if (strcmp(target, "fence_rotated") == 0 && tile->type == 23 && tile->rot != 0) {
+        if (strcmp(target, "fence_rotated") == 0 && tile->type == TILE_TYPE_FENCE && tile->rot != 0) {
+            return tile;
+        }
+        if (targetFenceRot >= 0 && tile->type == TILE_TYPE_FENCE && tile->rot == targetFenceRot) {
             return tile;
         }
         if (strcmp(target, "slope") == 0 && (tile->type == 2 || tile->type == 14 || tile->type == 16)) {
@@ -5627,13 +5634,13 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
             !mb64_e2e_collision_tile_at(tile->x, tile->y + 2, tile->z)) {
             return tile;
         }
-        if (strcmp(target, "fence") == 0 && tile->type == 23) {
+        if (strcmp(target, "fence") == 0 && tile->type == TILE_TYPE_FENCE) {
             return tile;
         }
-        if (strcmp(target, "pole") == 0 && tile->type == 24) {
+        if (strcmp(target, "pole") == 0 && tile->type == TILE_TYPE_POLE) {
             return tile;
         }
-        if (strcmp(target, "bars") == 0 && tile->type == 25) {
+        if (strcmp(target, "bars") == 0 && tile->type == TILE_TYPE_BARS) {
             return tile;
         }
     }
@@ -5814,7 +5821,8 @@ static void mb64_e2e_focus_object(void) {
         } else {
             if (target != NULL && strcmp(target, "fence") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, -650.0f, 360.0f, -850.0f);
-            } else if (target != NULL && strcmp(target, "fence_rotated") == 0) {
+            } else if (target != NULL &&
+                (strcmp(target, "fence_rotated") == 0 || strncmp(target, "fence_rot", 9) == 0)) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 1350.0f, 900.0f, 1700.0f);
             } else if (target != NULL && strcmp(target, "chateau_slope_gap") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 950.0f, 560.0f, 1020.0f);
