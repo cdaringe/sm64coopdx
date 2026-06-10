@@ -5930,16 +5930,18 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
     if (target != NULL && strcmp(target, "chateau_timed_box") == 0) {
-        f32 x = focusX + 720.0f;
-        f32 y = mb64_e2e_object_y(focus->y) + 260.0f;
-        f32 z = focusZ + 920.0f;
+        f32 x = focusX + 560.0f;
+        f32 y = mb64_e2e_object_y(focus->y) + 180.0f;
+        f32 z = focusZ + 700.0f;
         vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
         sMb64E2eFocusMarioActive = false;
         sMb64E2eHideMarioForFocus = false;
-        focusY = mb64_e2e_object_y(focus->y) + 90.0f;
+        focusY = mb64_e2e_object_y(focus->y) + 50.0f;
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        Vec3f desiredOffset = { 720.0f, 360.0f, 920.0f };
+        Vec3f desiredOffset = { 560.0f, 220.0f, 700.0f };
         mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+        sMb64E2eForceFocusCameraOffset = true;
+        gOverrideFOV = 45.0f;
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
         mb64_e2e_ack_focus(target);
