@@ -75,7 +75,7 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_CHILL_BULLY": ExceptionSpec(frozenset({"model"}), "chill bully model not exported through MB64 model path yet"),
     "OBJECT_TYPE_BIG_BOO": ExceptionSpec(frozenset({"behavior", "model"}), "MB64 balcony big boo behavior/model not exported through MB64 path yet"),
     "OBJECT_TYPE_BOO": ExceptionSpec(frozenset({"model"}), "maker Boo model not exported through MB64 model path yet"),
-    "OBJECT_TYPE_BULLET_BILL": ExceptionSpec(frozenset({"behavior", "model"}), "temporary MB64 cannon/bullet wrapper until MB64 cannon behavior is exported"),
+    "OBJECT_TYPE_BULLET_BILL": ExceptionSpec(frozenset({"behavior", "model"}), "CoopDx owns engine calls while libmb64 owns Bullet Bill portable action states, timing, and movement predicates"),
     "OBJECT_TYPE_BOWLING_BALL": ExceptionSpec(frozenset({"behavior"}), "MB64 bowling-ball spawner behavior not exported through MB64 path yet"),
     "OBJECT_TYPE_BOWSER": ExceptionSpec(frozenset({"model"}), "maker Bowser model not exported through MB64 model path yet"),
     "OBJECT_TYPE_BOWSER_BOMB": ExceptionSpec(frozenset({"model"}), "maker Bowser bomb model not exported through MB64 model path yet"),

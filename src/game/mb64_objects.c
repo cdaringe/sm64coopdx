@@ -1951,7 +1951,7 @@ static void mb64_bullet_bill_act_idle_reset(void) {
     o->oFaceAngleRoll = 0;
     o->oMoveFlags = 0;
     cur_obj_set_pos_to_home();
-    o->oAction = 1;
+    o->oAction = MB64_BULLET_BILL_ACT_WAIT_FOR_PLAYER;
 }
 
 static void mb64_bullet_bill_act_wait_for_player(void) {
@@ -1970,7 +1970,7 @@ static void mb64_bullet_bill_act_wait_for_player(void) {
 
     if (mb64_bullet_bill_should_wake(angleDiff, (f32) distanceToPlayer)) {
         cur_obj_unhide();
-        o->oAction = 2;
+        o->oAction = MB64_BULLET_BILL_ACT_FIRE;
         if (mb64_e2e_debug_bullet()) {
             printf("[MB64_BULLET] fire-start pos=(%.1f,%.1f,%.1f) yaw=%d dist=%d\n",
                    (double)o->oPosX, (double)o->oPosY, (double)o->oPosZ,
@@ -2019,7 +2019,7 @@ static void mb64_bullet_bill_act_fire(void) {
         }
 
         if (mb64_bullet_bill_should_timeout(o->oTimer)) {
-            o->oAction = 3;
+            o->oAction = MB64_BULLET_BILL_ACT_RESET_AFTER_TIMEOUT;
             spawn_mist_particles();
         }
 
@@ -2029,13 +2029,13 @@ static void mb64_bullet_bill_act_fire(void) {
                        (double)o->oPosX, (double)o->oPosY, (double)o->oPosZ,
                        o->oMoveFlags, (double)o->oFloorHeight);
             }
-            o->oAction = 4;
+            o->oAction = MB64_BULLET_BILL_ACT_EXPLODE;
         }
     }
 }
 
 static void mb64_bullet_bill_act_reset_after_timeout(void) {
-    o->oAction = 0;
+    o->oAction = MB64_BULLET_BILL_ACT_IDLE_RESET;
 }
 
 static void mb64_bullet_bill_act_explode(void) {
@@ -2049,25 +2049,25 @@ static void mb64_bullet_bill_act_explode(void) {
     }
 
     if (mb64_bullet_bill_should_reset_after_explosion(o->oTimer)) {
-        o->oAction = 0;
+        o->oAction = MB64_BULLET_BILL_ACT_IDLE_RESET;
     }
 }
 
 void bhv_mb64_bullet_bill_loop(void) {
     switch (o->oAction) {
-        case 0:
+        case MB64_BULLET_BILL_ACT_IDLE_RESET:
             mb64_bullet_bill_act_idle_reset();
             break;
-        case 1:
+        case MB64_BULLET_BILL_ACT_WAIT_FOR_PLAYER:
             mb64_bullet_bill_act_wait_for_player();
             break;
-        case 2:
+        case MB64_BULLET_BILL_ACT_FIRE:
             mb64_bullet_bill_act_fire();
             break;
-        case 3:
+        case MB64_BULLET_BILL_ACT_RESET_AFTER_TIMEOUT:
             mb64_bullet_bill_act_reset_after_timeout();
             break;
-        case 4:
+        case MB64_BULLET_BILL_ACT_EXPLODE:
             mb64_bullet_bill_act_explode();
             break;
     }
@@ -2075,7 +2075,7 @@ void bhv_mb64_bullet_bill_loop(void) {
     obj_set_hitbox(o, &sMb64BulletBillHitbox);
     if (cur_obj_check_interacted() || obj_attack_collided_from_other_object(o)) {
         cur_obj_become_intangible();
-        o->oAction = 4;
+        o->oAction = MB64_BULLET_BILL_ACT_EXPLODE;
     }
 }
 
@@ -3422,7 +3422,7 @@ static void mb64_e2e_place_compare_object(struct Object *obj, f32 x, f32 y, f32 
     obj->oFaceAnglePitch = mb64_e2e_env_s16("MB64_E2E_BULLET_PITCH", 0);
     obj->oFaceAngleRoll = mb64_e2e_env_s16("MB64_E2E_BULLET_ROLL", 0);
     obj->oBulletBillInitialMoveYaw = yaw;
-    obj->oAction = mb64_e2e_env_s16("MB64_E2E_BULLET_ACTION", 2);
+    obj->oAction = mb64_e2e_env_s16("MB64_E2E_BULLET_ACTION", MB64_BULLET_BILL_ACT_FIRE);
     obj->oTimer = mb64_e2e_env_s16("MB64_E2E_BULLET_TIMER", 80);
     obj->oForwardVel = mb64_e2e_env_f32("MB64_E2E_BULLET_SPEED", 0.0f);
     obj->oMoveFlags = 0;
@@ -3538,7 +3538,7 @@ struct Object *mb64_objects_stage_bullet_bill_for_e2e(f32 x, f32 y, f32 z, s16 y
     bullet->oFaceAnglePitch = mb64_e2e_env_s16("MB64_E2E_BULLET_PITCH", 0);
     bullet->oFaceAngleRoll = mb64_e2e_env_s16("MB64_E2E_BULLET_ROLL", 0);
     bullet->oBulletBillInitialMoveYaw = yaw;
-    bullet->oAction = 2;
+    bullet->oAction = MB64_BULLET_BILL_ACT_FIRE;
     bullet->oTimer = 45;
     bullet->oForwardVel = 0.0f;
     bullet->oMoveFlags = 0;
