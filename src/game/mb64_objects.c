@@ -274,7 +274,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_PODOBOO] = MB64_EXT_MODEL("podoboo", E_MODEL_PODOBOO, bhvMb64Podoboo, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CRABLET] = MB64_EXT_MODEL("crablet", E_MODEL_MAKER_CRABLET, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_HAMMER_BRO] = MB64_EXT_MODEL("hammer_bro", E_MODEL_HAMMER_BRO, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_FIRE_BRO] = MB64_EXT_MODEL("fire_bro", E_MODEL_HAMMER_BRO, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_FIRE_BRO] = MB64_EXT_MODEL("fire_bro", E_MODEL_HAMMER_BRO, bhvMb64FireBro, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CHICKEN] = MB64_EXT_MODEL("chicken", E_MODEL_MAKER_CHICKEN, bhvMb64Chicken, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_PHANTASM] = MB64_EXT_MODEL("phantasm", E_MODEL_MARIO, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_WARP_PIPE] = MB64_EXT_MODEL("warp_pipe", E_MODEL_BITS_WARP_PIPE, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
@@ -2050,6 +2050,130 @@ void bhv_mb64_chicken_init(void) {
     o->oBuoyancy = config->buoyancy;
     cur_obj_init_animation(config->animation_index);
     cur_obj_scale(config->scale);
+}
+
+static struct ObjectHitbox sMb64FireBroHitbox = {
+    .interactType = INTERACT_BOUNCE_TOP,
+    .downOffset = 0,
+    .damageOrCoinValue = 2,
+    .health = 1,
+    .numLootCoins = 6,
+    .radius = 80,
+    .height = 140,
+    .hurtboxRadius = 90,
+    .hurtboxHeight = 130,
+};
+
+static void mb64_fire_bro_throw_fireball(const mb64_fire_bro_config_t *config) {
+    struct Object *fireball;
+    u32 models[] = { MODEL_RED_FLAME };
+
+    if (!mb64_fire_bro_can_throw(gMarioState->pos[1], o->oPosY)) {
+        return;
+    }
+
+    fireball = spawn_object(o, MODEL_RED_FLAME, bhvMb64FireBroBall);
+    if (fireball == NULL) {
+        return;
+    }
+
+    fireball->oMoveAngleYaw = o->oFaceAngleYaw;
+    fireball->oVelY = config->fireball_vel_y;
+    fireball->oForwardVel = config->fireball_forward_vel;
+    fireball->oPosY += config->projectile_y_offset;
+    fireball->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    sync_object_set_id(fireball);
+    network_send_spawn_objects(&fireball, models, 1);
+    cur_obj_play_sound_2(SOUND_OBJ_KOOPA_DAMAGE);
+    cur_obj_play_sound_2(SOUND_OBJ_FLAME_BLOWN);
+}
+
+void bhv_mb64_fire_bro_init(void) {
+    const mb64_fire_bro_config_t *config = mb64_fire_bro_config();
+
+    o->oBehParams2ndByte = config->behavior_param_2;
+    o->oAnimState = config->behavior_param_2;
+    o->oWallHitboxRadius = config->wall_hitbox_radius;
+    o->oGravity = config->gravity;
+    o->oBounciness = config->bounciness;
+    o->oDragStrength = config->drag_strength;
+    o->oFriction = config->friction;
+    o->oBuoyancy = config->buoyancy;
+    obj_set_hitbox(o, &sMb64FireBroHitbox);
+    cur_obj_scale(config->scale);
+}
+
+void bhv_mb64_fire_bro_loop(void) {
+    const mb64_fire_bro_config_t *config = mb64_fire_bro_config();
+
+    o->oAnimState = config->behavior_param_2;
+    o->oFaceAngleYaw = o->oAngleToMario;
+
+    if (o->activeFlags & ACTIVE_FLAG_FAR_AWAY) {
+        cur_obj_disable_rendering();
+        o->oTimer--;
+        return;
+    }
+
+    cur_obj_enable_rendering();
+    if (o->oAction == 0) {
+        o->oAction = 1;
+    }
+
+    if (o->oAction == 1) {
+        if (o->oDistanceToMario > config->activation_distance) {
+            o->oTimer = 0;
+        }
+        if (mb64_fire_bro_should_start_throw(o->oDistanceToMario, o->oTimer)) {
+            cur_obj_init_animation_with_sound(config->anim_throw);
+            o->oAction = 2;
+            mb64_fire_bro_throw_fireball(config);
+            o->oScuttlebugUnkFC = (random_u16() % 3) + 1;
+            o->oTimer = 0;
+        }
+    } else if (o->oAction == 2) {
+        if (mb64_fire_bro_should_repeat_or_jump(o->oTimer)) {
+            o->oTimer = 0;
+            o->oScuttlebugUnkFC--;
+            if (o->oScuttlebugUnkFC < 1) {
+                o->oAction = 3;
+                o->oVelY = config->jump_vel_y;
+                o->oMoveAngleYaw += 0x8000;
+                cur_obj_init_animation_with_sound(config->anim_jump);
+            } else {
+                mb64_fire_bro_throw_fireball(config);
+                cur_obj_init_animation_with_sound(config->anim_idle);
+                cur_obj_init_animation_with_sound(config->anim_throw);
+            }
+        }
+    } else if (o->oAction == 3 && o->oTimer > 5 && (o->oMoveFlags & OBJ_MOVE_MASK_ON_GROUND)) {
+        cur_obj_init_animation_with_sound(config->anim_idle);
+        o->oAction = 1;
+        o->oTimer = random_u16() % (config->landing_rearm_max_timer + 1);
+        o->oForwardVel = 0.0f;
+    }
+
+    cur_obj_update_floor_and_walls();
+    cur_obj_move_standard(-50);
+    cur_obj_set_hitbox_and_die_if_attacked(&sMb64FireBroHitbox, SOUND_OBJ_KOOPA_DAMAGE, 0);
+}
+
+void bhv_mb64_fire_bro_ball_loop(void) {
+    const mb64_fire_bro_config_t *config = mb64_fire_bro_config();
+
+    o->oForwardVel = config->fireball_move_forward_vel;
+    if (mb64_fire_bro_should_delete_fireball(o->oTimer, (o->oMoveFlags & OBJ_MOVE_HIT_WALL) != 0)) {
+        obj_mark_for_deletion(o);
+        return;
+    }
+    if (mb64_fire_bro_should_bounce_fireball(o->oMoveFlags)) {
+        cur_obj_play_sound_2(SOUND_OBJ_SNOW_SAND1);
+        o->oVelY = 40.0f;
+    }
+
+    cur_obj_update_floor_and_walls();
+    o->activeFlags &= ~ACTIVE_FLAG_FAR_AWAY;
+    cur_obj_move_standard(50);
 }
 
 void bhv_mb64_rex_init(void) {

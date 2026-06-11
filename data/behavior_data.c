@@ -36,6 +36,7 @@
 #include "actors/zcustom0.h"
 #include "actors/chicken/anim_header.h"
 #include "actors/Rex/anim_header.h"
+#include "actors/Hammerbro/anim_header.h"
 #include "actors/moleman3/anim_header.h"
 #include "actors/cobie2/anim_header.h"
 
@@ -647,6 +648,32 @@ const BehaviorScript bhvMb64Chicken[] = {
     SET_INT(oInteractionSubtype, INT_SUBTYPE_TWIRL_BOUNCE),
     BEGIN_LOOP(),
         CALL_NATIVE(bhv_fly_guy_update),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_fire_bro_init(void);
+extern void bhv_mb64_fire_bro_loop(void);
+const BehaviorScript bhvMb64FireBro[] = {
+    BEGIN(OBJ_LIST_PUSHABLE),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    LOAD_ANIMATIONS(oAnimations, Hammerbro_anims),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_fire_bro_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_fire_bro_loop),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_fire_bro_ball_loop(void);
+const BehaviorScript bhvMb64FireBroBall[] = {
+    BEGIN(OBJ_LIST_LEVEL),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE | OBJ_FLAG_MOVE_XZ_USING_FVEL),
+    SET_INTERACT_TYPE(INTERACT_FLAME),
+    BILLBOARD(),
+    SET_OBJ_PHYSICS(/*Wall hitbox radius*/ 0, /*Gravity*/ -400, /*Bounciness*/ -70, /*Drag strength*/ 0, /*Friction*/ 0, /*Buoyancy*/ 200, /*Unused*/ 0, 0),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_fire_bro_ball_loop),
+        ANIMATE_TEXTURE(oAnimState, 2),
     END_LOOP(),
 };
 
