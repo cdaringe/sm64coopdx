@@ -15,6 +15,10 @@ FORBIDDEN_LEVEL_UPDATE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         re.compile(r'^\s*#\s*include\s+"mb64_e2e\.h"', re.MULTILINE),
     ),
     (
+        "level_update.c must not include lower-level MB64 modules directly; use mb64_integration.h hooks",
+        re.compile(r'^\s*#\s*include\s+"mb64_(?:collision|objects|render|theme)\.h"', re.MULTILINE),
+    ),
+    (
         "level_update.c must not call mb64_e2e_* directly; use mb64_integration_* hooks",
         re.compile(r"\bmb64_e2e_[A-Za-z0-9_]+\s*\("),
     ),

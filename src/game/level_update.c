@@ -55,11 +55,6 @@
 
 #include "engine/level_script.h"
 
-/* MB64 geo injection and collision terrain, active only after an MB64 mod load. */
-#include "mb64_integration.h"
-#include "mb64_render.h"
-#include "mb64_collision.h"
-#include "mb64_objects.h"
 #include "mb64_integration.h"
 
 #define MENU_LEVEL_MIN 0
