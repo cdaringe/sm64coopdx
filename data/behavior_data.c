@@ -733,6 +733,17 @@ const BehaviorScript bhvMb64FireBroBall[] = {
     END_LOOP(),
 };
 
+extern void bhv_mb64_phantasm_init(void);
+extern void bhv_mb64_phantasm_loop(void);
+const BehaviorScript bhvMb64Phantasm[] = {
+    BEGIN(OBJ_LIST_GENACTOR),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    CALL_NATIVE(bhv_mb64_phantasm_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_phantasm_loop),
+    END_LOOP(),
+};
+
 extern void bhv_mb64_rex_init(void);
 const BehaviorScript bhvMb64Rex[] = {
     BEGIN(OBJ_LIST_PUSHABLE),

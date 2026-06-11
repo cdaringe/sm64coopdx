@@ -50,9 +50,9 @@
 #define MODEL_LEVEL_GEOMETRY_15                0x15
 #define MODEL_LEVEL_GEOMETRY_16                0x16
 
-// MB64 runs inside the BOB host level and reserves otherwise-unused level
-// geometry slots for exact MB64 actor geos that are unsafe as transient DynOS
-// session models.
+// Reserved MB64 actor model slots. These are intentionally not bound by normal
+// level scripts until the loader can install group2 actor geos without DynOS
+// graph conversion crashes.
 #define MODEL_MB64_MAKER_MOTOS                 MODEL_LEVEL_GEOMETRY_03
 #define MODEL_MB64_REX                         MODEL_LEVEL_GEOMETRY_04
 #define MODEL_MB64_PODOBOO                     MODEL_LEVEL_GEOMETRY_05

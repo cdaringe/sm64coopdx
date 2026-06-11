@@ -116,7 +116,7 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_HAMMER_BRO": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64HammerBro uses MB64-owned Hammer Bro constants and projectile predicates while CoopDx owns engine calls"),
     "OBJECT_TYPE_FIRE_BRO": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64FireBro uses MB64-owned Fire Bro constants and projectile predicates while CoopDx owns engine calls"),
     "OBJECT_TYPE_CHICKEN": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Chicken uses MB64-owned chicken constants with CoopDx's multiplayer Fly Guy engine loop"),
-    "OBJECT_TYPE_PHANTASM": ExceptionSpec(frozenset({"behavior"}), "MB64 uses Mario model; static behavior until bhvPhantasm can be shared"),
+    "OBJECT_TYPE_PHANTASM": ExceptionSpec(frozenset({"behavior"}), "MB64 uses Mario model; bhvMb64Phantasm uses MB64-owned action ids/timing/predicates while CoopDx lacks MB64 badge/imbue shortcuts"),
     "OBJECT_TYPE_BADGE": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; libmb64 owns Badge collect/shrink/delete predicates while CoopDx still lacks MB64 save/dialog integration"),
     "OBJECT_TYPE_RFBOX": ExceptionSpec(frozenset({"behavior", "model"}), "native display-list adapter attaches exact MB64 reinforced-box mesh/textures and a CoopDx shim preserves bhvBreakableBoxRF rules until direct behavior sharing is possible"),
     "OBJECT_TYPE_SHOWRUNNER": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvShowrunner can be shared"),
@@ -226,7 +226,6 @@ EXACT_NATIVE_MODEL_TYPES = frozenset({
 # MB64-owned behavior exports instead of CoopDx bhvStaticObject stand-ins.
 STATIC_BEHAVIOR_STANDIN_TYPES = frozenset({
     "OBJECT_TYPE_MOTOS",
-    "OBJECT_TYPE_PHANTASM",
     "OBJECT_TYPE_SHOWRUNNER",
 })
 

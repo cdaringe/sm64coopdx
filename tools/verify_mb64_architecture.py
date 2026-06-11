@@ -53,6 +53,8 @@ ALLOWED_COOPDX_MB64_BEHAVIOR_CALLBACKS: frozenset[str] = frozenset(
         "bhv_mb64_hammer_bro_init",
         "bhv_mb64_hammer_bro_loop",
         "bhv_mb64_hammer_loop",
+        "bhv_mb64_phantasm_init",
+        "bhv_mb64_phantasm_loop",
         "bhv_mb64_rex_init",
         "bhv_mb64_moleman_init",
         "bhv_mb64_cobie_init",
@@ -310,7 +312,8 @@ def verify_mb64_host_load_boundary(coop_root: Path) -> list[str]:
     required_loader_fragments = {
         "Lua direct load host gate": "if not hostSynced and not is_host_authority() then",
         "host publishes selected path": "publish_host_level(gCurrentPath)",
-        "client applies host sync only": "local requestFn = mb64_request_host_synced_load_file or mb64_request_load_file",
+        "client applies host sync through queued load": "local requestFn = mb64_request_host_synced_load_file or mb64_request_load_file",
+        "E2E command loads through queued load": "mb64_request_load_file(gCurrentPath)",
         "host sync version callback": 'hook_on_sync_table_change(gGlobalSyncTable, "mb64ActiveLevelVersion"',
     }
     for label, fragment in required_loader_fragments.items():

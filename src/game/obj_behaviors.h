@@ -7,6 +7,7 @@
 #include "macros.h"
 #include "types.h"
 
+s8 obj_check_if_facing_toward_angle(u32 base, u32 goal, s16 range);
 void set_yoshi_as_not_dead(void);
 s32 coin_step(s16 *collisionFlagsPtr);
 void moving_coin_flicker(void);

@@ -279,7 +279,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_HAMMER_BRO] = MB64_EXT_MODEL("hammer_bro", E_MODEL_HAMMER_BRO, bhvMb64HammerBro, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_FIRE_BRO] = MB64_EXT_MODEL("fire_bro", E_MODEL_HAMMER_BRO, bhvMb64FireBro, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CHICKEN] = MB64_EXT_MODEL("chicken", E_MODEL_MAKER_CHICKEN, bhvMb64Chicken, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_PHANTASM] = MB64_EXT_MODEL("phantasm", E_MODEL_MARIO, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_PHANTASM] = MB64_EXT_MODEL("phantasm", E_MODEL_MARIO, bhvMb64Phantasm, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_WARP_PIPE] = MB64_EXT_MODEL("warp_pipe", E_MODEL_BITS_WARP_PIPE, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_BADGE] = MB64_EXT_MODEL("badge", E_MODEL_BADGE, bhvMb64Badge, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_KING_BOBOMB] = MB64_EXT_MODEL("king_bobomb", MB64_EXPECTED_KING_BOBOMB_MODEL, bhvKingBobomb, MB64_Y_OFFSET_NONE, 1.0f, 0),
@@ -2234,6 +2234,18 @@ static struct ObjectHitbox sMb64HammerHitbox = {
     .hurtboxHeight = 80,
 };
 
+static struct ObjectHitbox sMb64PhantasmHitbox = {
+    .interactType = INTERACT_BOUNCE_TOP,
+    .downOffset = 0,
+    .damageOrCoinValue = 3,
+    .health = 3,
+    .numLootCoins = 5,
+    .radius = 100,
+    .height = 100,
+    .hurtboxRadius = 100,
+    .hurtboxHeight = 80,
+};
+
 static void mb64_hammer_bro_throw_hammer(const mb64_hammer_bro_config_t *config) {
     struct Object *hammer;
     u16 hammerModel = mb64_model_for_token("MODEL_HAMMER");
@@ -2482,6 +2494,177 @@ void bhv_mb64_hammer_loop(void) {
     cur_obj_update_floor_and_walls();
     o->activeFlags &= ~ACTIVE_FLAG_FAR_AWAY;
     cur_obj_move_standard(50);
+}
+
+void bhv_mb64_phantasm_init(void) {
+    const mb64_phantasm_config_t *config = mb64_phantasm_config();
+
+    o->oHealth = mb64_phantasm_initial_health(o->oBehParams2ndByte);
+    o->oNumLootCoins = mb64_phantasm_initial_loot_coins(o->oBehParams2ndByte);
+    o->oGravity = config->gravity_default;
+    o->oDrawingDistance = 4000.0f;
+    o->oAction = MB64_PHANTASM_ACT_IDLE;
+    o->oTimer = random_u16() % 200;
+    o->oHomeX = o->oPosX;
+    o->oHomeY = o->oPosY;
+    o->oHomeZ = o->oPosZ;
+    obj_set_hitbox(o, &sMb64PhantasmHitbox);
+    cur_obj_init_animation_with_sound(2);
+}
+
+static void mb64_phantasm_apply_hitbox(const mb64_phantasm_config_t *config, bool invincible) {
+    sMb64PhantasmHitbox.damageOrCoinValue = (s8)config->damage_or_coin_value;
+    sMb64PhantasmHitbox.health = (s8)o->oHealth;
+    sMb64PhantasmHitbox.numLootCoins = (s8)o->oNumLootCoins;
+    sMb64PhantasmHitbox.radius = (s16)config->hitbox_radius;
+    sMb64PhantasmHitbox.height = (s16)config->hitbox_height;
+    sMb64PhantasmHitbox.hurtboxRadius = (s16)(invincible ? config->invincible_hurtbox_radius : config->hurtbox_radius);
+    sMb64PhantasmHitbox.hurtboxHeight = (s16)(invincible ? config->invincible_hurtbox_height : config->hurtbox_height);
+    obj_set_hitbox(o, &sMb64PhantasmHitbox);
+}
+
+static void mb64_phantasm_spawn_fireball(const mb64_phantasm_config_t *config) {
+    struct Object *fireball = spawn_object(o, MODEL_RED_FLAME, bhvMb64FireBroBall);
+    u32 models[] = { MODEL_RED_FLAME };
+
+    if (fireball == NULL) {
+        return;
+    }
+
+    fireball->oMoveAngleYaw = o->oFaceAngleYaw;
+    fireball->oVelY = config->fireball_vel_y;
+    fireball->oForwardVel = config->fireball_forward_vel;
+    fireball->oPosY += config->fireball_y_offset;
+    fireball->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    sync_object_set_id(fireball);
+    network_send_spawn_objects(&fireball, models, 1);
+    cur_obj_play_sound_2(SOUND_OBJ_FLAME_BLOWN);
+}
+
+void bhv_mb64_phantasm_loop(void) {
+    const mb64_phantasm_config_t *config = mb64_phantasm_config();
+    f32 oldPosX = o->oPosX;
+    f32 oldPosZ = o->oPosZ;
+    f32 oldFloorHeight = o->oFloorHeight;
+    bool invincible = FALSE;
+
+    o->oFaceAngleYaw = o->oMoveAngleYaw;
+
+    switch (o->oAction) {
+        case MB64_PHANTASM_ACT_IDLE:
+            o->oForwardVel = 0.0f;
+            if (mb64_phantasm_should_wander(o->oTimer)) {
+                o->oMoveAngleYaw = random_u16();
+                o->oAction = MB64_PHANTASM_ACT_WANDER;
+                o->oTimer = 0;
+            } else if (mb64_phantasm_should_attack(
+                           obj_check_if_facing_toward_angle(o->oFaceAngleYaw,
+                                                             o->oAngleToMario,
+                                                             config->facing_angle_range) == TRUE,
+                           o->oDistanceToMario)) {
+                o->oAction = (random_u16() & 1) ? MB64_PHANTASM_ACT_ALERT : MB64_PHANTASM_ACT_FIREBALLS;
+                o->oTimer = 0;
+            }
+            break;
+
+        case MB64_PHANTASM_ACT_WANDER:
+            o->oForwardVel = config->wander_speed;
+            if ((o->oTimer % 8) == 0) {
+                cur_obj_play_sound_2(SOUND_GENERAL_QUIET_POUND1);
+            }
+            if ((o->oTimer % 20) == 0) {
+                o->oMoveAngleYaw += (random_u16() % 0x4000) - 0x2000;
+            }
+            if (mb64_phantasm_should_wander(o->oTimer)) {
+                o->oAction = MB64_PHANTASM_ACT_IDLE;
+                o->oTimer = 0;
+            } else if (mb64_phantasm_should_attack(
+                           obj_check_if_facing_toward_angle(o->oFaceAngleYaw,
+                                                             o->oAngleToMario,
+                                                             config->facing_angle_range) == TRUE,
+                           o->oDistanceToMario)) {
+                o->oAction = (random_u16() & 1) ? MB64_PHANTASM_ACT_ALERT : MB64_PHANTASM_ACT_FIREBALLS;
+                o->oTimer = 0;
+            }
+            break;
+
+        case MB64_PHANTASM_ACT_ATTACKED:
+            o->oForwardVel *= 0.93f;
+            if (mb64_phantasm_should_die_after_hit(o->oTimer, o->oHealth)) {
+                obj_spawn_loot_yellow_coins(o, o->oNumLootCoins, 20.0f);
+                spawn_mist_particles_variable(0, 0, 100.0f);
+                obj_mark_for_deletion(o);
+                return;
+            }
+            if (mb64_phantasm_should_recover_after_hit(o->oTimer)) {
+                o->oAction = MB64_PHANTASM_ACT_ALERT;
+                o->oTimer = 0;
+            }
+            break;
+
+        case MB64_PHANTASM_ACT_ALERT:
+            invincible = TRUE;
+            o->oGravity = gMarioState->pos[1] + config->mario_height_target_offset < o->oPosY
+                ? config->gravity_alert_down
+                : config->gravity_alert_up;
+            if (o->oTimer < config->alert_track_timer) {
+                o->oMoveAngleYaw = o->oAngleToMario;
+                o->oFaceAngleYaw += 0x2000;
+                o->oForwardVel = config->alert_back_speed;
+                if ((o->oTimer % 5) == 0) {
+                    cur_obj_play_sound_2(SOUND_OBJ_UNKNOWN3);
+                }
+            } else {
+                o->oForwardVel = config->alert_back_speed_min;
+            }
+            if (o->oTimer > config->alert_timer) {
+                o->oAction = MB64_PHANTASM_ACT_KICK;
+                o->oTimer = 0;
+            }
+            break;
+
+        case MB64_PHANTASM_ACT_KICK:
+            if (o->oTimer == 1) {
+                o->oVelY = config->kick_vel_y;
+                o->oMoveAngleYaw = o->oAngleToMario;
+                o->oForwardVel = mb64_phantasm_kick_forward_vel(o->oDistanceToMario);
+            } else {
+                o->oForwardVel *= config->kick_deceleration;
+            }
+            if (o->oForwardVel < config->kick_recover_speed) {
+                o->oAction = MB64_PHANTASM_ACT_WANDER;
+                o->oTimer = 0;
+            }
+            invincible = o->oTimer < 10;
+            break;
+
+        case MB64_PHANTASM_ACT_FIREBALLS:
+            invincible = TRUE;
+            o->oMoveAngleYaw = o->oAngleToMario;
+            o->oForwardVel = config->fireball_back_speed;
+            if (mb64_phantasm_should_throw_fireball(o->oTimer)) {
+                mb64_phantasm_spawn_fireball(config);
+            }
+            if (mb64_phantasm_should_end_fireball_attack(o->oTimer)) {
+                o->oAction = MB64_PHANTASM_ACT_WANDER;
+                o->oTimer = 0;
+            }
+            break;
+    }
+
+    mb64_phantasm_apply_hitbox(config, invincible);
+    if (!invincible && cur_obj_set_hitbox_and_die_if_attacked(&sMb64PhantasmHitbox, SOUND_OBJ_DYING_ENEMY1, 1)) {
+        o->oAction = MB64_PHANTASM_ACT_ATTACKED;
+        o->oTimer = 0;
+    }
+
+    cur_obj_update_floor_and_walls();
+    if (mb64_phantasm_should_prevent_ledge_drop(oldFloorHeight, o->oFloorHeight)) {
+        o->oPosX = oldPosX;
+        o->oPosZ = oldPosZ;
+        o->oForwardVel = 0.0f;
+    }
+    cur_obj_move_standard(-50);
 }
 
 void bhv_mb64_rex_init(void) {
