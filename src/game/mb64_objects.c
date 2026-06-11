@@ -331,9 +331,9 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_SHOWRUNNER] = MB64_EXT_MODEL("showrunner", E_MODEL_MAKER_SHOWRUNNER, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CROWBAR] = MB64_EXT_MODEL("crowbar", E_MODEL_MAKER_CROWBAR, bhvStaticObject, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_MASK] = MB64_EXT_MODEL("bullet_bill_mask", E_MODEL_MAKER_MASK, bhvStaticObject, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_TOAD] = MB64_EXT_MODEL("toad", E_MODEL_TOAD, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_TUXIE] = MB64_EXT_MODEL("tuxie", E_MODEL_PENGUIN, bhvSmallPenguin, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_UKIKI] = MB64_EXT_MODEL("ukiki", E_MODEL_UKIKI, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_TOAD] = MB64_EXT_MODEL("toad", E_MODEL_TOAD, bhvMb64Toad, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_TUXIE] = MB64_EXT_MODEL("tuxie", E_MODEL_PENGUIN, bhvMb64Tuxie, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_UKIKI] = MB64_EXT_MODEL("ukiki", E_MODEL_UKIKI, bhvMb64Ukiki, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_MOLEMAN] = MB64_EXT_MODEL("moleman", E_MODEL_MAKER_MOLEMAN, bhvMb64Moleman, MB64_Y_OFFSET_65, 1.0f, 0),
     [MB64_OBJECT_TYPE_COBIE] = MB64_EXT_MODEL("cobie", E_MODEL_MAKER_COBIE, bhvMb64Cobie, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CONVEYOR] = MB64_NATIVE_GEO("conveyor", bhvMb64Conveyor, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
@@ -2529,6 +2529,18 @@ void bhv_mb64_moleman_init(void) {
 
 void bhv_mb64_cobie_init(void) {
     mb64_apply_npc_config(mb64_cobie_config());
+}
+
+void bhv_mb64_toad_init(void) {
+    mb64_apply_npc_config(mb64_toad_config());
+}
+
+void bhv_mb64_tuxie_init(void) {
+    mb64_apply_npc_config(mb64_tuxie_config());
+}
+
+void bhv_mb64_ukiki_init(void) {
+    mb64_apply_npc_config(mb64_ukiki_config());
 }
 
 void bhv_mb64_cobie_loop(void) {
