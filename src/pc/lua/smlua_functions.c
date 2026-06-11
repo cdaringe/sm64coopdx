@@ -25,6 +25,7 @@
 #include "pc/mods/mods_utils.h"
 #include "pc/platform.h"
 #include "pc/network/network.h"
+#include "pc/fs/fs.h"
 #include "pc/utils/misc.h"
 #include "include/level_misc_macros.h"
 #include "include/macro_presets.h"
@@ -1159,6 +1160,215 @@ static bool mb64_level_filename_matches(const char* name) {
         && (ext[4] == '4');
 }
 
+static u64 mb64_hash_update(u64 hash, const u8* data, size_t size) {
+    for (size_t i = 0; i < size; i++) {
+        hash ^= data[i];
+        hash *= 1099511628211ULL;
+    }
+    return hash;
+}
+
+static bool mb64_level_file_hash(const char* path, u64* outHash, u64* outSize) {
+    FILE* fp = fopen(path, "rb");
+    if (fp == NULL) { return false; }
+
+    u64 hash = 1469598103934665603ULL;
+    u64 size = 0;
+    u8 buffer[4096];
+    size_t read = 0;
+    while ((read = fread(buffer, 1, sizeof(buffer), fp)) > 0) {
+        hash = mb64_hash_update(hash, buffer, read);
+        size += read;
+    }
+    bool ok = !ferror(fp);
+    fclose(fp);
+    if (!ok) { return false; }
+
+    if (outHash != NULL) { *outHash = hash; }
+    if (outSize != NULL) { *outSize = size; }
+    return true;
+}
+
+static void mb64_push_file_info(lua_State* L, const char* path) {
+    u64 hash = 0;
+    u64 size = 0;
+    char hashString[17] = { 0 };
+    bool ok = path != NULL
+        && path[0] != '\0'
+        && mb64_level_filename_matches(sys_file_name(path))
+        && mb64_level_file_hash(path, &hash, &size);
+
+    lua_newtable(L);
+    lua_pushboolean(L, ok);
+    lua_setfield(L, -2, "exists");
+    if (!ok) { return; }
+
+    snprintf(hashString, sizeof(hashString), "%016llx", (unsigned long long)hash);
+    lua_pushnumber(L, (lua_Number)size);
+    lua_setfield(L, -2, "size");
+    lua_pushstring(L, hashString);
+    lua_setfield(L, -2, "hash");
+    lua_pushstring(L, sys_file_name(path));
+    lua_setfield(L, -2, "name");
+}
+
+static void mb64_sanitize_level_filename(char* dst, size_t dstSize, const char* name) {
+    const char* base = sys_file_name(name != NULL && name[0] != '\0' ? name : "level.mb64");
+    size_t out = 0;
+    for (size_t i = 0; base[i] != '\0' && out + 1 < dstSize; i++) {
+        char c = base[i];
+        bool ok = (c >= 'A' && c <= 'Z')
+            || (c >= 'a' && c <= 'z')
+            || (c >= '0' && c <= '9')
+            || c == '.' || c == '-' || c == '_';
+        dst[out++] = ok ? c : '_';
+    }
+    dst[out] = '\0';
+    if (!mb64_level_filename_matches(dst)) {
+        snprintf(dst, dstSize, "level.mb64");
+    }
+}
+
+static bool mb64_cache_path(char* out, size_t outSize, const char* name, const char* hash) {
+    char cacheDir[SYS_MAX_PATH] = { 0 };
+    char filename[SYS_MAX_PATH] = { 0 };
+    char safeName[SYS_MAX_PATH] = { 0 };
+    mb64_sanitize_level_filename(safeName, sizeof(safeName), name);
+
+    if (snprintf(cacheDir, sizeof(cacheDir), "%s", fs_get_write_path("mb64")) < 0) {
+        return false;
+    }
+    normalize_path(cacheDir);
+    if (!fs_sys_dir_exists(cacheDir) && !fs_sys_mkdir(cacheDir)) {
+        return false;
+    }
+
+    snprintf(filename, sizeof(filename), "%.*s.%.*s.mb64",
+             (int)MIN(strlen(safeName), (size_t)96), safeName,
+             16, hash != NULL ? hash : "unknown");
+    if (!concat_path(out, cacheDir, filename)) {
+        return false;
+    }
+    normalize_path(out);
+    return true;
+}
+
+int smlua_func_mb64_level_file_info(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
+    const char* path = smlua_to_string(L, 1);
+    if (!gSmLuaConvertSuccess) {
+        lua_newtable(L);
+        lua_pushboolean(L, 0);
+        lua_setfield(L, -2, "exists");
+        return 1;
+    }
+    mb64_push_file_info(L, path);
+    return 1;
+}
+
+int smlua_func_mb64_level_read_chunk(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 3)) { return 0; }
+    const char* path = smlua_to_string(L, 1);
+    u64 offset = (u64)smlua_to_integer(L, 2);
+    u64 requested = (u64)smlua_to_integer(L, 3);
+    if (!gSmLuaConvertSuccess || path == NULL || !mb64_level_filename_matches(sys_file_name(path))) {
+        lua_pushnil(L);
+        return 1;
+    }
+    if (requested > 1800) { requested = 1800; }
+
+    FILE* fp = fopen(path, "rb");
+    if (fp == NULL) {
+        lua_pushnil(L);
+        return 1;
+    }
+    if (fseek(fp, (long)offset, SEEK_SET) != 0) {
+        fclose(fp);
+        lua_pushnil(L);
+        return 1;
+    }
+
+    u8 buffer[1800];
+    size_t read = fread(buffer, 1, requested, fp);
+    bool ok = !ferror(fp);
+    fclose(fp);
+    if (!ok || read == 0) {
+        lua_pushnil(L);
+        return 1;
+    }
+    lua_pushlstring(L, (const char*)buffer, read);
+    return 1;
+}
+
+int smlua_func_mb64_level_cache_path(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 2)) { return 0; }
+    const char* name = smlua_to_string(L, 1);
+    const char* hash = smlua_to_string(L, 2);
+    if (!gSmLuaConvertSuccess || name == NULL || hash == NULL) {
+        lua_pushnil(L);
+        return 1;
+    }
+    char path[SYS_MAX_PATH] = { 0 };
+    if (!mb64_cache_path(path, sizeof(path), name, hash)) {
+        lua_pushnil(L);
+        return 1;
+    }
+    lua_pushstring(L, path);
+    return 1;
+}
+
+int smlua_func_mb64_level_write_chunk(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 5)) { return 0; }
+    const char* name = smlua_to_string(L, 1);
+    const char* hash = smlua_to_string(L, 2);
+    u64 totalSize = (u64)smlua_to_integer(L, 3);
+    u64 offset = (u64)smlua_to_integer(L, 4);
+    size_t chunkSize = 0;
+    const char* chunk = lua_tolstring(L, 5, &chunkSize);
+    if (!gSmLuaConvertSuccess || name == NULL || hash == NULL || chunk == NULL || chunkSize == 0) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    char path[SYS_MAX_PATH] = { 0 };
+    if (!mb64_cache_path(path, sizeof(path), name, hash)) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    FILE* fp = fopen(path, offset == 0 ? "wb" : "r+b");
+    if (fp == NULL) {
+        lua_pushnil(L);
+        return 1;
+    }
+    bool ok = fseek(fp, (long)offset, SEEK_SET) == 0
+        && fwrite(chunk, 1, chunkSize, fp) == chunkSize
+        && fflush(fp) == 0;
+    fclose(fp);
+    if (!ok) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    u64 actualHash = 0;
+    u64 actualSize = 0;
+    char actualHashString[17] = { 0 };
+    bool complete = mb64_level_file_hash(path, &actualHash, &actualSize) && actualSize == totalSize;
+    if (complete) {
+        snprintf(actualHashString, sizeof(actualHashString), "%016llx", (unsigned long long)actualHash);
+        complete = strcmp(actualHashString, hash) == 0;
+    }
+
+    lua_newtable(L);
+    lua_pushstring(L, path);
+    lua_setfield(L, -2, "path");
+    lua_pushboolean(L, complete);
+    lua_setfield(L, -2, "complete");
+    lua_pushnumber(L, (lua_Number)actualSize);
+    lua_setfield(L, -2, "size");
+    return 1;
+}
+
 /**
  * mb64_list_levels(dir) -> table
  *
@@ -1746,6 +1956,10 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_get_env", smlua_func_mb64_get_env);
     smlua_bind_function(L, "mb64_active_mod_file_path", smlua_func_mb64_active_mod_file_path);
     smlua_bind_function(L, "mb64_list_levels", smlua_func_mb64_list_levels);
+    smlua_bind_function(L, "mb64_level_file_info", smlua_func_mb64_level_file_info);
+    smlua_bind_function(L, "mb64_level_read_chunk", smlua_func_mb64_level_read_chunk);
+    smlua_bind_function(L, "mb64_level_cache_path", smlua_func_mb64_level_cache_path);
+    smlua_bind_function(L, "mb64_level_write_chunk", smlua_func_mb64_level_write_chunk);
     smlua_bind_function(L, "mb64_e2e_mark_selector_visible", smlua_func_mb64_e2e_mark_selector_visible);
     smlua_bind_function(L, "mb64_e2e_read_command", smlua_func_mb64_e2e_read_command);
     smlua_bind_function(L, "mb64_e2e_apply_command", smlua_func_mb64_e2e_apply_command);

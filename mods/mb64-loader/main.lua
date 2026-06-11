@@ -9,9 +9,14 @@ local MB64_PACKAGED_LEVEL_PATH = "levels/e2e.mb64"
 local MB64_SEQ_SKYLOFT = 0x6B
 local MB64_SEQ_BANK_CUSTOM = 0x25
 local MB64_SEQ_VOLUME_SKYLOFT = 70
+local MB64_PACKET_LEVEL_REQUEST = 6401
+local MB64_PACKET_LEVEL_CHUNK = 6402
+local MB64_TRANSFER_CHUNK_SIZE = 1700
 
 gGlobalSyncTable.mb64ActiveLevelPath = gGlobalSyncTable.mb64ActiveLevelPath or ""
 gGlobalSyncTable.mb64ActiveLevelName = gGlobalSyncTable.mb64ActiveLevelName or ""
+gGlobalSyncTable.mb64ActiveLevelSize = gGlobalSyncTable.mb64ActiveLevelSize or 0
+gGlobalSyncTable.mb64ActiveLevelHash = gGlobalSyncTable.mb64ActiveLevelHash or ""
 gGlobalSyncTable.mb64ActiveLevelVersion = gGlobalSyncTable.mb64ActiveLevelVersion or 0
 
 local function packaged_level_path()
@@ -52,6 +57,7 @@ local gE2eHudEnabled = mb64_get_env("MB64_E2E_BUILD_ID") ~= nil
     or mb64_get_env("MB64_E2E_FOCUS_OBJECTS") ~= nil
 local gShowDebugHud = mb64_get_env("MB64_DEBUG_HUD") == "1" or gE2eHudEnabled
 local gCollisionDebug = mb64_get_env("MB64_COLLISION_DEBUG") == "1"
+local gForceHostLevelDownload = mb64_get_env("MB64_FORCE_HOST_LEVEL_DOWNLOAD") == "1"
 local gLastCollisionDebugLogFrame = -9999
 local gLastCollisionDebugSignature = ""
 local gCollisionStuckStartFrame = nil
@@ -72,6 +78,7 @@ local gQueuedFrame = 0
 local gSelectorOpen = not gShouldAutoLoad
 local gModsReady = false
 local gAppliedHostLevelVersion = 0
+local gPendingHostTransfer = nil
 local gFrameCount = 0
 local gSelectorOpenedFrame = 0
 local gLastE2eCommand = ""
@@ -138,8 +145,11 @@ end
 
 local function publish_host_level(path)
     if not is_host_authority() then return end
+    local info = mb64_level_file_info ~= nil and mb64_level_file_info(path or "") or nil
     gGlobalSyncTable.mb64ActiveLevelPath = path or ""
     gGlobalSyncTable.mb64ActiveLevelName = basename(path or "")
+    gGlobalSyncTable.mb64ActiveLevelSize = info ~= nil and info.exists and (tonumber(info.size) or 0) or 0
+    gGlobalSyncTable.mb64ActiveLevelHash = info ~= nil and info.exists and (info.hash or "") or ""
     gGlobalSyncTable.mb64ActiveLevelVersion = (tonumber(gGlobalSyncTable.mb64ActiveLevelVersion) or 0) + 1
     gAppliedHostLevelVersion = tonumber(gGlobalSyncTable.mb64ActiveLevelVersion) or 0
 end
@@ -282,6 +292,74 @@ local function do_load(source)
         gSelectorOpen = true
         log_to_console("[MB64] FAILED to load: " .. gCurrentPath, CONSOLE_MESSAGE_ERROR)
     end
+end
+
+local function level_file_matches(path, expectedSize, expectedHash)
+    if path == nil or path == "" or expectedHash == nil or expectedHash == "" then return false end
+    if mb64_level_file_info == nil then return false end
+    local info = mb64_level_file_info(path)
+    return info ~= nil
+        and info.exists
+        and tostring(info.hash or "") == tostring(expectedHash)
+        and tonumber(info.size) == tonumber(expectedSize)
+end
+
+local function request_host_synced_load(path, version)
+    gAppliedHostLevelVersion = version
+    gCurrentPath = path
+    local requestFn = mb64_request_host_synced_load_file or mb64_request_load_file
+    if requestFn ~= nil then
+        local ok = requestFn(gCurrentPath)
+        if ok then
+            gLoadStatus = "syncing " .. basename(gCurrentPath)
+            gQueuedPath = gCurrentPath
+            gQueuedFrame = gFrameCount
+            gSelectorOpen = false
+        else
+            gLoadStatus = "FAILED host sync " .. basename(gCurrentPath)
+            gSelectorOpen = true
+        end
+    else
+        do_load("host_sync")
+    end
+end
+
+local function begin_host_level_transfer(version, hostPath, hostName, hostSize, hostHash)
+    local resolved = resolve_host_level_path(hostPath, hostName)
+    if not gForceHostLevelDownload and level_file_matches(resolved, hostSize, hostHash) then
+        gPendingHostTransfer = nil
+        request_host_synced_load(resolved, version)
+        return
+    end
+
+    local cachePath = mb64_level_cache_path ~= nil and mb64_level_cache_path(hostName ~= "" and hostName or basename(hostPath), hostHash) or nil
+    if not gForceHostLevelDownload and level_file_matches(cachePath, hostSize, hostHash) then
+        gPendingHostTransfer = nil
+        request_host_synced_load(cachePath, version)
+        return
+    end
+
+    if cachePath == nil or cachePath == "" then
+        gLoadStatus = "FAILED host level cache " .. basename(hostName ~= "" and hostName or hostPath)
+        gSelectorOpen = true
+        return
+    end
+
+    gAppliedHostLevelVersion = version
+    gPendingHostTransfer = {
+        version = version,
+        hostPath = hostPath,
+        name = hostName ~= "" and hostName or basename(hostPath),
+        size = tonumber(hostSize) or 0,
+        hash = hostHash,
+        path = cachePath,
+        nextOffset = 0,
+        requestedOffset = -1,
+        requestFrame = -9999,
+    }
+    gLoadStatus = "downloading " .. basename(gPendingHostTransfer.name)
+    log_to_console(string.format("[MB64_TRANSFER] start version=%d name=%s size=%.0f hash=%s", version, basename(gPendingHostTransfer.name), gPendingHostTransfer.size, gPendingHostTransfer.hash), CONSOLE_MESSAGE_INFO)
+    gSelectorOpen = false
 end
 
 local function load_selected()
@@ -450,30 +528,97 @@ local function apply_host_level_sync()
 
     local hostPath = gGlobalSyncTable.mb64ActiveLevelPath or ""
     local hostName = gGlobalSyncTable.mb64ActiveLevelName or ""
+    local hostSize = tonumber(gGlobalSyncTable.mb64ActiveLevelSize) or 0
+    local hostHash = gGlobalSyncTable.mb64ActiveLevelHash or ""
     if hostPath == "" and hostName == "" then return end
 
-    gAppliedHostLevelVersion = version
-    gCurrentPath = resolve_host_level_path(hostPath, hostName)
-    local requestFn = mb64_request_host_synced_load_file or mb64_request_load_file
-    if requestFn ~= nil then
-        local ok = requestFn(gCurrentPath)
-        if ok then
-            gLoadStatus = "syncing " .. basename(gCurrentPath)
-            gQueuedPath = gCurrentPath
-            gQueuedFrame = gFrameCount
-            gSelectorOpen = false
-        else
-            gLoadStatus = "FAILED host sync " .. basename(gCurrentPath)
-            gSelectorOpen = true
-        end
-    else
-        do_load("host_sync")
+    if hostSize <= 0 or hostHash == "" then
+        request_host_synced_load(resolve_host_level_path(hostPath, hostName), version)
+        return
     end
+    begin_host_level_transfer(version, hostPath, hostName, hostSize, hostHash)
 end
 hook_event(HOOK_UPDATE, apply_host_level_sync)
 hook_on_sync_table_change(gGlobalSyncTable, "mb64ActiveLevelVersion", 0, function()
     apply_host_level_sync()
 end)
+
+local function update_host_level_transfer()
+    if is_host_authority() or gPendingHostTransfer == nil then return end
+    if gPendingHostTransfer.nextOffset >= gPendingHostTransfer.size then return end
+    if gPendingHostTransfer.requestedOffset == gPendingHostTransfer.nextOffset
+        and gFrameCount - gPendingHostTransfer.requestFrame < 30 then return end
+
+    gPendingHostTransfer.requestedOffset = gPendingHostTransfer.nextOffset
+    gPendingHostTransfer.requestFrame = gFrameCount
+    network_send(true, {
+        id = MB64_PACKET_LEVEL_REQUEST,
+        version = gPendingHostTransfer.version,
+        name = gPendingHostTransfer.name,
+        hash = gPendingHostTransfer.hash,
+        size = gPendingHostTransfer.size,
+        offset = gPendingHostTransfer.nextOffset,
+    })
+end
+hook_event(HOOK_UPDATE, update_host_level_transfer)
+
+local function on_host_level_packet(data)
+    if data == nil then return end
+    local id = tonumber(data.id) or 0
+    if id == MB64_PACKET_LEVEL_REQUEST then
+        if not is_host_authority() then return end
+        local version = tonumber(data.version) or 0
+        local offset = tonumber(data.offset) or 0
+        if version ~= (tonumber(gGlobalSyncTable.mb64ActiveLevelVersion) or 0) then return end
+        if tostring(data.hash or "") ~= tostring(gGlobalSyncTable.mb64ActiveLevelHash or "") then return end
+        if tonumber(data.size) ~= tonumber(gGlobalSyncTable.mb64ActiveLevelSize) then return end
+        if mb64_level_read_chunk == nil then return end
+        local chunk = mb64_level_read_chunk(gCurrentPath, offset, MB64_TRANSFER_CHUNK_SIZE)
+        if chunk == nil or #chunk == 0 then return end
+        network_send_bytestring(true, string.pack(
+            "<I2I4I4I4c16s2",
+            MB64_PACKET_LEVEL_CHUNK,
+            version,
+            offset,
+            tonumber(gGlobalSyncTable.mb64ActiveLevelSize) or 0,
+            tostring(gGlobalSyncTable.mb64ActiveLevelHash or ""),
+            chunk
+        ))
+    end
+end
+hook_event(HOOK_ON_PACKET_RECEIVE, on_host_level_packet)
+
+local function on_host_level_bytestring(bytestring)
+    if is_host_authority() or gPendingHostTransfer == nil then return end
+    local ok, id, version, offset, size, hash, chunk = pcall(function()
+        return string.unpack("<I2I4I4I4c16s2", bytestring)
+    end)
+    if not ok then return end
+    if tonumber(id) ~= MB64_PACKET_LEVEL_CHUNK then return end
+    if tonumber(version) ~= gPendingHostTransfer.version then return end
+    if tostring(hash or "") ~= gPendingHostTransfer.hash then return end
+    if tonumber(size) ~= gPendingHostTransfer.size then return end
+    if tonumber(offset) ~= gPendingHostTransfer.nextOffset then return end
+    if type(chunk) ~= "string" or chunk == "" then return end
+    if mb64_level_write_chunk == nil then return end
+
+    local written = mb64_level_write_chunk(gPendingHostTransfer.name, gPendingHostTransfer.hash, gPendingHostTransfer.size, gPendingHostTransfer.nextOffset, chunk)
+    if written == nil then
+        gLoadStatus = "FAILED host level chunk " .. basename(gPendingHostTransfer.name)
+        return
+    end
+    gPendingHostTransfer.nextOffset = gPendingHostTransfer.nextOffset + #chunk
+    gPendingHostTransfer.requestedOffset = -1
+    gLoadStatus = string.format("downloading %s %.0f/%.0f", basename(gPendingHostTransfer.name), gPendingHostTransfer.nextOffset, gPendingHostTransfer.size)
+        if written.complete then
+            local loadedPath = written.path or gPendingHostTransfer.path
+            local transferVersion = gPendingHostTransfer.version
+            log_to_console(string.format("[MB64_TRANSFER] complete version=%d path=%s size=%.0f hash=%s", transferVersion, loadedPath, gPendingHostTransfer.size, gPendingHostTransfer.hash), CONSOLE_MESSAGE_INFO)
+            gPendingHostTransfer = nil
+            request_host_synced_load(loadedPath, transferVersion)
+        end
+end
+hook_event(HOOK_ON_PACKET_BYTESTRING_RECEIVE, on_host_level_bytestring)
 
 local function update_input_debug()
     if not gInputDebug then return end
