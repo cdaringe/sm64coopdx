@@ -63,6 +63,8 @@
 #define SOUND_GENERAL_CRAZY_BOX_BOING_SLOW SOUND_ARG_LOAD(SOUND_BANK_GENERAL, 0x6C, 0x80, SOUND_DISCRETE)
 #endif
 
+#define MB64_INTERACT_NONE 0
+
 Gfx *geo_set_color_env(s32 callContext, struct GraphNode *node, UNUSED void *context) {
     Gfx *dlStart;
     Gfx *dlHead;
@@ -329,8 +331,8 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_RFBOX] = MB64_NATIVE_GEO("reinforced_box", bhvMb64BreakableBoxRf, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_CULL_PREVIEW] = MB64_SKIP_OBJECT("cull_preview"),
     [MB64_OBJECT_TYPE_SHOWRUNNER] = MB64_EXT_MODEL("showrunner", E_MODEL_MAKER_SHOWRUNNER, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_CROWBAR] = MB64_EXT_MODEL("crowbar", E_MODEL_MAKER_CROWBAR, bhvStaticObject, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_MASK] = MB64_EXT_MODEL("bullet_bill_mask", E_MODEL_MAKER_MASK, bhvStaticObject, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_CROWBAR] = MB64_EXT_MODEL("crowbar", E_MODEL_MAKER_CROWBAR, bhvMb64CrowbarPower, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_MASK] = MB64_EXT_MODEL("bullet_bill_mask", E_MODEL_MAKER_MASK, bhvMb64BMask, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_TOAD] = MB64_EXT_MODEL("toad", E_MODEL_TOAD, bhvMb64Toad, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_TUXIE] = MB64_EXT_MODEL("tuxie", E_MODEL_PENGUIN, bhvMb64Tuxie, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_UKIKI] = MB64_EXT_MODEL("ukiki", E_MODEL_UKIKI, bhvMb64Ukiki, MB64_Y_OFFSET_NONE, 1.0f, 0),
@@ -876,6 +878,7 @@ static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *mode
         case E_MODEL_PODOBOO: *model = MODEL_MB64_PODOBOO; return true;
         case E_MODEL_MAKER_CRABLET: *model = MODEL_MB64_MAKER_CRABLET; return true;
         case E_MODEL_HAMMER_BRO: *model = MODEL_MB64_HAMMER_BRO; return true;
+        case E_MODEL_MB64_HAMMER: *model = MODEL_MB64_HAMMER; return true;
         case E_MODEL_MAKER_CHICKEN: *model = MODEL_MB64_MAKER_CHICKEN; return true;
         case E_MODEL_BADGE: *model = MODEL_MB64_BADGE; return true;
         case E_MODEL_MAKER_SHOWRUNNER: *model = MODEL_MB64_MAKER_SHOWRUNNER; return true;
@@ -1593,25 +1596,25 @@ static u16 mb64_model_for_token(const char *token) {
     }
     if (strcmp(token, "MODEL_MAKER_POKEY_HEAD") == 0) {
         if (sMb64PokeyHeadModel == MODEL_NONE) {
-            sMb64PokeyHeadModel = smlua_model_util_load_fresh(E_MODEL_MAKER_POKEY_HEAD);
+            sMb64PokeyHeadModel = smlua_model_util_load(E_MODEL_MAKER_POKEY_HEAD);
         }
         return sMb64PokeyHeadModel;
     }
     if (strcmp(token, "MODEL_MAKER_POKEY_BODY") == 0) {
         if (sMb64PokeyBodyModel == MODEL_NONE) {
-            sMb64PokeyBodyModel = smlua_model_util_load_fresh(E_MODEL_MAKER_POKEY_BODY);
+            sMb64PokeyBodyModel = smlua_model_util_load(E_MODEL_MAKER_POKEY_BODY);
         }
         return sMb64PokeyBodyModel;
     }
     if (strcmp(token, "MODEL_MAKER_WOODPLAT") == 0) {
         if (sMb64WoodPlatModel == MODEL_NONE) {
-            sMb64WoodPlatModel = smlua_model_util_load_fresh(E_MODEL_MAKER_WOODPLAT);
+            sMb64WoodPlatModel = smlua_model_util_load(E_MODEL_MAKER_WOODPLAT);
         }
         return sMb64WoodPlatModel;
     }
     if (strcmp(token, "MODEL_MAKER_FATPLAT") == 0) {
         if (sMb64FatPlatModel == MODEL_NONE) {
-            sMb64FatPlatModel = smlua_model_util_load_fresh(E_MODEL_MAKER_FATPLAT);
+            sMb64FatPlatModel = smlua_model_util_load(E_MODEL_MAKER_FATPLAT);
         }
         return sMb64FatPlatModel;
     }
@@ -1622,9 +1625,7 @@ static u16 mb64_model_for_token(const char *token) {
         return smlua_model_util_load(E_MODEL_MB64_BILL_MAKER);
     }
     if (strcmp(token, "MODEL_HAMMER") == 0) {
-        if (sMb64HammerModel == MODEL_NONE) {
-            sMb64HammerModel = smlua_model_util_load_fresh(E_MODEL_MB64_HAMMER);
-        }
+        mb64_native_model_for_extended(E_MODEL_MB64_HAMMER, &sMb64HammerModel);
         return sMb64HammerModel;
     }
     return MODEL_NONE;
@@ -1681,7 +1682,7 @@ static s32 mb64_e2e_bullet_model(void) {
     }
     if (value == NULL || strcmp(value, "geo") == 0 || strcmp(value, "stock") == 0) {
         if (sMb64BulletBillModel == MODEL_NONE) {
-            sMb64BulletBillModel = smlua_model_util_load_fresh(E_MODEL_BULLET_BILL);
+            sMb64BulletBillModel = smlua_model_util_load(E_MODEL_BULLET_BILL);
         }
         return sMb64BulletBillModel;
     }
@@ -1702,13 +1703,13 @@ static u16 mb64_bullet_bill_model_for_mode(const char *mode) {
         return MODEL_BULLET_BILL;
     }
     if (strcmp(mode, "geo") == 0) {
-        return smlua_model_util_load_fresh(E_MODEL_BULLET_BILL);
+        return smlua_model_util_load(E_MODEL_BULLET_BILL);
     }
     if (strcmp(mode, "geo_cached") == 0) {
         return smlua_model_util_load(E_MODEL_BULLET_BILL);
     }
     if (strcmp(mode, "mb64_ext") == 0) {
-        return smlua_model_util_load_fresh(E_MODEL_MB64_BULLET_BILL);
+        return smlua_model_util_load(E_MODEL_MB64_BULLET_BILL);
     }
     return MODEL_NONE;
 }
@@ -2236,7 +2237,6 @@ static struct ObjectHitbox sMb64HammerHitbox = {
 static void mb64_hammer_bro_throw_hammer(const mb64_hammer_bro_config_t *config) {
     struct Object *hammer;
     u16 hammerModel = mb64_model_for_token("MODEL_HAMMER");
-    u32 models[] = { hammerModel };
 
     if (!mb64_hammer_bro_can_throw(gMarioState->pos[1], o->oPosY)) {
         return;
@@ -2257,8 +2257,6 @@ static void mb64_hammer_bro_throw_hammer(const mb64_hammer_bro_config_t *config)
     hammer->oPosY += mb64_hammer_bro_projectile_y_offset(0.0f);
     hammer->oTimer = 0;
     hammer->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
-    sync_object_set_id(hammer);
-    network_send_spawn_objects(&hammer, models, 1);
     cur_obj_play_sound_2(SOUND_OBJ_KOOPA_DAMAGE);
 }
 
@@ -2302,8 +2300,8 @@ void bhv_mb64_hammer_bro_loop(void) {
             cur_obj_init_animation_with_sound(config->anim_throw);
             o->oAction = 4;
             mb64_hammer_bro_throw_hammer(config);
-            o->oScuttlebugUnkFC = mb64_hammer_bro_random_range(random_u16(), 1, 3);
             o->oTimer = 0;
+            o->oScuttlebugUnkFC = mb64_hammer_bro_random_range(random_u16(), 1, 3);
         }
     } else if (o->oAction == 4) {
         o->header.gfx.animInfo.animFrame = 0;
@@ -2586,6 +2584,51 @@ void bhv_mb64_badge_loop(void) {
     }
 
     o->oInteractStatus = 0;
+}
+
+void bhv_mb64_powerup_init(void) {
+    const mb64_powerup_config_t *config = mb64_powerup_config();
+    struct ObjectHitbox hitbox = {
+        .interactType = MB64_INTERACT_NONE,
+        .health = 0,
+        .damageOrCoinValue = 0,
+        .numLootCoins = 0,
+        .downOffset = (u8) config->hitbox_down_offset,
+        .radius = (s16) config->hitbox_radius,
+        .height = (s16) config->hitbox_height,
+        .hurtboxRadius = (s16) config->hitbox_radius,
+        .hurtboxHeight = (s16) config->hitbox_height,
+    };
+
+    obj_set_hitbox(o, &hitbox);
+    o->oDrawingDistance = config->drawing_distance;
+    if (o->oBehParams2ndByte != 0) {
+        o->oGraphYOffset = config->mask_graph_y_offset;
+    }
+}
+
+void bhv_mb64_powerup_loop(void) {
+    const mb64_powerup_config_t *config = mb64_powerup_config();
+
+    if (o->oAction == 0) {
+        if (mb64_powerup_should_sparkle(o->oDistanceToMario, gGlobalTimer)) {
+            spawn_object(o, MODEL_NONE, bhvSparkleSpawn);
+        }
+
+        o->oFaceAngleYaw += config->yaw_step;
+        o->oFaceAnglePitch = config->face_pitch;
+
+        if (obj_check_if_collided_with_object(o, gMarioObject)) {
+            const u8 power = mb64_powerup_bit_for_bparam(o->oBehParams2ndByte);
+            (void) power;
+            play_sound(SOUND_MENU_EXIT_PIPE, gGlobalSoundSource);
+            o->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+            o->oAction = 1;
+        }
+    } else if (o->oAction == 1 && mb64_powerup_should_respawn(o->oTimer)) {
+        o->oAction = 0;
+        o->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    }
 }
 
 void bhv_mb64_breakable_box_rf_init(void) {
@@ -3245,7 +3288,7 @@ void bhv_mb64_hidden_object_loop(void) {
 
 static void mb64_spawn_bullet_bill_child(struct Object *cannon) {
     if (sMb64BulletBillModel == MODEL_NONE) {
-        sMb64BulletBillModel = smlua_model_util_load_fresh(E_MODEL_BULLET_BILL);
+        sMb64BulletBillModel = smlua_model_util_load(E_MODEL_BULLET_BILL);
     }
     struct Object *child = spawn_object(cannon, sMb64BulletBillModel, bhvMb64BulletBill);
     if (child == NULL) {

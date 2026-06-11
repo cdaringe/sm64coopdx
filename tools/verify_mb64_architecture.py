@@ -73,6 +73,8 @@ ALLOWED_COOPDX_MB64_BEHAVIOR_CALLBACKS: frozenset[str] = frozenset(
         "bhv_mb64_podoboo_loop",
         "bhv_mb64_pokey_body_part_update",
         "bhv_mb64_pokey_update",
+        "bhv_mb64_powerup_init",
+        "bhv_mb64_powerup_loop",
         "bhv_mb64_timed_block_init",
         "bhv_mb64_woodplat_col_init",
         "bhv_mb64_woodplat_init",

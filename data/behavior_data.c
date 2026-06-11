@@ -639,6 +639,24 @@ const BehaviorScript bhvMb64Badge[] = {
     END_LOOP(),
 };
 
+extern void bhv_mb64_powerup_init(void);
+extern void bhv_mb64_powerup_loop(void);
+const BehaviorScript bhvMb64CrowbarPower[] = {
+    BEGIN(OBJ_LIST_LEVEL),
+    OR_INT(oFlags, (OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE | OBJ_FLAG_COMPUTE_DIST_TO_MARIO)),
+    CALL_NATIVE(bhv_mb64_powerup_init),
+    BEGIN_LOOP(),
+        SET_INT(oIntangibleTimer, 0),
+        CALL_NATIVE(bhv_mb64_powerup_loop),
+    END_LOOP(),
+};
+
+const BehaviorScript bhvMb64BMask[] = {
+    BEGIN(OBJ_LIST_LEVEL),
+    SET_INT(oBehParams2ndByte, 1),
+    GOTO(bhvMb64CrowbarPower + 1),
+};
+
 extern void bhv_mb64_chicken_init(void);
 const BehaviorScript bhvMb64Chicken[] = {
     BEGIN(OBJ_LIST_GENACTOR),

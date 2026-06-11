@@ -65,6 +65,7 @@
 #define MODEL_MB64_MAKER_MASK                  MODEL_LEVEL_GEOMETRY_0C
 #define MODEL_MB64_MAKER_MOLEMAN               MODEL_LEVEL_GEOMETRY_0D
 #define MODEL_MB64_MAKER_COBIE                 MODEL_LEVEL_GEOMETRY_0E
+#define MODEL_MB64_HAMMER                      MODEL_LEVEL_GEOMETRY_0F
 
 #define MODEL_BOB_BUBBLY_TREE                  0x17        // bubbly_tree_geo
 #define MODEL_WDW_BUBBLY_TREE                  0x17        // bubbly_tree_geo

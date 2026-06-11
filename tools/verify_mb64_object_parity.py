@@ -120,8 +120,8 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_BADGE": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; libmb64 owns Badge collect/shrink/delete predicates while CoopDx still lacks MB64 save/dialog integration"),
     "OBJECT_TYPE_RFBOX": ExceptionSpec(frozenset({"behavior", "model"}), "native display-list adapter attaches exact MB64 reinforced-box mesh/textures and a CoopDx shim preserves bhvBreakableBoxRF rules until direct behavior sharing is possible"),
     "OBJECT_TYPE_SHOWRUNNER": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvShowrunner can be shared"),
-    "OBJECT_TYPE_CROWBAR": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvCrowbarPower can be shared"),
-    "OBJECT_TYPE_MASK": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvBMask can be shared"),
+    "OBJECT_TYPE_CROWBAR": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; libmb64 owns pickup constants/predicates while CoopDx lacks MB64 player powerup state"),
+    "OBJECT_TYPE_MASK": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; libmb64 owns pickup constants/predicates while CoopDx lacks MB64 player powerup state"),
     "OBJECT_TYPE_MOLEMAN": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Moleman uses MB64-owned NPC constants with CoopDx's multiplayer-safe Bob-omb Buddy text loop"),
     "OBJECT_TYPE_COBIE": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Cobie uses MB64-owned NPC constants with CoopDx's multiplayer-safe Bob-omb Buddy text loop"),
     "OBJECT_TYPE_TOAD": ExceptionSpec(frozenset({"behavior", "model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; maker Toad model still not exported"),
@@ -225,8 +225,6 @@ EXACT_NATIVE_MODEL_TYPES = frozenset({
 # rows already have exact/accepted visuals; gameplay parity still needs
 # MB64-owned behavior exports instead of CoopDx bhvStaticObject stand-ins.
 STATIC_BEHAVIOR_STANDIN_TYPES = frozenset({
-    "OBJECT_TYPE_CROWBAR",
-    "OBJECT_TYPE_MASK",
     "OBJECT_TYPE_MOTOS",
     "OBJECT_TYPE_PHANTASM",
     "OBJECT_TYPE_SHOWRUNNER",

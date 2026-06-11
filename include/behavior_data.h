@@ -48,6 +48,8 @@ extern const BehaviorScript bhvMb64Conveyor[];
 extern const BehaviorScript bhvMb64TimedBlock[];
 extern const BehaviorScript bhvMb64BreakableBoxRf[];
 extern const BehaviorScript bhvMb64Badge[];
+extern const BehaviorScript bhvMb64CrowbarPower[];
+extern const BehaviorScript bhvMb64BMask[];
 extern const BehaviorScript bhvMb64Chicken[];
 extern const BehaviorScript bhvMb64Crablet[];
 extern const BehaviorScript bhvMb64HammerBro[];
