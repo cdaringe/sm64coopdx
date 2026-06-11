@@ -117,7 +117,7 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_FIRE_BRO": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvFireBro can be shared"),
     "OBJECT_TYPE_CHICKEN": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvChicken can be shared"),
     "OBJECT_TYPE_PHANTASM": ExceptionSpec(frozenset({"behavior"}), "MB64 uses Mario model; static behavior until bhvPhantasm can be shared"),
-    "OBJECT_TYPE_BADGE": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvBadge can be shared"),
+    "OBJECT_TYPE_BADGE": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; libmb64 owns Badge collect/shrink/delete predicates while CoopDx still lacks MB64 save/dialog integration"),
     "OBJECT_TYPE_RFBOX": ExceptionSpec(frozenset({"behavior", "model"}), "native display-list adapter attaches exact MB64 reinforced-box mesh/textures and a CoopDx shim preserves bhvBreakableBoxRF rules until direct behavior sharing is possible"),
     "OBJECT_TYPE_SHOWRUNNER": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvShowrunner can be shared"),
     "OBJECT_TYPE_CROWBAR": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvCrowbarPower can be shared"),
@@ -228,7 +228,6 @@ EXACT_NATIVE_MODEL_TYPES = frozenset({
 # rows already have exact/accepted visuals; gameplay parity still needs
 # MB64-owned behavior exports instead of CoopDx bhvStaticObject stand-ins.
 STATIC_BEHAVIOR_STANDIN_TYPES = frozenset({
-    "OBJECT_TYPE_BADGE",
     "OBJECT_TYPE_CHICKEN",
     "OBJECT_TYPE_COBIE",
     "OBJECT_TYPE_CRABLET",

@@ -19,6 +19,7 @@
 #include "behavior_data.h"
 #include "model_ids.h"
 #include "object_constants.h"
+#include "object_collision.h"
 #include "object_fields.h"
 #include "object_helpers.h"
 #include "object_list_processor.h"
@@ -277,7 +278,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_CHICKEN] = MB64_EXT_MODEL("chicken", E_MODEL_MAKER_CHICKEN, bhvStaticObject, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_PHANTASM] = MB64_EXT_MODEL("phantasm", E_MODEL_MARIO, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_WARP_PIPE] = MB64_EXT_MODEL("warp_pipe", E_MODEL_BITS_WARP_PIPE, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_BADGE] = MB64_EXT_MODEL("badge", E_MODEL_BADGE, bhvStaticObject, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
+    [MB64_OBJECT_TYPE_BADGE] = MB64_EXT_MODEL("badge", E_MODEL_BADGE, bhvMb64Badge, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_KING_BOBOMB] = MB64_EXT_MODEL("king_bobomb", MB64_EXPECTED_KING_BOBOMB_MODEL, bhvKingBobomb, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_KING_WHOMP] = MB64_EXT_MODEL("king_whomp", E_MODEL_WHOMP, bhvWhompKingBoss, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [MB64_OBJECT_TYPE_BIG_BOO] = MB64_EXT_MODEL("big_boo", E_MODEL_BOO, bhvBoo, MB64_Y_OFFSET_TILE, 3.0f, 0),
@@ -1990,6 +1991,56 @@ static s32 mb64_cur_obj_was_attacked_not_by_mario(void) {
     return FALSE;
 }
 
+static u32 sMb64BadgeSessionEquipped = 0;
+
+static u8 mb64_badge_mario_is_collecting(void) {
+    if (gMarioState == NULL) {
+        return FALSE;
+    }
+
+    return gMarioState->action == ACT_STAR_DANCE_EXIT ||
+        gMarioState->action == ACT_STAR_DANCE_NO_EXIT ||
+        gMarioState->action == ACT_STAR_DANCE_WATER;
+}
+
+void bhv_mb64_badge_loop(void) {
+    const mb64_badge_config_t *config = mb64_badge_config();
+    const u8 badgeId = (u8)o->oBehParams2ndByte;
+    const u8 equipped = mb64_badge_is_equipped(sMb64BadgeSessionEquipped, badgeId);
+    const u8 overlapsMario = gMarioObject != NULL && detect_object_hitbox_overlap(gMarioObject, o);
+    const u8 marioLevelupDance = mb64_badge_mario_is_collecting();
+
+    switch (o->oAction) {
+        case 0:
+            if (!mb64_badge_should_collect(equipped, overlapsMario, marioLevelupDance)) {
+                break;
+            }
+
+            o->oAction = 1;
+            o->oHomeY = 1.0f;
+            if (!equipped && badgeId < 32) {
+                sMb64BadgeSessionEquipped |= (1u << badgeId);
+                if (gMarioState != NULL) {
+                    mario_stop_riding_object(gMarioState);
+                }
+                play_puzzle_jingle();
+            }
+            break;
+
+        case 1:
+            o->oAngleVelYaw += config->spin_accel;
+            o->oFaceAngleYaw += o->oAngleVelYaw;
+            cur_obj_scale(o->oHomeY);
+            o->oHomeY = mb64_badge_next_collect_scale(o->oHomeY);
+            if (mb64_badge_should_delete(o->oHomeY)) {
+                obj_mark_for_deletion(o);
+            }
+            break;
+    }
+
+    o->oInteractStatus = 0;
+}
+
 void bhv_mb64_breakable_box_rf_init(void) {
     const mb64_reinforced_box_config_t *config = mb64_reinforced_box_config();
 
@@ -2773,6 +2824,7 @@ void mb64_objects_free(void) {
     sMb64PokeyBodyModel = MODEL_NONE;
     sMb64WoodPlatModel = MODEL_NONE;
     sMb64FatPlatModel = MODEL_NONE;
+    sMb64BadgeSessionEquipped = 0;
     sMb64E2eBulletBillDisplay = NULL;
     sMb64E2eBigChillBully = NULL;
     sMb64E2eConveyor = NULL;

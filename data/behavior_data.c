@@ -619,6 +619,20 @@ const BehaviorScript bhvMb64BreakableBoxRf[] = {
     END_LOOP(),
 };
 
+extern void bhv_mb64_badge_loop(void);
+const BehaviorScript bhvMb64Badge[] = {
+    BEGIN(OBJ_LIST_LEVEL),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    SET_HOME(),
+    SET_INTERACT_TYPE(INTERACT_TEXT),
+    SET_HITBOX(/*Radius*/ 80, /*Height*/ 80),
+    SET_INT(oIntangibleTimer, 0),
+    SET_FLOAT(oDrawingDistance, 3500),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_badge_loop),
+    END_LOOP(),
+};
+
 const BehaviorScript bhvWfBreakableWallRight[] = {
     BEGIN(OBJ_LIST_SURFACE),
     ID(id_bhvWfBreakableWallRight),
