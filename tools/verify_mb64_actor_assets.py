@@ -52,6 +52,9 @@ MB64_ACTOR_ROOTS: tuple[str, ...] = (
     "actors/onoffbutton",
     "actors/onoffswitch",
     "actors/showrunner",
+    "actors/srball_1",
+    "actors/srball_2",
+    "actors/srspike",
 )
 
 ADAPTATION_MODES: dict[str, str] = {
