@@ -166,6 +166,9 @@ static s32 sMb64E2eDeathStateResetProbeResetRedCoins = 0;
 static s32 sMb64E2eDeathStateResetProbeResetHiddenStars = 0;
 static s32 sMb64E2eDeathStateResetProbeResetHiddenCounter = -1;
 static s32 sMb64E2eDeathStateResetProbeStarDelta = 0;
+static s32 sMb64E2eDeathStateResetProbeHealth = -1;
+static s32 sMb64E2eDeathStateResetProbeHurtCounter = -1;
+static s32 sMb64E2eDeathStateResetProbeHealCounter = -1;
 static s32 sMb64E2eDeathBubbleProbePassed = -1;
 static s32 sMb64E2eDeathBubbleProbeStarted = 0;
 static s32 sMb64E2eDeathBubbleProbeAction = -1;
@@ -250,6 +253,18 @@ static s32 sMb64E2eNoteblockProbeBlockSurfaces = 0;
 static s32 sMb64E2eNoteblockProbeMaxHurtCounter = 0;
 static s32 sMb64E2eNoteblockProbeMaxSquishTimer = 0;
 static struct Object *sMb64E2eNoteblockProbeBlock = NULL;
+static s32 sMb64E2eOnOffBlockProbePassed = -1;
+static s32 sMb64E2eOnOffBlockProbeStarted = 0;
+static s32 sMb64E2eOnOffBlockProbeFrames = 0;
+static s32 sMb64E2eOnOffBlockProbeFloorIsBlock = 0;
+static s32 sMb64E2eOnOffBlockProbePlatformIsBlock = 0;
+static f32 sMb64E2eOnOffBlockProbeFloorGap = 0.0f;
+static f32 sMb64E2eOnOffBlockProbeBlockX = 0.0f;
+static f32 sMb64E2eOnOffBlockProbeBlockY = 0.0f;
+static f32 sMb64E2eOnOffBlockProbeBlockZ = 0.0f;
+static s32 sMb64E2eOnOffBlockProbeAnimState = -1;
+static s32 sMb64E2eOnOffBlockProbeActiveFlags = 0;
+static struct Object *sMb64E2eOnOffBlockProbeBlock = NULL;
 static s32 sMb64E2eWoodplatProbePassed = -1;
 static s32 sMb64E2eWoodplatProbeStarted = 0;
 static s32 sMb64E2eWoodplatProbeFrames = 0;
@@ -321,6 +336,7 @@ static bool mb64_e2e_probe_red_coin_star(void);
 static bool mb64_e2e_probe_purple_switch_hidden_boxes(void);
 static bool mb64_e2e_probe_exclamation_box_contents(void);
 static bool mb64_e2e_probe_noteblock_bounce(void);
+static bool mb64_e2e_probe_onoff_block_collision(void);
 static bool mb64_e2e_probe_woodplat_collision_child(void);
 static bool mb64_e2e_probe_woodplat_water(void);
 static bool mb64_e2e_probe_pole_climb(void);
@@ -334,6 +350,7 @@ static void mb64_e2e_update_purple_switch_hidden_boxes(void);
 static void mb64_e2e_update_exclamation_box_contents(void);
 static void mb64_e2e_hold_exclamation_box_content_cap(void);
 static void mb64_e2e_update_noteblock_bounce(void);
+static void mb64_e2e_update_onoff_block_collision(void);
 static void mb64_e2e_update_woodplat_collision_child(void);
 static void mb64_e2e_update_woodplat_water(void);
 static void mb64_e2e_update_pole_climb(void);
@@ -453,6 +470,7 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_purple_switch_hidden_boxes();
     mb64_e2e_update_exclamation_box_contents();
     mb64_e2e_update_noteblock_bounce();
+    mb64_e2e_update_onoff_block_collision();
     mb64_e2e_update_woodplat_collision_child();
     mb64_e2e_update_woodplat_water();
     mb64_e2e_update_pole_climb();
@@ -636,6 +654,9 @@ void mb64_e2e_write_state(void) {
             "death_state_reset_probe_reset_hidden_stars %d\n"
             "death_state_reset_probe_reset_hidden_counter %d\n"
             "death_state_reset_probe_star_delta %d\n"
+            "death_state_reset_probe_health %d\n"
+            "death_state_reset_probe_hurt_counter %d\n"
+            "death_state_reset_probe_heal_counter %d\n"
             "death_bubble_probe_passed %d\n"
             "death_bubble_probe_started %d\n"
             "death_bubble_probe_action %d\n"
@@ -716,6 +737,16 @@ void mb64_e2e_write_state(void) {
             "noteblock_probe_block_surfaces %d\n"
             "noteblock_probe_max_hurt_counter %d\n"
             "noteblock_probe_max_squish_timer %d\n"
+            "onoff_block_probe_passed %d\n"
+            "onoff_block_probe_started %d\n"
+            "onoff_block_probe_floor_is_block %d\n"
+            "onoff_block_probe_platform_is_block %d\n"
+            "onoff_block_probe_floor_gap %.3f\n"
+            "onoff_block_probe_block_x %.3f\n"
+            "onoff_block_probe_block_y %.3f\n"
+            "onoff_block_probe_block_z %.3f\n"
+            "onoff_block_probe_anim_state %d\n"
+            "onoff_block_probe_active_flags %d\n"
             "woodplat_probe_passed %d\n"
             "woodplat_probe_started %d\n"
             "woodplat_probe_controllers %d\n"
@@ -892,6 +923,9 @@ void mb64_e2e_write_state(void) {
             sMb64E2eDeathStateResetProbeResetHiddenStars,
             sMb64E2eDeathStateResetProbeResetHiddenCounter,
             sMb64E2eDeathStateResetProbeStarDelta,
+            sMb64E2eDeathStateResetProbeHealth,
+            sMb64E2eDeathStateResetProbeHurtCounter,
+            sMb64E2eDeathStateResetProbeHealCounter,
             sMb64E2eDeathBubbleProbePassed,
             sMb64E2eDeathBubbleProbeStarted,
             sMb64E2eDeathBubbleProbeAction,
@@ -972,6 +1006,16 @@ void mb64_e2e_write_state(void) {
             sMb64E2eNoteblockProbeBlockSurfaces,
             sMb64E2eNoteblockProbeMaxHurtCounter,
             sMb64E2eNoteblockProbeMaxSquishTimer,
+            sMb64E2eOnOffBlockProbePassed,
+            sMb64E2eOnOffBlockProbeStarted,
+            sMb64E2eOnOffBlockProbeFloorIsBlock,
+            sMb64E2eOnOffBlockProbePlatformIsBlock,
+            (double)sMb64E2eOnOffBlockProbeFloorGap,
+            (double)sMb64E2eOnOffBlockProbeBlockX,
+            (double)sMb64E2eOnOffBlockProbeBlockY,
+            (double)sMb64E2eOnOffBlockProbeBlockZ,
+            sMb64E2eOnOffBlockProbeAnimState,
+            sMb64E2eOnOffBlockProbeActiveFlags,
             sMb64E2eWoodplatProbePassed,
             sMb64E2eWoodplatProbeStarted,
             sMb64E2eWoodplatProbeControllers,
@@ -1351,6 +1395,25 @@ static bool mb64_e2e_place_mario(Vec3f pos) {
     gMarioObject->oPosY = vacant[1];
     gMarioObject->oPosZ = vacant[2];
     vec3f_set(gMarioObject->header.gfx.pos, vacant[0], vacant[1], vacant[2]);
+    gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    return true;
+}
+
+static bool mb64_e2e_place_mario_exact(Vec3f pos, s16 yaw) {
+    if (gMarioState == NULL || gMarioObject == NULL) { return false; }
+    vec3f_set(gMarioState->pos, pos[0], pos[1], pos[2]);
+    vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
+    gMarioState->forwardVel = 0.0f;
+    gMarioState->faceAngle[1] = yaw;
+    mb64_e2e_restore_mario_state();
+    vec3f_set(gMarioState->pos, pos[0], pos[1], pos[2]);
+    vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
+    gMarioState->forwardVel = 0.0f;
+    gMarioState->faceAngle[1] = yaw;
+    gMarioObject->oPosX = pos[0];
+    gMarioObject->oPosY = pos[1];
+    gMarioObject->oPosZ = pos[2];
+    vec3f_set(gMarioObject->header.gfx.pos, pos[0], pos[1], pos[2]);
     gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     return true;
 }
@@ -2012,15 +2075,15 @@ static bool mb64_e2e_focus_stands_on_block(const char *target) {
 
     vec3f_set(sMb64E2eFocusPoint,
               gMarioState->pos[0],
-              gMarioState->pos[1] + 150.0f,
+              gMarioState->pos[1] + 95.0f,
               gMarioState->pos[2]);
     vec3f_set(sMb64E2eFocusMarioPoint,
               gMarioState->pos[0],
               gMarioState->pos[1],
               gMarioState->pos[2]);
-    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 260.0f, -820.0f);
-    sMb64E2eForceFocusCameraOffset = true;
-    gOverrideFOV = 30.0f;
+    vec3f_set(sMb64E2eFocusCameraOffset, 520.0f, 260.0f, 720.0f);
+    sMb64E2eForceFocusCameraOffset = false;
+    gOverrideFOV = 45.0f;
     sMb64E2eFocusMarioActive = true;
     sMb64E2eHideMarioForFocus = false;
     sMb64E2eFocusLivePokey = false;
@@ -2140,7 +2203,7 @@ static void mb64_e2e_spin_camera(void) {
                       sMb64E2eFocusMarioPoint[1],
                       sMb64E2eFocusMarioPoint[2]);
             vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
-            gMarioState->faceAngle[1] = 0x8000;
+            gMarioState->faceAngle[1] = 0xA000;
             gMarioObject->oPosX = sMb64E2eFocusMarioPoint[0];
             gMarioObject->oPosY = sMb64E2eFocusMarioPoint[1];
             gMarioObject->oPosZ = sMb64E2eFocusMarioPoint[2];
@@ -3074,6 +3137,121 @@ static void mb64_e2e_sample_woodplat_collision_child(void) {
         if (floor != NULL && floor->object == child) {
             sMb64E2eWoodplatProbeFloorChild = 1;
         }
+    }
+}
+
+static struct Object *mb64_e2e_find_red_onoff_block_object(void) {
+    uintptr_t *behavior = segmented_to_virtual(bhvMb64OnOffBlock);
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            obj->behavior != behavior ||
+            obj->oBehParams2ndByte != 0) {
+            continue;
+        }
+        return obj;
+    }
+    return NULL;
+}
+
+static bool mb64_e2e_probe_onoff_block_collision(void) {
+    sMb64E2eOnOffBlockProbePassed = -1;
+    sMb64E2eOnOffBlockProbeStarted = 1;
+    sMb64E2eOnOffBlockProbeFrames = 90;
+    sMb64E2eOnOffBlockProbeFloorIsBlock = 0;
+    sMb64E2eOnOffBlockProbePlatformIsBlock = 0;
+    sMb64E2eOnOffBlockProbeFloorGap = 10000.0f;
+    sMb64E2eOnOffBlockProbeAnimState = -1;
+    sMb64E2eOnOffBlockProbeActiveFlags = 0;
+    sMb64E2eOnOffBlockProbeBlock = mb64_e2e_find_red_onoff_block_object();
+
+    if (sMb64E2eOnOffBlockProbeBlock == NULL || gMarioState == NULL || gMarioObject == NULL) {
+        sMb64E2eOnOffBlockProbePassed = 0;
+        printf("[MB64_E2E] on/off block collision probe failed: no red on/off block or Mario state\n");
+        return false;
+    }
+
+    struct Object *block = sMb64E2eOnOffBlockProbeBlock;
+    sMb64E2eOnOffBlockProbeBlockX = block->oPosX;
+    sMb64E2eOnOffBlockProbeBlockY = block->oPosY;
+    sMb64E2eOnOffBlockProbeBlockZ = block->oPosZ;
+    sMb64E2eOnOffBlockProbeAnimState = block->oAnimState;
+    sMb64E2eOnOffBlockProbeActiveFlags = block->activeFlags;
+
+    Vec3f pos = { block->oPosX, block->oPosY + 210.0f, block->oPosZ };
+    mb64_e2e_place_mario_exact(pos, 0xA000);
+    gMarioState->vel[0] = 0.0f;
+    gMarioState->vel[1] = -12.0f;
+    gMarioState->vel[2] = 0.0f;
+    gMarioState->forwardVel = 0.0f;
+    gMarioState->health = 0x880;
+    gMarioState->hurtCounter = 0;
+    gMarioState->healCounter = 0;
+    gMarioObject->platform = NULL;
+    set_mario_action(gMarioState, ACT_FREEFALL, 0);
+
+    vec3f_set(sMb64E2eFocusPoint, block->oPosX, block->oPosY + 140.0f, block->oPosZ);
+    vec3f_set(sMb64E2eFocusMarioPoint, pos[0], pos[1], pos[2]);
+    vec3f_set(sMb64E2eFocusCameraOffset, 560.0f, 300.0f, 660.0f);
+    sMb64E2eFocusMarioActive = true;
+    sMb64E2eFocusMarioPlaced = true;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "onoff_block_collision");
+    mb64_e2e_ack_focus("onoff_block_collision");
+
+    printf("[MB64_E2E] on/off block collision probe started block=(%.1f,%.1f,%.1f) anim=%d flags=0x%x\n",
+           (double)block->oPosX,
+           (double)block->oPosY,
+           (double)block->oPosZ,
+           block->oAnimState,
+           block->activeFlags);
+    return true;
+}
+
+static void mb64_e2e_update_onoff_block_collision(void) {
+    if (sMb64E2eOnOffBlockProbeFrames <= 0 ||
+        sMb64E2eOnOffBlockProbePassed >= 0 ||
+        gMarioState == NULL) {
+        return;
+    }
+
+    struct Object *block = sMb64E2eOnOffBlockProbeBlock;
+    if (block == NULL || block->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        sMb64E2eOnOffBlockProbePassed = 0;
+    } else {
+        sMb64E2eOnOffBlockProbeAnimState = block->oAnimState;
+        sMb64E2eOnOffBlockProbeActiveFlags = block->activeFlags;
+        sMb64E2eOnOffBlockProbePlatformIsBlock =
+            gMarioObject != NULL && gMarioObject->platform == block;
+        sMb64E2eOnOffBlockProbeFloorIsBlock =
+            gMarioState->floor != NULL && gMarioState->floor->object == block;
+        sMb64E2eOnOffBlockProbeFloorGap =
+            gMarioState->floor != NULL ? absf(gMarioState->pos[1] - gMarioState->floorHeight) : 10000.0f;
+
+        if ((sMb64E2eOnOffBlockProbePlatformIsBlock || sMb64E2eOnOffBlockProbeFloorIsBlock) &&
+            sMb64E2eOnOffBlockProbeFloorGap <= 40.0f &&
+            gMarioState->pos[1] >= block->oPosY + 80.0f) {
+            sMb64E2eOnOffBlockProbePassed = 1;
+        } else if (--sMb64E2eOnOffBlockProbeFrames <= 0) {
+            sMb64E2eOnOffBlockProbePassed = 0;
+        }
+    }
+
+    if (sMb64E2eOnOffBlockProbePassed >= 0) {
+        printf("[MB64_E2E] on/off block collision probe passed=%d floor=%d platform=%d gap=%.1f block=(%.1f,%.1f,%.1f) mario=(%.1f,%.1f,%.1f) anim=%d flags=0x%x\n",
+               sMb64E2eOnOffBlockProbePassed,
+               sMb64E2eOnOffBlockProbeFloorIsBlock,
+               sMb64E2eOnOffBlockProbePlatformIsBlock,
+               (double)sMb64E2eOnOffBlockProbeFloorGap,
+               (double)sMb64E2eOnOffBlockProbeBlockX,
+               (double)sMb64E2eOnOffBlockProbeBlockY,
+               (double)sMb64E2eOnOffBlockProbeBlockZ,
+               (double)gMarioState->pos[0],
+               (double)gMarioState->pos[1],
+               (double)gMarioState->pos[2],
+               sMb64E2eOnOffBlockProbeAnimState,
+               sMb64E2eOnOffBlockProbeActiveFlags);
     }
 }
 
@@ -4968,6 +5146,9 @@ static bool mb64_e2e_probe_death_state_reset(void) {
     sMb64E2eDeathStateResetProbeResetHiddenStars = count_objects_with_behavior(bhvHiddenRedCoinStar);
     sMb64E2eDeathStateResetProbeResetHiddenCounter = -1;
     sMb64E2eDeathStateResetProbeStarDelta = 0;
+    sMb64E2eDeathStateResetProbeHealth = gMarioState != NULL ? gMarioState->health : -1;
+    sMb64E2eDeathStateResetProbeHurtCounter = gMarioState != NULL ? gMarioState->hurtCounter : -1;
+    sMb64E2eDeathStateResetProbeHealCounter = gMarioState != NULL ? gMarioState->healCounter : -1;
     sMb64E2eRedCoinStarProbeStartStars =
         count_objects_with_behavior(bhvStar) + count_objects_with_behavior(bhvStarSpawnCoordinates);
 
@@ -5067,6 +5248,9 @@ static void mb64_e2e_update_death_state_reset_probe(void) {
         struct Object *hiddenStar = mb64_e2e_first_object_with_behavior(bhvHiddenRedCoinStar);
         sMb64E2eDeathStateResetProbeResetHiddenCounter =
             hiddenStar != NULL ? hiddenStar->oHiddenStarTriggerCounter : -1;
+        sMb64E2eDeathStateResetProbeHealth = gMarioState->health;
+        sMb64E2eDeathStateResetProbeHurtCounter = gMarioState->hurtCounter;
+        sMb64E2eDeathStateResetProbeHealCounter = gMarioState->healCounter;
 
         if (sMb64E2eDeathStateResetProbeSawWarp &&
             sDelayedWarpOp == WARP_OP_NONE &&
@@ -5075,16 +5259,22 @@ static void mb64_e2e_update_death_state_reset_probe(void) {
             sMb64E2eDeathStateResetProbeResetRedCoins == sMb64E2eDeathStateResetProbeAuthoredRedCoins &&
             sMb64E2eDeathStateResetProbeResetHiddenStars > 0 &&
             sMb64E2eDeathStateResetProbeResetHiddenCounter == 0 &&
-            sMb64E2eDeathStateResetProbeStarDelta == 0) {
+            sMb64E2eDeathStateResetProbeStarDelta == 0 &&
+            sMb64E2eDeathStateResetProbeHealth == 0x880 &&
+            sMb64E2eDeathStateResetProbeHurtCounter == 0 &&
+            sMb64E2eDeathStateResetProbeHealCounter == 0) {
             sMb64E2eDeathStateResetProbePassed = 1;
             sMb64E2eDeathStateResetProbeFrames = 0;
             sMb64E2eDeathStateResetProbePhase = MB64_E2E_DEATH_RESET_PHASE_IDLE;
-            printf("[MB64_E2E] death state reset probe passed distance=%.3f reset_reds=%d hidden_stars=%d hidden_counter=%d star_delta=%d\n",
+            printf("[MB64_E2E] death state reset probe passed distance=%.3f reset_reds=%d hidden_stars=%d hidden_counter=%d star_delta=%d health=%d hurt=%d heal=%d\n",
                    (double)sMb64E2eDeathStateResetProbeDistance,
                    sMb64E2eDeathStateResetProbeResetRedCoins,
                    sMb64E2eDeathStateResetProbeResetHiddenStars,
                    sMb64E2eDeathStateResetProbeResetHiddenCounter,
-                   sMb64E2eDeathStateResetProbeStarDelta);
+                   sMb64E2eDeathStateResetProbeStarDelta,
+                   sMb64E2eDeathStateResetProbeHealth,
+                   sMb64E2eDeathStateResetProbeHurtCounter,
+                   sMb64E2eDeathStateResetProbeHealCounter);
             return;
         }
     }
@@ -5093,7 +5283,7 @@ static void mb64_e2e_update_death_state_reset_probe(void) {
     if (sMb64E2eDeathStateResetProbeFrames == 0) {
         sMb64E2eDeathStateResetProbePassed = 0;
         sMb64E2eDeathStateResetProbePhase = MB64_E2E_DEATH_RESET_PHASE_IDLE;
-        printf("[MB64_E2E] death state reset probe failed phase=%d saw_warp=%d distance=%.3f authored_reds=%d collected_reds=%d reset_reds=%d hidden_stars=%d hidden_counter=%d star_delta=%d delayed=%d transition=%d\n",
+        printf("[MB64_E2E] death state reset probe failed phase=%d saw_warp=%d distance=%.3f authored_reds=%d collected_reds=%d reset_reds=%d hidden_stars=%d hidden_counter=%d star_delta=%d health=%d hurt=%d heal=%d delayed=%d transition=%d\n",
                sMb64E2eDeathStateResetProbePhase,
                sMb64E2eDeathStateResetProbeSawWarp,
                (double)sMb64E2eDeathStateResetProbeDistance,
@@ -5103,6 +5293,9 @@ static void mb64_e2e_update_death_state_reset_probe(void) {
                sMb64E2eDeathStateResetProbeResetHiddenStars,
                sMb64E2eDeathStateResetProbeResetHiddenCounter,
                sMb64E2eDeathStateResetProbeStarDelta,
+               sMb64E2eDeathStateResetProbeHealth,
+               sMb64E2eDeathStateResetProbeHurtCounter,
+               sMb64E2eDeathStateResetProbeHealCounter,
                sDelayedWarpOp,
                gWarpTransition.isActive ? 1 : 0);
     }
@@ -5726,6 +5919,11 @@ static void mb64_e2e_focus_object(void) {
     }
 
     if (mb64_e2e_focus_collision_debug_wall(target)) {
+        return;
+    }
+
+    if (target != NULL && strcmp(target, "onoff_block_collision") == 0 &&
+        mb64_e2e_probe_onoff_block_collision()) {
         return;
     }
 

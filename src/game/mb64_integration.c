@@ -29,6 +29,7 @@
 #include "envfx.h"
 #include "geo_commands.h"
 #include "interaction.h"
+#include "level_update.h"
 #include "level_geo.h"
 #include "mario.h"
 #include "object_fields.h"
@@ -278,6 +279,15 @@ static void mb64_integration_reset_spawned_star_state(void) {
     gSpawnedStarHiddenCount = 0;
 }
 
+static void mb64_integration_restore_mario_after_death_reset(void) {
+    if (gMarioState == NULL) {
+        return;
+    }
+    gMarioState->health = 0x880;
+    gMarioState->hurtCounter = 0;
+    gMarioState->healCounter = 0;
+}
+
 bool mb64_integration_reset_after_death_warp(void) {
     if (gMb64Level == NULL || gCurrentArea == NULL) {
         return false;
@@ -286,6 +296,7 @@ bool mb64_integration_reset_after_death_warp(void) {
     mb64_integration_reset_spawned_star_state();
     mb64_objects_spawn(gMb64Level);
     mb64_collision_reapply_last_spawn(false);
+    mb64_integration_restore_mario_after_death_reset();
     printf("[MB64_INTEGRATION] death reset applied objs=%u reds=%d\n",
            gMb64Level->header.object_count,
            gCurrentArea != NULL ? gCurrentArea->numRedCoins : -1);

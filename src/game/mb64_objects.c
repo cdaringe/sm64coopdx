@@ -2596,6 +2596,8 @@ void bhv_mb64_onoff_button_loop(void) {
 
 void bhv_mb64_onoff_block_init(void) {
     struct Object *cur = gCurrentObject;
+    cur->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
+    cur->oCollisionDistance = MB64_TILE_SCALE;
     cur->oAnimState = cur->oBehParams2ndByte != 0;
     mb64_apply_onoff_block_visual(cur, cur->oBehParams2ndByte != 0 ? sMb64PlayOnOff : !sMb64PlayOnOff);
 }
