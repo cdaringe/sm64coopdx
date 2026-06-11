@@ -486,9 +486,9 @@ struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO(E_MODEL_MAKER_SHOWRUNNER_SPIKE,         srspike_geo),
     MODEL_UTIL_GEO(E_MODEL_MAKER_SHOWRUNNER_BALL,          srball_1_geo),
     MODEL_UTIL_GEO(E_MODEL_MAKER_SHOWRUNNER_BALL_2,        srball_2_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_TOAD,                     toad_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_TUXIE,                    penguin_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_UKIKI,                    ukiki_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_TOAD,                     mb64_maker_toad_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_TUXIE,                    mb64_maker_penguin_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_UKIKI,                    mb64_maker_ukiki_geo),
 };
 
 #define CUSTOM_MODEL_CHUNK_SIZE 256

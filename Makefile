@@ -1271,7 +1271,19 @@ $(MB64_ACTOR_ASSET_PARITY_STAMP): tools/verify_mb64_actor_assets.py $(MB64_ACTOR
 	@touch $@
 
 $(BUILD_DIR)/actors/group2_geo.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
-$(BUILD_DIR)/actors/mb64_maker.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
+$(BUILD_DIR)/actors/mb64_maker.o: $(MB64_ACTOR_ASSET_PARITY_STAMP) \
+	$(BUILD_DIR)/actors/mb64_toad/toad_face.rgba16.inc.c \
+	$(BUILD_DIR)/actors/mb64_toad/toad_head.rgba16.inc.c \
+	$(BUILD_DIR)/actors/mb64_penguin/penguin_beak.rgba16.inc.c \
+	$(BUILD_DIR)/actors/mb64_penguin/penguin_eye_angry.rgba16.inc.c \
+	$(BUILD_DIR)/actors/mb64_penguin/penguin_eye_angry_unused.rgba16.inc.c \
+	$(BUILD_DIR)/actors/mb64_penguin/penguin_eye_closed.rgba16.inc.c \
+	$(BUILD_DIR)/actors/mb64_penguin/penguin_eye_half_closed.rgba16.inc.c \
+	$(BUILD_DIR)/actors/mb64_penguin/penguin_eye_open.rgba16.inc.c \
+	$(BUILD_DIR)/actors/mb64_ukiki/ukiki_butt.rgba16.inc.c \
+	$(BUILD_DIR)/actors/mb64_ukiki/ukiki_face.rgba16.inc.c \
+	$(BUILD_DIR)/actors/mb64_ukiki/ukiki_face_blink.rgba16.inc.c \
+	$(BUILD_DIR)/actors/mb64_ukiki/ukiki_fur.rgba16.inc.c
 $(BUILD_DIR)/src/game/mb64_objects.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
 
 $(MB64_ARCHITECTURE_STAMP): tools/verify_mb64_architecture.py src/game/level_update.c src/pc/lua/smlua_functions.c mods/mb64-loader/main.lua
