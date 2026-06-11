@@ -124,9 +124,9 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_MASK": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; libmb64 owns pickup constants/predicates while CoopDx lacks MB64 player powerup state"),
     "OBJECT_TYPE_MOLEMAN": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Moleman uses MB64-owned NPC constants with CoopDx's multiplayer-safe Bob-omb Buddy text loop"),
     "OBJECT_TYPE_COBIE": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Cobie uses MB64-owned NPC constants with CoopDx's multiplayer-safe Bob-omb Buddy text loop"),
-    "OBJECT_TYPE_TOAD": ExceptionSpec(frozenset({"behavior", "model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; maker Toad model still not exported"),
-    "OBJECT_TYPE_TUXIE": ExceptionSpec(frozenset({"behavior", "model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; maker Tuxie model still not exported"),
-    "OBJECT_TYPE_UKIKI": ExceptionSpec(frozenset({"behavior", "model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; maker Ukiki model still not exported"),
+    "OBJECT_TYPE_TOAD": ExceptionSpec(frozenset({"behavior"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter"),
+    "OBJECT_TYPE_TUXIE": ExceptionSpec(frozenset({"behavior"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter"),
+    "OBJECT_TYPE_UKIKI": ExceptionSpec(frozenset({"behavior"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter"),
     "OBJECT_TYPE_TRIGGER": ExceptionSpec(frozenset({"behavior", "model"}), "debug-visible placeholder until MB64 trigger behavior is exported"),
     "OBJECT_TYPE_TRIGGER_STAR": ExceptionSpec(frozenset({"model"}), "uses transparent star model for hidden trigger star"),
     "OBJECT_TYPE_WHOMP": ExceptionSpec(frozenset({"model"}), "maker Whomp model not exported through MB64 model path yet"),
@@ -192,6 +192,9 @@ MODEL_ALIASES = {
     "E_MODEL_MAKER_MASK": "MODEL_MAKER_MASK",
     "E_MODEL_MAKER_MOLEMAN": "MODEL_MAKER_MOLEMAN",
     "E_MODEL_MAKER_COBIE": "MODEL_MAKER_COBIE",
+    "E_MODEL_MAKER_TOAD": "MODEL_MAKER_TOAD",
+    "E_MODEL_MAKER_TUXIE": "MODEL_MAKER_TUXIE",
+    "E_MODEL_MAKER_UKIKI": "MODEL_MAKER_UKIKI",
 }
 
 

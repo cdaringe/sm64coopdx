@@ -408,6 +408,9 @@ enum ModelExtendedId {
     E_MODEL_MAKER_MASK,
     E_MODEL_MAKER_MOLEMAN,
     E_MODEL_MAKER_COBIE,
+    E_MODEL_MAKER_TOAD,
+    E_MODEL_MAKER_TUXIE,
+    E_MODEL_MAKER_UKIKI,
 
     /* MB64-only extended models are appended to avoid renumbering vanilla IDs. */
     E_MODEL_MB64_BULLET_BILL,

@@ -483,6 +483,9 @@ struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO(E_MODEL_MAKER_MASK,                     billmask_geo),
     MODEL_UTIL_GEO(E_MODEL_MAKER_MOLEMAN,                  moleman3_geo),
     MODEL_UTIL_GEO(E_MODEL_MAKER_COBIE,                    cobie2_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_TOAD,                     toad_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_TUXIE,                    penguin_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_UKIKI,                    ukiki_geo),
 };
 
 #define CUSTOM_MODEL_CHUNK_SIZE 256
