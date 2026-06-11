@@ -99,6 +99,7 @@
 #define /*0x140*/ oParentRelativePosZ         OBJECT_FIELD_F32(O_PARENT_RELATIVE_POS_INDEX + 2)
 #define /*0x144*/ oBehParams2ndByte           OBJECT_FIELD_S32(0x2F)
 #define /*0x148*/ oMb64AuthoredType           OBJECT_FIELD_S32(0x30)
+#define /*0x14C*/ oMb64AuthoredImbue          OBJECT_FIELD_S32(0x31)
 #define /*0x14C*/ oAction                     OBJECT_FIELD_S32(0x31)
 #define /*0x150*/ oSubAction                  OBJECT_FIELD_S32(0x32)
 #define /*0x154*/ oTimer                      OBJECT_FIELD_S32(0x33)
@@ -816,6 +817,7 @@
 #define /*0x104*/ oPokeyTargetYaw           OBJECT_FIELD_S32(0x1F)
 #define /*0x108*/ oPokeyChangeTargetTimer   OBJECT_FIELD_S32(0x20)
 #define /*0x10C*/ oPokeyTurningAwayFromWall OBJECT_FIELD_S32(0x21)
+#define /*0x110*/ oMb64PokeyQuicksandDepth  OBJECT_FIELD_F32(0x22)
 
 /* Pokey Body Part */
 #define /*0x0F8*/ oPokeyBodyPartDeathDelayAfterHeadKilled OBJECT_FIELD_S32(0x1C)

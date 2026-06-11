@@ -1466,10 +1466,6 @@ void bhv_mb64_exclamation_box_loop(void) {
     mb64_apply_exclamation_box_visual(o);
 }
 
-#define MB64_POKEY_PART_BP_HEAD 0
-#define MB64_POKEY_NUM_SEGMENTS 5
-#define MB64_BITMASK(num) ((1 << (num)) - 1)
-
 static struct ObjectHitbox sMb64BulletBillHitbox = {
     /* interactType:      */ INTERACT_DAMAGE,
     /* downOffset:        */ 250,
@@ -1514,6 +1510,30 @@ static u8 sMb64PokeyBodyPartAttackHandlers[] = {
     /* ATTACK_FAST_ATTACK:           */ ATTACK_HANDLER_KNOCKBACK,
     /* ATTACK_FROM_BELOW:            */ ATTACK_HANDLER_KNOCKBACK,
 };
+
+static void mb64_pokey_update_quicksand_depth(struct Object *obj) {
+    if (obj == NULL || obj->oFloor == NULL) {
+        return;
+    }
+
+    switch (obj->oFloor->type) {
+        case SURFACE_INSTANT_QUICKSAND:
+            obj->oMb64PokeyQuicksandDepth += 1.0f;
+            break;
+        case SURFACE_DEEP_QUICKSAND:
+            if (obj->oMb64PokeyQuicksandDepth < 15.0f) {
+                obj->oMb64PokeyQuicksandDepth += 1.0f;
+            }
+            break;
+        default:
+            if (obj->oMb64PokeyQuicksandDepth <= 10.0f) {
+                obj->oMb64PokeyQuicksandDepth = 0.0f;
+            } else {
+                obj->oMb64PokeyQuicksandDepth -= 10.0f;
+            }
+            break;
+    }
+}
 
 extern s32 approach_f32_ptr(f32 *px, f32 target, f32 delta);
 extern s16 random_linear_offset(s16 base, s16 range);
@@ -2151,9 +2171,9 @@ void bhv_mb64_bullet_bill_loop(void) {
 }
 
 void bhv_mb64_pokey_body_part_update(void) {
+    const mb64_pokey_config_t *config = mb64_pokey_config();
     s16 offsetAngle;
     f32 baseHeight;
-    const s16 bodyStep = 120;
 
     o->header.gfx.node.flags |= GRAPH_RENDER_BILLBOARD;
     if (o->header.gfx.sharedChild != NULL) {
@@ -2168,7 +2188,7 @@ void bhv_mb64_pokey_body_part_update(void) {
                    o->parentObj != NULL ? obj_has_behavior(o->parentObj, bhvMb64Pokey) : 0,
                    (double)o->oPosX, (double)o->oPosY, (double)o->oPosZ);
         }
-        if (o->oBehParams2ndByte == MB64_POKEY_PART_BP_HEAD) {
+        if (o->oBehParams2ndByte == config->head_part_index) {
             obj_die_if_health_non_positive();
         } else {
             obj_mark_for_deletion(o);
@@ -2176,15 +2196,18 @@ void bhv_mb64_pokey_body_part_update(void) {
         return;
     }
 
-    if (obj_update_standard_actions(3.0f)) {
-        if (o->parentObj->oAction == POKEY_ACT_UNLOAD_PARTS) {
+    if (obj_update_standard_actions(config->standard_action_scale)) {
+        if (o->parentObj->oAction == MB64_POKEY_ACT_UNLOAD_PARTS) {
             obj_mark_for_deletion(o);
         } else {
             cur_obj_update_floor_and_walls();
-            obj_update_blinking(&o->oPokeyBodyPartBlinkTimer, 30, 60, 4);
+            obj_update_blinking(&o->oPokeyBodyPartBlinkTimer,
+                                config->blink_min_frames,
+                                config->blink_max_frames,
+                                config->blink_random_frames);
 
-            if (o->oBehParams2ndByte > 1
-                && !(o->parentObj->oPokeyAliveBodyPartFlags & (1 << (o->oBehParams2ndByte - 1)))) {
+            if (mb64_pokey_should_shift_part(o->oBehParams2ndByte,
+                                             o->parentObj->oPokeyAliveBodyPartFlags)) {
                 o->parentObj->oPokeyAliveBodyPartFlags =
                     o->parentObj->oPokeyAliveBodyPartFlags | 1 << (o->oBehParams2ndByte - 1);
 
@@ -2192,19 +2215,22 @@ void bhv_mb64_pokey_body_part_update(void) {
                     o->parentObj->oPokeyAliveBodyPartFlags & ((1 << o->oBehParams2ndByte) ^ ~0);
 
                 o->oBehParams2ndByte -= 1;
-            } else if (o->parentObj->oPokeyBottomBodyPartSize < 1.0f
-                     && o->oBehParams2ndByte + 1 == o->parentObj->oPokeyNumAliveBodyParts) {
-                approach_f32_ptr(&o->parentObj->oPokeyBottomBodyPartSize, 1.0f, 0.1f);
-                cur_obj_scale(o->parentObj->oPokeyBottomBodyPartSize * 3.0f);
+            } else if (mb64_pokey_should_expand_bottom(o->parentObj->oPokeyBottomBodyPartSize,
+                                                       o->oBehParams2ndByte,
+                                                       o->parentObj->oPokeyNumAliveBodyParts)) {
+                approach_f32_ptr(&o->parentObj->oPokeyBottomBodyPartSize, 1.0f, config->expand_step);
+                cur_obj_scale(o->parentObj->oPokeyBottomBodyPartSize * config->scale);
             }
 
-            offsetAngle = o->oBehParams2ndByte * 0x4000 + o->oTimer * 0x800;
-            o->oPosX = o->parentObj->oPosX + coss(offsetAngle) * 6.0f;
-            o->oPosZ = o->parentObj->oPosZ + sins(offsetAngle) * 6.0f;
+            offsetAngle = mb64_pokey_part_offset_angle(o->oBehParams2ndByte, o->oTimer);
+            o->oPosX = o->parentObj->oPosX + coss(offsetAngle) * config->sway_radius;
+            o->oPosZ = o->parentObj->oPosZ + sins(offsetAngle) * config->sway_radius;
 
-            baseHeight = o->parentObj->oPosY
-                         + (bodyStep * (o->parentObj->oPokeyNumAliveBodyParts - o->oBehParams2ndByte) - (bodyStep * 2))
-                         + bodyStep * o->parentObj->oPokeyBottomBodyPartSize;
+            baseHeight = mb64_pokey_part_base_height(o->parentObj->oPosY,
+                                                     o->parentObj->oPokeyNumAliveBodyParts,
+                                                     o->oBehParams2ndByte,
+                                                     o->parentObj->oPokeyBottomBodyPartSize,
+                                                     o->parentObj->oMb64PokeyQuicksandDepth);
 
             if (o->oPosY < baseHeight) {
                 o->oPosY = baseHeight;
@@ -2221,11 +2247,20 @@ void bhv_mb64_pokey_body_part_update(void) {
                        (o->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) != 0);
             }
 
-            o->oNumLootCoins = (o->oBehParams2ndByte == MB64_POKEY_PART_BP_HEAD) ? -1 : 0;
+            o->oNumLootCoins = (o->oBehParams2ndByte == config->head_part_index
+                                && o->parentObj->oMb64AuthoredImbue == MB64_IMBUE_NONE) ? -1 : 0;
 
-            if (obj_handle_attacks(&sMb64PokeyBodyPartHitbox, o->oAction, sMb64PokeyBodyPartAttackHandlers)) {
+            if (mb64_pokey_should_die_in_quicksand(o->oBehParams2ndByte,
+                                                   o->parentObj->oPokeyNumAliveBodyParts,
+                                                   o->parentObj->oMb64PokeyQuicksandDepth)) {
+                o->parentObj->oMb64PokeyQuicksandDepth = 0.0f;
                 o->parentObj->oPokeyNumAliveBodyParts--;
-                if (o->oBehParams2ndByte == MB64_POKEY_PART_BP_HEAD) {
+                o->parentObj->oPokeyAliveBodyPartFlags =
+                    o->parentObj->oPokeyAliveBodyPartFlags & ((1 << o->oBehParams2ndByte) ^ ~0);
+                obj_mark_for_deletion(o);
+            } else if (obj_handle_attacks(&sMb64PokeyBodyPartHitbox, o->oAction, sMb64PokeyBodyPartAttackHandlers)) {
+                o->parentObj->oPokeyNumAliveBodyParts--;
+                if (o->oBehParams2ndByte == config->head_part_index) {
                     o->parentObj->oPokeyHeadWasKilled = TRUE;
                 }
 
@@ -2239,32 +2274,29 @@ void bhv_mb64_pokey_body_part_update(void) {
                     obj_die_if_health_non_positive();
                 }
             } else {
-                o->oPokeyBodyPartDeathDelayAfterHeadKilled = (o->oBehParams2ndByte << 2) + 20;
+                o->oPokeyBodyPartDeathDelayAfterHeadKilled = mb64_pokey_part_death_delay(o->oBehParams2ndByte);
             }
 
-            o->oVelY -= 4.f;
+            o->oVelY -= config->gravity;
             o->oPosY += o->oVelY;
         }
     } else {
         o->oAnimState = 1;
     }
 
-    o->oGraphYOffset = o->header.gfx.scale[1] * 22.0f;
+    o->oGraphYOffset = mb64_pokey_part_graph_y_offset(o->header.gfx.scale[1]);
 }
 
 static void mb64_pokey_act_uninitialized(void) {
     const struct Mb64ObjectAdapter *adapter = &sAdapters[MB64_OBJECT_TYPE_POKEY];
+    const mb64_pokey_config_t *config = mb64_pokey_config();
     struct Object *bodyPart;
     s32 i;
-    const u8 segmentCount = MB64_POKEY_NUM_SEGMENTS;
-    const s16 bodyStep = 120;
-    const s16 headStartY = 480;
-    const f32 scale = adapter->scale;
     u16 partModel = mb64_resolve_model(NULL, adapter);
     u16 bodyModel = mb64_model_for_token("MODEL_MAKER_POKEY_BODY");
 
     cur_obj_set_model(MODEL_NONE);
-    if (o->oDistanceToMario >= o->oDrawingDistance) {
+    if (!mb64_pokey_should_spawn_parts(o->oDistanceToMario, o->oDrawingDistance)) {
         return;
     }
 
@@ -2274,11 +2306,11 @@ static void mb64_pokey_act_uninitialized(void) {
                (double)o->oDistanceToMario, (double)o->oDrawingDistance, partModel, bodyModel);
     }
 
-    for (i = 0; i < segmentCount; i++) {
-        bodyPart = spawn_object_relative(i, 0, -i * bodyStep + headStartY, 0, o, partModel, bhvMb64PokeyBodyPart);
+    for (i = 0; i < config->segment_count; i++) {
+        bodyPart = spawn_object_relative(i, 0, mb64_pokey_part_spawn_y(i), 0, o, partModel, bhvMb64PokeyBodyPart);
 
         if (bodyPart != NULL) {
-            obj_scale(bodyPart, scale);
+            obj_scale(bodyPart, config->scale);
             bodyPart->header.gfx.node.flags |= GRAPH_RENDER_BILLBOARD;
             if (bodyPart->header.gfx.sharedChild != NULL) {
                 bodyPart->header.gfx.sharedChild->extraFlags &= ~GRAPH_EXTRA_FORCE_3D;
@@ -2287,44 +2319,47 @@ static void mb64_pokey_act_uninitialized(void) {
                 printf("[MB64_POKEY] spawned part=%d model=%u node=%p pos=(%.1f,%.1f,%.1f) scale=%.2f\n",
                        i, partModel, (void *)bodyPart->header.gfx.sharedChild,
                        (double)bodyPart->oPosX, (double)bodyPart->oPosY, (double)bodyPart->oPosZ,
-                       (double)scale);
+                       (double)config->scale);
             }
         }
 
         partModel = bodyModel;
     }
 
-    o->oPokeyAliveBodyPartFlags = MB64_BITMASK(segmentCount);
-    o->oPokeyNumAliveBodyParts = segmentCount;
+    o->oPokeyAliveBodyPartFlags = mb64_pokey_alive_flags(config->segment_count);
+    o->oPokeyNumAliveBodyParts = config->segment_count;
     o->oPokeyBottomBodyPartSize = 1.0f;
-    o->oAction = POKEY_ACT_WANDER;
+    o->oMb64PokeyQuicksandDepth = 0.0f;
+    o->oAction = MB64_POKEY_ACT_WANDER;
 }
 
 static void mb64_pokey_act_wander(void) {
+    const mb64_pokey_config_t *config = mb64_pokey_config();
     struct Object* player = nearest_player_to_object(o);
     s32 distanceToPlayer = player ? dist_between_objects(o, player) : 10000;
     s32 angleToPlayer = player ? obj_angle_to_object(o, player) : 0;
-    const u8 segmentCount = MB64_POKEY_NUM_SEGMENTS;
 
-    s32 targetAngleOffset;
     struct Object *bodyPart;
+    u8 floorIsInstantQuicksand;
 
-    if (o->oPokeyNumAliveBodyParts == MB64_POKEY_PART_BP_HEAD) {
+    if (o->oPokeyNumAliveBodyParts == config->head_part_index) {
         obj_mark_for_deletion(o);
-    } else if (o->oDistanceToMario > o->oDrawingDistance + 500.0f) {
-        o->oAction = POKEY_ACT_UNLOAD_PARTS;
+    } else if (mb64_pokey_should_unload(o->oDistanceToMario, o->oDrawingDistance)) {
+        o->oAction = MB64_POKEY_ACT_UNLOAD_PARTS;
         o->oForwardVel = 0.0f;
     } else {
         treat_far_home_as_mario(1000.0f, &distanceToPlayer, &angleToPlayer);
         cur_obj_update_floor_and_walls();
+        mb64_pokey_update_quicksand_depth(o);
 
         if (o->oPokeyHeadWasKilled) {
             o->oForwardVel = 0.0f;
         } else {
-            o->oForwardVel = 5.0f;
+            o->oForwardVel = config->forward_speed;
 
-            if (o->oPokeyNumAliveBodyParts < segmentCount) {
-                if (o->oTimer > 100) {
+            floorIsInstantQuicksand = o->oFloor != NULL && o->oFloor->type == SURFACE_INSTANT_QUICKSAND;
+            if (o->oPokeyNumAliveBodyParts < config->segment_count) {
+                if (mb64_pokey_should_regrow(o->oPokeyNumAliveBodyParts, o->oTimer, floorIsInstantQuicksand)) {
                     bodyPart = spawn_object_relative(o->oPokeyNumAliveBodyParts, 0, 0, 0, o,
                                                      mb64_model_for_token("MODEL_MAKER_POKEY_BODY"), bhvMb64PokeyBodyPart);
 
@@ -2345,9 +2380,9 @@ static void mb64_pokey_act_wander(void) {
 
             if (o->oPokeyTurningAwayFromWall) {
                 o->oPokeyTurningAwayFromWall =
-                    obj_resolve_collisions_and_turn(o->oPokeyTargetYaw, 0x200);
+                    obj_resolve_collisions_and_turn(o->oPokeyTargetYaw, config->turn_step);
             } else {
-                if (distanceToPlayer >= 25000.0f) {
+                if (distanceToPlayer >= config->far_mario_distance) {
                     o->oPokeyTargetYaw = angleToPlayer;
                 }
 
@@ -2355,48 +2390,41 @@ static void mb64_pokey_act_wander(void) {
                           obj_bounce_off_walls_edges_objects(&o->oPokeyTargetYaw))) {
                     if (o->oPokeyChangeTargetTimer != 0) {
                         o->oPokeyChangeTargetTimer--;
-                    } else if (distanceToPlayer > 2000.0f) {
-                        o->oPokeyTargetYaw = obj_random_fixed_turn(0x2000);
-                        o->oPokeyChangeTargetTimer = random_linear_offset(30, 50);
+                    } else if (distanceToPlayer > config->random_wander_distance) {
+                        o->oPokeyTargetYaw = obj_random_fixed_turn(config->random_turn_step);
+                        o->oPokeyChangeTargetTimer = random_linear_offset(config->random_timer_min,
+                                                                          config->random_timer_range);
                     } else {
-                        targetAngleOffset = (s32)(0x4000 - (distanceToPlayer - 200.0f) * 10.0f);
-                        if (targetAngleOffset < 0) {
-                            targetAngleOffset = 0;
-                        } else if (targetAngleOffset > 0x4000) {
-                            targetAngleOffset = 0x4000;
-                        }
-
-                        if ((s16)(angleToPlayer - o->oMoveAngleYaw) > 0) {
-                            targetAngleOffset = -targetAngleOffset;
-                        }
-
-                        o->oPokeyTargetYaw = angleToPlayer + targetAngleOffset;
+                        o->oPokeyTargetYaw =
+                            angleToPlayer + mb64_pokey_target_angle_offset(distanceToPlayer,
+                                                                            angleToPlayer,
+                                                                            o->oMoveAngleYaw);
                     }
                 }
 
-                cur_obj_rotate_yaw_toward(o->oPokeyTargetYaw, 0x200);
+                cur_obj_rotate_yaw_toward(o->oPokeyTargetYaw, config->turn_step);
             }
         }
 
-        cur_obj_move_standard(-78);
+        cur_obj_move_standard(config->steep_slope_degrees);
     }
 }
 
 static void mb64_pokey_act_unload_parts(void) {
-    o->oAction = POKEY_ACT_UNINITIALIZED;
+    o->oAction = MB64_POKEY_ACT_UNINITIALIZED;
 }
 
 void bhv_mb64_pokey_update(void) {
     o->oDeathSound = SOUND_OBJ_POKEY_DEATH;
 
     switch (o->oAction) {
-        case POKEY_ACT_UNINITIALIZED:
+        case MB64_POKEY_ACT_UNINITIALIZED:
             mb64_pokey_act_uninitialized();
             break;
-        case POKEY_ACT_WANDER:
+        case MB64_POKEY_ACT_WANDER:
             mb64_pokey_act_wander();
             break;
-        case POKEY_ACT_UNLOAD_PARTS:
+        case MB64_POKEY_ACT_UNLOAD_PARTS:
             mb64_pokey_act_unload_parts();
             break;
     }
@@ -3765,6 +3793,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         }
 
         obj->oMb64AuthoredType = src->type;
+        obj->oMb64AuthoredImbue = src->imbue;
         sSpawnedObjects[sSpawnedObjectCount++] = obj;
         mb64_log_object_binding(src, adapter, "spawned", model, obj);
     }

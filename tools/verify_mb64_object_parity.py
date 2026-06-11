@@ -94,7 +94,7 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_PLATFORM_LOOPING": ExceptionSpec(frozenset({"behavior", "model"}), "uses native geo wrapper and coop path behavior until MB64 looping platform behavior is exported"),
     "OBJECT_TYPE_FLY_GUY": ExceptionSpec(frozenset({"model"}), "uses level-script model token until MB64 maker model export is unified"),
     "OBJECT_TYPE_FIRE_SPINNER": ExceptionSpec(frozenset({"model"}), "behavior owns fire-bar visuals; MB64 data uses MODEL_NONE"),
-    "OBJECT_TYPE_POKEY": ExceptionSpec(frozenset({"behavior", "model"}), "temporary MB64 Pokey wrapper; must preserve MB64 segmented behavior"),
+    "OBJECT_TYPE_POKEY": ExceptionSpec(frozenset({"behavior", "model"}), "libmb64 helper-backed MB64 Pokey adapter; CoopDx owns only engine calls"),
     "OBJECT_TYPE_SCUTTLEBUG": ExceptionSpec(frozenset({"model"}), "maker Scuttlebug model not exported through MB64 model path yet"),
     "OBJECT_TYPE_SKEETER": ExceptionSpec(frozenset({"model"}), "maker Skeeter model not exported through MB64 model path yet"),
     "OBJECT_TYPE_SNUFIT": ExceptionSpec(frozenset({"model"}), "maker Snufit model not exported through MB64 model path yet"),

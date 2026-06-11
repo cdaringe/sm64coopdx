@@ -2008,13 +2008,13 @@ static bool mb64_e2e_focus_stands_on_block(const char *target) {
 
     vec3f_set(sMb64E2eFocusPoint,
               gMarioState->pos[0],
-              gMarioState->pos[1] + 220.0f,
+              gMarioState->pos[1] + 180.0f,
               gMarioState->pos[2]);
     vec3f_set(sMb64E2eFocusMarioPoint,
               gMarioState->pos[0],
               gMarioState->pos[1],
               gMarioState->pos[2]);
-    vec3f_set(sMb64E2eFocusCameraOffset, 980.0f, 840.0f, 1320.0f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 520.0f, 620.0f, 760.0f);
     sMb64E2eForceFocusCameraOffset = true;
     gOverrideFOV = 45.0f;
     sMb64E2eFocusMarioActive = true;
@@ -3462,6 +3462,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstConveyor = NULL;
     const mb64_obj_t *firstTimedBlock = NULL;
     const mb64_obj_t *firstTimedBox = NULL;
+    const mb64_obj_t *chateauNearTimedBox = NULL;
     const mb64_obj_t *firstToad = NULL;
     const mb64_obj_t *firstTuxie = NULL;
     if (gMb64Level == NULL || gMb64Level->objects == NULL) { return NULL; }
@@ -3547,6 +3548,10 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
         if (obj->type == MB64_OBJECT_TYPE_TIMED_BOX && firstTimedBox == NULL) {
             firstTimedBox = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_TIMED_BOX && chateauNearTimedBox == NULL &&
+            obj->y >= 40 && obj->z <= 8) {
+            chateauNearTimedBox = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_TOAD && firstToad == NULL) {
             firstToad = obj;
@@ -3652,7 +3657,9 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "chateau_noteblock") == 0) { return firstNoteblock; }
     if (target != NULL && strcmp(target, "chateau_conveyor") == 0) { return firstConveyor; }
     if (target != NULL && strcmp(target, "chateau_timed_block") == 0) { return firstTimedBlock; }
-    if (target != NULL && strcmp(target, "chateau_timed_box") == 0) { return firstTimedBox; }
+    if (target != NULL && strcmp(target, "chateau_timed_box") == 0) {
+        return chateauNearTimedBox != NULL ? chateauNearTimedBox : firstTimedBox;
+    }
     if (target != NULL && strcmp(target, "chateau_toad") == 0) { return firstToad; }
     if (target != NULL && strcmp(target, "chateau_tuxie") == 0) { return firstTuxie; }
     if (target != NULL && strcmp(target, "distant_tree") == 0) {
