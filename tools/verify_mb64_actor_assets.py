@@ -33,18 +33,28 @@ MB64_BINDING_FILES: tuple[str, ...] = (
 )
 
 MB64_ACTOR_ROOTS: tuple[str, ...] = (
+    "actors/Rex",
+    "actors/badge",
     "actors/Hammerbro",
     "actors/billmask",
     "actors/blaster",
+    "actors/chicken",
+    "actors/cobie2",
+    "actors/crab",
+    "actors/crowbar",
     "actors/maker",
+    "actors/moleman3",
+    "actors/motos",
     "actors/onoffblock",
     "actors/onoffblock1",
     "actors/onoffblock2",
     "actors/onoffbutton",
     "actors/onoffswitch",
+    "actors/showrunner",
 )
 
 ADAPTATION_MODES: dict[str, str] = {
+    "actors/chicken/anims/anim_ArmatureAction.inc.c": "coopdx-animation-abi",
     "actors/blaster/geo_header.h": "const-gfx-header",
     "actors/maker/header.h": "maker-minecraft-header",
     "actors/maker/model.inc.c": "maker-minecraft-include",
@@ -127,6 +137,16 @@ def normalize_maker_minecraft_include(text: str) -> str:
     return text.replace('\n#include "actors/maker/minecrafttex.inc.c"\n', "\n")
 
 
+def normalize_coopdx_animation_abi(text: str) -> str:
+    text = re.sub(r"\bstatic const s16 ([A-Za-z0-9_]+_values\[\])", r"static const u16 \1", text)
+    text = re.sub(
+        r"\bstatic const struct Animation ([A-Za-z0-9_]+) = \{",
+        r"static const struct Animation \1[] = {",
+        text,
+    )
+    return text
+
+
 def normalize(text: str, mode: str) -> str:
     if mode == "verbatim":
         return text
@@ -138,6 +158,8 @@ def normalize(text: str, mode: str) -> str:
         return normalize_maker_minecraft_include(text)
     if mode == "strip-trailing-blank-lines":
         return text.rstrip() + "\n"
+    if mode == "coopdx-animation-abi":
+        return normalize_coopdx_animation_abi(text)
     raise SystemExit(f"unknown asset parity mode: {mode}")
 
 

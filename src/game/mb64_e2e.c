@@ -2008,15 +2008,15 @@ static bool mb64_e2e_focus_stands_on_block(const char *target) {
 
     vec3f_set(sMb64E2eFocusPoint,
               gMarioState->pos[0],
-              gMarioState->pos[1] + 180.0f,
+              gMarioState->pos[1] + 120.0f,
               gMarioState->pos[2]);
     vec3f_set(sMb64E2eFocusMarioPoint,
               gMarioState->pos[0],
               gMarioState->pos[1],
               gMarioState->pos[2]);
-    vec3f_set(sMb64E2eFocusCameraOffset, 520.0f, 620.0f, 760.0f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 650.0f, 1050.0f, -1500.0f);
     sMb64E2eForceFocusCameraOffset = true;
-    gOverrideFOV = 45.0f;
+    gOverrideFOV = 55.0f;
     sMb64E2eFocusMarioActive = true;
     sMb64E2eFocusMarioPlaced = false;
     sMb64E2eHideMarioForFocus = false;
