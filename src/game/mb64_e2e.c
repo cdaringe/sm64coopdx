@@ -309,6 +309,10 @@ static f32 sMb64E2ePoleClimbProbeDistance = -1.0f;
 static f32 sMb64E2ePoleClimbProbeX = 0.0f;
 static f32 sMb64E2ePoleClimbProbeY = 0.0f;
 static f32 sMb64E2ePoleClimbProbeZ = 0.0f;
+static s32 sMb64E2eNetworkLoadingActive = 0;
+static s32 sMb64E2eNetworkLoadingVersion = 0;
+static u32 sMb64E2eNetworkLoadingDownloadedBytes = 0;
+static u32 sMb64E2eNetworkLoadingTotalBytes = 0;
 static s32 sMb64E2eTraversalNudgeFrames = 0;
 static f32 sMb64E2eTraversalNudgeZ = 0.0f;
 static bool sMb64E2eCameraSpinInitialized = false;
@@ -316,6 +320,7 @@ static bool sMb64E2eCameraSpinContinuous = false;
 static bool sMb64E2eCameraSpinActive = false;
 static bool sMb64E2eFocusMarioPlaced = false;
 static s32 sMb64E2eCommandSerial = 0;
+static s32 sMb64E2eFocusRequestSerial = 0;
 static char sMb64E2eActiveTarget[32] = { 0 };
 static u16 sMb64E2eCameraSpinYaw = 0;
 static u32 sMb64E2eCameraSpinProgress = 0;
@@ -387,6 +392,15 @@ static void mb64_e2e_start_camera_spin_once(void) {
 
 static bool mb64_e2e_command_starts_with(const char *command, const char *prefix) {
     return command != NULL && prefix != NULL && strncmp(command, prefix, strlen(prefix)) == 0;
+}
+
+void mb64_e2e_set_network_loading(int active, int version,
+                                  unsigned int downloadedBytes,
+                                  unsigned int totalBytes) {
+    sMb64E2eNetworkLoadingActive = active ? 1 : 0;
+    sMb64E2eNetworkLoadingVersion = version;
+    sMb64E2eNetworkLoadingDownloadedBytes = downloadedBytes;
+    sMb64E2eNetworkLoadingTotalBytes = totalBytes;
 }
 
 void mb64_e2e_apply_command(const char *command) {
@@ -580,6 +594,7 @@ void mb64_e2e_write_state(void) {
             "z %.3f\n"
             "action %u\n"
             "target %s\n"
+            "focus_serial %d\n"
             "e2e_command_serial %d\n"
             "floor_type %d\n"
             "flat_seam_passed %d\n"
@@ -709,6 +724,10 @@ void mb64_e2e_write_state(void) {
             "red_coin_star_probe_hidden_stars %d\n"
             "red_coin_star_probe_star_delta %d\n"
             "red_coin_star_probe_counter %d\n"
+            "mb64_network_loading_active %d\n"
+            "mb64_network_loading_version %d\n"
+            "mb64_network_loading_downloaded_bytes %u\n"
+            "mb64_network_loading_total_bytes %u\n"
             "purple_switch_box_probe_passed %d\n"
             "purple_switch_box_probe_switches %d\n"
             "purple_switch_box_probe_boxes %d\n"
@@ -852,6 +871,7 @@ void mb64_e2e_write_state(void) {
             (double)stateZ,
             (unsigned int)gMarioState->action,
             sMb64E2eActiveTarget,
+            sMb64E2eFocusRequestSerial,
             sMb64E2eCommandSerial,
             floor != NULL ? floor->type : -1,
             sMb64E2eFlatSeamProbePassed,
@@ -981,6 +1001,10 @@ void mb64_e2e_write_state(void) {
             sMb64E2eRedCoinStarProbeHiddenStars,
             sMb64E2eRedCoinStarProbeStarDelta,
             sMb64E2eRedCoinStarProbeCounter,
+            sMb64E2eNetworkLoadingActive,
+            sMb64E2eNetworkLoadingVersion,
+            sMb64E2eNetworkLoadingDownloadedBytes,
+            sMb64E2eNetworkLoadingTotalBytes,
             sMb64E2ePurpleSwitchBoxProbePassed,
             sMb64E2ePurpleSwitchBoxProbeSwitches,
             sMb64E2ePurpleSwitchBoxProbeBoxes,
@@ -1451,7 +1475,7 @@ static void mb64_e2e_ack_focus(const char *target) {
     if (path == NULL || path[0] == '\0') { return; }
     FILE *fp = fopen(path, "w");
     if (fp == NULL) { return; }
-    fprintf(fp, "%s\n", target != NULL ? target : "");
+    fprintf(fp, "%s %d\n", target != NULL ? target : "", sMb64E2eFocusRequestSerial);
     fclose(fp);
 }
 
@@ -2160,9 +2184,10 @@ static bool mb64_e2e_focus_stands_on_block(const char *target) {
               gMarioState->pos[0],
               gMarioState->pos[1],
               gMarioState->pos[2]);
-    vec3f_set(sMb64E2eFocusCameraOffset, 520.0f, 260.0f, 720.0f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 180.0f, -520.0f);
+    mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, sMb64E2eFocusCameraOffset);
     sMb64E2eForceFocusCameraOffset = false;
-    gOverrideFOV = 45.0f;
+    gOverrideFOV = 38.0f;
     sMb64E2eFocusMarioActive = true;
     sMb64E2eHideMarioForFocus = false;
     sMb64E2eFocusLivePokey = false;
@@ -2963,6 +2988,11 @@ static void mb64_e2e_place_mario_on_noteblock(struct Object *block) {
     vec3f_set(gMarioState->pos, block->oPosX, topY + 6.0f, block->oPosZ);
     vec3f_set(gMarioState->vel, 0.0f, -1.0f, 0.0f);
     gMarioState->forwardVel = 0.0f;
+    gMarioState->action = ACT_FREEFALL;
+    gMarioState->prevAction = ACT_FREEFALL;
+    gMarioState->squishTimer = 0;
+    gMarioState->hurtCounter = 0;
+    gMarioState->healCounter = 0;
     gMarioState->faceAngle[1] = 0;
     gMarioState->intendedMag = 0.0f;
     gMarioState->controller->stickMag = 0.0f;
@@ -5919,17 +5949,27 @@ static void mb64_e2e_focus_object(void) {
     }
     bool fileEnabled = false;
     char fileTarget[32] = { 0 };
+    s32 fileFocusSerial = 0;
     if (sFocusFile != NULL && sFocusFile[0] != '\0') {
         FILE *fp = fopen(sFocusFile, "r");
         if (fp != NULL) {
+            char fileLine[64] = { 0 };
             fileEnabled = true;
-            if (fgets(fileTarget, sizeof(fileTarget), fp) != NULL) {
-                fileTarget[strcspn(fileTarget, "\r\n\t ")] = '\0';
+            if (fgets(fileLine, sizeof(fileLine), fp) != NULL) {
+                fileLine[strcspn(fileLine, "\r\n")] = '\0';
+                if (sscanf(fileLine, "%31s %d", fileTarget, &fileFocusSerial) < 1) {
+                    fileTarget[0] = '\0';
+                    fileFocusSerial = 0;
+                }
             }
             fclose(fp);
         }
     }
     const char *target = fileTarget[0] != '\0' ? fileTarget : (sEnvEnabled ? sEnvTarget : NULL);
+    s32 focusSerial = fileTarget[0] != '\0' ? fileFocusSerial : 0;
+    if (target != NULL && target[0] != '\0') {
+        sMb64E2eFocusRequestSerial = focusSerial;
+    }
     if (target != NULL && strcmp(target, "e2e-idle") == 0) {
         sMb64E2eFocusActive = false;
         sMb64E2eFocusMarioActive = false;
@@ -5951,7 +5991,7 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
     if (sMb64E2eFocusActive && target != NULL && target[0] != '\0' &&
-        strncmp(sMb64E2eActiveTarget, target, sizeof(sMb64E2eActiveTarget)) != 0) {
+        (strncmp(sMb64E2eActiveTarget, target, sizeof(sMb64E2eActiveTarget)) != 0)) {
         sMb64E2eFocusActive = false;
         sMb64E2eFocusMarioActive = false;
         sMb64E2eHideMarioForFocus = false;
@@ -5990,8 +6030,8 @@ static void mb64_e2e_focus_object(void) {
         sReleasedGameplay = false;
         sGameplayReleaseFrames = 0;
         sMb64E2eFocusMarioPlaced = false;
-        printf("[MB64_E2E_FOCUS_CMD] target=%s previous=%s file=%d env=%d active=%d mario=%d object=%d\n",
-               target, sMb64E2eActiveTarget, fileEnabled, sEnvEnabled, sMb64E2eFocusActive,
+        printf("[MB64_E2E_FOCUS_CMD] target=%s serial=%d previous=%s file=%d env=%d active=%d mario=%d object=%d\n",
+               target, sMb64E2eFocusRequestSerial, sMb64E2eActiveTarget, fileEnabled, sEnvEnabled, sMb64E2eFocusActive,
                gMarioState != NULL, gMarioObject != NULL);
         fflush(stdout);
     }

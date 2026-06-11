@@ -79,6 +79,9 @@ local gSelectorOpen = not gShouldAutoLoad
 local gModsReady = false
 local gAppliedHostLevelVersion = 0
 local gPendingHostTransfer = nil
+local gNetworkLoadingActive = false
+local gNetworkLoadingName = ""
+local gNetworkLoadingVersion = 0
 local gFrameCount = 0
 local gSelectorOpenedFrame = 0
 local gLastE2eCommand = ""
@@ -152,6 +155,49 @@ local function publish_host_level(path)
     gGlobalSyncTable.mb64ActiveLevelHash = info ~= nil and info.exists and (info.hash or "") or ""
     gGlobalSyncTable.mb64ActiveLevelVersion = (tonumber(gGlobalSyncTable.mb64ActiveLevelVersion) or 0) + 1
     gAppliedHostLevelVersion = tonumber(gGlobalSyncTable.mb64ActiveLevelVersion) or 0
+end
+
+local function update_network_loading_e2e()
+    if mb64_e2e_set_network_loading == nil then return end
+    local downloaded = 0
+    local total = 0
+    if gPendingHostTransfer ~= nil then
+        downloaded = tonumber(gPendingHostTransfer.nextOffset) or 0
+        total = tonumber(gPendingHostTransfer.size) or 0
+    end
+    mb64_e2e_set_network_loading(
+        gNetworkLoadingActive and 1 or 0,
+        tonumber(gNetworkLoadingVersion) or 0,
+        downloaded,
+        total)
+end
+
+local function enter_network_loading(version, name, status)
+    if is_host_authority() then return end
+    gNetworkLoadingActive = true
+    gNetworkLoadingVersion = tonumber(version) or 0
+    gNetworkLoadingName = basename(name or "")
+    gSelectorOpen = false
+    if status ~= nil then
+        gLoadStatus = status
+    end
+    update_network_loading_e2e()
+end
+
+local function leave_network_loading(version)
+    if not gNetworkLoadingActive then
+        update_network_loading_e2e()
+        return
+    end
+    local requestedVersion = tonumber(version) or 0
+    if requestedVersion ~= 0 and requestedVersion ~= gNetworkLoadingVersion then
+        update_network_loading_e2e()
+        return
+    end
+    gNetworkLoadingActive = false
+    gNetworkLoadingName = ""
+    gNetworkLoadingVersion = 0
+    update_network_loading_e2e()
 end
 
 local function resolve_host_level_path(hostPath, hostName)
@@ -282,6 +328,9 @@ local function do_load(source)
         gLoadStatus = "loaded " .. basename(gCurrentPath)
         gQueuedPath = nil
         gSelectorOpen = false
+        if hostSynced then
+            leave_network_loading(nil)
+        end
         if not hostSynced then
             publish_host_level(gCurrentPath)
         end
@@ -290,6 +339,9 @@ local function do_load(source)
         gLevelInfo = nil
         gLoadStatus = "FAILED " .. basename(gCurrentPath)
         gSelectorOpen = true
+        if hostSynced then
+            leave_network_loading(nil)
+        end
         log_to_console("[MB64] FAILED to load: " .. gCurrentPath, CONSOLE_MESSAGE_ERROR)
     end
 end
@@ -307,6 +359,7 @@ end
 local function request_host_synced_load(path, version)
     gAppliedHostLevelVersion = version
     gCurrentPath = path
+    enter_network_loading(version, basename(path), "syncing " .. basename(path))
     local requestFn = mb64_request_host_synced_load_file or mb64_request_load_file
     if requestFn ~= nil then
         local ok = requestFn(gCurrentPath)
@@ -318,6 +371,7 @@ local function request_host_synced_load(path, version)
         else
             gLoadStatus = "FAILED host sync " .. basename(gCurrentPath)
             gSelectorOpen = true
+            leave_network_loading(version)
         end
     else
         do_load("host_sync")
@@ -325,6 +379,8 @@ local function request_host_synced_load(path, version)
 end
 
 local function begin_host_level_transfer(version, hostPath, hostName, hostSize, hostHash)
+    local displayName = hostName ~= "" and hostName or basename(hostPath)
+    enter_network_loading(version, displayName, "downloading " .. basename(displayName))
     local resolved = resolve_host_level_path(hostPath, hostName)
     if not gForceHostLevelDownload and level_file_matches(resolved, hostSize, hostHash) then
         gPendingHostTransfer = nil
@@ -340,8 +396,9 @@ local function begin_host_level_transfer(version, hostPath, hostName, hostSize, 
     end
 
     if cachePath == nil or cachePath == "" then
-        gLoadStatus = "FAILED host level cache " .. basename(hostName ~= "" and hostName or hostPath)
+        gLoadStatus = "FAILED host level cache " .. basename(displayName)
         gSelectorOpen = true
+        leave_network_loading(version)
         return
     end
 
@@ -349,7 +406,7 @@ local function begin_host_level_transfer(version, hostPath, hostName, hostSize, 
     gPendingHostTransfer = {
         version = version,
         hostPath = hostPath,
-        name = hostName ~= "" and hostName or basename(hostPath),
+        name = displayName,
         size = tonumber(hostSize) or 0,
         hash = hostHash,
         path = cachePath,
@@ -358,6 +415,7 @@ local function begin_host_level_transfer(version, hostPath, hostName, hostSize, 
         requestFrame = -9999,
     }
     gLoadStatus = "downloading " .. basename(gPendingHostTransfer.name)
+    update_network_loading_e2e()
     log_to_console(string.format("[MB64_TRANSFER] start version=%d name=%s size=%.0f hash=%s", version, basename(gPendingHostTransfer.name), gPendingHostTransfer.size, gPendingHostTransfer.hash), CONSOLE_MESSAGE_INFO)
     gSelectorOpen = false
 end
@@ -605,11 +663,13 @@ local function on_host_level_bytestring(bytestring)
     local written = mb64_level_write_chunk(gPendingHostTransfer.name, gPendingHostTransfer.hash, gPendingHostTransfer.size, gPendingHostTransfer.nextOffset, chunk)
     if written == nil then
         gLoadStatus = "FAILED host level chunk " .. basename(gPendingHostTransfer.name)
+        leave_network_loading(gPendingHostTransfer.version)
         return
     end
     gPendingHostTransfer.nextOffset = gPendingHostTransfer.nextOffset + #chunk
     gPendingHostTransfer.requestedOffset = -1
     gLoadStatus = string.format("downloading %s %.0f/%.0f", basename(gPendingHostTransfer.name), gPendingHostTransfer.nextOffset, gPendingHostTransfer.size)
+    update_network_loading_e2e()
         if written.complete then
             local loadedPath = written.path or gPendingHostTransfer.path
             local transferVersion = gPendingHostTransfer.version
@@ -658,6 +718,7 @@ local function refresh_queued_load_status()
     gLoadStatus = "loaded " .. basename(gQueuedPath)
     publish_host_level(gQueuedPath)
     gQueuedPath = nil
+    leave_network_loading(nil)
 end
 hook_event(HOOK_UPDATE, refresh_queued_load_status)
 
@@ -956,8 +1017,30 @@ local function render_selector()
     mb64_e2e_mark_selector_visible(#gLevels, level_label(gLevels[gSelectedIndex]))
 end
 
+local function render_network_loading()
+    if not gNetworkLoadingActive then return end
+
+    djui_hud_set_resolution(RESOLUTION_N64)
+    djui_hud_set_font(FONT_NORMAL)
+    djui_hud_set_color(255, 255, 255, 245)
+    djui_hud_render_rect(42, 58, 236, 84)
+    djui_hud_set_color(0, 0, 0, 255)
+    djui_hud_print_text("MB64 NETWORK LOADING", 58, 74, 0.44)
+    djui_hud_print_text(hud_text(mb64_level_stem(gNetworkLoadingName)), 58, 94, 0.34)
+
+    local progress = "SYNCING LEVEL"
+    if gPendingHostTransfer ~= nil then
+        progress = string.format("DOWNLOADING %.0f/%.0f",
+            tonumber(gPendingHostTransfer.nextOffset) or 0,
+            tonumber(gPendingHostTransfer.size) or 0)
+    end
+    djui_hud_print_text(progress, 58, 110, 0.32)
+    djui_hud_print_text(hud_text(gLoadStatus), 58, 126, 0.26)
+end
+
 local function on_hud_render()
     if not gShowDebugHud then
+        render_network_loading()
         render_collision_debug()
         render_selector()
         return
@@ -987,6 +1070,7 @@ local function on_hud_render()
         djui_hud_print_text(summary, HUD_STATUS_X, HUD_SUMMARY_Y, HUD_SUMMARY_SCALE)
     end
 
+    render_network_loading()
     render_collision_debug()
     render_selector()
 end

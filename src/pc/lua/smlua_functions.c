@@ -1483,6 +1483,25 @@ int smlua_func_mb64_e2e_apply_command(lua_State* L) {
 }
 
 /**
+ * mb64_e2e_set_network_loading(active, version, downloadedBytes, totalBytes) -> nil
+ *
+ * Test-only status bridge used by the MB64 loader mod so the multiplayer E2E
+ * can prove clients entered the host-level network loading path.
+ */
+int smlua_func_mb64_e2e_set_network_loading(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 4)) { return 0; }
+    s32 active = smlua_to_integer(L, 1);
+    s32 version = smlua_to_integer(L, 2);
+    s32 downloadedBytes = smlua_to_integer(L, 3);
+    s32 totalBytes = smlua_to_integer(L, 4);
+    if (!gSmLuaConvertSuccess) { return 0; }
+    mb64_e2e_set_network_loading(active, version,
+                                 downloadedBytes < 0 ? 0u : (u32)downloadedBytes,
+                                 totalBytes < 0 ? 0u : (u32)totalBytes);
+    return 0;
+}
+
+/**
  * mb64_get_loaded_level_info() → table or nil
  *
  * Returns a Lua table with summary fields of the currently loaded level,
@@ -1963,6 +1982,7 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_mark_selector_visible", smlua_func_mb64_e2e_mark_selector_visible);
     smlua_bind_function(L, "mb64_e2e_read_command", smlua_func_mb64_e2e_read_command);
     smlua_bind_function(L, "mb64_e2e_apply_command", smlua_func_mb64_e2e_apply_command);
+    smlua_bind_function(L, "mb64_e2e_set_network_loading", smlua_func_mb64_e2e_set_network_loading);
     smlua_bind_function(L, "mb64_get_loaded_level_info", smlua_func_mb64_get_loaded_level_info);
     smlua_bind_function(L, "mb64_get_collision_probe", smlua_func_mb64_get_collision_probe);
 }

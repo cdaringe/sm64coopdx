@@ -929,6 +929,8 @@ static bool mb64_extended_model_requires_dynamic_load(enum ModelExtendedId extId
         case E_MODEL_BULLY_BOSS:
         case E_MODEL_WHOMP:
         case E_MODEL_PENGUIN:
+        case E_MODEL_SPINDRIFT:
+        case E_MODEL_MR_BLIZZARD:
         case E_MODEL_SNUFIT:
             return true;
         default:
