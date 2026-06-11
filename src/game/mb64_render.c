@@ -32,11 +32,17 @@
 #include "sm64.h"
 
 #include "engine/graph_node.h"
+#include "engine/surface_load.h"
 #include "rendering_graph_node.h"
 #include "area.h"
 #include "memory.h"
 #include "geo_misc.h"
 #include "mario.h"
+#include "mb64_e2e.h"
+#include "object_helpers.h"
+#include "object_constants.h"
+#include "object_fields.h"
+#include "object_list_processor.h"
 #include "mb64_render.h"
 #include "mb64_integration.h"
 #include "mb64_collision.h"
@@ -51,6 +57,16 @@
 /* Vertex color for textured MB64 faces. CoopDx material display lists own the
  * visible texture/light setup; vertices stay white so they do not tint assets. */
 static const u8 sTextureShadeBase[3] = {255, 255, 255};
+
+#define MB64_DEBUG_LOCAL_RADIUS 1600.0f
+#define MB64_DEBUG_OBJECT_ONLY_RADIUS 480.0f
+#define MB64_DEBUG_MAX_OBJECT_COLLISION_VERTICES 4096
+#define MB64_DEBUG_OBJECT_SURFACE_OFFSET 6.0f
+#define MB64_DEBUG_OBJECT_NORMAL_START 8.0f
+#define MB64_DEBUG_OBJECT_NORMAL_LENGTH 180.0f
+#define MB64_DEBUG_OBJECT_WIREFRAME_OFFSET 10.0f
+#define MB64_DEBUG_OBJECT_MARKER_WIDTH 10.0f
+#define MB64_DEBUG_OBJECT_MARKER_LENGTH 44.0f
 
 /* ── Static geometry buffers (heap-allocated by mb64_render_build) ────── */
 static Vtx  *sMb64Vtx   = NULL;
@@ -195,7 +211,8 @@ Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED void *mtxf) {
 
 static bool mb64_collision_debug_enabled(void) {
     const char *value = getenv("MB64_COLLISION_DEBUG");
-    return value != NULL && value[0] != '\0' && strcmp(value, "0") != 0;
+    return (value != NULL && value[0] != '\0' && strcmp(value, "0") != 0) ||
+        mb64_e2e_wants_collision_debug_overlay();
 }
 
 static f32 mb64_debug_dist2_from_mario(f32 x, f32 y, f32 z) {
@@ -290,6 +307,216 @@ static void mb64_debug_make_collision_vertex(Vtx *verts, u32 index,
     make_vertex(verts, index, src->x, src->y, src->z, 0, 0, r, g, b, a);
 }
 
+static void mb64_debug_make_surface_vertex(Vtx *verts, u32 index, const Vec3s src,
+                                           f32 nx, f32 ny, f32 nz,
+                                           u8 r, u8 g, u8 b, u8 a) {
+    make_vertex(verts, index,
+                (f32)src[0] + nx * MB64_DEBUG_OBJECT_SURFACE_OFFSET,
+                (f32)src[1] + ny * MB64_DEBUG_OBJECT_SURFACE_OFFSET,
+                (f32)src[2] + nz * MB64_DEBUG_OBJECT_SURFACE_OFFSET,
+                0, 0, r, g, b, a);
+}
+
+static bool mb64_debug_surface_normal(const struct Surface *surface,
+                                      f32 *cx, f32 *cy, f32 *cz,
+                                      f32 *nx, f32 *ny, f32 *nz) {
+    if (surface == NULL || (surface->flags & SURFACE_FLAG_INTANGIBLE)) {
+        return false;
+    }
+
+    *cx = ((f32)surface->vertex1[0] + (f32)surface->vertex2[0] + (f32)surface->vertex3[0]) / 3.0f;
+    *cy = ((f32)surface->vertex1[1] + (f32)surface->vertex2[1] + (f32)surface->vertex3[1]) / 3.0f;
+    *cz = ((f32)surface->vertex1[2] + (f32)surface->vertex2[2] + (f32)surface->vertex3[2]) / 3.0f;
+
+    *nx = surface->normal.x;
+    *ny = surface->normal.y;
+    *nz = surface->normal.z;
+    return fabsf(*nx) + fabsf(*ny) + fabsf(*nz) > 0.01f;
+}
+
+static void mb64_debug_make_object_wire_vertex(Vtx *verts, u32 index,
+                                               const Vec3s src,
+                                               f32 nx, f32 ny, f32 nz) {
+    make_vertex(verts, index,
+                (f32)src[0] + nx * MB64_DEBUG_OBJECT_WIREFRAME_OFFSET,
+                (f32)src[1] + ny * MB64_DEBUG_OBJECT_WIREFRAME_OFFSET,
+                (f32)src[2] + nz * MB64_DEBUG_OBJECT_WIREFRAME_OFFSET,
+                0, 0, 0, 240, 255, 255);
+}
+
+static void mb64_debug_make_object_marker(Vtx *verts,
+                                          f32 cx, f32 cy, f32 cz,
+                                          f32 nx, f32 ny, f32 nz) {
+    f32 px = -nz;
+    f32 py = 0.0f;
+    f32 pz = nx;
+    f32 len = sqrtf(px * px + py * py + pz * pz);
+    if (len < 0.01f) {
+        px = 1.0f;
+        py = 0.0f;
+        pz = 0.0f;
+        len = 1.0f;
+    }
+    px /= len;
+    py /= len;
+    pz /= len;
+
+    const f32 baseX = cx + nx * MB64_DEBUG_OBJECT_NORMAL_START;
+    const f32 baseY = cy + ny * MB64_DEBUG_OBJECT_NORMAL_START;
+    const f32 baseZ = cz + nz * MB64_DEBUG_OBJECT_NORMAL_START;
+    const f32 tipX = cx + nx * MB64_DEBUG_OBJECT_MARKER_LENGTH;
+    const f32 tipY = cy + ny * MB64_DEBUG_OBJECT_MARKER_LENGTH;
+    const f32 tipZ = cz + nz * MB64_DEBUG_OBJECT_MARKER_LENGTH;
+    make_vertex(verts, 0,
+                baseX + px * MB64_DEBUG_OBJECT_MARKER_WIDTH,
+                baseY + py * MB64_DEBUG_OBJECT_MARKER_WIDTH,
+                baseZ + pz * MB64_DEBUG_OBJECT_MARKER_WIDTH,
+                0, 0, 0, 240, 255, 255);
+    make_vertex(verts, 1,
+                baseX - px * MB64_DEBUG_OBJECT_MARKER_WIDTH,
+                baseY - py * MB64_DEBUG_OBJECT_MARKER_WIDTH,
+                baseZ - pz * MB64_DEBUG_OBJECT_MARKER_WIDTH,
+                0, 0, 0, 240, 255, 255);
+    make_vertex(verts, 2, tipX, tipY, tipZ, 0, 0, 0, 240, 255, 255);
+}
+
+static bool mb64_debug_collision_triangle_normal(const Vec3s vertices[MB64_DEBUG_MAX_OBJECT_COLLISION_VERTICES],
+                                                 u16 aIndex, u16 bIndex, u16 cIndex,
+                                                 f32 *cx, f32 *cy, f32 *cz,
+                                                 f32 *nx, f32 *ny, f32 *nz) {
+    const Vec3s a = { vertices[aIndex][0], vertices[aIndex][1], vertices[aIndex][2] };
+    const Vec3s b = { vertices[bIndex][0], vertices[bIndex][1], vertices[bIndex][2] };
+    const Vec3s c = { vertices[cIndex][0], vertices[cIndex][1], vertices[cIndex][2] };
+    const f32 abx = (f32)b[0] - (f32)a[0];
+    const f32 aby = (f32)b[1] - (f32)a[1];
+    const f32 abz = (f32)b[2] - (f32)a[2];
+    const f32 acx = (f32)c[0] - (f32)a[0];
+    const f32 acy = (f32)c[1] - (f32)a[1];
+    const f32 acz = (f32)c[2] - (f32)a[2];
+    f32 x = aby * acz - abz * acy;
+    f32 y = abz * acx - abx * acz;
+    f32 z = abx * acy - aby * acx;
+    const f32 len = sqrtf(x * x + y * y + z * z);
+    if (len < 0.01f) {
+        return false;
+    }
+
+    x /= len;
+    y /= len;
+    z /= len;
+    *cx = ((f32)a[0] + (f32)b[0] + (f32)c[0]) / 3.0f;
+    *cy = ((f32)a[1] + (f32)b[1] + (f32)c[1]) / 3.0f;
+    *cz = ((f32)a[2] + (f32)b[2] + (f32)c[2]) / 3.0f;
+    *nx = x;
+    *ny = y;
+    *nz = z;
+    return true;
+}
+
+static const Collision *mb64_debug_transform_object_collision_vertices(
+    struct Object *obj,
+    Vec3s vertices[MB64_DEBUG_MAX_OBJECT_COLLISION_VERTICES],
+    u32 *vertexCount
+) {
+    if (obj == NULL || obj->collisionData == NULL || vertexCount == NULL) {
+        return NULL;
+    }
+
+    const Collision *data = obj->collisionData;
+    if (*data == COL_INIT()) {
+        data++;
+    }
+
+    const s32 count = *data++;
+    if (count <= 0 || count > MB64_DEBUG_MAX_OBJECT_COLLISION_VERTICES) {
+        return NULL;
+    }
+
+    obj->header.gfx.throwMatrix = &obj->transform;
+    obj_build_transform_from_pos_and_angle(obj, O_POS_INDEX, O_FACE_ANGLE_INDEX);
+
+    Mat4 scaledTransform;
+    obj_apply_scale_to_matrix(obj, scaledTransform, obj->transform);
+
+    for (s32 i = 0; i < count; i++) {
+        const f32 vx = (f32)*data++;
+        const f32 vy = (f32)*data++;
+        const f32 vz = (f32)*data++;
+        vertices[i][0] = (s16)(vx * scaledTransform[0][0] +
+                               vy * scaledTransform[1][0] +
+                               vz * scaledTransform[2][0] +
+                               scaledTransform[3][0]);
+        vertices[i][1] = (s16)(vx * scaledTransform[0][1] +
+                               vy * scaledTransform[1][1] +
+                               vz * scaledTransform[2][1] +
+                               scaledTransform[3][1]);
+        vertices[i][2] = (s16)(vx * scaledTransform[0][2] +
+                               vy * scaledTransform[1][2] +
+                               vz * scaledTransform[2][2] +
+                               scaledTransform[3][2]);
+    }
+
+    *vertexCount = (u32)count;
+    return data;
+}
+
+static bool mb64_debug_next_object_collision_triangle(
+    const Collision **cursor,
+    u32 vertexCount,
+    u16 *a,
+    u16 *b,
+    u16 *c
+) {
+    while (cursor != NULL && *cursor != NULL && **cursor != TERRAIN_LOAD_CONTINUE && **cursor != TERRAIN_LOAD_END) {
+        const s16 surfaceType = *(*cursor)++;
+        const s32 triCount = *(*cursor)++;
+        const bool hasForce = surface_has_force(surfaceType);
+
+        for (s32 i = 0; i < triCount; i++) {
+            const u16 v1 = (u16)(*cursor)[0];
+            const u16 v2 = (u16)(*cursor)[1];
+            const u16 v3 = (u16)(*cursor)[2];
+            *cursor += hasForce ? 4 : 3;
+            if (v1 < vertexCount && v2 < vertexCount && v3 < vertexCount) {
+                *a = v1;
+                *b = v2;
+                *c = v3;
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static u32 mb64_count_local_object_collision_faces(bool objectCollisionOnly) {
+    static Vec3s vertices[MB64_DEBUG_MAX_OBJECT_COLLISION_VERTICES];
+    const f32 localRadius = objectCollisionOnly ? MB64_DEBUG_OBJECT_ONLY_RADIUS : MB64_DEBUG_LOCAL_RADIUS;
+    const f32 localRadius2 = localRadius * localRadius;
+    u32 localFaceCount = 0;
+
+    for (u32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            obj->collisionData == NULL ||
+            obj->oMb64AuthoredType <= 0) {
+            continue;
+        }
+
+        u32 vertexCount = 0;
+        const Collision *cursor = mb64_debug_transform_object_collision_vertices(obj, vertices, &vertexCount);
+        u16 a, b, c;
+        while (mb64_debug_next_object_collision_triangle(&cursor, vertexCount, &a, &b, &c)) {
+            f32 cx, cy, cz, nx, ny, nz;
+            if (mb64_debug_collision_triangle_normal(vertices, a, b, c, &cx, &cy, &cz, &nx, &ny, &nz) &&
+                mb64_debug_dist2_from_mario(cx, cy, cz) <= localRadius2) {
+                localFaceCount++;
+            }
+        }
+    }
+
+    return localFaceCount;
+}
+
 static void mb64_debug_collision_color(const Mb64CollisionDebugFace *face, u8 color[4]) {
     s16 surfaceType = face->surfaceType;
     if (surfaceType == SURFACE_BURNING) {
@@ -341,24 +568,32 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
         return NULL;
     }
 
-    const f32 localRadius = 1600.0f;
+    const bool objectCollisionOnly = mb64_e2e_wants_object_collision_debug_only();
+    const f32 localRadius = objectCollisionOnly ? MB64_DEBUG_OBJECT_ONLY_RADIUS : MB64_DEBUG_LOCAL_RADIUS;
     const f32 localRadius2 = localRadius * localRadius;
     u32 localFaceCount = 0;
-    for (u32 i = 0; i < faceCount; i++) {
-        if (SURFACE_IS_QUICKSAND(faces[i].surfaceType)) {
-            continue;
-        }
-        f32 cx, cy, cz, nx, ny, nz;
-        if (!mb64_debug_face_normal(vertices, &faces[i], &cx, &cy, &cz, &nx, &ny, &nz)) {
-            continue;
-        }
-        if (mb64_debug_dist2_from_mario(cx, cy, cz) <= localRadius2) {
-            localFaceCount++;
+    u32 localObjectCollisionFaceCount = mb64_count_local_object_collision_faces(objectCollisionOnly);
+    if (!objectCollisionOnly) {
+        for (u32 i = 0; i < faceCount; i++) {
+            if (SURFACE_IS_QUICKSAND(faces[i].surfaceType)) {
+                continue;
+            }
+            f32 cx, cy, cz, nx, ny, nz;
+            if (!mb64_debug_face_normal(vertices, &faces[i], &cx, &cy, &cz, &nx, &ny, &nz)) {
+                continue;
+            }
+            if (mb64_debug_dist2_from_mario(cx, cy, cz) <= localRadius2) {
+                localFaceCount++;
+            }
         }
     }
 
-    Vtx *debugVtx = alloc_display_list((faceCount * 2 + localFaceCount * 4) * sizeof(*debugVtx));
-    Gfx *debugStart = alloc_display_list((9 + faceCount * 2 + localFaceCount * 2) * sizeof(*debugStart));
+    const u32 objectCollisionVerticesPerFace = objectCollisionOnly ? 11 : 14;
+    const u32 objectCollisionGfxPerFace = objectCollisionOnly ? 10 : 12;
+    Vtx *debugVtx = alloc_display_list((faceCount * 2 + localFaceCount * 4 +
+                                        localObjectCollisionFaceCount * objectCollisionVerticesPerFace) * sizeof(*debugVtx));
+    Gfx *debugStart = alloc_display_list((9 + faceCount * 2 + localFaceCount * 2 +
+                                          localObjectCollisionFaceCount * objectCollisionGfxPerFace) * sizeof(*debugStart));
     if (debugVtx == NULL || debugStart == NULL) {
         return NULL;
     }
@@ -367,43 +602,115 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
     Gfx *dl = debugStart;
     gDPPipeSync(dl++);
     gSPTexture(dl++, 0, 0, 0, G_TX_RENDERTILE, G_OFF);
-    gSPClearGeometryMode(dl++, G_LIGHTING | G_CULL_BOTH | G_TEXTURE_GEN | G_TEXTURE_GEN_LINEAR);
-    gSPSetGeometryMode(dl++, G_SHADE | G_ZBUFFER);
+    gSPClearGeometryMode(dl++, G_LIGHTING | G_CULL_BOTH | G_TEXTURE_GEN | G_TEXTURE_GEN_LINEAR | G_ZBUFFER);
+    gSPSetGeometryMode(dl++, G_SHADE);
     gDPSetCombineMode(dl++, G_CC_SHADE, G_CC_SHADE);
-    gDPSetRenderMode(dl++, G_RM_AA_ZB_XLU_DECAL, G_RM_AA_ZB_XLU_DECAL2);
+    gDPSetRenderMode(dl++, G_RM_AA_XLU_SURF, G_RM_AA_XLU_SURF2);
 
-    for (u32 i = 0; i < faceCount; i++) {
-        const Mb64CollisionDebugFace *face = &faces[i];
-        if (SURFACE_IS_QUICKSAND(face->surfaceType)) {
-            continue;
-        }
-        f32 cx, cy, cz, nx, ny, nz;
-        if (!mb64_debug_face_normal(vertices, face, &cx, &cy, &cz, &nx, &ny, &nz)) {
-            continue;
-        }
-
-        if (mb64_debug_dist2_from_mario(cx, cy, cz) <= localRadius2) {
-            u8 color[4];
-            mb64_debug_collision_color(face, color);
-            mb64_debug_make_collision_vertex(vtx, 0, &vertices[face->indices[0]], color[0], color[1], color[2], color[3]);
-            mb64_debug_make_collision_vertex(vtx, 1, &vertices[face->indices[1]], color[0], color[1], color[2], color[3]);
-            mb64_debug_make_collision_vertex(vtx, 2, &vertices[face->indices[2]], color[0], color[1], color[2], color[3]);
-            if (face->vertexCount == 4) {
-                mb64_debug_make_collision_vertex(vtx, 3, &vertices[face->indices[3]], color[0], color[1], color[2], color[3]);
-            } else {
-                mb64_debug_make_collision_vertex(vtx, 3, &vertices[face->indices[2]], color[0], color[1], color[2], color[3]);
+    if (!objectCollisionOnly) {
+        for (u32 i = 0; i < faceCount; i++) {
+            const Mb64CollisionDebugFace *face = &faces[i];
+            if (SURFACE_IS_QUICKSAND(face->surfaceType)) {
+                continue;
             }
-            gSPVertexNonGlobal(dl++, vtx, 4, 0);
-            gSP2Triangles(dl++, 0, 1, 2, 0, 1, 3, 2, 0);
-            vtx += 4;
+            f32 cx, cy, cz, nx, ny, nz;
+            if (!mb64_debug_face_normal(vertices, face, &cx, &cy, &cz, &nx, &ny, &nz)) {
+                continue;
+            }
+
+            if (mb64_debug_dist2_from_mario(cx, cy, cz) <= localRadius2) {
+                u8 color[4];
+                mb64_debug_collision_color(face, color);
+                mb64_debug_make_collision_vertex(vtx, 0, &vertices[face->indices[0]], color[0], color[1], color[2], color[3]);
+                mb64_debug_make_collision_vertex(vtx, 1, &vertices[face->indices[1]], color[0], color[1], color[2], color[3]);
+                mb64_debug_make_collision_vertex(vtx, 2, &vertices[face->indices[2]], color[0], color[1], color[2], color[3]);
+                if (face->vertexCount == 4) {
+                    mb64_debug_make_collision_vertex(vtx, 3, &vertices[face->indices[3]], color[0], color[1], color[2], color[3]);
+                } else {
+                    mb64_debug_make_collision_vertex(vtx, 3, &vertices[face->indices[2]], color[0], color[1], color[2], color[3]);
+                }
+                gSPVertexNonGlobal(dl++, vtx, 4, 0);
+                gSP2Triangles(dl++, 0, 1, 2, 0, 1, 3, 2, 0);
+                vtx += 4;
+            }
+
+            make_vertex(vtx, 0, cx, cy, cz, 0, 0, 0, 40, 255, 255);
+            make_vertex(vtx, 1, cx + nx * 120.0f, cy + ny * 120.0f, cz + nz * 120.0f,
+                        0, 0, 0, 40, 255, 255);
+            gSPVertexNonGlobal(dl++, vtx, 2, 0);
+            gSPLine3D(dl++, 0, 1, 0);
+            vtx += 2;
+        }
+    }
+
+    static Vec3s objectVertices[MB64_DEBUG_MAX_OBJECT_COLLISION_VERTICES];
+    for (u32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            obj->collisionData == NULL ||
+            obj->oMb64AuthoredType <= 0) {
+            continue;
         }
 
-        make_vertex(vtx, 0, cx, cy, cz, 0, 0, 0, 40, 255, 255);
-        make_vertex(vtx, 1, cx + nx * 120.0f, cy + ny * 120.0f, cz + nz * 120.0f,
-                    0, 0, 0, 40, 255, 255);
-        gSPVertexNonGlobal(dl++, vtx, 2, 0);
-        gSPLine3D(dl++, 0, 1, 0);
-        vtx += 2;
+        u32 vertexCount = 0;
+        const Collision *cursor = mb64_debug_transform_object_collision_vertices(obj, objectVertices, &vertexCount);
+        u16 a, b, c;
+        while (mb64_debug_next_object_collision_triangle(&cursor, vertexCount, &a, &b, &c)) {
+            f32 cx, cy, cz, nx, ny, nz;
+            if (!mb64_debug_collision_triangle_normal(objectVertices, a, b, c, &cx, &cy, &cz, &nx, &ny, &nz) ||
+                mb64_debug_dist2_from_mario(cx, cy, cz) > localRadius2) {
+                continue;
+            }
+            if (objectCollisionOnly && fabsf(ny) < 0.4f) {
+                continue;
+            }
+
+            if (!objectCollisionOnly) {
+                mb64_debug_make_surface_vertex(vtx, 0, objectVertices[a], nx, ny, nz, 0, 96, 255, 192);
+                mb64_debug_make_surface_vertex(vtx, 1, objectVertices[b], nx, ny, nz, 0, 96, 255, 192);
+                mb64_debug_make_surface_vertex(vtx, 2, objectVertices[c], nx, ny, nz, 0, 96, 255, 192);
+                gSPVertexNonGlobal(dl++, vtx, 3, 0);
+                gSP1Triangle(dl++, 0, 1, 2, 0);
+                vtx += 3;
+            }
+
+            mb64_debug_make_object_wire_vertex(vtx, 0, objectVertices[a], nx, ny, nz);
+            mb64_debug_make_object_wire_vertex(vtx, 1, objectVertices[b], nx, ny, nz);
+            gSPVertexNonGlobal(dl++, vtx, 2, 0);
+            gSPLine3D(dl++, 0, 1, 0);
+            vtx += 2;
+
+            mb64_debug_make_object_wire_vertex(vtx, 0, objectVertices[b], nx, ny, nz);
+            mb64_debug_make_object_wire_vertex(vtx, 1, objectVertices[c], nx, ny, nz);
+            gSPVertexNonGlobal(dl++, vtx, 2, 0);
+            gSPLine3D(dl++, 0, 1, 0);
+            vtx += 2;
+
+            mb64_debug_make_object_wire_vertex(vtx, 0, objectVertices[c], nx, ny, nz);
+            mb64_debug_make_object_wire_vertex(vtx, 1, objectVertices[a], nx, ny, nz);
+            gSPVertexNonGlobal(dl++, vtx, 2, 0);
+            gSPLine3D(dl++, 0, 1, 0);
+            vtx += 2;
+
+            make_vertex(vtx, 0,
+                        cx + nx * MB64_DEBUG_OBJECT_NORMAL_START,
+                        cy + ny * MB64_DEBUG_OBJECT_NORMAL_START,
+                        cz + nz * MB64_DEBUG_OBJECT_NORMAL_START,
+                        0, 0, 0, 240, 255, 255);
+            make_vertex(vtx, 1,
+                        cx + nx * MB64_DEBUG_OBJECT_NORMAL_LENGTH,
+                        cy + ny * MB64_DEBUG_OBJECT_NORMAL_LENGTH,
+                        cz + nz * MB64_DEBUG_OBJECT_NORMAL_LENGTH,
+                        0, 0, 0, 240, 255, 255);
+            gSPVertexNonGlobal(dl++, vtx, 2, 0);
+            gSPLine3D(dl++, 0, 1, 0);
+            vtx += 2;
+
+            mb64_debug_make_object_marker(vtx, cx, cy, cz, nx, ny, nz);
+            gSPVertexNonGlobal(dl++, vtx, 3, 0);
+            gSP1Triangle(dl++, 0, 1, 2, 0);
+            vtx += 3;
+        }
     }
 
     gDPPipeSync(dl++);

@@ -68,6 +68,7 @@ extern struct Object *gCurrentObject;
 #define MB64_E2E_EXCLAMATION_BOX_PROBE_FRAMES 120
 #define MB64_E2E_EXCLAMATION_BOX_HIT_FRAMES 30
 #define MB64_E2E_NOTEBLOCK_PROBE_FRAMES 90
+#define MB64_E2E_ONOFF_COLLISION_OVERLAY_FRAMES 180
 #define MB64_E2E_POLE_CLIMB_PROBE_FRAMES 90
 
 static f32 sMb64E2eNonCollisionTileTop = -100000.0f;
@@ -267,6 +268,7 @@ static f32 sMb64E2eOnOffBlockProbeBlockY = 0.0f;
 static f32 sMb64E2eOnOffBlockProbeBlockZ = 0.0f;
 static s32 sMb64E2eOnOffBlockProbeAnimState = -1;
 static s32 sMb64E2eOnOffBlockProbeActiveFlags = 0;
+static s32 sMb64E2eOnOffBlockOverlayFrames = 0;
 static struct Object *sMb64E2eOnOffBlockProbeBlock = NULL;
 static s32 sMb64E2eWoodplatProbePassed = -1;
 static s32 sMb64E2eWoodplatProbeStarted = 0;
@@ -1133,6 +1135,27 @@ static Vec3f sMb64E2eFocusMarioPoint = { 0.0f, 0.0f, 0.0f };
 static Vec3f sMb64E2eFocusCameraOffset = { 450.0f, 650.0f, 850.0f };
 static Vec3f sMb64E2eBulletStagePoint = { 0.0f, 0.0f, 0.0f };
 static Vec3f sMb64E2eBullyStagePoint = { 0.0f, 0.0f, 0.0f };
+
+static bool mb64_e2e_wants_onoff_block_collision_debug(void) {
+    if (sMb64E2eFocusActive && strcmp(sMb64E2eActiveTarget, "onoff_block_collision") == 0) {
+        return true;
+    }
+
+    return sMb64E2eOnOffBlockOverlayFrames > 0 &&
+        sMb64E2eOnOffBlockProbeBlock != NULL &&
+        sMb64E2eOnOffBlockProbeActiveFlags != ACTIVE_FLAG_DEACTIVATED;
+}
+
+bool mb64_e2e_wants_collision_debug_overlay(void) {
+    return mb64_e2e_wants_onoff_block_collision_debug() ||
+        (sMb64E2eFocusActive &&
+         (strcmp(sMb64E2eActiveTarget, "collision_debug_wall") == 0 ||
+          strcmp(sMb64E2eActiveTarget, "collision_floor_coverage") == 0));
+}
+
+bool mb64_e2e_wants_object_collision_debug_only(void) {
+    return mb64_e2e_wants_onoff_block_collision_debug();
+}
 
 static f32 mb64_e2e_grid_x(u8 gridX);
 static f32 mb64_e2e_grid_y(u8 gridY);
@@ -3211,6 +3234,7 @@ static bool mb64_e2e_probe_onoff_block_collision(void) {
     sMb64E2eOnOffBlockProbeFloorGap = 10000.0f;
     sMb64E2eOnOffBlockProbeAnimState = -1;
     sMb64E2eOnOffBlockProbeActiveFlags = 0;
+    sMb64E2eOnOffBlockOverlayFrames = MB64_E2E_ONOFF_COLLISION_OVERLAY_FRAMES;
     sMb64E2eOnOffBlockProbeBlock = mb64_e2e_find_red_onoff_block_object();
 
     if (sMb64E2eOnOffBlockProbeBlock == NULL || gMarioState == NULL || gMarioObject == NULL) {
@@ -3258,6 +3282,10 @@ static bool mb64_e2e_probe_onoff_block_collision(void) {
 }
 
 static void mb64_e2e_update_onoff_block_collision(void) {
+    if (sMb64E2eOnOffBlockOverlayFrames > 0) {
+        sMb64E2eOnOffBlockOverlayFrames--;
+    }
+
     if (sMb64E2eOnOffBlockProbeFrames <= 0 ||
         sMb64E2eOnOffBlockProbePassed >= 0 ||
         gMarioState == NULL) {
