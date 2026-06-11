@@ -55,6 +55,8 @@ ALLOWED_COOPDX_MB64_BEHAVIOR_CALLBACKS: frozenset[str] = frozenset(
         "bhv_mb64_hammer_loop",
         "bhv_mb64_phantasm_init",
         "bhv_mb64_phantasm_loop",
+        "bhv_mb64_showrunner_init",
+        "bhv_mb64_showrunner_loop",
         "bhv_mb64_motos_init",
         "bhv_mb64_motos_loop",
         "bhv_mb64_motos_hand_loop",

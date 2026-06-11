@@ -39,6 +39,8 @@
 #include "badge/model.inc.c"
 #include "rfbox/model.inc.c"
 #include "showrunner/model.inc.c"
+#include "showrunner/anims/data.inc.c"
+#include "showrunner/anims/table.inc.c"
 #include "crowbar/model.inc.c"
 #include "billmask/model.inc.c"
 #include "moleman3/model.inc.c"

@@ -331,7 +331,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_WOODPLAT] = MB64_NATIVE_GEO("wooden_platform", bhvMb64WoodPlat, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_RFBOX] = MB64_NATIVE_GEO("reinforced_box", bhvMb64BreakableBoxRf, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_CULL_PREVIEW] = MB64_SKIP_OBJECT("cull_preview"),
-    [MB64_OBJECT_TYPE_SHOWRUNNER] = MB64_EXT_MODEL("showrunner", E_MODEL_MAKER_SHOWRUNNER, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_SHOWRUNNER] = MB64_EXT_MODEL("showrunner", E_MODEL_MAKER_SHOWRUNNER, bhvMb64Showrunner, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CROWBAR] = MB64_EXT_MODEL("crowbar", E_MODEL_MAKER_CROWBAR, bhvMb64CrowbarPower, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_MASK] = MB64_EXT_MODEL("bullet_bill_mask", E_MODEL_MAKER_MASK, bhvMb64BMask, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_TOAD] = MB64_EXT_MODEL("toad", E_MODEL_TOAD, bhvMb64Toad, MB64_Y_OFFSET_NONE, 1.0f, 0),
@@ -2247,6 +2247,18 @@ static struct ObjectHitbox sMb64PhantasmHitbox = {
     .hurtboxHeight = 80,
 };
 
+static struct ObjectHitbox sMb64ShowrunnerHitbox = {
+    .interactType = INTERACT_DAMAGE,
+    .downOffset = 0,
+    .damageOrCoinValue = 0,
+    .health = 3,
+    .numLootCoins = 0,
+    .radius = 300,
+    .height = 800,
+    .hurtboxRadius = 300,
+    .hurtboxHeight = 800,
+};
+
 static void mb64_hammer_bro_throw_hammer(const mb64_hammer_bro_config_t *config) {
     struct Object *hammer;
     u16 hammerModel = mb64_model_for_token("MODEL_HAMMER");
@@ -2666,6 +2678,223 @@ void bhv_mb64_phantasm_loop(void) {
         o->oForwardVel = 0.0f;
     }
     cur_obj_move_standard(-50);
+}
+
+void bhv_mb64_showrunner_init(void) {
+    const mb64_showrunner_config_t *config = mb64_showrunner_config();
+
+    cur_obj_scale(config->scale);
+    o->oAction = MB64_SHOWRUNNER_ACT_WAIT;
+    o->oHealth = config->health;
+    o->oDamageOrCoinValue = (s32)config->damage_or_coin_value;
+    o->oDrawingDistance = 6000.0f;
+    obj_set_hitbox(o, &sMb64ShowrunnerHitbox);
+    cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_IDLE);
+}
+
+static void mb64_showrunner_apply_hitbox(const mb64_showrunner_config_t *config) {
+    sMb64ShowrunnerHitbox.interactType = o->oAction == MB64_SHOWRUNNER_ACT_STUNNED ?
+        INTERACT_BOUNCE_TOP : INTERACT_DAMAGE;
+    sMb64ShowrunnerHitbox.damageOrCoinValue = (s8)o->oDamageOrCoinValue;
+    sMb64ShowrunnerHitbox.health = (s8)o->oHealth;
+    sMb64ShowrunnerHitbox.radius = (s16)config->hitbox_radius;
+    sMb64ShowrunnerHitbox.height = (s16)config->hitbox_height;
+    sMb64ShowrunnerHitbox.hurtboxRadius = (s16)config->hitbox_radius;
+    sMb64ShowrunnerHitbox.hurtboxHeight = (s16)config->hitbox_height;
+    obj_set_hitbox(o, &sMb64ShowrunnerHitbox);
+    o->oInteractType = sMb64ShowrunnerHitbox.interactType;
+}
+
+static void mb64_showrunner_finish_spike_attack(const mb64_showrunner_config_t *config) {
+    if (o->oMb64ShowrunnerSpikeAttacksLeft > 0) {
+        o->oTimer = 0;
+        o->oMb64ShowrunnerSpikeAttacksLeft--;
+    } else if (o->oHealth == 1) {
+        o->oAction = MB64_SHOWRUNNER_ACT_BALLERINA;
+        o->oTimer = 0;
+    } else {
+        o->oAction = MB64_SHOWRUNNER_ACT_TENNIS;
+        o->oMb64ShowrunnerTennisBool = FALSE;
+        o->oTimer = 0;
+    }
+
+    (void) config;
+}
+
+static void mb64_showrunner_enter_spike_attack(const mb64_showrunner_config_t *config) {
+    o->oFaceAngleYaw = o->oAngleToMario;
+    if (o->oTimer == 1) {
+        o->oMb64ShowrunnerSpikeX = o->oPosX + sins(o->oAngleToMario) * config->spike_initial_offset;
+        o->oMb64ShowrunnerSpikeY = o->oPosY;
+        o->oMb64ShowrunnerSpikeZ = o->oPosZ + coss(o->oAngleToMario) * config->spike_initial_offset;
+        o->oMb64ShowrunnerSpikeClose = FALSE;
+        cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_IDLE);
+        cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_SPIKE);
+    }
+    if (mb64_showrunner_should_spawn_spike(o->oTimer)) {
+        static u8 sLoggedMissingSpike;
+        if (!sLoggedMissingSpike) {
+            printf("[MB64_SHOWRUNNER] gap=missing_child_spike_behavior action=%d model=MODEL_MAKER_SHOWRUNNER_SPIKE behavior=bhvSrSpike\n",
+                   o->oAction);
+            sLoggedMissingSpike = TRUE;
+        }
+        o->oMb64ShowrunnerSpikeX += sins(o->oAngleToMario) * config->spike_step_offset;
+        o->oMb64ShowrunnerSpikeZ += coss(o->oAngleToMario) * config->spike_step_offset;
+    }
+    if (mb64_showrunner_spike_attack_finished(o->oTimer)) {
+        mb64_showrunner_finish_spike_attack(config);
+    }
+}
+
+static void mb64_showrunner_handle_tennis(const mb64_showrunner_config_t *config) {
+    if (o->oTimer == 1) {
+        cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_IDLE);
+        cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_WIND_UP);
+    }
+
+    o->oForwardVel = config->tennis_forward_vel;
+    if ((o->oTimer % 30) == 0) {
+        o->oAngleVelYaw = random_u16();
+    }
+    o->oMoveAngleYaw = approach_s16_asymptotic(o->oMoveAngleYaw, o->oAngleVelYaw, 4);
+
+    if (mb64_showrunner_should_start_tennis_projectile(o->oTimer)) {
+        static u8 sLoggedMissingTennis;
+        cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_IDLE);
+        cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_BLOCK);
+        cur_obj_play_sound_2(SOUND_OBJ_MRI_SHOOT);
+        if (!sLoggedMissingTennis) {
+            printf("[MB64_SHOWRUNNER] gap=missing_child_tennis_behavior action=%d model=MODEL_MAKER_SHOWRUNNER_BALL behavior=bhvTennis\n",
+                   o->oAction);
+            sLoggedMissingTennis = TRUE;
+        }
+    }
+}
+
+void bhv_mb64_showrunner_loop(void) {
+    const mb64_showrunner_config_t *config = mb64_showrunner_config();
+
+    cur_obj_scale(o->header.gfx.scale[0] > 0.0f ? o->header.gfx.scale[0] : config->scale);
+    mb64_showrunner_apply_hitbox(config);
+    cur_obj_become_tangible();
+    cur_obj_update_floor_and_walls();
+    o->oDamageOrCoinValue = (s32)config->damage_or_coin_value;
+
+    switch (o->oAction) {
+        case MB64_SHOWRUNNER_ACT_WAIT:
+            o->oForwardVel = 0.0f;
+            cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_IDLE);
+            if (mb64_showrunner_should_trigger(o->oDistanceToMario)) {
+                o->oHealth = config->health;
+                o->oAction = MB64_SHOWRUNNER_ACT_BACK_AWAY;
+                o->oTimer = 0;
+            }
+            break;
+
+        case MB64_SHOWRUNNER_ACT_BACK_AWAY:
+            if (o->oTimer == 1) {
+                cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_BACK_AWAY);
+                o->oForwardVel = config->back_away_forward_vel;
+                o->oMoveAngleYaw = o->oAngleToMario;
+                o->oFaceAngleYaw = o->oMoveAngleYaw;
+            } else if (o->oTimer > config->back_away_recover_timer) {
+                o->oForwardVel *= config->back_away_friction;
+                if (mb64_showrunner_back_away_finished(o->oForwardVel)) {
+                    o->oMb64ShowrunnerSpikeAttacksLeft = config->spike_attacks_initial;
+                    o->oAction = MB64_SHOWRUNNER_ACT_SPIKE_ATTACK;
+                    o->oForwardVel = 0.0f;
+                    o->oTimer = 0;
+                }
+            }
+            break;
+
+        case MB64_SHOWRUNNER_ACT_SPIKE_ATTACK:
+            mb64_showrunner_enter_spike_attack(config);
+            break;
+
+        case MB64_SHOWRUNNER_ACT_TENNIS:
+            mb64_showrunner_handle_tennis(config);
+            break;
+
+        case MB64_SHOWRUNNER_ACT_STUNNED:
+            o->oForwardVel = 0.0f;
+            o->oInteractType = INTERACT_BOUNCE_TOP;
+            if (o->oInteractStatus & INT_STATUS_WAS_ATTACKED) {
+                o->oHealth--;
+                o->oAction = o->oHealth > 0 ? MB64_SHOWRUNNER_ACT_DAMAGED : MB64_SHOWRUNNER_ACT_BATTLE_END;
+                cur_obj_init_animation_with_sound(o->oHealth > 0 ?
+                    MB64_SHOWRUNNER_ANIM_HURT : MB64_SHOWRUNNER_ANIM_DEAD);
+                o->oTimer = 0;
+            } else if (mb64_showrunner_should_recover_from_stun(o->oTimer)) {
+                o->oAction = MB64_SHOWRUNNER_ACT_TENNIS;
+                o->oTimer = 0;
+            }
+            break;
+
+        case MB64_SHOWRUNNER_ACT_DAMAGED:
+            if (mb64_showrunner_should_leave_damaged(o->oTimer)) {
+                o->oAction = o->oHealth == 2 ?
+                    MB64_SHOWRUNNER_ACT_BALLERINA : MB64_SHOWRUNNER_ACT_PHANTASM_RELEASE;
+                o->oTimer = 0;
+            }
+            break;
+
+        case MB64_SHOWRUNNER_ACT_BALLERINA:
+            cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_BALLERINA);
+            o->oDamageOrCoinValue = (s32)config->ballerina_damage_or_coin_value;
+            o->oFaceAngleYaw += o->oAngleVelYaw;
+            o->oAngleVelYaw += config->ballerina_spin_accel;
+            if (o->oAngleVelYaw > config->ballerina_spin_max) {
+                o->oAngleVelYaw = config->ballerina_spin_max;
+            }
+            if (o->oTimer > config->ballerina_end_timer) {
+                o->oAction = MB64_SHOWRUNNER_ACT_TENNIS;
+                o->oMb64ShowrunnerTennisBool = FALSE;
+                o->oTimer = 0;
+            }
+            break;
+
+        case MB64_SHOWRUNNER_ACT_PHANTASM_RELEASE:
+            if (o->oTimer == 45) {
+                printf("[MB64_SHOWRUNNER] gap=missing_child_phantasm_release count=32 behavior=bhvThwompFlame\n");
+            }
+            if (o->oTimer > 60) {
+                o->oMb64ShowrunnerSpikeAttacksLeft = config->spike_attacks_after_phantasm_release;
+                o->oAction = MB64_SHOWRUNNER_ACT_SPIKE_ATTACK;
+                o->oTimer = 0;
+            }
+            break;
+
+        case MB64_SHOWRUNNER_ACT_BATTLE_END:
+            if (mb64_showrunner_should_drop_items(o->oTimer)) {
+                o->oAction = MB64_SHOWRUNNER_ACT_DIE;
+                o->oTimer = 0;
+                o->oNumLootCoins = config->loot_coins;
+            }
+            break;
+
+        case MB64_SHOWRUNNER_ACT_DIE:
+            cur_obj_become_intangible();
+            o->oInteractType = MB64_INTERACT_NONE;
+            if (o->oTimer == config->shrink_sound_timer) {
+                cur_obj_play_sound_2(SOUND_OBJ_PIRANHA_PLANT_SHRINK);
+            }
+            if (mb64_showrunner_should_shrink(o->oTimer)) {
+                o->header.gfx.scale[0] -= config->shrink_step;
+                cur_obj_scale(o->header.gfx.scale[0]);
+                if (mb64_showrunner_should_delete(o->header.gfx.scale[0])) {
+                    obj_spawn_loot_yellow_coins(o, config->loot_coins, 20.0f);
+                    spawn_mist_particles_variable(0, 0, 100.0f);
+                    obj_mark_for_deletion(o);
+                    return;
+                }
+            }
+            break;
+    }
+
+    cur_obj_move_standard(-30);
+    o->oInteractStatus = 0;
+    o->oIntangibleTimer = 0;
 }
 
 void bhv_mb64_motos_init(void) {
