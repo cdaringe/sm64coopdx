@@ -40,6 +40,7 @@
 #include "actors/Hammerbro/anim_header.h"
 #include "actors/moleman3/anim_header.h"
 #include "actors/cobie2/anim_header.h"
+#include "actors/motos/header.h"
 
 #include "levels/bbh/header.h"
 #include "levels/castle_inside/header.h"
@@ -741,6 +742,35 @@ const BehaviorScript bhvMb64Phantasm[] = {
     CALL_NATIVE(bhv_mb64_phantasm_init),
     BEGIN_LOOP(),
         CALL_NATIVE(bhv_mb64_phantasm_loop),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_motos_init(void);
+extern void bhv_mb64_motos_loop(void);
+extern void bhv_mb64_motos_hand_loop(void);
+const BehaviorScript bhvMb64Motos[] = {
+    BEGIN(OBJ_LIST_PUSHABLE),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_HOLDABLE | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    LOAD_ANIMATIONS(oAnimations, motos_anime),
+    SET_OBJ_PHYSICS(/*Wall hitbox radius*/ 200, /*Gravity*/ -400, /*Bounciness*/ -50, /*Drag strength*/ 1000, /*Friction*/ 1000, /*Buoyancy*/ 600, /*Unused*/ 0, 0),
+    SPAWN_OBJ(/*Model*/ MODEL_NONE, /*Behavior*/ bhvMb64MotosHand),
+    SET_INT(oInteractType, INTERACT_GRABBABLE),
+    SET_INT(oInteractionSubtype, INT_SUBTYPE_NOT_GRABBABLE | INT_SUBTYPE_GRABS_MARIO),
+    SET_HITBOX(/*Radius*/ 120, /*Height*/ 100),
+    SET_HOME(),
+    SET_INT(oIntangibleTimer, 0),
+    CALL_NATIVE(bhv_mb64_motos_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_motos_loop),
+    END_LOOP(),
+};
+
+const BehaviorScript bhvMb64MotosHand[] = {
+    BEGIN(OBJ_LIST_GENACTOR),
+    OR_INT(oFlags, (OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    BILLBOARD(),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_motos_hand_loop),
     END_LOOP(),
 };
 

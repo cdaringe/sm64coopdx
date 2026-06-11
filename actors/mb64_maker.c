@@ -21,6 +21,7 @@
 #include "conveyor_dslope/model.inc.c"
 #include "conveyor_dslope/collision.inc.c"
 #include "motos/model.inc.c"
+#include "motos/anims/anim.inc.c"
 #include "Rex/model.inc.c"
 #include "Rex/anims/data.inc.c"
 #include "Rex/anims/table.inc.c"

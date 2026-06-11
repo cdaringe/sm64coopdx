@@ -823,6 +823,10 @@
 #define /*0x0F8*/ oPokeyBodyPartDeathDelayAfterHeadKilled OBJECT_FIELD_S32(0x1C)
 #define /*0x110*/ oPokeyBodyPartBlinkTimer                OBJECT_FIELD_S32(0x22)
 
+/* MB64 Motos */
+#define /*0x088*/ oMb64MotosAnchorAction  OBJECT_FIELD_S32(0x00)
+#define /*0x100*/ oMb64MotosEscapeActions OBJECT_FIELD_S32(0x1E)
+
 /* DDD Pole */
 #define /*0x0F4*/ oDDDPoleVel       OBJECT_FIELD_F32(0x1B)
 #define /*0x0F8*/ oDDDPoleMaxOffset OBJECT_FIELD_F32(0x1C)

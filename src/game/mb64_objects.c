@@ -38,6 +38,7 @@
 #include "engine/graph_node.h"
 #include "engine/math_util.h"
 #include "engine/surface_load.h"
+#include "surface_terrains.h"
 #include "area.h"
 #include "pc/lua/smlua_hooks.h"
 #include "pc/lua/utils/smlua_model_utils.h"
@@ -269,7 +270,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_CHILL_BULLY] = MB64_EXT_MODEL("chill_bully", E_MODEL_CHILL_BULLY, bhvSmallBully, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_BULLET_BILL] = MB64_EXT_MODEL("bullet_bill_cannon", E_MODEL_MB64_BILL_MAKER, bhvMb64BulletBillCannon, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_HEAVE_HO] = MB64_EXT_MODEL("heave_ho", E_MODEL_HEAVE_HO, bhvHeaveHo, MB64_Y_OFFSET_NONE, 2.0f, 0),
-    [MB64_OBJECT_TYPE_MOTOS] = MB64_EXT_MODEL("motos", E_MODEL_MAKER_MOTOS, bhvStaticObject, MB64_Y_OFFSET_NONE, 2.0f, 0),
+    [MB64_OBJECT_TYPE_MOTOS] = MB64_EXT_MODEL("motos", E_MODEL_MAKER_MOTOS, bhvMb64Motos, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [MB64_OBJECT_TYPE_TREE] = MB64_EXT_MODEL("tree", E_MODEL_PALM_TREE, bhvTree, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD | MB64_OBJ_TREE_VARIANT),
     [MB64_OBJECT_TYPE_EXCL_BOX] = MB64_NATIVE_GEO("exclamation_box", bhvMb64ExclamationBox, MB64_Y_OFFSET_HALF_TILE, 2.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_MARIO_SPAWN] = MB64_SKIP_OBJECT("mario_spawn"),
@@ -2665,6 +2666,209 @@ void bhv_mb64_phantasm_loop(void) {
         o->oForwardVel = 0.0f;
     }
     cur_obj_move_standard(-50);
+}
+
+void bhv_mb64_motos_init(void) {
+    const mb64_motos_config_t *config = mb64_motos_config();
+
+    cur_obj_scale(config->scale);
+    o->oAction = MB64_MOTOS_ACT_WAIT;
+    o->oIntangibleTimer = 0;
+    o->oInteractionSubtype |= INT_SUBTYPE_GRABS_MARIO;
+    cur_obj_init_animation_with_sound(MB64_MOTOS_ANIM_WAIT);
+}
+
+void bhv_mb64_motos_hand_loop(void) {
+    const mb64_motos_config_t *config = mb64_motos_config();
+
+    if (o->parentObj == NULL || o->parentObj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        obj_mark_for_deletion(o);
+        return;
+    }
+
+    o->oParentRelativePosY = config->hand_relative_y;
+    o->oParentRelativePosX = config->hand_relative_x;
+    common_anchor_mario_behavior(config->anchor_throw_forward_vel,
+                                 config->anchor_throw_vel_y,
+                                 config->anchor_throw_status_arg);
+    if (o->parentObj->oMb64MotosAnchorAction == 1) {
+        vec3f_copy(gMarioState->pos, gMarioObject->header.gfx.pos);
+    }
+    if (o->parentObj->oAction == MB64_MOTOS_ACT_DEATH) {
+        obj_mark_for_deletion(o);
+    }
+}
+
+static void mb64_motos_spawn_blue_coin(const mb64_motos_config_t *config) {
+    struct Object *coin = spawn_object(o, MODEL_BLUE_COIN, bhvBlueCoinJumping);
+
+    if (coin == NULL) {
+        return;
+    }
+
+    cur_obj_play_sound_2(SOUND_GENERAL_COIN_SPURT);
+    coin->oForwardVel = config->blue_coin_forward_vel;
+    coin->oVelY = config->blue_coin_vel_y;
+    coin->oPosY = o->oPosY + config->blue_coin_y_offset;
+    coin->oMoveAngleYaw = o->oAngleToMario + random_float() * 1024.0f;
+}
+
+static void mb64_motos_death(const mb64_motos_config_t *config) {
+    cur_obj_init_animation_with_sound(MB64_MOTOS_ANIM_WAIT);
+    o->oMb64MotosAnchorAction = 2;
+    if (obj_lava_death()) {
+        mb64_motos_spawn_blue_coin(config);
+    }
+}
+
+static void mb64_motos_wait(const mb64_motos_config_t *config) {
+    (void) config;
+    o->oForwardVel = 0.0f;
+    cur_obj_init_animation_with_sound(MB64_MOTOS_ANIM_WAIT);
+    if (mb64_motos_should_search(o->oDistanceToMario)) {
+        o->oAction = MB64_MOTOS_ACT_PLAYER_SEARCH;
+    }
+}
+
+static void mb64_motos_player_search(const mb64_motos_config_t *config) {
+    cur_obj_init_animation_with_sound(MB64_MOTOS_ANIM_WALK);
+    o->oForwardVel = config->search_forward_vel;
+    cur_obj_rotate_yaw_toward(o->oAngleToMario, config->search_turn_speed);
+    if (mb64_motos_should_stop_searching(o->oDistanceToMario)) {
+        o->oAction = MB64_MOTOS_ACT_WAIT;
+    }
+}
+
+static void mb64_motos_player_carry(const mb64_motos_config_t *config) {
+    (void) config;
+    cur_obj_init_animation_with_sound(MB64_MOTOS_ANIM_CARRY_START);
+    o->oMb64MotosEscapeActions = 0;
+    if (cur_obj_check_if_near_animation_end()) {
+        o->oAction = mb64_motos_should_throw(o->oTimer, (o->oMoveFlags & OBJ_MOVE_HIT_EDGE) != 0)
+            ? MB64_MOTOS_ACT_PLAYER_PITCH
+            : MB64_MOTOS_ACT_CARRY_RUN;
+    }
+}
+
+static void mb64_motos_player_pitch(const mb64_motos_config_t *config) {
+    o->oForwardVel = 0.0f;
+    cur_obj_init_animation_with_sound(MB64_MOTOS_ANIM_PITCH);
+    if (cur_obj_check_anim_frame(config->pitch_throw_frame)) {
+        o->oMb64MotosAnchorAction = 2;
+        o->numCollidedObjs = 10;
+    }
+    if (cur_obj_check_if_near_animation_end()) {
+        o->oAction = MB64_MOTOS_ACT_WAIT;
+        o->oInteractStatus &= ~INT_STATUS_GRABBED_MARIO;
+    }
+}
+
+static void mb64_motos_carry_run(const mb64_motos_config_t *config) {
+    o->oForwardVel = config->carry_run_forward_vel;
+    cur_obj_init_animation_with_sound(MB64_MOTOS_ANIM_CARRY_RUN);
+    o->oMb64MotosEscapeActions += player_performed_grab_escape_action();
+    if (mb64_motos_escape_succeeds(o->oMb64MotosEscapeActions)) {
+        o->oAction = MB64_MOTOS_ACT_THROWN;
+        o->oInteractStatus &= ~INT_STATUS_GRABBED_MARIO;
+        o->oMb64MotosAnchorAction = 3;
+    }
+    cur_obj_play_sound_1(SOUND_AIR_HEAVEHO_MOVE);
+    if (mb64_motos_should_throw(o->oTimer, (o->oMoveFlags & OBJ_MOVE_HIT_EDGE) != 0)) {
+        o->oAction = MB64_MOTOS_ACT_PLAYER_PITCH;
+    }
+}
+
+static void mb64_motos_thrown(void) {
+    cur_obj_init_animation_with_sound(MB64_MOTOS_ANIM_DOWN_STOP);
+    cur_obj_extend_animation_if_at_end();
+    if (o->oMoveFlags & OBJ_MOVE_MASK_ON_GROUND) {
+        o->oAction = MB64_MOTOS_ACT_RECOVER;
+        o->oTimer = 0;
+    }
+}
+
+static void mb64_motos_recover(const mb64_motos_config_t *config) {
+    (void) config;
+    o->oForwardVel = 0.0f;
+    if (o->oSubAction == 0) {
+        cur_obj_init_animation_with_sound(MB64_MOTOS_ANIM_DOWN_STOP);
+        cur_obj_extend_animation_if_at_end();
+        if (mb64_motos_should_leave_recover_wait(o->oTimer)) {
+            o->oSubAction++;
+            o->oTimer = 0;
+        }
+    } else {
+        cur_obj_init_animation_with_sound(MB64_MOTOS_ANIM_DOWN_RECOVER);
+        if (cur_obj_check_if_near_animation_end()) {
+            o->oAction = MB64_MOTOS_ACT_WAIT;
+            o->oSubAction = 0;
+        }
+    }
+}
+
+void bhv_mb64_motos_loop(void) {
+    const mb64_motos_config_t *config = mb64_motos_config();
+    struct Surface *floor = NULL;
+    f32 floorY;
+
+    cur_obj_scale(config->scale);
+    o->oInteractionSubtype |= INT_SUBTYPE_GRABS_MARIO;
+
+    if (o->oInteractStatus & INT_STATUS_GRABBED_MARIO) {
+        o->oAction = MB64_MOTOS_ACT_PLAYER_CARRY;
+        o->oMb64MotosAnchorAction = 1;
+    }
+
+    switch (o->oHeldState) {
+        case HELD_FREE:
+            if (o->oAction == MB64_MOTOS_ACT_DEATH) {
+                mb64_motos_death(config);
+                break;
+            }
+
+            cur_obj_update_floor_and_walls();
+            switch (o->oAction) {
+                case MB64_MOTOS_ACT_WAIT:
+                    mb64_motos_wait(config);
+                    break;
+                case MB64_MOTOS_ACT_PLAYER_SEARCH:
+                    mb64_motos_player_search(config);
+                    break;
+                case MB64_MOTOS_ACT_PLAYER_CARRY:
+                    mb64_motos_player_carry(config);
+                    break;
+                case MB64_MOTOS_ACT_PLAYER_PITCH:
+                    mb64_motos_player_pitch(config);
+                    break;
+                case MB64_MOTOS_ACT_CARRY_RUN:
+                    mb64_motos_carry_run(config);
+                    break;
+                case MB64_MOTOS_ACT_THROWN:
+                    mb64_motos_thrown();
+                    break;
+                case MB64_MOTOS_ACT_RECOVER:
+                    mb64_motos_recover(config);
+                    break;
+            }
+
+            cur_obj_move_standard(-78);
+            floorY = find_floor(o->oPosX, o->oPosY, o->oPosZ, &floor);
+            if (floor != NULL && floorY + 1.0f > o->oPosY && floor->type == SURFACE_BURNING) {
+                o->oAction = MB64_MOTOS_ACT_DEATH;
+            }
+            break;
+        case HELD_HELD:
+            cur_obj_unrender_and_reset_state(MB64_MOTOS_ANIM_WALK, MB64_MOTOS_ACT_WAIT);
+            break;
+        case HELD_THROWN:
+        case HELD_DROPPED:
+            cur_obj_get_thrown_or_placed(config->placed_forward_vel,
+                                         config->placed_vel_y,
+                                         MB64_MOTOS_ACT_THROWN);
+            break;
+    }
+
+    o->oInteractStatus = 0;
 }
 
 void bhv_mb64_rex_init(void) {

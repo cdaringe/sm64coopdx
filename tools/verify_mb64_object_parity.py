@@ -109,7 +109,7 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_NOTEBLOCK": ExceptionSpec(frozenset({"behavior", "model"}), "native display-list adapter attaches exact MB64 noteblock mesh/collision until bhvNoteblock bounce semantics can be shared"),
     "OBJECT_TYPE_CONVEYOR": ExceptionSpec(frozenset({"behavior", "model"}), "native display-list adapter selects exact MB64 conveyor shape/color meshes and collision until bhvConveyor motion semantics can be shared"),
     "OBJECT_TYPE_TIMEDBLOCK": ExceptionSpec(frozenset({"behavior", "model"}), "native display-list adapter attaches exact MB64 off-block mesh/collision until bhvTimedBlock timing semantics can be shared"),
-    "OBJECT_TYPE_MOTOS": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; static behavior until bhvMotos can be shared"),
+    "OBJECT_TYPE_MOTOS": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Motos uses MB64-owned action ids/timing/predicates while CoopDx lacks MB64's Motos blue-coin/death-barrier/imbue shortcuts"),
     "OBJECT_TYPE_REX": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Rex uses MB64-owned Rex constants with CoopDx's multiplayer-safe Goomba engine loop"),
     "OBJECT_TYPE_PODOBOO": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; CoopDx calls engine services while libmb64 owns Podoboo action states, timing, gravity, roll, splash, and launch predicates"),
     "OBJECT_TYPE_CRABLET": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Crablet uses MB64-owned Crablet constants with a CoopDx multiplayer-safe movement adapter"),
@@ -225,7 +225,6 @@ EXACT_NATIVE_MODEL_TYPES = frozenset({
 # rows already have exact/accepted visuals; gameplay parity still needs
 # MB64-owned behavior exports instead of CoopDx bhvStaticObject stand-ins.
 STATIC_BEHAVIOR_STANDIN_TYPES = frozenset({
-    "OBJECT_TYPE_MOTOS",
     "OBJECT_TYPE_SHOWRUNNER",
 })
 

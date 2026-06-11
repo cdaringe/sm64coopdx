@@ -100,6 +100,7 @@ void bully_play_stomping_sound(void);
 void bully_step(void);
 void bully_spawn_coin(void);
 void bully_act_level_death(void);
+s8 obj_lava_death(void);
 void bhv_bully_loop(void);
 void big_bully_spawn_minion(s32 arg0, s32 arg1, s32 arg2, s16 arg3);
 void bhv_big_bully_with_minions_init(void);
