@@ -42,6 +42,7 @@ MB64_ACTOR_ROOTS: tuple[str, ...] = (
     "actors/cobie2",
     "actors/crab",
     "actors/crowbar",
+    "actors/hammer",
     "actors/maker",
     "actors/moleman3",
     "actors/motos",

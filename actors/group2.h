@@ -59,6 +59,7 @@ extern const struct AnimationTable bully_seg5_anims_0500470C;
 #include "podoboo/geo_header.h"
 #include "crab/geo_header.h"
 #include "Hammerbro/geo_header.h"
+#include "hammer/geo_header.h"
 #include "chicken/geo_header.h"
 #include "badge/geo_header.h"
 #include "rfbox/geo_header.h"

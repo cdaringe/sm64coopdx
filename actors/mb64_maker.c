@@ -31,6 +31,7 @@
 #include "Hammerbro/model.inc.c"
 #include "Hammerbro/anims/data.inc.c"
 #include "Hammerbro/anims/table.inc.c"
+#include "hammer/model.inc.c"
 #include "chicken/model.inc.c"
 #include "chicken/anims/data.inc.c"
 #include "chicken/anims/table.inc.c"

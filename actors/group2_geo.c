@@ -26,6 +26,7 @@
 #include "podoboo/geo.inc.c"
 #include "crab/geo.inc.c"
 #include "Hammerbro/geo.inc.c"
+#include "hammer/geo.inc.c"
 #include "chicken/geo.inc.c"
 #include "badge/geo.inc.c"
 #include "rfbox/geo.inc.c"

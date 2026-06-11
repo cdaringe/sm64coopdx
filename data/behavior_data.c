@@ -665,6 +665,30 @@ const BehaviorScript bhvMb64Crablet[] = {
     END_LOOP(),
 };
 
+extern void bhv_mb64_hammer_bro_init(void);
+extern void bhv_mb64_hammer_bro_loop(void);
+const BehaviorScript bhvMb64HammerBro[] = {
+    BEGIN(OBJ_LIST_PUSHABLE),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    LOAD_ANIMATIONS(oAnimations, Hammerbro_anims),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_hammer_bro_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_hammer_bro_loop),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_hammer_loop(void);
+const BehaviorScript bhvMb64Hammer[] = {
+    BEGIN(OBJ_LIST_LEVEL),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE | OBJ_FLAG_MOVE_XZ_USING_FVEL),
+    SET_INTERACT_TYPE(INTERACT_DAMAGE),
+    SET_OBJ_PHYSICS(/*Wall hitbox radius*/ 40, /*Gravity*/ -400, /*Bounciness*/ -50, /*Drag strength*/ 1000, /*Friction*/ 1000, /*Buoyancy*/ 200, /*Unused*/ 0, 0),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_hammer_loop),
+    END_LOOP(),
+};
+
 extern void bhv_mb64_fire_bro_init(void);
 extern void bhv_mb64_fire_bro_loop(void);
 const BehaviorScript bhvMb64FireBro[] = {

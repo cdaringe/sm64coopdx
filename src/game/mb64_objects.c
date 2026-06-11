@@ -199,6 +199,7 @@ static u16 sMb64PokeyHeadModel = MODEL_NONE;
 static u16 sMb64PokeyBodyModel = MODEL_NONE;
 static u16 sMb64WoodPlatModel = MODEL_NONE;
 static u16 sMb64FatPlatModel = MODEL_NONE;
+static u16 sMb64HammerModel = MODEL_NONE;
 static struct Object *sMb64E2eBulletBillDisplay = NULL;
 static struct Object *sMb64E2eBulletBillCompare[4] = { NULL };
 static struct Object *sMb64E2eStaticCatalog[15] = { NULL };
@@ -273,7 +274,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_REX] = MB64_EXT_MODEL("rex", E_MODEL_REX, bhvMb64Rex, MB64_Y_OFFSET_NONE, 1.5f, 0),
     [MB64_OBJECT_TYPE_PODOBOO] = MB64_EXT_MODEL("podoboo", E_MODEL_PODOBOO, bhvMb64Podoboo, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CRABLET] = MB64_EXT_MODEL("crablet", E_MODEL_MAKER_CRABLET, bhvMb64Crablet, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_HAMMER_BRO] = MB64_EXT_MODEL("hammer_bro", E_MODEL_HAMMER_BRO, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_HAMMER_BRO] = MB64_EXT_MODEL("hammer_bro", E_MODEL_HAMMER_BRO, bhvMb64HammerBro, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_FIRE_BRO] = MB64_EXT_MODEL("fire_bro", E_MODEL_HAMMER_BRO, bhvMb64FireBro, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CHICKEN] = MB64_EXT_MODEL("chicken", E_MODEL_MAKER_CHICKEN, bhvMb64Chicken, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_PHANTASM] = MB64_EXT_MODEL("phantasm", E_MODEL_MARIO, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
@@ -1620,6 +1621,12 @@ static u16 mb64_model_for_token(const char *token) {
     if (strcmp(token, "MODEL_BILL_MAKER_2") == 0) {
         return smlua_model_util_load(E_MODEL_MB64_BILL_MAKER);
     }
+    if (strcmp(token, "MODEL_HAMMER") == 0) {
+        if (sMb64HammerModel == MODEL_NONE) {
+            sMb64HammerModel = smlua_model_util_load_fresh(E_MODEL_MB64_HAMMER);
+        }
+        return sMb64HammerModel;
+    }
     return MODEL_NONE;
 }
 
@@ -2214,6 +2221,128 @@ static struct ObjectHitbox sMb64FireBroHitbox = {
     .hurtboxHeight = 130,
 };
 
+static struct ObjectHitbox sMb64HammerHitbox = {
+    .interactType = INTERACT_DAMAGE,
+    .downOffset = 40,
+    .damageOrCoinValue = 2,
+    .health = 1,
+    .numLootCoins = 7,
+    .radius = 40,
+    .height = 80,
+    .hurtboxRadius = 40,
+    .hurtboxHeight = 80,
+};
+
+static void mb64_hammer_bro_throw_hammer(const mb64_hammer_bro_config_t *config) {
+    struct Object *hammer;
+    u16 hammerModel = mb64_model_for_token("MODEL_HAMMER");
+    u32 models[] = { hammerModel };
+
+    if (!mb64_hammer_bro_can_throw(gMarioState->pos[1], o->oPosY)) {
+        return;
+    }
+
+    hammer = spawn_object(o, hammerModel, bhvMb64Hammer);
+    if (hammer == NULL) {
+        return;
+    }
+
+    hammer->oMoveAngleYaw = o->oFaceAngleYaw;
+    hammer->oVelY = mb64_hammer_bro_random_range(random_u16(),
+                                                  (u16)config->hammer_vel_y_min,
+                                                  (u16)config->hammer_vel_y_max);
+    hammer->oForwardVel = mb64_hammer_bro_random_range(random_u16(),
+                                                       (u16)config->hammer_forward_vel_min,
+                                                       (u16)config->hammer_forward_vel_max);
+    hammer->oPosY += mb64_hammer_bro_projectile_y_offset(0.0f);
+    hammer->oTimer = 0;
+    hammer->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    sync_object_set_id(hammer);
+    network_send_spawn_objects(&hammer, models, 1);
+    cur_obj_play_sound_2(SOUND_OBJ_KOOPA_DAMAGE);
+}
+
+void bhv_mb64_hammer_bro_init(void) {
+    const mb64_hammer_bro_config_t *config = mb64_hammer_bro_config();
+
+    o->oAnimState = 0;
+    o->oWallHitboxRadius = config->wall_hitbox_radius;
+    o->oGravity = config->gravity;
+    o->oBounciness = config->bounciness;
+    o->oDragStrength = config->drag_strength;
+    o->oFriction = config->friction;
+    o->oBuoyancy = config->buoyancy;
+    obj_set_hitbox(o, &sMb64FireBroHitbox);
+    cur_obj_scale(config->scale);
+}
+
+void bhv_mb64_hammer_bro_loop(void) {
+    const mb64_hammer_bro_config_t *config = mb64_hammer_bro_config();
+
+    o->oAnimState = 0;
+    o->oFaceAngleYaw = o->oAngleToMario;
+
+    if (o->activeFlags & ACTIVE_FLAG_FAR_AWAY) {
+        cur_obj_disable_rendering();
+        o->oTimer--;
+        return;
+    }
+
+    cur_obj_enable_rendering();
+    if (o->oAction == 0) {
+        o->oAction = 1;
+        o->oScuttlebugUnkF4 = 0;
+    }
+
+    if (o->oAction == 1) {
+        if (o->oDistanceToMario > config->activation_distance) {
+            o->oTimer = 0;
+        }
+        if (mb64_hammer_bro_should_start_throw(o->oDistanceToMario, o->oTimer)) {
+            cur_obj_init_animation_with_sound(config->anim_throw);
+            o->oAction = 4;
+            mb64_hammer_bro_throw_hammer(config);
+            o->oScuttlebugUnkFC = mb64_hammer_bro_random_range(random_u16(), 1, 3);
+            o->oTimer = 0;
+        }
+    } else if (o->oAction == 4) {
+        o->header.gfx.animInfo.animFrame = 0;
+        if (mb64_hammer_bro_should_leave_hold(o->oTimer)) {
+            o->oAction = 2;
+            o->oTimer = 0;
+        }
+    } else if (o->oAction == 2) {
+        if (mb64_hammer_bro_should_repeat_or_jump(o->oTimer)) {
+            o->oTimer = 0;
+            o->oScuttlebugUnkFC--;
+            if (o->oScuttlebugUnkFC < 1) {
+                o->oAction = 3;
+                o->oVelY = config->jump_vel_y;
+                (void)mb64_hammer_bro_hurt_quicksand_depth(0);
+                o->oMoveAngleYaw += 0x8000;
+                cur_obj_init_animation_with_sound(config->anim_jump);
+            } else {
+                o->oAction = 4;
+                mb64_hammer_bro_throw_hammer(config);
+                cur_obj_init_animation_with_sound(config->anim_idle);
+                cur_obj_init_animation_with_sound(config->anim_throw);
+            }
+        }
+    } else if (o->oAction == 3 && o->oTimer > 5 && (o->oMoveFlags & OBJ_MOVE_MASK_ON_GROUND)) {
+        cur_obj_init_animation_with_sound(config->anim_idle);
+        o->oAction = 1;
+        o->oTimer = random_u16() % (config->landing_rearm_max_timer + 1);
+        o->oForwardVel = 0.0f;
+        o->oScuttlebugUnkF4 = !o->oScuttlebugUnkF4;
+    }
+
+    cur_obj_update_floor_and_walls();
+    cur_obj_move_standard(-50);
+    cur_obj_set_hitbox_and_die_if_attacked(&sMb64FireBroHitbox,
+                                           SOUND_OBJ_KOOPA_DAMAGE,
+                                           o->oScuttlebugUnkF4);
+}
+
 static void mb64_fire_bro_throw_fireball(const mb64_fire_bro_config_t *config) {
     struct Object *fireball;
     u32 models[] = { MODEL_RED_FLAME };
@@ -2319,6 +2448,37 @@ void bhv_mb64_fire_bro_ball_loop(void) {
     if (mb64_fire_bro_should_bounce_fireball(o->oMoveFlags)) {
         cur_obj_play_sound_2(SOUND_OBJ_SNOW_SAND1);
         o->oVelY = 40.0f;
+    }
+
+    cur_obj_update_floor_and_walls();
+    o->activeFlags &= ~ACTIVE_FLAG_FAR_AWAY;
+    cur_obj_move_standard(50);
+}
+
+void bhv_mb64_hammer_loop(void) {
+    const mb64_hammer_bro_config_t *config = mb64_hammer_bro_config();
+    u8 attacked;
+    u8 interacted;
+
+    if (o->oAction == 0) {
+        o->oPosY += config->hammer_initial_y_offset;
+        o->oAction = 1;
+    }
+
+    if (!mb64_hammer_should_arm_hitbox(o->oTimer)) {
+        o->oFaceAnglePitch = config->hammer_pitch_start;
+        return;
+    }
+
+    obj_set_hitbox(o, &sMb64HammerHitbox);
+    o->oFaceAnglePitch += config->hammer_pitch_step;
+    attacked = obj_attack_collided_from_other_object(o) != 0;
+    interacted = cur_obj_check_interacted() != 0;
+    if (mb64_hammer_should_delete(o->oTimer, o->oMoveFlags, attacked, interacted)) {
+        cur_obj_play_sound_2(SOUND_ENV_METAL_BOX_PUSH);
+        spawn_mist_particles();
+        obj_mark_for_deletion(o);
+        return;
     }
 
     cur_obj_update_floor_and_walls();
@@ -3201,6 +3361,7 @@ void mb64_objects_free(void) {
     sMb64PokeyBodyModel = MODEL_NONE;
     sMb64WoodPlatModel = MODEL_NONE;
     sMb64FatPlatModel = MODEL_NONE;
+    sMb64HammerModel = MODEL_NONE;
     sMb64BadgeSessionEquipped = 0;
     sMb64E2eBulletBillDisplay = NULL;
     sMb64E2eBigChillBully = NULL;
