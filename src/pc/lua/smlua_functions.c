@@ -24,6 +24,7 @@
 #include "pc/djui/djui_hud_utils.h"
 #include "pc/mods/mods_utils.h"
 #include "pc/platform.h"
+#include "pc/network/network.h"
 #include "pc/utils/misc.h"
 #include "include/level_misc_macros.h"
 #include "include/macro_presets.h"
@@ -1011,7 +1012,16 @@ int smlua_func_gfx_set_command(lua_State* L) {
  * Returns true on success, false on failure.
  * The loaded level is accessible as the global gMb64Level from C.
  */
-int smlua_func_mb64_load_file(lua_State* L) {
+static bool smlua_mb64_client_load_allowed(const char *functionName, bool hostSynced) {
+    if (network_is_server() || hostSynced) {
+        return true;
+    }
+
+    LOG_LUA_LINE("%s: clients cannot initiate MB64 level loads; waiting for host sync", functionName);
+    return false;
+}
+
+static int smlua_mb64_load_file_common(lua_State* L, bool hostSynced) {
     if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
     const char* path = smlua_to_string(L, 1);
     if (!gSmLuaConvertSuccess || path == NULL) {
@@ -1019,10 +1029,24 @@ int smlua_func_mb64_load_file(lua_State* L) {
         lua_pushboolean(L, 0);
         return 1;
     }
+    if (!smlua_mb64_client_load_allowed("mb64_load_file", hostSynced)) {
+        lua_pushboolean(L, 0);
+        return 1;
+    }
     int ok = mb64_integration_load(path);
-    LOG_INFO("MB64 mod: mb64_load_file(\"%s\") -> %s", path, ok ? "ok" : "fail");
+    LOG_INFO("MB64 mod: %s(\"%s\") -> %s",
+             hostSynced ? "mb64_load_host_synced_file" : "mb64_load_file",
+             path, ok ? "ok" : "fail");
     lua_pushboolean(L, ok);
     return 1;
+}
+
+int smlua_func_mb64_load_file(lua_State* L) {
+    return smlua_mb64_load_file_common(L, false);
+}
+
+int smlua_func_mb64_load_host_synced_file(lua_State* L) {
+    return smlua_mb64_load_file_common(L, true);
 }
 
 /**
@@ -1032,7 +1056,7 @@ int smlua_func_mb64_load_file(lua_State* L) {
  * This is intended for in-session reloads, where loading directly from a Lua
  * update callback can race the active area/object update.
  */
-int smlua_func_mb64_request_load_file(lua_State* L) {
+static int smlua_mb64_request_load_file_common(lua_State* L, bool hostSynced) {
     if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
     const char* path = smlua_to_string(L, 1);
     if (!gSmLuaConvertSuccess || path == NULL) {
@@ -1040,10 +1064,24 @@ int smlua_func_mb64_request_load_file(lua_State* L) {
         lua_pushboolean(L, 0);
         return 1;
     }
+    if (!smlua_mb64_client_load_allowed("mb64_request_load_file", hostSynced)) {
+        lua_pushboolean(L, 0);
+        return 1;
+    }
     int ok = mb64_integration_request_load(path);
-    LOG_INFO("MB64 mod: mb64_request_load_file(\"%s\") -> %s", path, ok ? "queued" : "fail");
+    LOG_INFO("MB64 mod: %s(\"%s\") -> %s",
+             hostSynced ? "mb64_request_host_synced_load_file" : "mb64_request_load_file",
+             path, ok ? "queued" : "fail");
     lua_pushboolean(L, ok);
     return 1;
+}
+
+int smlua_func_mb64_request_load_file(lua_State* L) {
+    return smlua_mb64_request_load_file_common(L, false);
+}
+
+int smlua_func_mb64_request_host_synced_load_file(lua_State* L) {
+    return smlua_mb64_request_load_file_common(L, true);
 }
 
 /**
@@ -1703,6 +1741,8 @@ void smlua_bind_functions(void) {
     // mb64 loader
     smlua_bind_function(L, "mb64_load_file", smlua_func_mb64_load_file);
     smlua_bind_function(L, "mb64_request_load_file", smlua_func_mb64_request_load_file);
+    smlua_bind_function(L, "mb64_load_host_synced_file", smlua_func_mb64_load_host_synced_file);
+    smlua_bind_function(L, "mb64_request_host_synced_load_file", smlua_func_mb64_request_host_synced_load_file);
     smlua_bind_function(L, "mb64_get_env", smlua_func_mb64_get_env);
     smlua_bind_function(L, "mb64_active_mod_file_path", smlua_func_mb64_active_mod_file_path);
     smlua_bind_function(L, "mb64_list_levels", smlua_func_mb64_list_levels);

@@ -10,6 +10,10 @@ local MB64_SEQ_SKYLOFT = 0x6B
 local MB64_SEQ_BANK_CUSTOM = 0x25
 local MB64_SEQ_VOLUME_SKYLOFT = 70
 
+gGlobalSyncTable.mb64ActiveLevelPath = gGlobalSyncTable.mb64ActiveLevelPath or ""
+gGlobalSyncTable.mb64ActiveLevelName = gGlobalSyncTable.mb64ActiveLevelName or ""
+gGlobalSyncTable.mb64ActiveLevelVersion = gGlobalSyncTable.mb64ActiveLevelVersion or 0
+
 local function packaged_level_path()
     if mb64_active_mod_file_path ~= nil then
         local path = mb64_active_mod_file_path(MB64_PACKAGED_LEVEL_PATH)
@@ -66,6 +70,8 @@ local gLevelInfo = nil
 local gQueuedPath = nil
 local gQueuedFrame = 0
 local gSelectorOpen = not gShouldAutoLoad
+local gModsReady = false
+local gAppliedHostLevelVersion = 0
 local gFrameCount = 0
 local gSelectorOpenedFrame = 0
 local gLastE2eCommand = ""
@@ -108,6 +114,10 @@ local function basename(path)
     return (path:gsub("\\", "/"):match("([^/]+)$") or path)
 end
 
+local function mb64_level_stem(name)
+    return (basename(name or ""):gsub("%.mb64$", ""))
+end
+
 local function hud_text(text)
     text = tostring(text or ""):upper()
     text = text:gsub("[^A-Z0-9 ]", " ")
@@ -118,6 +128,38 @@ end
 local function level_label(level)
     local name = level.name or basename(level.path)
     return (name:gsub("%.mb64$", ""))
+end
+
+local refresh_levels
+
+local function is_host_authority()
+    return network_is_server == nil or network_is_server()
+end
+
+local function publish_host_level(path)
+    if not is_host_authority() then return end
+    gGlobalSyncTable.mb64ActiveLevelPath = path or ""
+    gGlobalSyncTable.mb64ActiveLevelName = basename(path or "")
+    gGlobalSyncTable.mb64ActiveLevelVersion = (tonumber(gGlobalSyncTable.mb64ActiveLevelVersion) or 0) + 1
+    gAppliedHostLevelVersion = tonumber(gGlobalSyncTable.mb64ActiveLevelVersion) or 0
+end
+
+local function resolve_host_level_path(hostPath, hostName)
+    local desiredName = basename(hostName or hostPath or "")
+    local desiredStem = mb64_level_stem(desiredName)
+    refresh_levels()
+    for i = 1, #gLevels do
+        local level = gLevels[i]
+        local levelPath = level.path or ""
+        local levelName = level.name or basename(levelPath)
+        if levelPath == hostPath
+            or basename(levelPath) == desiredName
+            or levelName == desiredName
+            or level_label(level) == desiredStem then
+            return levelPath
+        end
+    end
+    return hostPath
 end
 
 local function append_levels_from(dir, seen)
@@ -133,7 +175,7 @@ local function append_levels_from(dir, seen)
     end
 end
 
-local function refresh_levels()
+function refresh_levels()
     gLevels = {}
     local seen = {}
     append_levels_from(gLevelDir, seen)
@@ -213,13 +255,26 @@ local function select_page_delta(delta)
     end
 end
 
-local function do_load()
-    local ok = mb64_load_file(gCurrentPath)
+local function do_load(source)
+    local hostSynced = source == "host_sync"
+    if not hostSynced and not is_host_authority() then
+        gLoadStatus = "waiting for host"
+        gSelectorOpen = false
+        log_to_console("[MB64] Clients cannot load MB64 levels directly; waiting for host", CONSOLE_MESSAGE_INFO)
+        return false
+    end
+
+    local loadFn = hostSynced and mb64_load_host_synced_file or mb64_load_file
+    if loadFn == nil then loadFn = mb64_load_file end
+    local ok = loadFn(gCurrentPath)
     if ok then
         gLevelInfo = mb64_get_loaded_level_info()
         gLoadStatus = "loaded " .. basename(gCurrentPath)
         gQueuedPath = nil
         gSelectorOpen = false
+        if not hostSynced then
+            publish_host_level(gCurrentPath)
+        end
         log_to_console("[MB64] Loaded: " .. gCurrentPath, CONSOLE_MESSAGE_INFO)
     else
         gLevelInfo = nil
@@ -234,7 +289,7 @@ local function load_selected()
     if level ~= nil then
         gCurrentPath = level.path
     end
-    do_load()
+    do_load("host")
 end
 
 refresh_levels()
@@ -275,6 +330,7 @@ hook_mod_menu_checkbox("Show MB64 collision probe", gCollisionDebug, function(_,
 end)
 
 local function on_mods_loaded()
+    gModsReady = true
     register_mb64_music()
     register_mb64_box_contents()
     if gPackagedLevelPath == nil then
@@ -293,8 +349,10 @@ local function on_mods_loaded()
         gPlayerSyncTable[0].infiniteLives = true
         log_to_console("[MB64_E2E] enabled Cheats godMode/infiniteLives", CONSOLE_MESSAGE_INFO)
     end
-    if gShouldAutoLoad then
-        do_load()
+    if gShouldAutoLoad and is_host_authority() then
+        do_load("host")
+    elseif gShouldAutoLoad then
+        gLoadStatus = "waiting for host"
     end
 end
 hook_event(HOOK_ON_MODS_LOADED, on_mods_loaded)
@@ -332,7 +390,7 @@ local function update_selector()
                             gSelectorOpen = true
                         end
                     else
-                        do_load()
+                        do_load("host")
                     end
                 elseif command == "selector" then
                     open_selector()
@@ -385,6 +443,38 @@ local function update_selector()
 end
 hook_event(HOOK_UPDATE, update_selector)
 
+local function apply_host_level_sync()
+    if is_host_authority() or not gModsReady then return end
+    local version = tonumber(gGlobalSyncTable.mb64ActiveLevelVersion) or 0
+    if version <= 0 or version == gAppliedHostLevelVersion then return end
+
+    local hostPath = gGlobalSyncTable.mb64ActiveLevelPath or ""
+    local hostName = gGlobalSyncTable.mb64ActiveLevelName or ""
+    if hostPath == "" and hostName == "" then return end
+
+    gAppliedHostLevelVersion = version
+    gCurrentPath = resolve_host_level_path(hostPath, hostName)
+    local requestFn = mb64_request_host_synced_load_file or mb64_request_load_file
+    if requestFn ~= nil then
+        local ok = requestFn(gCurrentPath)
+        if ok then
+            gLoadStatus = "syncing " .. basename(gCurrentPath)
+            gQueuedPath = gCurrentPath
+            gQueuedFrame = gFrameCount
+            gSelectorOpen = false
+        else
+            gLoadStatus = "FAILED host sync " .. basename(gCurrentPath)
+            gSelectorOpen = true
+        end
+    else
+        do_load("host_sync")
+    end
+end
+hook_event(HOOK_UPDATE, apply_host_level_sync)
+hook_on_sync_table_change(gGlobalSyncTable, "mb64ActiveLevelVersion", 0, function()
+    apply_host_level_sync()
+end)
+
 local function update_input_debug()
     if not gInputDebug then return end
     local m = gMarioStates[0]
@@ -421,6 +511,7 @@ local function refresh_queued_load_status()
     if info == nil then return end
     gLevelInfo = info
     gLoadStatus = "loaded " .. basename(gQueuedPath)
+    publish_host_level(gQueuedPath)
     gQueuedPath = nil
 end
 hook_event(HOOK_UPDATE, refresh_queued_load_status)

@@ -14,6 +14,7 @@ void mb64_e2e_on_level_init(void);
 bool mb64_e2e_holding_death_bubble_probe(void);
 bool mb64_e2e_wants_collision_debug_overlay(void);
 bool mb64_e2e_wants_object_collision_debug_only(void);
+bool mb64_e2e_should_draw_object_collision_debug(struct Object *obj);
 void mb64_e2e_record_woodplat_water_update(struct Object *obj, float waterLevel,
                                            float previousVelY, float expectedVelY,
                                            unsigned char marioOnPlatform,

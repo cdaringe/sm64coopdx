@@ -61,10 +61,10 @@ static const u8 sTextureShadeBase[3] = {255, 255, 255};
 #define MB64_DEBUG_LOCAL_RADIUS 1600.0f
 #define MB64_DEBUG_OBJECT_ONLY_RADIUS 480.0f
 #define MB64_DEBUG_MAX_OBJECT_COLLISION_VERTICES 4096
-#define MB64_DEBUG_OBJECT_SURFACE_OFFSET 6.0f
+#define MB64_DEBUG_OBJECT_SURFACE_OFFSET 42.0f
 #define MB64_DEBUG_OBJECT_NORMAL_START 8.0f
 #define MB64_DEBUG_OBJECT_NORMAL_LENGTH 180.0f
-#define MB64_DEBUG_OBJECT_WIREFRAME_OFFSET 10.0f
+#define MB64_DEBUG_OBJECT_WIREFRAME_OFFSET 58.0f
 #define MB64_DEBUG_OBJECT_MARKER_WIDTH 10.0f
 #define MB64_DEBUG_OBJECT_MARKER_LENGTH 44.0f
 
@@ -498,7 +498,8 @@ static u32 mb64_count_local_object_collision_faces(bool objectCollisionOnly) {
         struct Object *obj = &gObjectPool[i];
         if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
             obj->collisionData == NULL ||
-            obj->oMb64AuthoredType <= 0) {
+            obj->oMb64AuthoredType <= 0 ||
+            (objectCollisionOnly && !mb64_e2e_should_draw_object_collision_debug(obj))) {
             continue;
         }
 
@@ -588,8 +589,8 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
         }
     }
 
-    const u32 objectCollisionVerticesPerFace = objectCollisionOnly ? 11 : 14;
-    const u32 objectCollisionGfxPerFace = objectCollisionOnly ? 10 : 12;
+    const u32 objectCollisionVerticesPerFace = 14;
+    const u32 objectCollisionGfxPerFace = 12;
     Vtx *debugVtx = alloc_display_list((faceCount * 2 + localFaceCount * 4 +
                                         localObjectCollisionFaceCount * objectCollisionVerticesPerFace) * sizeof(*debugVtx));
     Gfx *debugStart = alloc_display_list((9 + faceCount * 2 + localFaceCount * 2 +
@@ -648,7 +649,8 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
         struct Object *obj = &gObjectPool[i];
         if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
             obj->collisionData == NULL ||
-            obj->oMb64AuthoredType <= 0) {
+            obj->oMb64AuthoredType <= 0 ||
+            (objectCollisionOnly && !mb64_e2e_should_draw_object_collision_debug(obj))) {
             continue;
         }
 
@@ -665,14 +667,12 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
                 continue;
             }
 
-            if (!objectCollisionOnly) {
-                mb64_debug_make_surface_vertex(vtx, 0, objectVertices[a], nx, ny, nz, 0, 96, 255, 192);
-                mb64_debug_make_surface_vertex(vtx, 1, objectVertices[b], nx, ny, nz, 0, 96, 255, 192);
-                mb64_debug_make_surface_vertex(vtx, 2, objectVertices[c], nx, ny, nz, 0, 96, 255, 192);
-                gSPVertexNonGlobal(dl++, vtx, 3, 0);
-                gSP1Triangle(dl++, 0, 1, 2, 0);
-                vtx += 3;
-            }
+            mb64_debug_make_surface_vertex(vtx, 0, objectVertices[a], nx, ny, nz, 0, 255, 255, 255);
+            mb64_debug_make_surface_vertex(vtx, 1, objectVertices[b], nx, ny, nz, 0, 255, 255, 255);
+            mb64_debug_make_surface_vertex(vtx, 2, objectVertices[c], nx, ny, nz, 0, 255, 255, 255);
+            gSPVertexNonGlobal(dl++, vtx, 3, 0);
+            gSP1Triangle(dl++, 0, 1, 2, 0);
+            vtx += 3;
 
             mb64_debug_make_object_wire_vertex(vtx, 0, objectVertices[a], nx, ny, nz);
             mb64_debug_make_object_wire_vertex(vtx, 1, objectVertices[b], nx, ny, nz);

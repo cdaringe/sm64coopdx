@@ -1157,6 +1157,14 @@ bool mb64_e2e_wants_object_collision_debug_only(void) {
     return mb64_e2e_wants_onoff_block_collision_debug();
 }
 
+bool mb64_e2e_should_draw_object_collision_debug(struct Object *obj) {
+    if (!mb64_e2e_wants_onoff_block_collision_debug()) {
+        return true;
+    }
+
+    return obj != NULL && obj == sMb64E2eOnOffBlockProbeBlock;
+}
+
 static f32 mb64_e2e_grid_x(u8 gridX);
 static f32 mb64_e2e_grid_y(u8 gridY);
 static f32 mb64_e2e_grid_z(u8 gridZ);
