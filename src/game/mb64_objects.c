@@ -45,6 +45,7 @@
 #include "pc/network/sync_object.h"
 #include "actors/common1.h"
 #include "actors/group2.h"
+#include "actors/showrunner/anim_header.h"
 #include "actors/onoffblock1/geo_header.h"
 #include "actors/onoffblock2/geo_header.h"
 #include "actors/onoffblock/collision_header.h"
@@ -2265,6 +2266,33 @@ static struct ObjectHitbox sMb64ShowrunnerHitbox = {
     .hurtboxHeight = 800,
 };
 
+static struct ObjectHitbox sMb64ShowrunnerTennisHitbox = {
+    .interactType = INTERACT_BOUNCE_TOP,
+    .downOffset = 0,
+    .damageOrCoinValue = 1,
+    .health = 1,
+    .numLootCoins = 0,
+    .radius = 100,
+    .height = 100,
+    .hurtboxRadius = 80,
+    .hurtboxHeight = 80,
+};
+
+static struct SpawnParticlesInfo sMb64ShowrunnerSpikeParticles = {
+    /* behParam:        */ 0,
+    /* count:           */ 2,
+    /* model:           */ MODEL_PEBBLE,
+    /* offsetY:         */ 0,
+    /* forwardVelBase:  */ 10,
+    /* forwardVelRange: */ 10,
+    /* velYBase:        */ 20,
+    /* velYRange:       */ 10,
+    /* gravity:         */ -6,
+    /* dragStrength:    */ 0,
+    /* sizeBase:        */ 10.0f,
+    /* sizeRange:       */ 10.0f,
+};
+
 static void mb64_hammer_bro_throw_hammer(const mb64_hammer_bro_config_t *config) {
     struct Object *hammer;
     u16 hammerModel = mb64_model_for_token("MODEL_HAMMER");
@@ -2728,6 +2756,10 @@ static void mb64_showrunner_finish_spike_attack(const mb64_showrunner_config_t *
 }
 
 static void mb64_showrunner_enter_spike_attack(const mb64_showrunner_config_t *config) {
+    struct Object *spike;
+    struct Surface *floor;
+    u32 spikeModel = MODEL_MB64_MAKER_SHOWRUNNER_SPIKE;
+
     o->oFaceAngleYaw = o->oAngleToMario;
     if (o->oTimer == 1) {
         o->oMb64ShowrunnerSpikeX = o->oPosX + sins(o->oAngleToMario) * config->spike_initial_offset;
@@ -2738,11 +2770,23 @@ static void mb64_showrunner_enter_spike_attack(const mb64_showrunner_config_t *c
         cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_SPIKE);
     }
     if (mb64_showrunner_should_spawn_spike(o->oTimer)) {
-        static u8 sLoggedMissingSpike;
-        if (!sLoggedMissingSpike) {
-            printf("[MB64_SHOWRUNNER] gap=missing_child_spike_behavior action=%d model=MODEL_MAKER_SHOWRUNNER_SPIKE behavior=bhvSrSpike\n",
-                   o->oAction);
-            sLoggedMissingSpike = TRUE;
+        spike = spawn_object(o, MODEL_MB64_MAKER_SHOWRUNNER_SPIKE, bhvMb64ShowrunnerSpike);
+        if (spike != NULL) {
+            spike->oPosX = o->oMb64ShowrunnerSpikeX;
+            spike->oPosY = o->oMb64ShowrunnerSpikeY;
+            spike->oPosZ = o->oMb64ShowrunnerSpikeZ;
+            spike->oPosY = find_floor(spike->oPosX,
+                                      spike->oPosY + config->spike_floor_probe_offset_y,
+                                      spike->oPosZ,
+                                      &floor);
+            spike->oPosY -= config->spike_home_offset_y;
+            spike->oHomeY = spike->oPosY;
+            if (floor != NULL && floor->type == SURFACE_DEATH_PLANE) {
+                obj_mark_for_deletion(spike);
+            } else {
+                sync_object_set_id(spike);
+                network_send_spawn_objects(&spike, &spikeModel, 1);
+            }
         }
         o->oMb64ShowrunnerSpikeX += sins(o->oAngleToMario) * config->spike_step_offset;
         o->oMb64ShowrunnerSpikeZ += coss(o->oAngleToMario) * config->spike_step_offset;
@@ -2753,6 +2797,9 @@ static void mb64_showrunner_enter_spike_attack(const mb64_showrunner_config_t *c
 }
 
 static void mb64_showrunner_handle_tennis(const mb64_showrunner_config_t *config) {
+    struct Object *tennis;
+    u32 tennisModel = MODEL_MB64_MAKER_SHOWRUNNER_BALL;
+
     if (o->oTimer == 1) {
         cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_IDLE);
         cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_WIND_UP);
@@ -2765,14 +2812,14 @@ static void mb64_showrunner_handle_tennis(const mb64_showrunner_config_t *config
     o->oMoveAngleYaw = approach_s16_asymptotic(o->oMoveAngleYaw, o->oAngleVelYaw, 4);
 
     if (mb64_showrunner_should_start_tennis_projectile(o->oTimer)) {
-        static u8 sLoggedMissingTennis;
         cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_IDLE);
         cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_BLOCK);
         cur_obj_play_sound_2(SOUND_OBJ_MRI_SHOOT);
-        if (!sLoggedMissingTennis) {
-            printf("[MB64_SHOWRUNNER] gap=missing_child_tennis_behavior action=%d model=MODEL_MAKER_SHOWRUNNER_BALL behavior=bhvTennis\n",
-                   o->oAction);
-            sLoggedMissingTennis = TRUE;
+        tennis = spawn_object(o, MODEL_MB64_MAKER_SHOWRUNNER_BALL, bhvMb64ShowrunnerTennis);
+        if (tennis != NULL) {
+            tennis->oPosY += config->tennis_projectile_y_offset;
+            sync_object_set_id(tennis);
+            network_send_spawn_objects(&tennis, &tennisModel, 1);
         }
     }
 }
@@ -2901,6 +2948,175 @@ void bhv_mb64_showrunner_loop(void) {
     cur_obj_move_standard(-30);
     o->oInteractStatus = 0;
     o->oIntangibleTimer = 0;
+}
+
+void bhv_mb64_showrunner_spike_loop(void) {
+    const mb64_showrunner_config_t *config = mb64_showrunner_config();
+
+    if (o->parentObj == NULL || !(o->parentObj->activeFlags & ACTIVE_FLAG_ACTIVE)) {
+        obj_mark_for_deletion(o);
+        return;
+    }
+
+    switch (o->oAction) {
+        case MB64_SHOWRUNNER_SPIKE_ACT_INIT:
+            if (o->oTimer == 1) {
+                if (mb64_showrunner_spike_should_lock_to_mario(o->parentObj->oMb64ShowrunnerSpikeClose,
+                                                               lateral_dist_between_objects(o, gMarioObject))) {
+                    o->parentObj->oMb64ShowrunnerSpikeClose = TRUE;
+                    o->parentObj->oMb64ShowrunnerSpikeLockedAngle = o->oAngleToMario;
+                }
+                if (o->parentObj->oMb64ShowrunnerSpikeClose) {
+                    o->parentObj->oMb64ShowrunnerSpikeX +=
+                        sins(o->parentObj->oMb64ShowrunnerSpikeLockedAngle) * config->spike_step_offset;
+                    o->parentObj->oMb64ShowrunnerSpikeZ +=
+                        coss(o->parentObj->oMb64ShowrunnerSpikeLockedAngle) * config->spike_step_offset;
+                } else {
+                    o->parentObj->oMb64ShowrunnerSpikeX += sins(o->oAngleToMario) * config->spike_step_offset;
+                    o->parentObj->oMb64ShowrunnerSpikeZ += coss(o->oAngleToMario) * config->spike_step_offset;
+                }
+                o->oAction = MB64_SHOWRUNNER_SPIKE_ACT_RUMBLE;
+                o->oTimer = 0;
+            }
+            break;
+
+        case MB64_SHOWRUNNER_SPIKE_ACT_RUMBLE:
+            o->oPosY += config->spike_rumble_offset_y;
+            cur_obj_spawn_particles(&sMb64ShowrunnerSpikeParticles);
+            o->oPosY -= config->spike_rumble_offset_y;
+            if (mb64_showrunner_spike_should_leave_rumble(o->oTimer)) {
+                o->oAction = MB64_SHOWRUNNER_SPIKE_ACT_RISE;
+                o->oTimer = 0;
+                cur_obj_play_sound_2(SOUND_OBJ_KING_BOBOMB_JUMP);
+            }
+            break;
+
+        case MB64_SHOWRUNNER_SPIKE_ACT_RISE:
+            o->oPosY += config->spike_rise_step;
+            if (mb64_showrunner_spike_should_finish_rising(o->oPosY, o->oHomeY)) {
+                o->oPosY = o->oHomeY + config->spike_rise_height;
+                o->oAction = MB64_SHOWRUNNER_SPIKE_ACT_WAIT;
+                o->oTimer = 0;
+            }
+            break;
+
+        case MB64_SHOWRUNNER_SPIKE_ACT_WAIT:
+            if (mb64_showrunner_spike_should_retract(o->parentObj->oAction)) {
+                o->oPosY -= config->spike_rise_step;
+                if (mb64_showrunner_spike_should_delete(o->oPosY, o->oHomeY)) {
+                    obj_mark_for_deletion(o);
+                    return;
+                }
+            }
+            break;
+    }
+}
+
+void bhv_mb64_showrunner_tennis_trail_loop(void) {
+    const mb64_showrunner_config_t *config = mb64_showrunner_config();
+
+    if (o->oAction == 0) {
+        o->oOpacity = config->tennis_trail_initial_opacity;
+        o->oAction = 1;
+    }
+
+    if (mb64_showrunner_tennis_trail_should_delete(o->oOpacity)) {
+        obj_mark_for_deletion(o);
+        return;
+    }
+
+    o->oOpacity -= config->tennis_trail_fade_step;
+}
+
+void bhv_mb64_showrunner_tennis_loop(void) {
+    const mb64_showrunner_config_t *config = mb64_showrunner_config();
+    struct Object *trail;
+    u32 trailModel = MODEL_MB64_MAKER_SHOWRUNNER_BALL_2;
+
+    if (o->parentObj == NULL || !(o->parentObj->activeFlags & ACTIVE_FLAG_ACTIVE)) {
+        obj_mark_for_deletion(o);
+        return;
+    }
+
+    trail = spawn_object(o, MODEL_MB64_MAKER_SHOWRUNNER_BALL_2, bhvMb64ShowrunnerTennisTrail);
+    if (trail != NULL) {
+        sync_object_set_id(trail);
+        network_send_spawn_objects(&trail, &trailModel, 1);
+    }
+
+    switch (o->oAction) {
+        case MB64_SHOWRUNNER_TENNIS_ACT_INIT:
+            o->oOpacity = config->tennis_trail_initial_opacity;
+            o->oDamageOrCoinValue = config->tennis_initial_damage;
+            o->oForwardVel = config->tennis_initial_forward_vel;
+            o->oAction = MB64_SHOWRUNNER_TENNIS_ACT_ACTIVE;
+            o->oTimer = 0;
+            break;
+
+        case MB64_SHOWRUNNER_TENNIS_ACT_ACTIVE:
+            sMb64ShowrunnerTennisHitbox.damageOrCoinValue = (s8)o->oDamageOrCoinValue;
+            sMb64ShowrunnerTennisHitbox.radius = (s16)config->tennis_hitbox_radius;
+            sMb64ShowrunnerTennisHitbox.height = (s16)config->tennis_hitbox_height;
+            sMb64ShowrunnerTennisHitbox.hurtboxRadius = (s16)config->tennis_hurtbox_radius;
+            sMb64ShowrunnerTennisHitbox.hurtboxHeight = (s16)config->tennis_hurtbox_height;
+            obj_set_hitbox(o, &sMb64ShowrunnerTennisHitbox);
+            cur_obj_become_tangible();
+            o->oInteractType = INTERACT_BOUNCE_TOP;
+
+            if (!mb64_showrunner_tennis_should_return_to_parent(o->parentObj->oMb64ShowrunnerTennisBool)) {
+                o->oMoveAngleYaw = obj_turn_toward_object(o, gMarioObject, O_MOVE_ANGLE_YAW_INDEX, config->tennis_turn_rate);
+                o->oMoveAnglePitch = obj_turn_toward_object(o, gMarioObject, O_MOVE_ANGLE_PITCH_INDEX, config->tennis_turn_rate);
+
+                if (o->oInteractStatus & INT_STATUS_INTERACTED) {
+                    if (o->oInteractStatus & INT_STATUS_WAS_ATTACKED) {
+                        o->parentObj->oMb64ShowrunnerTennisBool = TRUE;
+                    } else {
+                        o->parentObj->oTimer = 0;
+                        obj_mark_for_deletion(o);
+                        return;
+                    }
+                }
+            } else {
+                o->oMoveAngleYaw = obj_turn_toward_object(o, o->parentObj, O_MOVE_ANGLE_YAW_INDEX, config->tennis_turn_rate);
+                o->parentObj->oFaceAngleYaw =
+                    approach_s16_asymptotic(o->parentObj->oFaceAngleYaw, o->oMoveAngleYaw + 0x8000, 4);
+                o->parentObj->oPosY += config->tennis_projectile_y_offset;
+                o->oMoveAnglePitch = obj_turn_toward_object(o, o->parentObj, O_MOVE_ANGLE_PITCH_INDEX, config->tennis_turn_rate);
+                o->parentObj->oPosY -= config->tennis_projectile_y_offset;
+
+                if (mb64_showrunner_tennis_should_reset_parent(lateral_dist_between_objects(o, o->parentObj))) {
+                    o->parentObj->oMb64ShowrunnerTennisBool = FALSE;
+                    o->oForwardVel += config->tennis_return_speed_bonus;
+                    o->oDamageOrCoinValue++;
+                    o->oInteractStatus = 0;
+                    o->oIntangibleTimer = 0;
+                    cur_obj_play_sound_2(SOUND_OBJ_MRI_SHOOT);
+                    obj_init_animation_with_sound(o->parentObj,
+                                                  (struct AnimationTable *) showrunner_anims,
+                                                  MB64_SHOWRUNNER_ANIM_IDLE);
+                    obj_init_animation_with_sound(o->parentObj,
+                                                  (struct AnimationTable *) showrunner_anims,
+                                                  MB64_SHOWRUNNER_ANIM_BLOCK);
+
+                    if (mb64_showrunner_tennis_should_stun_parent(o->parentObj->oHealth, o->oDamageOrCoinValue)) {
+                        o->parentObj->oAction = MB64_SHOWRUNNER_ACT_STUNNED;
+                        o->parentObj->oTimer = 0;
+                        obj_init_animation_with_sound(o->parentObj,
+                                                      (struct AnimationTable *) showrunner_anims,
+                                                      MB64_SHOWRUNNER_ANIM_SHOCKED);
+                        obj_mark_for_deletion(o);
+                        return;
+                    }
+                }
+            }
+
+            o->oPosX += sins(o->oMoveAngleYaw) * o->oForwardVel;
+            o->oPosZ += coss(o->oMoveAngleYaw) * o->oForwardVel;
+            o->oPosY += sins(-o->oMoveAnglePitch) * o->oForwardVel;
+            o->oInteractStatus = 0;
+            o->oIntangibleTimer = 0;
+            break;
+    }
 }
 
 void bhv_mb64_motos_init(void) {

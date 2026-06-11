@@ -777,6 +777,9 @@ const BehaviorScript bhvMb64MotosHand[] = {
 
 extern void bhv_mb64_showrunner_init(void);
 extern void bhv_mb64_showrunner_loop(void);
+extern void bhv_mb64_showrunner_spike_loop(void);
+extern void bhv_mb64_showrunner_tennis_loop(void);
+extern void bhv_mb64_showrunner_tennis_trail_loop(void);
 const BehaviorScript bhvMb64Showrunner[] = {
     BEGIN(OBJ_LIST_GENACTOR),
     OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
@@ -785,6 +788,35 @@ const BehaviorScript bhvMb64Showrunner[] = {
     CALL_NATIVE(bhv_mb64_showrunner_init),
     BEGIN_LOOP(),
         CALL_NATIVE(bhv_mb64_showrunner_loop),
+    END_LOOP(),
+};
+
+const BehaviorScript bhvMb64ShowrunnerSpike[] = {
+    BEGIN(OBJ_LIST_LEVEL),
+    OR_INT(oFlags, (OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE | OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO)),
+    SET_HOME(),
+    SET_FLOAT(oDrawingDistance, 6000),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_showrunner_spike_loop),
+    END_LOOP(),
+};
+
+const BehaviorScript bhvMb64ShowrunnerTennis[] = {
+    BEGIN(OBJ_LIST_LEVEL),
+    OR_INT(oFlags, (OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE | OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO)),
+    SET_HOME(),
+    SET_FLOAT(oDrawingDistance, 6000),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_showrunner_tennis_loop),
+    END_LOOP(),
+};
+
+const BehaviorScript bhvMb64ShowrunnerTennisTrail[] = {
+    BEGIN(OBJ_LIST_LEVEL),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    SET_FLOAT(oDrawingDistance, 6000),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_showrunner_tennis_trail_loop),
     END_LOOP(),
 };
 
