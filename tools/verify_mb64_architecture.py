@@ -266,6 +266,50 @@ def verify_woodplat_engine_gap_inventory(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_mb64_host_load_boundary(coop_root: Path) -> list[str]:
+    smlua_path = coop_root / "src/pc/lua/smlua_functions.c"
+    loader_path = coop_root / "mods/mb64-loader/main.lua"
+    smlua = read_text(smlua_path)
+    loader = read_text(loader_path)
+
+    failures: list[str] = []
+    required_smlua_fragments = {
+        "host/client load guard": "smlua_mb64_client_load_allowed",
+        "server-or-host-sync predicate": "network_is_server() || hostSynced",
+        "direct load uses hostSynced=false": "return smlua_mb64_load_file_common(L, false);",
+        "host-synced load uses hostSynced=true": "return smlua_mb64_load_file_common(L, true);",
+        "direct request uses hostSynced=false": "return smlua_mb64_request_load_file_common(L, false);",
+        "host-synced request uses hostSynced=true": "return smlua_mb64_request_load_file_common(L, true);",
+        "direct load binding": '"mb64_load_file", smlua_func_mb64_load_file',
+        "direct request binding": '"mb64_request_load_file", smlua_func_mb64_request_load_file',
+        "host-synced load binding": '"mb64_load_host_synced_file", smlua_func_mb64_load_host_synced_file',
+        "host-synced request binding": '"mb64_request_host_synced_load_file", smlua_func_mb64_request_host_synced_load_file',
+    }
+    for label, fragment in required_smlua_fragments.items():
+        if fragment not in smlua:
+            failures.append(f"{smlua_path}: missing MB64 host-load boundary proof: {label}")
+
+    if re.search(r"static\s+int\s+smlua_func_mb64_(?:load|request_load)_file\s*\([^)]*\)\s*\{[^}]*mb64_integration_", smlua, re.S):
+        failures.append(
+            f"{smlua_path}: direct MB64 Lua load APIs must go through the shared host/client guard"
+        )
+
+    required_loader_fragments = {
+        "Lua direct load host gate": "if not hostSynced and not is_host_authority() then",
+        "host publishes selected path": "publish_host_level(gCurrentPath)",
+        "client applies host sync only": "local requestFn = mb64_request_host_synced_load_file or mb64_request_load_file",
+        "host sync version callback": 'hook_on_sync_table_change(gGlobalSyncTable, "mb64ActiveLevelVersion"',
+    }
+    for label, fragment in required_loader_fragments.items():
+        if fragment not in loader:
+            failures.append(f"{loader_path}: missing MB64 host-load boundary proof: {label}")
+
+    if re.search(r"if\s+gShouldAutoLoad\s+then\s*\n\s*do_load\(\"host\"\)", loader):
+        failures.append(f"{loader_path}: MB64 autoload must be host-gated, not run on clients")
+
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--coop-root", required=True, type=Path)
@@ -277,6 +321,7 @@ def main() -> int:
     failures.extend(verify_mb64_theme_boundary(args.coop_root))
     failures.extend(verify_mb64_e2e_command_surface(args.coop_root))
     failures.extend(verify_woodplat_engine_gap_inventory(args.coop_root))
+    failures.extend(verify_mb64_host_load_boundary(args.coop_root))
     if failures:
         print("MB64 architecture check failed:", file=sys.stderr)
         for failure in failures:

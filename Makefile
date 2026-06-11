@@ -1274,7 +1274,7 @@ $(BUILD_DIR)/actors/group2_geo.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
 $(BUILD_DIR)/actors/mb64_maker.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
 $(BUILD_DIR)/src/game/mb64_objects.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
 
-$(MB64_ARCHITECTURE_STAMP): tools/verify_mb64_architecture.py src/game/level_update.c
+$(MB64_ARCHITECTURE_STAMP): tools/verify_mb64_architecture.py src/game/level_update.c src/pc/lua/smlua_functions.c mods/mb64-loader/main.lua
 	@mkdir -p $(@D)
 	$(V)$(PYTHON) tools/verify_mb64_architecture.py --coop-root .
 	@touch $@

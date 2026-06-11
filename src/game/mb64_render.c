@@ -61,12 +61,9 @@ static const u8 sTextureShadeBase[3] = {255, 255, 255};
 #define MB64_DEBUG_LOCAL_RADIUS 1600.0f
 #define MB64_DEBUG_OBJECT_ONLY_RADIUS 480.0f
 #define MB64_DEBUG_MAX_OBJECT_COLLISION_VERTICES 4096
-#define MB64_DEBUG_OBJECT_SURFACE_OFFSET 42.0f
 #define MB64_DEBUG_OBJECT_NORMAL_START 8.0f
-#define MB64_DEBUG_OBJECT_NORMAL_LENGTH 180.0f
-#define MB64_DEBUG_OBJECT_WIREFRAME_OFFSET 58.0f
-#define MB64_DEBUG_OBJECT_MARKER_WIDTH 10.0f
-#define MB64_DEBUG_OBJECT_MARKER_LENGTH 44.0f
+#define MB64_DEBUG_OBJECT_NORMAL_LENGTH 90.0f
+#define MB64_DEBUG_OBJECT_WIREFRAME_OFFSET 18.0f
 
 /* ── Static geometry buffers (heap-allocated by mb64_render_build) ────── */
 static Vtx  *sMb64Vtx   = NULL;
@@ -307,16 +304,6 @@ static void mb64_debug_make_collision_vertex(Vtx *verts, u32 index,
     make_vertex(verts, index, src->x, src->y, src->z, 0, 0, r, g, b, a);
 }
 
-static void mb64_debug_make_surface_vertex(Vtx *verts, u32 index, const Vec3s src,
-                                           f32 nx, f32 ny, f32 nz,
-                                           u8 r, u8 g, u8 b, u8 a) {
-    make_vertex(verts, index,
-                (f32)src[0] + nx * MB64_DEBUG_OBJECT_SURFACE_OFFSET,
-                (f32)src[1] + ny * MB64_DEBUG_OBJECT_SURFACE_OFFSET,
-                (f32)src[2] + nz * MB64_DEBUG_OBJECT_SURFACE_OFFSET,
-                0, 0, r, g, b, a);
-}
-
 static bool mb64_debug_surface_normal(const struct Surface *surface,
                                       f32 *cx, f32 *cy, f32 *cz,
                                       f32 *nx, f32 *ny, f32 *nz) {
@@ -342,42 +329,6 @@ static void mb64_debug_make_object_wire_vertex(Vtx *verts, u32 index,
                 (f32)src[1] + ny * MB64_DEBUG_OBJECT_WIREFRAME_OFFSET,
                 (f32)src[2] + nz * MB64_DEBUG_OBJECT_WIREFRAME_OFFSET,
                 0, 0, 0, 240, 255, 255);
-}
-
-static void mb64_debug_make_object_marker(Vtx *verts,
-                                          f32 cx, f32 cy, f32 cz,
-                                          f32 nx, f32 ny, f32 nz) {
-    f32 px = -nz;
-    f32 py = 0.0f;
-    f32 pz = nx;
-    f32 len = sqrtf(px * px + py * py + pz * pz);
-    if (len < 0.01f) {
-        px = 1.0f;
-        py = 0.0f;
-        pz = 0.0f;
-        len = 1.0f;
-    }
-    px /= len;
-    py /= len;
-    pz /= len;
-
-    const f32 baseX = cx + nx * MB64_DEBUG_OBJECT_NORMAL_START;
-    const f32 baseY = cy + ny * MB64_DEBUG_OBJECT_NORMAL_START;
-    const f32 baseZ = cz + nz * MB64_DEBUG_OBJECT_NORMAL_START;
-    const f32 tipX = cx + nx * MB64_DEBUG_OBJECT_MARKER_LENGTH;
-    const f32 tipY = cy + ny * MB64_DEBUG_OBJECT_MARKER_LENGTH;
-    const f32 tipZ = cz + nz * MB64_DEBUG_OBJECT_MARKER_LENGTH;
-    make_vertex(verts, 0,
-                baseX + px * MB64_DEBUG_OBJECT_MARKER_WIDTH,
-                baseY + py * MB64_DEBUG_OBJECT_MARKER_WIDTH,
-                baseZ + pz * MB64_DEBUG_OBJECT_MARKER_WIDTH,
-                0, 0, 0, 240, 255, 255);
-    make_vertex(verts, 1,
-                baseX - px * MB64_DEBUG_OBJECT_MARKER_WIDTH,
-                baseY - py * MB64_DEBUG_OBJECT_MARKER_WIDTH,
-                baseZ - pz * MB64_DEBUG_OBJECT_MARKER_WIDTH,
-                0, 0, 0, 240, 255, 255);
-    make_vertex(verts, 2, tipX, tipY, tipZ, 0, 0, 0, 240, 255, 255);
 }
 
 static bool mb64_debug_collision_triangle_normal(const Vec3s vertices[MB64_DEBUG_MAX_OBJECT_COLLISION_VERTICES],
@@ -667,13 +618,6 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
                 continue;
             }
 
-            mb64_debug_make_surface_vertex(vtx, 0, objectVertices[a], nx, ny, nz, 0, 255, 255, 255);
-            mb64_debug_make_surface_vertex(vtx, 1, objectVertices[b], nx, ny, nz, 0, 255, 255, 255);
-            mb64_debug_make_surface_vertex(vtx, 2, objectVertices[c], nx, ny, nz, 0, 255, 255, 255);
-            gSPVertexNonGlobal(dl++, vtx, 3, 0);
-            gSP1Triangle(dl++, 0, 1, 2, 0);
-            vtx += 3;
-
             mb64_debug_make_object_wire_vertex(vtx, 0, objectVertices[a], nx, ny, nz);
             mb64_debug_make_object_wire_vertex(vtx, 1, objectVertices[b], nx, ny, nz);
             gSPVertexNonGlobal(dl++, vtx, 2, 0);
@@ -705,11 +649,6 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
             gSPVertexNonGlobal(dl++, vtx, 2, 0);
             gSPLine3D(dl++, 0, 1, 0);
             vtx += 2;
-
-            mb64_debug_make_object_marker(vtx, cx, cy, cz, nx, ny, nz);
-            gSPVertexNonGlobal(dl++, vtx, 3, 0);
-            gSP1Triangle(dl++, 0, 1, 2, 0);
-            vtx += 3;
         }
     }
 
