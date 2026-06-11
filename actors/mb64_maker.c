@@ -26,6 +26,8 @@
 #include "crab/model.inc.c"
 #include "Hammerbro/model.inc.c"
 #include "chicken/model.inc.c"
+#include "chicken/anims/data.inc.c"
+#include "chicken/anims/table.inc.c"
 #include "badge/model.inc.c"
 #include "rfbox/model.inc.c"
 #include "showrunner/model.inc.c"

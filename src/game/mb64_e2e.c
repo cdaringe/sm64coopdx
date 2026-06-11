@@ -2006,19 +2006,22 @@ static bool mb64_e2e_focus_stands_on_block(const char *target) {
         gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     }
 
+    Vec3f desiredMarioPos;
+    vec3f_set(desiredMarioPos, gMarioState->pos[0], gMarioState->pos[1], gMarioState->pos[2]);
+    sMb64E2eFocusMarioPlaced = mb64_e2e_place_mario(desiredMarioPos);
+
     vec3f_set(sMb64E2eFocusPoint,
               gMarioState->pos[0],
-              gMarioState->pos[1] + 120.0f,
+              gMarioState->pos[1] + 150.0f,
               gMarioState->pos[2]);
     vec3f_set(sMb64E2eFocusMarioPoint,
               gMarioState->pos[0],
               gMarioState->pos[1],
               gMarioState->pos[2]);
-    vec3f_set(sMb64E2eFocusCameraOffset, 650.0f, 1050.0f, -1500.0f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 260.0f, -820.0f);
     sMb64E2eForceFocusCameraOffset = true;
-    gOverrideFOV = 55.0f;
+    gOverrideFOV = 30.0f;
     sMb64E2eFocusMarioActive = true;
-    sMb64E2eFocusMarioPlaced = false;
     sMb64E2eHideMarioForFocus = false;
     sMb64E2eFocusLivePokey = false;
     sMb64E2eFocusLiveBulletBill = false;
@@ -2129,6 +2132,20 @@ static void mb64_e2e_spin_camera(void) {
         if (sMb64E2eFocusMarioActive && !sMb64E2eFocusMarioPlaced) {
             mb64_e2e_place_mario(sMb64E2eFocusMarioPoint);
             sMb64E2eFocusMarioPlaced = true;
+        }
+        if (sMb64E2eFocusMarioActive && strcmp(sMb64E2eActiveTarget, "stands_on_block") == 0 &&
+            gMarioObject != NULL && gMarioState != NULL) {
+            vec3f_set(gMarioState->pos,
+                      sMb64E2eFocusMarioPoint[0],
+                      sMb64E2eFocusMarioPoint[1],
+                      sMb64E2eFocusMarioPoint[2]);
+            vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
+            gMarioState->faceAngle[1] = 0x8000;
+            gMarioObject->oPosX = sMb64E2eFocusMarioPoint[0];
+            gMarioObject->oPosY = sMb64E2eFocusMarioPoint[1];
+            gMarioObject->oPosZ = sMb64E2eFocusMarioPoint[2];
+            vec3f_copy(gMarioObject->header.gfx.pos, sMb64E2eFocusMarioPoint);
+            gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
         }
         if (sMb64E2eHideMarioForFocus && gMarioObject != NULL) {
             gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;

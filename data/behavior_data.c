@@ -34,6 +34,7 @@
 #include "actors/group16.h"
 #include "actors/group17.h"
 #include "actors/zcustom0.h"
+#include "actors/chicken/anim_header.h"
 
 #include "levels/bbh/header.h"
 #include "levels/castle_inside/header.h"
@@ -630,6 +631,19 @@ const BehaviorScript bhvMb64Badge[] = {
     SET_FLOAT(oDrawingDistance, 3500),
     BEGIN_LOOP(),
         CALL_NATIVE(bhv_mb64_badge_loop),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_chicken_init(void);
+const BehaviorScript bhvMb64Chicken[] = {
+    BEGIN(OBJ_LIST_GENACTOR),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    LOAD_ANIMATIONS(oAnimations, chicken_anims),
+    CALL_NATIVE(bhv_mb64_chicken_init),
+    SET_HOME(),
+    SET_INT(oInteractionSubtype, INT_SUBTYPE_TWIRL_BOUNCE),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_fly_guy_update),
     END_LOOP(),
 };
 

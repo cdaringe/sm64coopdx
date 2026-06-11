@@ -275,7 +275,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_CRABLET] = MB64_EXT_MODEL("crablet", E_MODEL_MAKER_CRABLET, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_HAMMER_BRO] = MB64_EXT_MODEL("hammer_bro", E_MODEL_HAMMER_BRO, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_FIRE_BRO] = MB64_EXT_MODEL("fire_bro", E_MODEL_HAMMER_BRO, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_CHICKEN] = MB64_EXT_MODEL("chicken", E_MODEL_MAKER_CHICKEN, bhvStaticObject, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_CHICKEN] = MB64_EXT_MODEL("chicken", E_MODEL_MAKER_CHICKEN, bhvMb64Chicken, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_PHANTASM] = MB64_EXT_MODEL("phantasm", E_MODEL_MARIO, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_WARP_PIPE] = MB64_EXT_MODEL("warp_pipe", E_MODEL_BITS_WARP_PIPE, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_BADGE] = MB64_EXT_MODEL("badge", E_MODEL_BADGE, bhvMb64Badge, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
@@ -2001,6 +2001,21 @@ static u8 mb64_badge_mario_is_collecting(void) {
     return gMarioState->action == ACT_STAR_DANCE_EXIT ||
         gMarioState->action == ACT_STAR_DANCE_NO_EXIT ||
         gMarioState->action == ACT_STAR_DANCE_WATER;
+}
+
+void bhv_mb64_chicken_init(void) {
+    const mb64_chicken_config_t *config = mb64_chicken_config();
+
+    o->oBehParams2ndByte = config->behavior_param_2;
+    o->oDrawingDistance = config->draw_distance;
+    o->oWallHitboxRadius = config->wall_hitbox_radius;
+    o->oGravity = config->gravity;
+    o->oBounciness = config->bounciness;
+    o->oDragStrength = config->drag_strength;
+    o->oFriction = config->friction;
+    o->oBuoyancy = config->buoyancy;
+    cur_obj_init_animation(config->animation_index);
+    cur_obj_scale(config->scale);
 }
 
 void bhv_mb64_badge_loop(void) {
