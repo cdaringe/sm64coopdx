@@ -861,9 +861,15 @@ static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *mode
         case E_MODEL_RED_COIN: *model = MODEL_RED_COIN; return true;
         case E_MODEL_BLUE_COIN: *model = MODEL_BLUE_COIN; return true;
         case E_MODEL_BLUE_COIN_SWITCH: *model = MODEL_BLUE_COIN_SWITCH; return true;
+        case E_MODEL_1UP: *model = MODEL_1UP; return true;
+        case E_MODEL_MARIOS_WING_CAP: *model = MODEL_MARIOS_WING_CAP; return true;
+        case E_MODEL_MARIOS_METAL_CAP: *model = MODEL_MARIOS_METAL_CAP; return true;
+        case E_MODEL_MARIOS_CAP: *model = MODEL_MARIOS_CAP; return true;
+        case E_MODEL_KOOPA_SHELL: *model = MODEL_KOOPA_SHELL; return true;
         case E_MODEL_BLACK_BOBOMB: *model = MODEL_BLACK_BOBOMB; return true;
         case E_MODEL_CHUCKYA: *model = MODEL_CHUCKYA; return true;
-        case E_MODEL_HEAVE_HO: *model = MODEL_HEAVE_HO; return true;
+        case E_MODEL_FLYGUY: *model = MODEL_FLYGUY; return true;
+        case E_MODEL_THWOMP: *model = MODEL_THWOMP; return true;
         case E_MODEL_MAKER_MOTOS: *model = MODEL_MB64_MAKER_MOTOS; return true;
         case E_MODEL_REX: *model = MODEL_MB64_REX; return true;
         case E_MODEL_PODOBOO: *model = MODEL_MB64_PODOBOO; return true;
@@ -896,8 +902,14 @@ static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *mode
         case E_MODEL_BOBOMB_BUDDY: *model = MODEL_BOBOMB_BUDDY; return true;
         case E_MODEL_CHECKERBOARD_PLATFORM: *model = MODEL_CHECKERBOARD_PLATFORM; return true;
         case E_MODEL_PURPLE_SWITCH: *model = MODEL_PURPLE_SWITCH; return true;
+        case E_MODEL_EXCLAMATION_BOX_OUTLINE: *model = MODEL_EXCLAMATION_BOX_OUTLINE; return true;
+        case E_MODEL_EXCLAMATION_BOX: *model = MODEL_EXCLAMATION_BOX; return true;
         case E_MODEL_HEART: *model = MODEL_HEART; return true;
         case E_MODEL_UKIKI: *model = MODEL_UKIKI; return true;
+        case E_MODEL_TOAD: *model = MODEL_TOAD; return true;
+        case E_MODEL_PENGUIN: *model = MODEL_PENGUIN; return true;
+        case E_MODEL_CHILL_BULLY: *model = MODEL_CHILL_BULLY; return true;
+        case E_MODEL_BIG_CHILL_BULLY: *model = MODEL_BIG_CHILL_BULLY; return true;
         case E_MODEL_BOWSER: *model = MODEL_BOWSER; return true;
         case E_MODEL_KING_BOBOMB: *model = MODEL_KING_BOBOMB; return true;
         case E_MODEL_WIGGLER_HEAD: *model = MODEL_WIGGLER_HEAD; return true;
@@ -907,6 +919,31 @@ static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *mode
         case E_MODEL_COURTYARD_SPIKY_TREE: *model = MODEL_COURTYARD_SPIKY_TREE; return true;
         case E_MODEL_SNOW_TREE: *model = MODEL_CCM_SNOW_TREE; return true;
         default: return false;
+    }
+}
+
+static bool mb64_extended_model_requires_dynamic_load(enum ModelExtendedId extId) {
+    switch (extId) {
+        case E_MODEL_HEAVE_HO:
+        case E_MODEL_BULLY:
+        case E_MODEL_BULLY_BOSS:
+        case E_MODEL_WHOMP:
+        case E_MODEL_PENGUIN:
+        case E_MODEL_SNUFIT:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static void mb64_prepare_extended_model_children(enum ModelExtendedId extId) {
+    switch (extId) {
+        case E_MODEL_MR_I:
+            smlua_model_util_store_in_slot(MODEL_MR_I, "mr_i_geo");
+            smlua_model_util_store_in_slot(MODEL_MR_I_IRIS, "mr_i_iris_geo");
+            break;
+        default:
+            break;
     }
 }
 
@@ -924,17 +961,14 @@ static u16 mb64_resolve_model(const mb64_obj_t *src, const struct Mb64ObjectAdap
     if (adapter->modelSource == MB64_MODEL_LEVEL_SCRIPT) {
         return (u16) adapter->model;
     }
-    u16 model = MODEL_NONE;
     enum ModelExtendedId extId = (enum ModelExtendedId) adapter->model;
+    mb64_prepare_extended_model_children(extId);
+    if (mb64_extended_model_requires_dynamic_load(extId)) {
+        return smlua_model_util_load(extId);
+    }
+    u16 model = MODEL_NONE;
     return mb64_native_model_for_extended(extId, &model) ? model : smlua_model_util_load(extId);
 }
-
-struct Mb64ExpectedObjectAsset {
-    u8 type;
-    s32 expectedModel;
-    const BehaviorScript *expectedBehavior;
-    const char *name;
-};
 
 static void mb64_validate_expected_object_assets(void) {
     static bool sValidated = false;
@@ -943,32 +977,30 @@ static void mb64_validate_expected_object_assets(void) {
     }
     sValidated = true;
 
-    static const struct Mb64ExpectedObjectAsset sExpectedAssets[] = {
-        { MB64_OBJECT_TYPE_BOBOMB, MB64_EXPECTED_BOBOMB_MODEL, bhvBobomb, "bobomb" },
-        { MB64_OBJECT_TYPE_KING_BOBOMB, MB64_EXPECTED_KING_BOBOMB_MODEL, bhvKingBobomb, "king_bobomb" },
-        { MB64_OBJECT_TYPE_BOWSER_BOMB, MB64_EXPECTED_BOWSER_BOMB_MODEL, bhvBowserBomb, "bowser_bomb" },
-        { MB64_OBJECT_TYPE_BUDDY, MB64_EXPECTED_BOBOMB_BUDDY_MODEL, bhvBobombBuddy, "bobomb_buddy" },
-        { MB64_OBJECT_TYPE_TOAD, E_MODEL_TOAD, bhvStaticObject, "toad" },
-        { MB64_OBJECT_TYPE_TUXIE, E_MODEL_PENGUIN, bhvSmallPenguin, "tuxie" },
-        { MB64_OBJECT_TYPE_CHILL_BULLY, E_MODEL_CHILL_BULLY, bhvSmallBully, "chill_bully" },
-        { MB64_OBJECT_TYPE_BIG_BULLY, E_MODEL_BULLY, bhvBigBully, "big_bully" },
-        { MB64_OBJECT_TYPE_BIG_CHILL_BULLY, E_MODEL_BIG_CHILL_BULLY, bhvBigBully, "big_chill_bully" },
-    };
-
-    for (u32 i = 0; i < ARRAY_COUNT(sExpectedAssets); i++) {
-        const struct Mb64ExpectedObjectAsset *expected = &sExpectedAssets[i];
-        const struct Mb64ObjectAdapter *adapter = &sAdapters[expected->type];
-        const bool tableMatches =
-            adapter->support == MB64_OBJECT_SPAWN &&
-            adapter->modelSource == MB64_MODEL_EXTENDED &&
-            adapter->model == expected->expectedModel &&
-            adapter->behavior == expected->expectedBehavior;
+    for (u32 i = 0; i < ARRAY_COUNT(sAdapters); i++) {
+        const struct Mb64ObjectAdapter *adapter = &sAdapters[i];
+        if (adapter->support != MB64_OBJECT_SPAWN || adapter->modelSource != MB64_MODEL_EXTENDED) {
+            continue;
+        }
+        if ((adapter->flags & MB64_OBJ_TREE_VARIANT) != 0) {
+            for (u8 bparam = 0; bparam < 4; bparam++) {
+                u16 treeModel = MODEL_ERROR_MODEL;
+                if (!mb64_native_model_for_extended(mb64_tree_model_for_param(bparam), &treeModel) ||
+                    treeModel == MODEL_ERROR_MODEL) {
+                    printf("[MB64_OBJECTS] EXPECTED_ASSET_MISMATCH type=%u name=%s tree_bparam=%u table_model=%d source=%d resolved=%u behavior_id=%d\n",
+                           i, adapter->name != NULL ? adapter->name : "unknown", bparam,
+                           adapter->model, adapter->modelSource, treeModel,
+                           adapter->behavior != NULL ? (s32)get_id_from_behavior(adapter->behavior) : -1);
+                }
+            }
+            continue;
+        }
         u16 resolvedModel = mb64_resolve_model(NULL, adapter);
-        if (!tableMatches || resolvedModel == MODEL_ERROR_MODEL) {
-            printf("[MB64_OBJECTS] EXPECTED_ASSET_MISMATCH type=%u name=%s table_model=%d expected_model=%d source=%d resolved=%u behavior_ok=%d\n",
-                   expected->type, expected->name, adapter->model, expected->expectedModel,
+        if (resolvedModel == MODEL_ERROR_MODEL) {
+            printf("[MB64_OBJECTS] EXPECTED_ASSET_MISMATCH type=%u name=%s table_model=%d source=%d resolved=%u behavior_id=%d\n",
+                   i, adapter->name != NULL ? adapter->name : "unknown", adapter->model,
                    adapter->modelSource, resolvedModel,
-                   adapter->behavior == expected->expectedBehavior ? 1 : 0);
+                   adapter->behavior != NULL ? (s32)get_id_from_behavior(adapter->behavior) : -1);
         }
     }
 }

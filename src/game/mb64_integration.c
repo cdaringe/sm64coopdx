@@ -283,9 +283,11 @@ static void mb64_integration_restore_mario_after_death_reset(void) {
     if (gMarioState == NULL) {
         return;
     }
+    gMarioState->numCoins = 0;
     gMarioState->health = 0x880;
     gMarioState->hurtCounter = 0;
     gMarioState->healCounter = 0;
+    gHudDisplay.coins = 0;
 }
 
 bool mb64_integration_reset_after_death_warp(void) {

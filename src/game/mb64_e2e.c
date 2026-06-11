@@ -12,6 +12,7 @@
 #include "engine/graph_node.h"
 #include "rendering_graph_node.h"
 #include "area.h"
+#include "behavior_table.h"
 #include "behavior_data.h"
 #include "camera.h"
 #include "mario.h"
@@ -169,6 +170,8 @@ static s32 sMb64E2eDeathStateResetProbeStarDelta = 0;
 static s32 sMb64E2eDeathStateResetProbeHealth = -1;
 static s32 sMb64E2eDeathStateResetProbeHurtCounter = -1;
 static s32 sMb64E2eDeathStateResetProbeHealCounter = -1;
+static s32 sMb64E2eDeathStateResetProbeCoins = -1;
+static s32 sMb64E2eDeathStateResetProbeHudCoins = -1;
 static s32 sMb64E2eDeathBubbleProbePassed = -1;
 static s32 sMb64E2eDeathBubbleProbeStarted = 0;
 static s32 sMb64E2eDeathBubbleProbeAction = -1;
@@ -340,6 +343,7 @@ static bool mb64_e2e_probe_onoff_block_collision(void);
 static bool mb64_e2e_probe_woodplat_collision_child(void);
 static bool mb64_e2e_probe_woodplat_water(void);
 static bool mb64_e2e_probe_pole_climb(void);
+static s32 mb64_e2e_count_error_model_objects(void);
 static s32 mb64_e2e_count_near_mario(const BehaviorScript *behavior);
 static void mb64_e2e_update_flat_seam_walk(void);
 static void mb64_e2e_update_cliff_walk(void);
@@ -523,6 +527,7 @@ void mb64_e2e_write_state(void) {
     const s32 nearStars = mb64_e2e_count_near_mario(bhvStar);
     const s32 nearHiddenStars = mb64_e2e_count_near_mario(bhvHiddenStar);
     const s32 nearHiddenStarTriggers = mb64_e2e_count_near_mario(bhvHiddenStarTrigger);
+    const s32 errorModelObjects = mb64_e2e_count_error_model_objects();
     s16 spawnGridX = -1;
     s16 spawnGridY = -1;
     s16 spawnGridZ = -1;
@@ -657,6 +662,8 @@ void mb64_e2e_write_state(void) {
             "death_state_reset_probe_health %d\n"
             "death_state_reset_probe_hurt_counter %d\n"
             "death_state_reset_probe_heal_counter %d\n"
+            "death_state_reset_probe_coins %d\n"
+            "death_state_reset_probe_hud_coins %d\n"
             "death_bubble_probe_passed %d\n"
             "death_bubble_probe_started %d\n"
             "death_bubble_probe_action %d\n"
@@ -806,6 +813,7 @@ void mb64_e2e_write_state(void) {
             "mb64_objects_total_authored %u\n"
             "mb64_objects_vanilla_removed %u\n"
             "mb64_objects_vanilla_remaining %u\n"
+            "mb64_error_model_objects %d\n"
             "mb64_dynamic_objects %u\n"
             "mb64_dynamic_objects_synced %u\n"
             "mb64_bullies %u\n"
@@ -926,6 +934,8 @@ void mb64_e2e_write_state(void) {
             sMb64E2eDeathStateResetProbeHealth,
             sMb64E2eDeathStateResetProbeHurtCounter,
             sMb64E2eDeathStateResetProbeHealCounter,
+            sMb64E2eDeathStateResetProbeCoins,
+            sMb64E2eDeathStateResetProbeHudCoins,
             sMb64E2eDeathBubbleProbePassed,
             sMb64E2eDeathBubbleProbeStarted,
             sMb64E2eDeathBubbleProbeAction,
@@ -1075,6 +1085,7 @@ void mb64_e2e_write_state(void) {
             spawnDiag.totalAuthoredObjectCount,
             spawnDiag.vanillaRemovedObjectCount,
             spawnDiag.vanillaRemainingObjectCount,
+            errorModelObjects,
             objectDiag.liveDynamicObjectCount,
             objectDiag.syncedDynamicObjectCount,
             bullyDiag->liveObjectCount,
@@ -1205,6 +1216,43 @@ static bool mb64_e2e_point_inside_solid(f32 x, f32 y, f32 z) {
         return false;
     }
     return mb64_e2e_grid_cell_solid(gridX, gridY, gridZ);
+}
+
+static s32 mb64_e2e_count_error_model_objects(void) {
+    struct GraphNode *errorModel = dynos_model_get_geo(MODEL_ERROR_MODEL);
+    if (errorModel == NULL) {
+        return -1;
+    }
+
+    s32 count = 0;
+    static s32 sLastLoggedCount = 0;
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            obj->header.gfx.sharedChild == NULL) {
+            continue;
+        }
+        if (obj->header.gfx.sharedChild == errorModel) {
+            count++;
+            if (sLastLoggedCount == 0) {
+                const s32 behaviorId = obj->behavior != NULL
+                    ? (s32)get_id_from_behavior((const BehaviorScript *)obj->behavior)
+                    : -1;
+                const char *behaviorName = behaviorId >= 0 && behaviorId < id_bhv_max_count
+                    ? get_behavior_name_from_id((enum BehaviorId)behaviorId)
+                    : "unknown";
+                printf("[MB64_E2E] error model object active index=%d object=%p behavior_id=%d behavior_name=%s authored_type=%d imbue=%d model_node=%p pos=(%.1f,%.1f,%.1f) active=0x%x parent=%p held_index=%d\n",
+                       i, (void *)obj, behaviorId,
+                       behaviorName,
+                       obj->oMb64AuthoredType, obj->oMb64AuthoredImbue,
+                       (void *)obj->header.gfx.sharedChild,
+                       (double)obj->oPosX, (double)obj->oPosY, (double)obj->oPosZ,
+                       obj->activeFlags, (void *)obj->parentObj, obj->heldByPlayerIndex);
+            }
+        }
+    }
+    sLastLoggedCount = count;
+    return count;
 }
 
 static bool mb64_e2e_near_object(f32 x, f32 y, f32 z, f32 radius) {
@@ -5149,6 +5197,8 @@ static bool mb64_e2e_probe_death_state_reset(void) {
     sMb64E2eDeathStateResetProbeHealth = gMarioState != NULL ? gMarioState->health : -1;
     sMb64E2eDeathStateResetProbeHurtCounter = gMarioState != NULL ? gMarioState->hurtCounter : -1;
     sMb64E2eDeathStateResetProbeHealCounter = gMarioState != NULL ? gMarioState->healCounter : -1;
+    sMb64E2eDeathStateResetProbeCoins = gMarioState != NULL ? gMarioState->numCoins : -1;
+    sMb64E2eDeathStateResetProbeHudCoins = gHudDisplay.coins;
     sMb64E2eRedCoinStarProbeStartStars =
         count_objects_with_behavior(bhvStar) + count_objects_with_behavior(bhvStarSpawnCoordinates);
 
@@ -5251,6 +5301,8 @@ static void mb64_e2e_update_death_state_reset_probe(void) {
         sMb64E2eDeathStateResetProbeHealth = gMarioState->health;
         sMb64E2eDeathStateResetProbeHurtCounter = gMarioState->hurtCounter;
         sMb64E2eDeathStateResetProbeHealCounter = gMarioState->healCounter;
+        sMb64E2eDeathStateResetProbeCoins = gMarioState->numCoins;
+        sMb64E2eDeathStateResetProbeHudCoins = gHudDisplay.coins;
 
         if (sMb64E2eDeathStateResetProbeSawWarp &&
             sDelayedWarpOp == WARP_OP_NONE &&
@@ -5262,11 +5314,13 @@ static void mb64_e2e_update_death_state_reset_probe(void) {
             sMb64E2eDeathStateResetProbeStarDelta == 0 &&
             sMb64E2eDeathStateResetProbeHealth == 0x880 &&
             sMb64E2eDeathStateResetProbeHurtCounter == 0 &&
-            sMb64E2eDeathStateResetProbeHealCounter == 0) {
+            sMb64E2eDeathStateResetProbeHealCounter == 0 &&
+            sMb64E2eDeathStateResetProbeCoins == 0 &&
+            sMb64E2eDeathStateResetProbeHudCoins == 0) {
             sMb64E2eDeathStateResetProbePassed = 1;
             sMb64E2eDeathStateResetProbeFrames = 0;
             sMb64E2eDeathStateResetProbePhase = MB64_E2E_DEATH_RESET_PHASE_IDLE;
-            printf("[MB64_E2E] death state reset probe passed distance=%.3f reset_reds=%d hidden_stars=%d hidden_counter=%d star_delta=%d health=%d hurt=%d heal=%d\n",
+            printf("[MB64_E2E] death state reset probe passed distance=%.3f reset_reds=%d hidden_stars=%d hidden_counter=%d star_delta=%d health=%d hurt=%d heal=%d coins=%d hud_coins=%d\n",
                    (double)sMb64E2eDeathStateResetProbeDistance,
                    sMb64E2eDeathStateResetProbeResetRedCoins,
                    sMb64E2eDeathStateResetProbeResetHiddenStars,
@@ -5274,7 +5328,9 @@ static void mb64_e2e_update_death_state_reset_probe(void) {
                    sMb64E2eDeathStateResetProbeStarDelta,
                    sMb64E2eDeathStateResetProbeHealth,
                    sMb64E2eDeathStateResetProbeHurtCounter,
-                   sMb64E2eDeathStateResetProbeHealCounter);
+                   sMb64E2eDeathStateResetProbeHealCounter,
+                   sMb64E2eDeathStateResetProbeCoins,
+                   sMb64E2eDeathStateResetProbeHudCoins);
             return;
         }
     }
@@ -5283,7 +5339,7 @@ static void mb64_e2e_update_death_state_reset_probe(void) {
     if (sMb64E2eDeathStateResetProbeFrames == 0) {
         sMb64E2eDeathStateResetProbePassed = 0;
         sMb64E2eDeathStateResetProbePhase = MB64_E2E_DEATH_RESET_PHASE_IDLE;
-        printf("[MB64_E2E] death state reset probe failed phase=%d saw_warp=%d distance=%.3f authored_reds=%d collected_reds=%d reset_reds=%d hidden_stars=%d hidden_counter=%d star_delta=%d health=%d hurt=%d heal=%d delayed=%d transition=%d\n",
+        printf("[MB64_E2E] death state reset probe failed phase=%d saw_warp=%d distance=%.3f authored_reds=%d collected_reds=%d reset_reds=%d hidden_stars=%d hidden_counter=%d star_delta=%d health=%d hurt=%d heal=%d coins=%d hud_coins=%d delayed=%d transition=%d\n",
                sMb64E2eDeathStateResetProbePhase,
                sMb64E2eDeathStateResetProbeSawWarp,
                (double)sMb64E2eDeathStateResetProbeDistance,
@@ -5296,6 +5352,8 @@ static void mb64_e2e_update_death_state_reset_probe(void) {
                sMb64E2eDeathStateResetProbeHealth,
                sMb64E2eDeathStateResetProbeHurtCounter,
                sMb64E2eDeathStateResetProbeHealCounter,
+               sMb64E2eDeathStateResetProbeCoins,
+               sMb64E2eDeathStateResetProbeHudCoins,
                sDelayedWarpOp,
                gWarpTransition.isActive ? 1 : 0);
     }
