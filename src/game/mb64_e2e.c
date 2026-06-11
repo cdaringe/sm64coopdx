@@ -14,6 +14,7 @@
 #include "area.h"
 #include "behavior_table.h"
 #include "behavior_data.h"
+#include "model_ids.h"
 #include "camera.h"
 #include "mario.h"
 #include "interaction.h"
@@ -70,9 +71,18 @@ extern struct Object *gCurrentObject;
 #define MB64_E2E_NOTEBLOCK_PROBE_FRAMES 90
 #define MB64_E2E_ONOFF_COLLISION_OVERLAY_FRAMES 180
 #define MB64_E2E_POLE_CLIMB_PROBE_FRAMES 90
+#define MB64_E2E_SHOWRUNNER_CHILD_PROBE_FRAMES 180
 
 static f32 sMb64E2eNonCollisionTileTop = -100000.0f;
 static f32 sMb64E2eNonCollisionFloorY = -100000.0f;
+static struct Object *sMb64E2eShowrunnerProbeParent = NULL;
+static s32 sMb64E2eShowrunnerChildProbePassed = -1;
+static s32 sMb64E2eShowrunnerChildProbeStarted = 0;
+static s32 sMb64E2eShowrunnerChildProbeFrames = 0;
+static s32 sMb64E2eShowrunnerChildProbeSpikes = 0;
+static s32 sMb64E2eShowrunnerChildProbeTennis = 0;
+static s32 sMb64E2eShowrunnerChildProbeTrails = 0;
+static s32 sMb64E2eShowrunnerChildProbeParentAction = -1;
 static s32 sMb64E2eFlatSeamProbePassed = -1;
 static s32 sMb64E2eFlatSeamProbeWalls = -1;
 static f32 sMb64E2eFlatSeamProbeFloorDelta = -1.0f;
@@ -350,6 +360,7 @@ static bool mb64_e2e_probe_onoff_block_collision(void);
 static bool mb64_e2e_probe_woodplat_collision_child(void);
 static bool mb64_e2e_probe_woodplat_water(void);
 static bool mb64_e2e_probe_pole_climb(void);
+static bool mb64_e2e_probe_showrunner_children(void);
 static s32 mb64_e2e_count_error_model_objects(void);
 static s32 mb64_e2e_count_near_mario(const BehaviorScript *behavior);
 static void mb64_e2e_update_flat_seam_walk(void);
@@ -365,6 +376,7 @@ static void mb64_e2e_update_onoff_block_collision(void);
 static void mb64_e2e_update_woodplat_collision_child(void);
 static void mb64_e2e_update_woodplat_water(void);
 static void mb64_e2e_update_pole_climb(void);
+static void mb64_e2e_update_showrunner_children(void);
 static void mb64_e2e_update_red_coin_star(void);
 
 static void mb64_e2e_init_camera_spin(void) {
@@ -471,6 +483,8 @@ void mb64_e2e_apply_command(const char *command) {
         } else {
             mb64_e2e_probe_woodplat_collision_child();
         }
+    } else if (strncmp(command, "showrunner-child-probe", 22) == 0) {
+        mb64_e2e_probe_showrunner_children();
     } else if (strncmp(command, "pole-climb-probe", 16) == 0) {
         mb64_e2e_probe_pole_climb();
     }
@@ -494,6 +508,7 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_woodplat_collision_child();
     mb64_e2e_update_woodplat_water();
     mb64_e2e_update_pole_climb();
+    mb64_e2e_update_showrunner_children();
     mb64_e2e_update_red_coin_star();
 }
 
@@ -807,6 +822,12 @@ void mb64_e2e_write_state(void) {
             "pole_climb_probe_x %.3f\n"
             "pole_climb_probe_y %.3f\n"
             "pole_climb_probe_z %.3f\n"
+            "showrunner_child_probe_passed %d\n"
+            "showrunner_child_probe_started %d\n"
+            "showrunner_child_probe_spikes %d\n"
+            "showrunner_child_probe_tennis %d\n"
+            "showrunner_child_probe_trails %d\n"
+            "showrunner_child_probe_parent_action %d\n"
             "y_min %.3f\n"
             "y_max %.3f\n"
             "floor_height %.3f\n"
@@ -1084,6 +1105,12 @@ void mb64_e2e_write_state(void) {
             (double)sMb64E2ePoleClimbProbeX,
             (double)sMb64E2ePoleClimbProbeY,
             (double)sMb64E2ePoleClimbProbeZ,
+            sMb64E2eShowrunnerChildProbePassed,
+            sMb64E2eShowrunnerChildProbeStarted,
+            sMb64E2eShowrunnerChildProbeSpikes,
+            sMb64E2eShowrunnerChildProbeTennis,
+            sMb64E2eShowrunnerChildProbeTrails,
+            sMb64E2eShowrunnerChildProbeParentAction,
             (double)sMinY,
             (double)sMaxY,
             (double)floorHeight,
@@ -3733,6 +3760,118 @@ static void mb64_e2e_update_pole_climb(void) {
                (double)gMarioState->pos[0],
                (double)gMarioState->pos[1],
                (double)gMarioState->pos[2]);
+    }
+}
+
+static bool mb64_e2e_probe_showrunner_children(void) {
+    sMb64E2eShowrunnerChildProbePassed = -1;
+    sMb64E2eShowrunnerChildProbeStarted = 1;
+    sMb64E2eShowrunnerChildProbeFrames = MB64_E2E_SHOWRUNNER_CHILD_PROBE_FRAMES;
+    sMb64E2eShowrunnerChildProbeSpikes = 0;
+    sMb64E2eShowrunnerChildProbeTennis = 0;
+    sMb64E2eShowrunnerChildProbeTrails = 0;
+    sMb64E2eShowrunnerChildProbeParentAction = -1;
+
+    if (gMarioObject == NULL || gMarioState == NULL) {
+        sMb64E2eShowrunnerChildProbePassed = 0;
+        printf("[MB64_E2E] showrunner child probe failed: no mario state/object\n");
+        return false;
+    }
+
+    struct Surface *floor = NULL;
+    f32 x = gMarioState->pos[0] + 900.0f;
+    f32 z = gMarioState->pos[2] + 900.0f;
+    f32 y = find_floor(x, gMarioState->pos[1] + 500.0f, z, &floor);
+    if (floor == NULL || y < -9000.0f) {
+        x = gMarioState->pos[0];
+        z = gMarioState->pos[2] + 900.0f;
+        y = gMarioState->pos[1];
+    }
+
+    sMb64E2eShowrunnerProbeParent = spawn_object(gMarioObject, MODEL_MB64_MAKER_SHOWRUNNER, bhvMb64Showrunner);
+    if (sMb64E2eShowrunnerProbeParent == NULL) {
+        sMb64E2eShowrunnerChildProbePassed = 0;
+        printf("[MB64_E2E] showrunner child probe failed: spawn parent\n");
+        return false;
+    }
+
+    sMb64E2eShowrunnerProbeParent->oPosX = x;
+    sMb64E2eShowrunnerProbeParent->oPosY = y;
+    sMb64E2eShowrunnerProbeParent->oPosZ = z;
+    sMb64E2eShowrunnerProbeParent->oHomeX = x;
+    sMb64E2eShowrunnerProbeParent->oHomeY = y;
+    sMb64E2eShowrunnerProbeParent->oHomeZ = z;
+    sMb64E2eShowrunnerProbeParent->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    sMb64E2eShowrunnerProbeParent->oDrawingDistance = 20000.0f;
+
+    vec3f_set(sMb64E2eFocusPoint, x, y + 260.0f, z);
+    vec3f_set(sMb64E2eFocusCameraOffset, 900.0f, 520.0f, 1200.0f);
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "showrunner_children");
+    mb64_e2e_ack_focus("showrunner_children");
+
+    printf("[MB64_E2E] showrunner child probe started parent=%p pos=(%.1f,%.1f,%.1f)\n",
+           (void *)sMb64E2eShowrunnerProbeParent,
+           (double)x,
+           (double)y,
+           (double)z);
+    return true;
+}
+
+static void mb64_e2e_update_showrunner_children(void) {
+    if (sMb64E2eShowrunnerChildProbeFrames <= 0 ||
+        sMb64E2eShowrunnerChildProbePassed >= 0) {
+        return;
+    }
+
+    if (sMb64E2eShowrunnerProbeParent == NULL ||
+        !(sMb64E2eShowrunnerProbeParent->activeFlags & ACTIVE_FLAG_ACTIVE)) {
+        sMb64E2eShowrunnerChildProbePassed = 0;
+        sMb64E2eShowrunnerChildProbeFrames = 0;
+        printf("[MB64_E2E] showrunner child probe failed: parent inactive\n");
+        return;
+    }
+
+    s32 elapsed = MB64_E2E_SHOWRUNNER_CHILD_PROBE_FRAMES - sMb64E2eShowrunnerChildProbeFrames;
+    if (elapsed == 2) {
+        sMb64E2eShowrunnerProbeParent->oAction = MB64_SHOWRUNNER_ACT_SPIKE_ATTACK;
+        sMb64E2eShowrunnerProbeParent->oTimer = 0;
+        sMb64E2eShowrunnerProbeParent->oHealth = 3;
+        sMb64E2eShowrunnerProbeParent->oMb64ShowrunnerSpikeAttacksLeft = 1;
+        sMb64E2eShowrunnerProbeParent->oAngleToMario = 0;
+    } else if (sMb64E2eShowrunnerProbeParent->oAction != MB64_SHOWRUNNER_ACT_TENNIS &&
+        ((sMb64E2eShowrunnerChildProbeSpikes > 0 && elapsed >= 45) || elapsed == 90)) {
+        sMb64E2eShowrunnerProbeParent->oAction = MB64_SHOWRUNNER_ACT_TENNIS;
+        sMb64E2eShowrunnerProbeParent->oTimer = 0;
+        sMb64E2eShowrunnerProbeParent->oHealth = 3;
+        sMb64E2eShowrunnerProbeParent->oMb64ShowrunnerTennisBool = FALSE;
+    }
+
+    sMb64E2eShowrunnerChildProbeSpikes = MAX(sMb64E2eShowrunnerChildProbeSpikes,
+        count_objects_with_behavior(bhvMb64ShowrunnerSpike));
+    sMb64E2eShowrunnerChildProbeTennis = MAX(sMb64E2eShowrunnerChildProbeTennis,
+        count_objects_with_behavior(bhvMb64ShowrunnerTennis));
+    sMb64E2eShowrunnerChildProbeTrails = MAX(sMb64E2eShowrunnerChildProbeTrails,
+        count_objects_with_behavior(bhvMb64ShowrunnerTennisTrail));
+    sMb64E2eShowrunnerChildProbeParentAction = sMb64E2eShowrunnerProbeParent->oAction;
+
+    if (sMb64E2eShowrunnerChildProbeSpikes > 0 &&
+        sMb64E2eShowrunnerChildProbeTennis > 0 &&
+        sMb64E2eShowrunnerChildProbeTrails > 0) {
+        sMb64E2eShowrunnerChildProbePassed = 1;
+    } else if (--sMb64E2eShowrunnerChildProbeFrames <= 0) {
+        sMb64E2eShowrunnerChildProbePassed = 0;
+    }
+
+    if (sMb64E2eShowrunnerChildProbePassed >= 0) {
+        printf("[MB64_E2E] showrunner child probe passed=%d parent_action=%d spikes=%d tennis=%d trails=%d\n",
+               sMb64E2eShowrunnerChildProbePassed,
+               sMb64E2eShowrunnerChildProbeParentAction,
+               sMb64E2eShowrunnerChildProbeSpikes,
+               sMb64E2eShowrunnerChildProbeTennis,
+               sMb64E2eShowrunnerChildProbeTrails);
     }
 }
 

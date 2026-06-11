@@ -129,6 +129,7 @@ ALLOWED_C_MB64_E2E_COMMAND_PREFIXES: frozenset[str] = frozenset(
         "quicksand-death-probe",
         "red-coin-star-probe",
         "seam-audit",
+        "showrunner-child-probe",
         "traversal-nudge",
         "walk-off-cliff-probe",
         "water-behavior-probe",
