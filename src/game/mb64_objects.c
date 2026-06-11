@@ -272,7 +272,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_MARIO_SPAWN] = MB64_SKIP_OBJECT("mario_spawn"),
     [MB64_OBJECT_TYPE_REX] = MB64_EXT_MODEL("rex", E_MODEL_REX, bhvMb64Rex, MB64_Y_OFFSET_NONE, 1.5f, 0),
     [MB64_OBJECT_TYPE_PODOBOO] = MB64_EXT_MODEL("podoboo", E_MODEL_PODOBOO, bhvMb64Podoboo, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_CRABLET] = MB64_EXT_MODEL("crablet", E_MODEL_MAKER_CRABLET, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_CRABLET] = MB64_EXT_MODEL("crablet", E_MODEL_MAKER_CRABLET, bhvMb64Crablet, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_HAMMER_BRO] = MB64_EXT_MODEL("hammer_bro", E_MODEL_HAMMER_BRO, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_FIRE_BRO] = MB64_EXT_MODEL("fire_bro", E_MODEL_HAMMER_BRO, bhvMb64FireBro, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CHICKEN] = MB64_EXT_MODEL("chicken", E_MODEL_MAKER_CHICKEN, bhvMb64Chicken, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
@@ -2050,6 +2050,156 @@ void bhv_mb64_chicken_init(void) {
     o->oBuoyancy = config->buoyancy;
     cur_obj_init_animation(config->animation_index);
     cur_obj_scale(config->scale);
+}
+
+enum Mb64CrabletAction {
+    MB64_CRABLET_ACT_SPAWN = 0,
+    MB64_CRABLET_ACT_PATROL = 1,
+    MB64_CRABLET_ACT_TURN = 2,
+    MB64_CRABLET_ACT_KNOCKBACK_START = 3,
+    MB64_CRABLET_ACT_KNOCKBACK_AIR = 4,
+    MB64_CRABLET_ACT_RECOVER = 5,
+};
+
+enum Mb64CrabletAttackState {
+    MB64_CRABLET_ATTACK_READY = 0,
+    MB64_CRABLET_ATTACK_ACTIVE = 1,
+};
+
+static struct ObjectHitbox sMb64CrabletHitbox = {
+    .interactType = INTERACT_BOUNCE_TOP,
+    .downOffset = 0,
+    .damageOrCoinValue = 1,
+    .health = 1,
+    .numLootCoins = 3,
+    .radius = 130,
+    .height = 70,
+    .hurtboxRadius = 90,
+    .hurtboxHeight = 60,
+};
+
+static s32 mb64_update_angle_from_move_flags(s32 *angle) {
+    if (angle == NULL) {
+        return 0;
+    }
+    if (o->oMoveFlags & OBJ_MOVE_HIT_WALL) {
+        *angle = o->oWallAngle;
+        return 1;
+    }
+    if (o->oMoveFlags & OBJ_MOVE_HIT_EDGE) {
+        *angle = o->oMoveAngleYaw + 0x8000;
+        return 1;
+    }
+    return 0;
+}
+
+void bhv_mb64_crablet_init(void) {
+    const mb64_crablet_config_t *config = mb64_crablet_config();
+
+    o->oWallHitboxRadius = config->wall_hitbox_radius;
+    o->oGravity = config->gravity;
+    o->oBounciness = config->bounciness;
+    o->oDragStrength = config->drag_strength;
+    o->oFriction = config->friction;
+    o->oBuoyancy = config->buoyancy;
+    cur_obj_init_animation(config->animation_index);
+    obj_set_hitbox(o, &sMb64CrabletHitbox);
+    cur_obj_scale(config->scale);
+}
+
+void bhv_mb64_crablet_loop(void) {
+    const mb64_crablet_config_t *config = mb64_crablet_config();
+    struct Object *player = nearest_player_to_object(o);
+    s32 angleToPlayer = player ? obj_angle_to_object(o, player) : o->oMoveAngleYaw;
+    s16 angleDiff = abs_angle_diff(angleToPlayer, o->oMoveAngleYaw);
+
+    cur_obj_update_floor_and_walls();
+
+    if (o->oAction != MB64_CRABLET_ACT_SPAWN &&
+        cur_obj_set_hitbox_and_die_if_attacked(&sMb64CrabletHitbox, SOUND_OBJ_DYING_ENEMY1, o->oScuttlebugUnkF4)) {
+        o->oAction = MB64_CRABLET_ACT_KNOCKBACK_START;
+    }
+
+    if (o->oAction != MB64_CRABLET_ACT_PATROL) {
+        o->oScuttlebugUnkF8 = MB64_CRABLET_ATTACK_READY;
+    }
+
+    switch (o->oAction) {
+        case MB64_CRABLET_ACT_SPAWN:
+            if (o->oMoveFlags & OBJ_MOVE_LANDED) {
+                cur_obj_play_sound_2(SOUND_OBJ_GOOMBA_ALERT);
+            } else if (o->oMoveFlags & OBJ_MOVE_MASK_ON_GROUND) {
+                o->oAction = MB64_CRABLET_ACT_PATROL;
+            }
+            break;
+
+        case MB64_CRABLET_ACT_PATROL:
+            o->oForwardVel = config->walk_forward_vel;
+            if (o->oScuttlebugUnkF8 == MB64_CRABLET_ATTACK_READY) {
+                o->oScuttlebugUnkFC = 0;
+                o->oScuttlebugUnkF8 = MB64_CRABLET_ATTACK_READY;
+                if (mb64_crablet_should_attack(angleDiff, o->oDistanceToMario)) {
+                    o->oScuttlebugUnkF8 = MB64_CRABLET_ATTACK_ACTIVE;
+                    o->oVelY = config->attack_jump_vel_y;
+                    cur_obj_play_sound_2(SOUND_OBJ2_SCUTTLEBUG_ALERT);
+                }
+                o->oMoveAngleYaw += 0x200;
+                o->oAngleToMario = o->oMoveAngleYaw;
+                if (mb64_update_angle_from_move_flags(&o->oAngleToMario)) {
+                    o->oAction = MB64_CRABLET_ACT_TURN;
+                }
+            } else {
+                o->oForwardVel = config->attack_forward_vel;
+                o->oScuttlebugUnkFC++;
+                if (mb64_crablet_should_end_attack(o->oScuttlebugUnkFC)) {
+                    o->oScuttlebugUnkF8 = MB64_CRABLET_ATTACK_READY;
+                }
+                cur_obj_rotate_yaw_toward(angleToPlayer, 0x200);
+            }
+            break;
+
+        case MB64_CRABLET_ACT_TURN:
+            o->oForwardVel = config->walk_forward_vel;
+            if ((s16) o->oMoveAngleYaw == (s16) o->oAngleToMario) {
+                o->oAction = MB64_CRABLET_ACT_PATROL;
+            }
+            cur_obj_rotate_yaw_toward(o->oAngleToMario, 0x400);
+            break;
+
+        case MB64_CRABLET_ACT_KNOCKBACK_START:
+            o->oFlags &= ~OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW;
+            o->oForwardVel = config->knockback_forward_vel;
+            o->oVelY = config->knockback_vel_y;
+            cur_obj_play_sound_2(SOUND_OBJ2_SCUTTLEBUG_ALERT);
+            o->oAction = MB64_CRABLET_ACT_KNOCKBACK_AIR;
+            break;
+
+        case MB64_CRABLET_ACT_KNOCKBACK_AIR:
+            o->oForwardVel = config->knockback_forward_vel;
+            if (o->oMoveFlags & OBJ_MOVE_MASK_ON_GROUND) {
+                o->oAction = MB64_CRABLET_ACT_RECOVER;
+                o->oVelY = 0.0f;
+                o->oScuttlebugUnkFC = 0;
+                o->oFlags |= OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW;
+                o->oInteractStatus = 0;
+            }
+            break;
+
+        case MB64_CRABLET_ACT_RECOVER:
+            o->oForwardVel = config->recover_forward_vel;
+            o->oScuttlebugUnkFC++;
+            if (mb64_crablet_should_finish_recovery(o->oScuttlebugUnkFC)) {
+                o->oAction = MB64_CRABLET_ACT_SPAWN;
+            }
+            break;
+    }
+
+    cur_obj_init_animation_with_accel_and_sound(config->animation_index, o->oForwardVel < 10.0f ? 1.0f : 3.0f);
+    if (o->oMoveFlags & OBJ_MOVE_MASK_ON_GROUND) {
+        cur_obj_play_sound_2(SOUND_OBJ2_SCUTTLEBUG_WALK);
+    }
+
+    cur_obj_move_standard(-50);
 }
 
 static struct ObjectHitbox sMb64FireBroHitbox = {

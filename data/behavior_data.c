@@ -36,6 +36,7 @@
 #include "actors/zcustom0.h"
 #include "actors/chicken/anim_header.h"
 #include "actors/Rex/anim_header.h"
+#include "actors/crab_anims/anim_header.h"
 #include "actors/Hammerbro/anim_header.h"
 #include "actors/moleman3/anim_header.h"
 #include "actors/cobie2/anim_header.h"
@@ -648,6 +649,19 @@ const BehaviorScript bhvMb64Chicken[] = {
     SET_INT(oInteractionSubtype, INT_SUBTYPE_TWIRL_BOUNCE),
     BEGIN_LOOP(),
         CALL_NATIVE(bhv_fly_guy_update),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_crablet_init(void);
+extern void bhv_mb64_crablet_loop(void);
+const BehaviorScript bhvMb64Crablet[] = {
+    BEGIN(OBJ_LIST_PUSHABLE),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    LOAD_ANIMATIONS(oAnimations, crab_anims_anims),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_crablet_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_crablet_loop),
     END_LOOP(),
 };
 

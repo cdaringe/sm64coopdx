@@ -26,6 +26,8 @@
 #include "Rex/anims/table.inc.c"
 #include "podoboo/model.inc.c"
 #include "crab/model.inc.c"
+#include "crab_anims/anims/data.inc.c"
+#include "crab_anims/anims/table.inc.c"
 #include "Hammerbro/model.inc.c"
 #include "Hammerbro/anims/data.inc.c"
 #include "Hammerbro/anims/table.inc.c"
