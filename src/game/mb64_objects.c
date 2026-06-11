@@ -333,8 +333,8 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_TOAD] = MB64_EXT_MODEL("toad", E_MODEL_TOAD, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_TUXIE] = MB64_EXT_MODEL("tuxie", E_MODEL_PENGUIN, bhvSmallPenguin, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_UKIKI] = MB64_EXT_MODEL("ukiki", E_MODEL_UKIKI, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_MOLEMAN] = MB64_EXT_MODEL("moleman", E_MODEL_MAKER_MOLEMAN, bhvStaticObject, MB64_Y_OFFSET_65, 1.0f, 0),
-    [MB64_OBJECT_TYPE_COBIE] = MB64_EXT_MODEL("cobie", E_MODEL_MAKER_COBIE, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_MOLEMAN] = MB64_EXT_MODEL("moleman", E_MODEL_MAKER_MOLEMAN, bhvMb64Moleman, MB64_Y_OFFSET_65, 1.0f, 0),
+    [MB64_OBJECT_TYPE_COBIE] = MB64_EXT_MODEL("cobie", E_MODEL_MAKER_COBIE, bhvMb64Cobie, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CONVEYOR] = MB64_NATIVE_GEO("conveyor", bhvMb64Conveyor, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_TIMEDBLOCK] = MB64_NATIVE_GEO("timed_block", bhvMb64TimedBlock, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_TRIGGER] = MB64_EXT_MODEL("trigger", E_MODEL_TRANSPARENT_STAR, bhvHiddenStarTrigger, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
@@ -2033,6 +2033,41 @@ void bhv_mb64_rex_init(void) {
     o->oDragStrength = config->drag_strength;
     o->oFriction = config->friction;
     o->oBuoyancy = config->buoyancy;
+}
+
+static void mb64_apply_npc_config(const mb64_npc_config_t *config) {
+    struct ObjectHitbox hitbox = {
+        .interactType = INTERACT_TEXT,
+        .downOffset = 0,
+        .damageOrCoinValue = 0,
+        .health = 0,
+        .numLootCoins = 0,
+        .radius = (s16)config->hitbox_radius,
+        .height = (s16)config->hitbox_height,
+        .hurtboxRadius = 0,
+        .hurtboxHeight = 0,
+    };
+
+    cur_obj_init_animation_with_sound(config->animation_index);
+    o->oGraphYOffset = config->graph_y_offset;
+    o->oDrawingDistance = config->draw_distance;
+    o->oBobombBuddyRole = config->bobomb_buddy_role;
+    obj_set_hitbox(o, &hitbox);
+}
+
+void bhv_mb64_moleman_init(void) {
+    mb64_apply_npc_config(mb64_moleman_config());
+}
+
+void bhv_mb64_cobie_init(void) {
+    mb64_apply_npc_config(mb64_cobie_config());
+}
+
+void bhv_mb64_cobie_loop(void) {
+    const mb64_npc_config_t *config = mb64_cobie_config();
+    if (config->forced_anim_state >= 0) {
+        o->oAnimState = config->forced_anim_state;
+    }
 }
 
 void bhv_mb64_badge_loop(void) {

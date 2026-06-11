@@ -36,6 +36,8 @@
 #include "actors/zcustom0.h"
 #include "actors/chicken/anim_header.h"
 #include "actors/Rex/anim_header.h"
+#include "actors/moleman3/anim_header.h"
+#include "actors/cobie2/anim_header.h"
 
 #include "levels/bbh/header.h"
 #include "levels/castle_inside/header.h"
@@ -657,6 +659,40 @@ const BehaviorScript bhvMb64Rex[] = {
     CALL_NATIVE(bhv_mb64_rex_init),
     BEGIN_LOOP(),
         CALL_NATIVE(bhv_goomba_update),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_moleman_init(void);
+const BehaviorScript bhvMb64Moleman[] = {
+    BEGIN(OBJ_LIST_GENACTOR),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_HOLDABLE | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    LOAD_ANIMATIONS(oAnimations, moleman3_anims),
+    SET_INTERACT_TYPE(INTERACT_TEXT),
+    DROP_TO_FLOOR(),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_moleman_init),
+    CALL_NATIVE(bhv_bobomb_buddy_init),
+    BEGIN_LOOP(),
+        SET_INT(oIntangibleTimer, 0),
+        CALL_NATIVE(bhv_bobomb_buddy_loop),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_cobie_init(void);
+extern void bhv_mb64_cobie_loop(void);
+const BehaviorScript bhvMb64Cobie[] = {
+    BEGIN(OBJ_LIST_GENACTOR),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_HOLDABLE | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    LOAD_ANIMATIONS(oAnimations, cobie2_anims),
+    SET_INTERACT_TYPE(INTERACT_TEXT),
+    DROP_TO_FLOOR(),
+    SET_HOME(),
+    CALL_NATIVE(bhv_mb64_cobie_init),
+    CALL_NATIVE(bhv_bobomb_buddy_init),
+    BEGIN_LOOP(),
+        SET_INT(oIntangibleTimer, 0),
+        CALL_NATIVE(bhv_bobomb_buddy_loop),
+        CALL_NATIVE(bhv_mb64_cobie_loop),
     END_LOOP(),
 };
 

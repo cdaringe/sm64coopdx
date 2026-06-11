@@ -36,4 +36,8 @@
 #include "crowbar/model.inc.c"
 #include "billmask/model.inc.c"
 #include "moleman3/model.inc.c"
+#include "moleman3/anims/data.inc.c"
+#include "moleman3/anims/table.inc.c"
 #include "cobie2/model.inc.c"
+#include "cobie2/anims/data.inc.c"
+#include "cobie2/anims/table.inc.c"

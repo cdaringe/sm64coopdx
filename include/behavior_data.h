@@ -50,6 +50,8 @@ extern const BehaviorScript bhvMb64BreakableBoxRf[];
 extern const BehaviorScript bhvMb64Badge[];
 extern const BehaviorScript bhvMb64Chicken[];
 extern const BehaviorScript bhvMb64Rex[];
+extern const BehaviorScript bhvMb64Moleman[];
+extern const BehaviorScript bhvMb64Cobie[];
 extern const BehaviorScript bhvWfBreakableWallRight[];
 extern const BehaviorScript bhvWfBreakableWallLeft[];
 extern const BehaviorScript bhvKickableBoard[];
