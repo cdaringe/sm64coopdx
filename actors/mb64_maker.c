@@ -22,6 +22,8 @@
 #include "conveyor_dslope/collision.inc.c"
 #include "motos/model.inc.c"
 #include "Rex/model.inc.c"
+#include "Rex/anims/data.inc.c"
+#include "Rex/anims/table.inc.c"
 #include "podoboo/model.inc.c"
 #include "crab/model.inc.c"
 #include "Hammerbro/model.inc.c"

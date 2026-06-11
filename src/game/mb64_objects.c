@@ -270,7 +270,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_TREE] = MB64_EXT_MODEL("tree", E_MODEL_PALM_TREE, bhvTree, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD | MB64_OBJ_TREE_VARIANT),
     [MB64_OBJECT_TYPE_EXCL_BOX] = MB64_NATIVE_GEO("exclamation_box", bhvMb64ExclamationBox, MB64_Y_OFFSET_HALF_TILE, 2.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_MARIO_SPAWN] = MB64_SKIP_OBJECT("mario_spawn"),
-    [MB64_OBJECT_TYPE_REX] = MB64_EXT_MODEL("rex", E_MODEL_REX, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.5f, 0),
+    [MB64_OBJECT_TYPE_REX] = MB64_EXT_MODEL("rex", E_MODEL_REX, bhvMb64Rex, MB64_Y_OFFSET_NONE, 1.5f, 0),
     [MB64_OBJECT_TYPE_PODOBOO] = MB64_EXT_MODEL("podoboo", E_MODEL_PODOBOO, bhvMb64Podoboo, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CRABLET] = MB64_EXT_MODEL("crablet", E_MODEL_MAKER_CRABLET, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_HAMMER_BRO] = MB64_EXT_MODEL("hammer_bro", E_MODEL_HAMMER_BRO, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
@@ -2016,6 +2016,23 @@ void bhv_mb64_chicken_init(void) {
     o->oBuoyancy = config->buoyancy;
     cur_obj_init_animation(config->animation_index);
     cur_obj_scale(config->scale);
+}
+
+void bhv_mb64_rex_init(void) {
+    const mb64_rex_config_t *config = mb64_rex_config();
+
+    bhv_goomba_init();
+    cur_obj_init_animation_with_sound(config->animation_index);
+    o->oHealth = config->health;
+    o->oGoombaScale = config->scale;
+    o->oGraphYOffset = config->graph_y_offset;
+    o->oDrawingDistance = config->draw_distance;
+    o->oWallHitboxRadius = config->wall_hitbox_radius;
+    o->oGravity = config->gravity;
+    o->oBounciness = config->bounciness;
+    o->oDragStrength = config->drag_strength;
+    o->oFriction = config->friction;
+    o->oBuoyancy = config->buoyancy;
 }
 
 void bhv_mb64_badge_loop(void) {
