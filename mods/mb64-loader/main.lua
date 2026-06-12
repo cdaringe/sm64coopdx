@@ -543,6 +543,28 @@ local function update_selector()
                     mb64_e2e_start_death_plane_probe()
                 elseif command:match("^death%-bubble%-probe") ~= nil and mb64_e2e_start_death_bubble_probe ~= nil then
                     mb64_e2e_start_death_bubble_probe()
+                elseif command:match("^fence%-ground%-probe") ~= nil and mb64_e2e_start_fence_ground_probe ~= nil then
+                    mb64_e2e_start_fence_ground_probe()
+                elseif command:match("^bottom%-collision%-probe") ~= nil and mb64_e2e_start_bottom_collision_probe ~= nil then
+                    mb64_e2e_start_bottom_collision_probe()
+                elseif command:match("^water%-behavior%-probe") ~= nil and mb64_e2e_start_water_behavior_probe ~= nil then
+                    mb64_e2e_start_water_behavior_probe()
+                elseif command:match("^red%-coin%-star%-probe") ~= nil and mb64_e2e_start_red_coin_star_probe ~= nil then
+                    mb64_e2e_start_red_coin_star_probe()
+                elseif command:match("^purple%-switch%-hidden%-box%-probe") ~= nil and mb64_e2e_start_purple_switch_hidden_box_probe ~= nil then
+                    mb64_e2e_start_purple_switch_hidden_box_probe()
+                elseif command:match("^exclamation%-box%-content%-probe") ~= nil and mb64_e2e_start_exclamation_box_content_probe ~= nil then
+                    mb64_e2e_start_exclamation_box_content_probe()
+                elseif command:match("^noteblock%-bounce%-probe") ~= nil and mb64_e2e_start_noteblock_bounce_probe ~= nil then
+                    mb64_e2e_start_noteblock_bounce_probe()
+                elseif command:match("^woodplat%-collision%-child%-probe:water") ~= nil and mb64_e2e_start_woodplat_water_probe ~= nil then
+                    mb64_e2e_start_woodplat_water_probe()
+                elseif command:match("^woodplat%-collision%-child%-probe") ~= nil and mb64_e2e_start_woodplat_collision_child_probe ~= nil then
+                    mb64_e2e_start_woodplat_collision_child_probe()
+                elseif command:match("^showrunner%-child%-probe") ~= nil and mb64_e2e_start_showrunner_child_probe ~= nil then
+                    mb64_e2e_start_showrunner_child_probe()
+                elseif command:match("^pole%-climb%-probe") ~= nil and mb64_e2e_start_pole_climb_probe ~= nil then
+                    mb64_e2e_start_pole_climb_probe()
                 elseif mb64_e2e_apply_command ~= nil then
                     mb64_e2e_apply_command(command)
                 end

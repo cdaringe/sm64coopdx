@@ -301,13 +301,6 @@ bool mb64_collision_reapply_last_spawn(bool moveMario) {
 
 /* ── Internal helpers ─────────────────────────────────────────────────── */
 
-static int mb64_tile_is_collision_solid(const mb64_tile_t *t) {
-    if (t != NULL && t->type == TILE_TYPE_POLE) {
-        return 0;
-    }
-    return mb64_tile_has_collision(t);
-}
-
 s16 mb64_collision_surface_for_material(u8 material) {
     switch (material) {
         case MB64_MAT_LAVA:
@@ -334,12 +327,7 @@ static s16 mb64_collision_surface_for_face(const mb64_mesh_face_t *face) {
 }
 
 static int mb64_mesh_face_has_collision(const mb64_mesh_face_t *face) {
-    if (face->is_water ||
-        face->tile_type == MB64_TILE_TROLL ||
-        face->tile_type == TILE_TYPE_POLE) {
-        return 0;
-    }
-    return 1;
+    return mb64_mesh_face_has_terrain_collision(face);
 }
 
 static u32 mb64_collision_hash_vertex(Mb64CollisionVertex vertex) {
@@ -778,7 +766,7 @@ static int mb64_find_safe_spawn_tile(const mb64_level_t *lvl, int preferX, int p
 
     for (u32 i = 0; i < lvl->header.tile_count; i++) {
         const mb64_tile_t *t = &lvl->tiles[i];
-        if (!mb64_tile_is_collision_solid(t)) continue;
+        if (!mb64_tile_has_terrain_collision(t)) continue;
         if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) continue;
         if (!mb64_spawn_tile_has_clearance(t->x, t->y, t->z)) continue;
 
@@ -852,7 +840,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
     for (u32 i = 0; i < lvl->header.tile_count; i++) {
         const mb64_tile_t *t = &lvl->tiles[i];
         if (t->x >= MB64_GRID_SIZE || t->y >= MB64_GRID_SIZE || t->z >= MB64_GRID_SIZE) continue;
-        if (!mb64_tile_is_collision_solid(t)) continue;
+        if (!mb64_tile_has_terrain_collision(t)) continue;
         sSolidGrid[t->z][t->y][t->x] = 1;
         solid_count++;
     }

@@ -38,7 +38,6 @@
 
 extern struct Object *gCurrentObject;
 
-#define MB64_E2E_TILE_TROLL 22
 #define MB64_E2E_CAMERA_SPIN_MAX 0x10000
 #define MB64_E2E_CAMERA_SPIN_DEFAULT_STEP 0x0060
 #define MB64_E2E_GRID_SIZE MB64_GRID_SIZE
@@ -404,6 +403,10 @@ static void mb64_e2e_record_lua_command(const char *command) {
     printf("[MB64_E2E] lua command received: %s\n", command);
 }
 
+static void mb64_e2e_mark_runtime_proof_target(const char *target) {
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
+}
+
 void mb64_e2e_start_camera_spin_once(void) {
     mb64_e2e_record_lua_command("camera-spin-once");
     mb64_e2e_init_camera_spin();
@@ -421,16 +424,16 @@ void mb64_e2e_start_traversal_nudge(void) {
 
 void mb64_e2e_start_death_respawn_probe(void) {
     mb64_e2e_record_lua_command("death-respawn-probe");
+    mb64_e2e_mark_runtime_proof_target("death_respawn");
     sMb64E2eDeathRespawnProbePassed = -1;
     sMb64E2eDeathRespawnProbeFrames = 900;
     sMb64E2eDeathRespawnProbeSawWarp = 0;
     sMb64E2eDeathRespawnProbeDistance = -1.0f;
     mb64_e2e_probe_death_plane();
-    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "death_respawn");
 }
 
 static void mb64_e2e_mark_death_state_reset_target(void) {
-    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "death_state_reset");
+    mb64_e2e_mark_runtime_proof_target("death_state_reset");
 }
 
 void mb64_e2e_start_death_state_reset_probe(void) {
@@ -441,23 +444,92 @@ void mb64_e2e_start_death_state_reset_probe(void) {
 
 void mb64_e2e_start_quicksand_death_probe(void) {
     mb64_e2e_record_lua_command("quicksand-death-probe");
+    mb64_e2e_mark_runtime_proof_target("quicksand_death");
     mb64_e2e_probe_quicksand_death();
 }
 
 void mb64_e2e_start_material_surfaces_probe(void) {
     mb64_e2e_record_lua_command("material-surfaces-probe");
+    mb64_e2e_mark_runtime_proof_target("material_surfaces");
     mb64_e2e_probe_material_surfaces();
-    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "material_surfaces");
 }
 
 void mb64_e2e_start_death_plane_probe(void) {
     mb64_e2e_record_lua_command("death-plane-probe");
+    mb64_e2e_mark_runtime_proof_target("death_plane");
     mb64_e2e_probe_death_plane();
 }
 
 void mb64_e2e_start_death_bubble_probe(void) {
     mb64_e2e_record_lua_command("death-bubble-probe");
+    mb64_e2e_mark_runtime_proof_target("death_bubble");
     mb64_e2e_probe_death_bubble();
+}
+
+void mb64_e2e_start_fence_ground_probe(void) {
+    mb64_e2e_record_lua_command("fence-ground-probe");
+    mb64_e2e_mark_runtime_proof_target("fence_ground");
+    mb64_e2e_probe_fence_ground();
+}
+
+void mb64_e2e_start_bottom_collision_probe(void) {
+    mb64_e2e_record_lua_command("bottom-collision-probe");
+    mb64_e2e_mark_runtime_proof_target("bottom_collision");
+    mb64_e2e_probe_bottom_collision();
+}
+
+void mb64_e2e_start_water_behavior_probe(void) {
+    mb64_e2e_record_lua_command("water-behavior-probe");
+    mb64_e2e_mark_runtime_proof_target("water_behavior");
+    mb64_e2e_probe_water_behavior();
+}
+
+void mb64_e2e_start_red_coin_star_probe(void) {
+    mb64_e2e_record_lua_command("red-coin-star-probe");
+    mb64_e2e_mark_runtime_proof_target("red_coin_star");
+    mb64_e2e_probe_red_coin_star();
+}
+
+void mb64_e2e_start_purple_switch_hidden_box_probe(void) {
+    mb64_e2e_record_lua_command("purple-switch-hidden-box-probe");
+    mb64_e2e_mark_runtime_proof_target("purple_switch_hidden_boxes");
+    mb64_e2e_probe_purple_switch_hidden_boxes();
+}
+
+void mb64_e2e_start_exclamation_box_content_probe(void) {
+    mb64_e2e_record_lua_command("exclamation-box-content-probe");
+    mb64_e2e_mark_runtime_proof_target("exclamation_box_content");
+    mb64_e2e_probe_exclamation_box_contents();
+}
+
+void mb64_e2e_start_noteblock_bounce_probe(void) {
+    mb64_e2e_record_lua_command("noteblock-bounce-probe");
+    mb64_e2e_mark_runtime_proof_target("noteblock_bounce");
+    mb64_e2e_probe_noteblock_bounce();
+}
+
+void mb64_e2e_start_woodplat_collision_child_probe(void) {
+    mb64_e2e_record_lua_command("woodplat-collision-child-probe");
+    mb64_e2e_mark_runtime_proof_target("woodplat_collision_child");
+    mb64_e2e_probe_woodplat_collision_child();
+}
+
+void mb64_e2e_start_woodplat_water_probe(void) {
+    mb64_e2e_record_lua_command("woodplat-collision-child-probe:water");
+    mb64_e2e_mark_runtime_proof_target("woodplat_water");
+    mb64_e2e_probe_woodplat_water();
+}
+
+void mb64_e2e_start_showrunner_child_probe(void) {
+    mb64_e2e_record_lua_command("showrunner-child-probe");
+    mb64_e2e_mark_runtime_proof_target("showrunner_children");
+    mb64_e2e_probe_showrunner_children();
+}
+
+void mb64_e2e_start_pole_climb_probe(void) {
+    mb64_e2e_record_lua_command("pole-climb-probe");
+    mb64_e2e_mark_runtime_proof_target("pole_climb");
+    mb64_e2e_probe_pole_climb();
 }
 
 static bool mb64_e2e_command_starts_with(const char *command, const char *prefix) {
@@ -499,30 +571,6 @@ void mb64_e2e_apply_command(const char *command) {
         mb64_e2e_probe_spire_spawn_bridge_seam();
     } else if (mb64_e2e_command_starts_with(command, "spire-spawn-bridge-seam-visual")) {
         mb64_e2e_visual_spire_spawn_bridge_seam();
-    } else if (strncmp(command, "fence-ground-probe", 18) == 0) {
-        mb64_e2e_probe_fence_ground();
-    } else if (strncmp(command, "bottom-collision-probe", 22) == 0) {
-        mb64_e2e_probe_bottom_collision();
-    } else if (strncmp(command, "water-behavior-probe", 20) == 0) {
-        mb64_e2e_probe_water_behavior();
-    } else if (strncmp(command, "red-coin-star-probe", 19) == 0) {
-        mb64_e2e_probe_red_coin_star();
-    } else if (strncmp(command, "purple-switch-hidden-box-probe", 30) == 0) {
-        mb64_e2e_probe_purple_switch_hidden_boxes();
-    } else if (strncmp(command, "exclamation-box-content-probe", 29) == 0) {
-        mb64_e2e_probe_exclamation_box_contents();
-    } else if (strncmp(command, "noteblock-bounce-probe", 22) == 0) {
-        mb64_e2e_probe_noteblock_bounce();
-    } else if (strncmp(command, "woodplat-collision-child-probe", 30) == 0) {
-        if (strstr(command, ":water") != NULL) {
-            mb64_e2e_probe_woodplat_water();
-        } else {
-            mb64_e2e_probe_woodplat_collision_child();
-        }
-    } else if (strncmp(command, "showrunner-child-probe", 22) == 0) {
-        mb64_e2e_probe_showrunner_children();
-    } else if (strncmp(command, "pole-climb-probe", 16) == 0) {
-        mb64_e2e_probe_pole_climb();
     }
 }
 
@@ -1241,6 +1289,7 @@ bool mb64_e2e_wants_collision_debug_overlay(void) {
     return mb64_e2e_wants_onoff_block_collision_debug() ||
         (sMb64E2eFocusActive &&
          (strcmp(sMb64E2eActiveTarget, "collision_debug_wall") == 0 ||
+          strcmp(sMb64E2eActiveTarget, "fence_ground") == 0 ||
           strcmp(sMb64E2eActiveTarget, "collision_floor_coverage") == 0));
 }
 
@@ -5663,8 +5712,7 @@ static bool mb64_e2e_probe_fence_ground(void) {
     for (u32 i = 0; i < mesh.face_count; i++) {
         const mb64_mesh_face_t *face = &mesh.faces[i];
         if (face->direction != MB64_MESH_FACE_TOP ||
-            face->is_water ||
-            face->tile_type == MB64_E2E_TILE_TROLL ||
+            !mb64_mesh_face_has_terrain_collision(face) ||
             face->vertex_count < 3) {
             continue;
         }
@@ -5731,7 +5779,7 @@ static bool mb64_e2e_probe_fence_ground(void) {
         sMb64E2eFocusMarioActive = true;
         sMb64E2eHideMarioForFocus = false;
         sMb64E2eFocusActive = true;
-        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "collision_floor_coverage");
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "fence_ground");
     }
     printf("[MB64_E2E] collision floor coverage passed=%d tested=%d failed=%d worst_gap=%.1f worst=(%d,%d,%d)\n",
            sMb64E2eFenceGroundProbePassed,
@@ -6111,7 +6159,7 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
     for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
         const mb64_tile_t *tile = &gMb64Level->tiles[i];
         if (strcmp(target, "slope_rot2") == 0 &&
-            (tile->type == 2 || tile->type == 14 || tile->type == 16) &&
+            (tile->type == TILE_TYPE_SLOPE || tile->type == TILE_TYPE_UGENTLE || tile->type == TILE_TYPE_LGENTLE) &&
             tile->rot == 2) {
             return tile;
         }
@@ -6121,11 +6169,12 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
         if (targetFenceRot >= 0 && tile->type == TILE_TYPE_FENCE && tile->rot == targetFenceRot) {
             return tile;
         }
-        if (strcmp(target, "slope") == 0 && (tile->type == 2 || tile->type == 14 || tile->type == 16)) {
+        if (strcmp(target, "slope") == 0 &&
+            (tile->type == TILE_TYPE_SLOPE || tile->type == TILE_TYPE_UGENTLE || tile->type == TILE_TYPE_LGENTLE)) {
             return tile;
         }
         if (strcmp(target, "non_collision_block") == 0 &&
-            tile->type == MB64_E2E_TILE_TROLL && !mb64_tile_has_collision(tile) &&
+            tile->type == TILE_TYPE_TROLL && !mb64_tile_has_collision(tile) &&
             !mb64_e2e_collision_tile_at(tile->x, tile->y - 1, tile->z) &&
             !mb64_e2e_collision_tile_at(tile->x, tile->y - 2, tile->z) &&
             !mb64_e2e_collision_tile_at(tile->x, tile->y - 3, tile->z) &&

@@ -117,20 +117,10 @@ ALLOWED_C_MB64_E2E_COMMAND_PREFIXES: frozenset[str] = frozenset(
         # Existing C-owned proof commands. Do not add to this set by default:
         # move new orchestration into mods/mb64-loader/main.lua or expose a
         # narrow C query hook for Lua to drive.
-        "bottom-collision-probe",
         "cliff-audit",
-        "exclamation-box-content-probe",
-        "fence-ground-probe",
         "flat-seam-probe",
-        "noteblock-bounce-probe",
-        "pole-climb-probe",
-        "purple-switch-hidden-box-probe",
-        "red-coin-star-probe",
         "seam-audit",
-        "showrunner-child-probe",
         "walk-off-cliff-probe",
-        "water-behavior-probe",
-        "woodplat-collision-child-probe",
     }
 )
 

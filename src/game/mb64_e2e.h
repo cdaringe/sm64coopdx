@@ -15,6 +15,17 @@ void mb64_e2e_start_quicksand_death_probe(void);
 void mb64_e2e_start_material_surfaces_probe(void);
 void mb64_e2e_start_death_plane_probe(void);
 void mb64_e2e_start_death_bubble_probe(void);
+void mb64_e2e_start_fence_ground_probe(void);
+void mb64_e2e_start_bottom_collision_probe(void);
+void mb64_e2e_start_water_behavior_probe(void);
+void mb64_e2e_start_red_coin_star_probe(void);
+void mb64_e2e_start_purple_switch_hidden_box_probe(void);
+void mb64_e2e_start_exclamation_box_content_probe(void);
+void mb64_e2e_start_noteblock_bounce_probe(void);
+void mb64_e2e_start_woodplat_collision_child_probe(void);
+void mb64_e2e_start_woodplat_water_probe(void);
+void mb64_e2e_start_showrunner_child_probe(void);
+void mb64_e2e_start_pole_climb_probe(void);
 void mb64_e2e_set_network_loading(int active, int version,
                                   unsigned int downloadedBytes,
                                   unsigned int totalBytes);

@@ -1578,6 +1578,72 @@ int smlua_func_mb64_e2e_start_death_bubble_probe(lua_State* L) {
     return 0;
 }
 
+int smlua_func_mb64_e2e_start_fence_ground_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_fence_ground_probe();
+    return 0;
+}
+
+int smlua_func_mb64_e2e_start_bottom_collision_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_bottom_collision_probe();
+    return 0;
+}
+
+int smlua_func_mb64_e2e_start_water_behavior_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_water_behavior_probe();
+    return 0;
+}
+
+int smlua_func_mb64_e2e_start_red_coin_star_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_red_coin_star_probe();
+    return 0;
+}
+
+int smlua_func_mb64_e2e_start_purple_switch_hidden_box_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_purple_switch_hidden_box_probe();
+    return 0;
+}
+
+int smlua_func_mb64_e2e_start_exclamation_box_content_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_exclamation_box_content_probe();
+    return 0;
+}
+
+int smlua_func_mb64_e2e_start_noteblock_bounce_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_noteblock_bounce_probe();
+    return 0;
+}
+
+int smlua_func_mb64_e2e_start_woodplat_collision_child_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_woodplat_collision_child_probe();
+    return 0;
+}
+
+int smlua_func_mb64_e2e_start_woodplat_water_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_woodplat_water_probe();
+    return 0;
+}
+
+int smlua_func_mb64_e2e_start_showrunner_child_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_showrunner_child_probe();
+    return 0;
+}
+
+int smlua_func_mb64_e2e_start_pole_climb_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_pole_climb_probe();
+    return 0;
+}
+
 /**
  * mb64_e2e_set_network_loading(active, version, downloadedBytes, totalBytes) -> nil
  *
@@ -2086,6 +2152,17 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_start_material_surfaces_probe", smlua_func_mb64_e2e_start_material_surfaces_probe);
     smlua_bind_function(L, "mb64_e2e_start_death_plane_probe", smlua_func_mb64_e2e_start_death_plane_probe);
     smlua_bind_function(L, "mb64_e2e_start_death_bubble_probe", smlua_func_mb64_e2e_start_death_bubble_probe);
+    smlua_bind_function(L, "mb64_e2e_start_fence_ground_probe", smlua_func_mb64_e2e_start_fence_ground_probe);
+    smlua_bind_function(L, "mb64_e2e_start_bottom_collision_probe", smlua_func_mb64_e2e_start_bottom_collision_probe);
+    smlua_bind_function(L, "mb64_e2e_start_water_behavior_probe", smlua_func_mb64_e2e_start_water_behavior_probe);
+    smlua_bind_function(L, "mb64_e2e_start_red_coin_star_probe", smlua_func_mb64_e2e_start_red_coin_star_probe);
+    smlua_bind_function(L, "mb64_e2e_start_purple_switch_hidden_box_probe", smlua_func_mb64_e2e_start_purple_switch_hidden_box_probe);
+    smlua_bind_function(L, "mb64_e2e_start_exclamation_box_content_probe", smlua_func_mb64_e2e_start_exclamation_box_content_probe);
+    smlua_bind_function(L, "mb64_e2e_start_noteblock_bounce_probe", smlua_func_mb64_e2e_start_noteblock_bounce_probe);
+    smlua_bind_function(L, "mb64_e2e_start_woodplat_collision_child_probe", smlua_func_mb64_e2e_start_woodplat_collision_child_probe);
+    smlua_bind_function(L, "mb64_e2e_start_woodplat_water_probe", smlua_func_mb64_e2e_start_woodplat_water_probe);
+    smlua_bind_function(L, "mb64_e2e_start_showrunner_child_probe", smlua_func_mb64_e2e_start_showrunner_child_probe);
+    smlua_bind_function(L, "mb64_e2e_start_pole_climb_probe", smlua_func_mb64_e2e_start_pole_climb_probe);
     smlua_bind_function(L, "mb64_e2e_set_network_loading", smlua_func_mb64_e2e_set_network_loading);
     smlua_bind_function(L, "mb64_get_loaded_level_info", smlua_func_mb64_get_loaded_level_info);
     smlua_bind_function(L, "mb64_get_collision_probe", smlua_func_mb64_get_collision_probe);
