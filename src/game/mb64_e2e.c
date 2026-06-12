@@ -2321,22 +2321,18 @@ static void mb64_e2e_focus_fire_spinner_flame(struct Object *flame) {
     flame->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     vec3f_set(sMb64E2eFocusPoint,
               flame->oPosX,
-              flame->oPosY,
+              flame->oPosY + 55.0f,
               flame->oPosZ);
-    Vec3f desiredOffset;
-    vec3f_set(desiredOffset, 0.0f, 120.0f, -520.0f);
-    mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
-    sMb64E2eForceFocusCameraOffset = false;
-    gOverrideFOV = 24.0f;
+    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 170.0f, -780.0f);
+    sMb64E2eForceFocusCameraOffset = true;
+    gOverrideFOV = 42.0f;
 }
 
 static void mb64_e2e_focus_fire_spinner_parent(f32 parentX, f32 parentY, f32 parentZ) {
     vec3f_set(sMb64E2eFocusPoint, parentX, parentY + 140.0f, parentZ);
-    Vec3f desiredOffset;
-    vec3f_set(desiredOffset, 0.0f, 180.0f, -720.0f);
-    mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
-    sMb64E2eForceFocusCameraOffset = false;
-    gOverrideFOV = 32.0f;
+    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 220.0f, -920.0f);
+    sMb64E2eForceFocusCameraOffset = true;
+    gOverrideFOV = 45.0f;
 }
 
 static void mb64_e2e_release_to_gameplay(void) {
@@ -4331,7 +4327,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "platform_looping") == 0) { return firstPlatformLooping; }
     if (target != NULL && strcmp(target, "platform_track") == 0) { return firstPlatformTrack != NULL ? firstPlatformTrack : firstPlatformLooping; }
     if (target != NULL && strcmp(target, "fire_spinner") == 0) {
-        return bestFireSpinner != NULL ? bestFireSpinner : firstFireSpinner;
+        return firstFireSpinner != NULL ? firstFireSpinner : bestFireSpinner;
     }
     if (target != NULL && (strcmp(target, "wooden_platform") == 0 || strcmp(target, "woodplat") == 0)) {
         return firstFatWoodPlat != NULL ? firstFatWoodPlat : firstWoodPlat;
@@ -4346,7 +4342,19 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "chateau_on_off_coin_box") == 0) {
         return chateauOnOffCoinBox != NULL ? chateauOnOffCoinBox : firstOnOffBlock;
     }
-    if (target != NULL && strcmp(target, "chateau_noteblock") == 0) { return firstNoteblock; }
+    if (target != NULL && strcmp(target, "chateau_noteblock") == 0) {
+        const mb64_obj_t *bestNoteblock = firstNoteblock;
+        for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
+            const mb64_obj_t *candidate = &gMb64Level->objects[i];
+            if (candidate->type == MB64_OBJECT_TYPE_NOTEBLOCK &&
+                (bestNoteblock == NULL ||
+                 candidate->y > bestNoteblock->y ||
+                 (candidate->y == bestNoteblock->y && candidate->x > bestNoteblock->x))) {
+                bestNoteblock = candidate;
+            }
+        }
+        return bestNoteblock;
+    }
     if (target != NULL && strcmp(target, "chateau_conveyor") == 0) { return firstConveyor; }
     if (target != NULL && strcmp(target, "chateau_timed_block") == 0) { return firstTimedBlock; }
     if (target != NULL && strcmp(target, "chateau_timed_box") == 0) {
@@ -6645,6 +6653,40 @@ static void mb64_e2e_focus_object(void) {
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
                (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
+    if (target != NULL && strcmp(target, "chateau_noteblock") == 0) {
+        struct Object *liveNoteblock = mb64_e2e_nearest_object_with_behavior(
+            bhvMb64Noteblock, focusX, mb64_e2e_object_y(focus->y), focusZ, 420.0f);
+        if (liveNoteblock != NULL) {
+            focusX = liveNoteblock->oPosX;
+            focusY = liveNoteblock->oPosY + 100.0f;
+            focusZ = liveNoteblock->oPosZ;
+            mb64_objects_set_e2e_visibility(liveNoteblock);
+        } else {
+            focusY = mb64_e2e_object_y(focus->y) + 110.0f;
+        }
+        vec3f_set(sMb64E2eFocusMarioPoint, focusX + 680.0f, focusY + 180.0f, focusZ + 760.0f);
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = true;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        Vec3f desiredOffset = { 680.0f, 260.0f, 760.0f };
+        mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+        sMb64E2eForceFocusCameraOffset = false;
+        gOverrideFOV = 45.0f;
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused chateau noteblock type=%u grid=(%u,%u,%u) live=%d camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->x, focus->y, focus->z,
+               liveNoteblock != NULL,
+               (double)focusX, (double)focusY, (double)focusZ,
+               (double)sMb64E2eFocusCameraOffset[0],
+               (double)sMb64E2eFocusCameraOffset[1],
+               (double)sMb64E2eFocusCameraOffset[2]);
         return;
     }
     if (target != NULL && strcmp(target, "chateau_timed_box") == 0) {
