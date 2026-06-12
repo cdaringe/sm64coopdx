@@ -2393,14 +2393,6 @@ static void mb64_apply_hammer_hitbox_spec(void) {
 
 static struct ObjectHitbox sMb64PhantasmHitbox = {
     .interactType = INTERACT_BOUNCE_TOP,
-    .downOffset = 0,
-    .damageOrCoinValue = 3,
-    .health = 3,
-    .numLootCoins = 5,
-    .radius = 100,
-    .height = 100,
-    .hurtboxRadius = 100,
-    .hurtboxHeight = 80,
 };
 
 static struct ObjectHitbox sMb64ShowrunnerHitbox = {
@@ -2446,6 +2438,8 @@ enum Mb64ShowrunnerFlameAction {
     MB64_SHOWRUNNER_FLAME_ACT_EXIST,
     MB64_SHOWRUNNER_FLAME_ACT_DELETE,
 };
+
+static void mb64_phantasm_apply_hitbox(const mb64_phantasm_config_t *config, bool invincible);
 
 static void mb64_hammer_bro_throw_hammer(const mb64_hammer_bro_config_t *config) {
     struct Object *hammer;
@@ -2714,7 +2708,7 @@ void bhv_mb64_phantasm_init(void) {
     o->oHomeX = o->oPosX;
     o->oHomeY = o->oPosY;
     o->oHomeZ = o->oPosZ;
-    obj_set_hitbox(o, &sMb64PhantasmHitbox);
+    mb64_phantasm_apply_hitbox(config, false);
     cur_obj_init_animation_with_sound(2);
 }
 
