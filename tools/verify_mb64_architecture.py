@@ -921,17 +921,28 @@ def verify_mb64_e2e_lua_focus_boundary(coop_root: Path) -> list[str]:
 
     failures: list[str] = []
     required_smlua_fragments = {
-        "restricted focus request reader": "smlua_func_mb64_e2e_read_focus_request",
+        "narrow focus file read hook": "smlua_func_mb64_e2e_read_focus_file",
+        "focus file read binding": '"mb64_e2e_read_focus_file", smlua_func_mb64_e2e_read_focus_file',
         "narrow focus request hook": "smlua_func_mb64_e2e_request_focus",
-        "focus reader binding": '"mb64_e2e_read_focus_request", smlua_func_mb64_e2e_read_focus_request',
         "focus request binding": '"mb64_e2e_request_focus", smlua_func_mb64_e2e_request_focus',
     }
     for label, fragment in required_smlua_fragments.items():
         if fragment not in smlua:
             failures.append(f"{smlua_path}: missing MB64 E2E Lua focus boundary proof: {label}")
 
+    forbidden_smlua_fragments = {
+        "obsolete focus source reader": "smlua_func_mb64_e2e_read_focus_request",
+        "obsolete focus reader binding": '"mb64_e2e_read_focus_request"',
+    }
+    for label, fragment in forbidden_smlua_fragments.items():
+        if fragment in smlua:
+            failures.append(f"{smlua_path}: {label} must stay in mb64-loader Lua, not SMLua C")
+
     required_loader_fragments = {
-        "Lua polls focus request": "mb64_e2e_read_focus_request()",
+        "Lua records focus file env": 'mb64_get_env("MB64_E2E_FOCUS_FILE")',
+        "Lua records focus target env": 'mb64_get_env("MB64_E2E_FOCUS_TARGET")',
+        "Lua passes focus path to narrow reader": "mb64_e2e_read_focus_file(gE2eFocusFile)",
+        "Lua polls focus request": "read_e2e_focus_request()",
         "Lua forwards narrow focus request": "mb64_e2e_request_focus(target, serial)",
         "Lua dedupes focus requests": "gLastE2eFocusSerial",
     }

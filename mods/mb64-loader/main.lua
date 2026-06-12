@@ -46,6 +46,9 @@ local gPreferredLevelPath = mb64_get_env("MB64_LEVEL_SELECT_PATH")
 local gPreferredLevelName = mb64_get_env("MB64_LEVEL_SELECT_NAME")
 local gLevelDir = mb64_get_env("MB64_LEVEL_DIR") or MB64_DISTRIBUTION_LEVEL_DIR
 local gE2eCommandFile = mb64_get_env("MB64_E2E_COMMAND_FILE")
+local gE2eFocusFile = mb64_get_env("MB64_E2E_FOCUS_FILE")
+local gE2eFocusObjects = mb64_get_env("MB64_E2E_FOCUS_OBJECTS")
+local gE2eFocusTarget = mb64_get_env("MB64_E2E_FOCUS_TARGET")
 local gPackagedLevelPath = nil
 local gPackagedAutoload = mb64_get_env("MB64_E2E_PACKAGED_AUTOLOAD") ~= nil
 local gShouldAutoLoad = gEnvLevelPath ~= nil
@@ -54,7 +57,7 @@ local gE2eGodMode = mb64_get_env("MB64_E2E_GOD_MODE") ~= nil
 local gE2eHudEnabled = mb64_get_env("MB64_E2E_BUILD_ID") ~= nil
     or mb64_get_env("MB64_E2E_TEST_LABEL_FILE") ~= nil
     or mb64_get_env("MB64_E2E_STATE_FILE") ~= nil
-    or mb64_get_env("MB64_E2E_FOCUS_OBJECTS") ~= nil
+    or gE2eFocusObjects ~= nil
 local gShowDebugHud = mb64_get_env("MB64_DEBUG_HUD") == "1" or gE2eHudEnabled
 local gCollisionDebug = mb64_get_env("MB64_COLLISION_DEBUG") == "1"
 local gForceHostLevelDownload = mb64_get_env("MB64_FORCE_HOST_LEVEL_DOWNLOAD") == "1"
@@ -502,11 +505,40 @@ local function keep_e2e_cheats_enabled()
 end
 hook_event(HOOK_UPDATE, keep_e2e_cheats_enabled)
 
+local function read_e2e_focus_file()
+    if gE2eFocusFile == nil then return nil, nil end
+    local line = nil
+    if mb64_e2e_read_focus_file ~= nil then
+        line = mb64_e2e_read_focus_file(gE2eFocusFile)
+    elseif io ~= nil and io.open ~= nil then
+        local file = io.open(gE2eFocusFile, "r")
+        if file == nil then return nil, nil end
+        line = file:read("*l")
+        file:close()
+    end
+    if line == nil then return nil, nil end
+
+    local target, serial = line:match("^%s*(%S+)%s*(%-?%d*)%s*$")
+    if target == nil or target == "" then return nil, nil end
+    return target, tonumber(serial) or 0
+end
+
+local function read_e2e_focus_request()
+    local target, serial = read_e2e_focus_file()
+    if target ~= nil then return target, serial end
+
+    if gE2eFocusObjects ~= nil and gE2eFocusObjects ~= "" and gE2eFocusObjects ~= "0" and
+        gE2eFocusTarget ~= nil and gE2eFocusTarget ~= "" then
+        return gE2eFocusTarget, 0
+    end
+
+    return nil, nil
+end
+
 local function update_selector()
     gFrameCount = gFrameCount + 1
-    if mb64_e2e_read_focus_request ~= nil and mb64_e2e_request_focus ~= nil then
-        local target, serial = mb64_e2e_read_focus_request()
-        serial = tonumber(serial) or 0
+    if mb64_e2e_request_focus ~= nil then
+        local target, serial = read_e2e_focus_request()
         if target ~= nil and target ~= "" and
             (target ~= gLastE2eFocusTarget or serial ~= gLastE2eFocusSerial) then
             gLastE2eFocusTarget = target
