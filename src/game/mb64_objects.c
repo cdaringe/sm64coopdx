@@ -289,7 +289,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_KING_WHOMP] = MB64_EXT_MODEL("king_whomp", E_MODEL_WHOMP, bhvWhompKingBoss, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [MB64_OBJECT_TYPE_BIG_BOO] = MB64_EXT_MODEL("big_boo", E_MODEL_BOO, bhvBoo, MB64_Y_OFFSET_TILE, 3.0f, 0),
     [MB64_OBJECT_TYPE_BIG_BULLY] = MB64_EXT_MODEL("big_bully", E_MODEL_BULLY, bhvBigBully, MB64_Y_OFFSET_NONE, 2.0f, 0),
-    [MB64_OBJECT_TYPE_BIG_CHILL_BULLY] = MB64_EXT_MODEL("big_chill_bully", E_MODEL_BIG_CHILL_BULLY, bhvBigBully, MB64_Y_OFFSET_NONE, 2.0f, 0),
+    [MB64_OBJECT_TYPE_BIG_CHILL_BULLY] = MB64_EXT_MODEL("big_chill_bully", E_MODEL_CHILL_BULLY, bhvBigBully, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [MB64_OBJECT_TYPE_WIGGLER] = MB64_EXT_MODEL("wiggler", E_MODEL_WIGGLER_HEAD, bhvWigglerHead, MB64_Y_OFFSET_NONE, 4.0f, 0),
     [MB64_OBJECT_TYPE_BOWSER] = MB64_EXT_MODEL("bowser", E_MODEL_BOWSER, bhvBowser, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_PLATFORM_TRACK] = MB64_EXT_MODEL("platform_track", E_MODEL_CHECKERBOARD_PLATFORM, bhvPlatformOnTrack, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
@@ -4777,7 +4777,7 @@ void mb64_objects_stage_bully_for_e2e(struct Object *obj, f32 x, f32 y, f32 z, s
     }
 
     if (obj->oMb64AuthoredType == MB64_OBJECT_TYPE_BIG_CHILL_BULLY) {
-        obj_set_model(obj, smlua_model_util_load(E_MODEL_BIG_CHILL_BULLY));
+        obj_set_model(obj, smlua_model_util_load(E_MODEL_CHILL_BULLY));
     } else if (obj->oMb64AuthoredType == MB64_OBJECT_TYPE_CHILL_BULLY) {
         obj_set_model(obj, smlua_model_util_load(E_MODEL_CHILL_BULLY));
     } else if (obj->oMb64AuthoredType == MB64_OBJECT_TYPE_BULLY ||
@@ -4828,7 +4828,7 @@ struct Object *mb64_objects_stage_big_chill_bully_for_e2e(f32 x, f32 y, f32 z, s
     }
 
     if (sMb64E2eBigChillBully == NULL || sMb64E2eBigChillBully->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
-        sMb64E2eBigChillBully = spawn_object(gMarioObject, smlua_model_util_load(E_MODEL_BIG_CHILL_BULLY), bhvBigBully);
+        sMb64E2eBigChillBully = spawn_object(gMarioObject, smlua_model_util_load(E_MODEL_CHILL_BULLY), bhvBigBully);
     }
     struct Object *obj = sMb64E2eBigChillBully;
     if (obj == NULL) {
