@@ -2370,6 +2370,11 @@ static struct SpawnParticlesInfo sMb64ShowrunnerSpikeParticles = {
     /* sizeRange:       */ 10.0f,
 };
 
+enum Mb64ShowrunnerFlameAction {
+    MB64_SHOWRUNNER_FLAME_ACT_EXIST,
+    MB64_SHOWRUNNER_FLAME_ACT_DELETE,
+};
+
 static void mb64_hammer_bro_throw_hammer(const mb64_hammer_bro_config_t *config) {
     struct Object *hammer;
     u16 hammerModel = mb64_model_for_token("MODEL_HAMMER");
@@ -2901,6 +2906,23 @@ static void mb64_showrunner_handle_tennis(const mb64_showrunner_config_t *config
     }
 }
 
+static void mb64_showrunner_spawn_phantasm_release_flames(const mb64_showrunner_config_t *config) {
+    u32 flameModel = MODEL_BLUE_FLAME;
+    for (s32 i = 0; i < config->phantasm_release_flame_count; i++) {
+        struct Object *flame = spawn_object(o, MODEL_BLUE_FLAME, bhvMb64ShowrunnerFlame);
+        if (flame == NULL) {
+            continue;
+        }
+        flame->oPosY += config->phantasm_release_flame_y_offset;
+        flame->oForwardVel = config->phantasm_release_flame_forward_vel;
+        flame->oMoveAngleYaw = (s16)(i * config->phantasm_release_flame_angle_step);
+        flame->oFaceAngleYaw = flame->oMoveAngleYaw;
+        obj_scale(flame, config->thwomp_flame_scale);
+        sync_object_set_id(flame);
+        network_send_spawn_objects(&flame, &flameModel, 1);
+    }
+}
+
 void bhv_mb64_showrunner_loop(void) {
     const mb64_showrunner_config_t *config = mb64_showrunner_config();
 
@@ -2985,8 +3007,8 @@ void bhv_mb64_showrunner_loop(void) {
             break;
 
         case MB64_SHOWRUNNER_ACT_PHANTASM_RELEASE:
-            if (o->oTimer == 45) {
-                printf("[MB64_SHOWRUNNER] gap=missing_child_phantasm_release count=32 behavior=bhvThwompFlame\n");
+            if (mb64_showrunner_should_spawn_phantasm_release_flames(o->oTimer)) {
+                mb64_showrunner_spawn_phantasm_release_flames(config);
             }
             if (o->oTimer > 60) {
                 o->oMb64ShowrunnerSpikeAttacksLeft = config->spike_attacks_after_phantasm_release;
@@ -3087,6 +3109,34 @@ void bhv_mb64_showrunner_spike_loop(void) {
             }
             break;
     }
+}
+
+void bhv_mb64_showrunner_flame_loop(void) {
+    const mb64_showrunner_config_t *config = mb64_showrunner_config();
+
+    switch (o->oAction) {
+        case MB64_SHOWRUNNER_FLAME_ACT_EXIST:
+            obj_scale(o, config->thwomp_flame_scale);
+            o->oPosX += sins(o->oMoveAngleYaw) * o->oForwardVel;
+            o->oPosZ += coss(o->oMoveAngleYaw) * o->oForwardVel;
+            if (mb64_showrunner_thwomp_flame_should_leave_exist(o->oTimer, o->oForwardVel)) {
+                o->oAction = MB64_SHOWRUNNER_FLAME_ACT_DELETE;
+                o->oTimer = 0;
+            }
+            break;
+
+        case MB64_SHOWRUNNER_FLAME_ACT_DELETE:
+            obj_scale(o, mb64_showrunner_thwomp_flame_scale(o->oTimer));
+            if (mb64_showrunner_thwomp_flame_should_delete(o->oTimer)) {
+                obj_mark_for_deletion(o);
+                return;
+            }
+            break;
+    }
+
+    o->oInteractStatus = 0;
+    o->oIntangibleTimer = 0;
+    o->oAnimState = (s32)(o->oTimer / 2);
 }
 
 void bhv_mb64_showrunner_tennis_trail_loop(void) {

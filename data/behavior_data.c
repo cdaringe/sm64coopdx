@@ -792,6 +792,7 @@ extern void bhv_mb64_showrunner_loop(void);
 extern void bhv_mb64_showrunner_spike_loop(void);
 extern void bhv_mb64_showrunner_tennis_loop(void);
 extern void bhv_mb64_showrunner_tennis_trail_loop(void);
+extern void bhv_mb64_showrunner_flame_loop(void);
 const BehaviorScript bhvMb64Showrunner[] = {
     BEGIN(OBJ_LIST_GENACTOR),
     OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
@@ -829,6 +830,19 @@ const BehaviorScript bhvMb64ShowrunnerTennisTrail[] = {
     SET_FLOAT(oDrawingDistance, 6000),
     BEGIN_LOOP(),
         CALL_NATIVE(bhv_mb64_showrunner_tennis_trail_loop),
+    END_LOOP(),
+};
+
+const BehaviorScript bhvMb64ShowrunnerFlame[] = {
+    BEGIN(OBJ_LIST_LEVEL),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    BILLBOARD(),
+    SET_HOME(),
+    SET_INTERACT_TYPE(INTERACT_FLAME),
+    SET_HITBOX_WITH_OFFSET(/*Radius*/ 50, /*Height*/ 25, /*Downwards offset*/ 25),
+    SET_INT(oIntangibleTimer, 0),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_showrunner_flame_loop),
     END_LOOP(),
 };
 

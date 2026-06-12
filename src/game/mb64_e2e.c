@@ -71,7 +71,7 @@ extern struct Object *gCurrentObject;
 #define MB64_E2E_NOTEBLOCK_PROBE_FRAMES 90
 #define MB64_E2E_ONOFF_COLLISION_OVERLAY_FRAMES 180
 #define MB64_E2E_POLE_CLIMB_PROBE_FRAMES 90
-#define MB64_E2E_SHOWRUNNER_CHILD_PROBE_FRAMES 180
+#define MB64_E2E_SHOWRUNNER_CHILD_PROBE_FRAMES 230
 
 static f32 sMb64E2eNonCollisionTileTop = -100000.0f;
 static f32 sMb64E2eNonCollisionFloorY = -100000.0f;
@@ -82,6 +82,7 @@ static s32 sMb64E2eShowrunnerChildProbeFrames = 0;
 static s32 sMb64E2eShowrunnerChildProbeSpikes = 0;
 static s32 sMb64E2eShowrunnerChildProbeTennis = 0;
 static s32 sMb64E2eShowrunnerChildProbeTrails = 0;
+static s32 sMb64E2eShowrunnerChildProbeFlames = 0;
 static s32 sMb64E2eShowrunnerChildProbeParentAction = -1;
 static s32 sMb64E2eFlatSeamProbePassed = -1;
 static s32 sMb64E2eFlatSeamProbeWalls = -1;
@@ -827,6 +828,7 @@ void mb64_e2e_write_state(void) {
             "showrunner_child_probe_spikes %d\n"
             "showrunner_child_probe_tennis %d\n"
             "showrunner_child_probe_trails %d\n"
+            "showrunner_child_probe_flames %d\n"
             "showrunner_child_probe_parent_action %d\n"
             "y_min %.3f\n"
             "y_max %.3f\n"
@@ -1110,6 +1112,7 @@ void mb64_e2e_write_state(void) {
             sMb64E2eShowrunnerChildProbeSpikes,
             sMb64E2eShowrunnerChildProbeTennis,
             sMb64E2eShowrunnerChildProbeTrails,
+            sMb64E2eShowrunnerChildProbeFlames,
             sMb64E2eShowrunnerChildProbeParentAction,
             (double)sMinY,
             (double)sMaxY,
@@ -3770,6 +3773,7 @@ static bool mb64_e2e_probe_showrunner_children(void) {
     sMb64E2eShowrunnerChildProbeSpikes = 0;
     sMb64E2eShowrunnerChildProbeTennis = 0;
     sMb64E2eShowrunnerChildProbeTrails = 0;
+    sMb64E2eShowrunnerChildProbeFlames = 0;
     sMb64E2eShowrunnerChildProbeParentAction = -1;
 
     if (gMarioObject == NULL || gMarioState == NULL) {
@@ -3841,12 +3845,19 @@ static void mb64_e2e_update_showrunner_children(void) {
         sMb64E2eShowrunnerProbeParent->oHealth = 3;
         sMb64E2eShowrunnerProbeParent->oMb64ShowrunnerSpikeAttacksLeft = 1;
         sMb64E2eShowrunnerProbeParent->oAngleToMario = 0;
-    } else if (sMb64E2eShowrunnerProbeParent->oAction != MB64_SHOWRUNNER_ACT_TENNIS &&
+    } else if (elapsed < 155 &&
+        sMb64E2eShowrunnerProbeParent->oAction != MB64_SHOWRUNNER_ACT_TENNIS &&
         ((sMb64E2eShowrunnerChildProbeSpikes > 0 && elapsed >= 45) || elapsed == 90)) {
         sMb64E2eShowrunnerProbeParent->oAction = MB64_SHOWRUNNER_ACT_TENNIS;
         sMb64E2eShowrunnerProbeParent->oTimer = 0;
         sMb64E2eShowrunnerProbeParent->oHealth = 3;
         sMb64E2eShowrunnerProbeParent->oMb64ShowrunnerTennisBool = FALSE;
+    } else if (sMb64E2eShowrunnerProbeParent->oAction != MB64_SHOWRUNNER_ACT_PHANTASM_RELEASE &&
+        sMb64E2eShowrunnerChildProbeTennis > 0 &&
+        sMb64E2eShowrunnerChildProbeTrails > 0 &&
+        elapsed >= 155) {
+        sMb64E2eShowrunnerProbeParent->oAction = MB64_SHOWRUNNER_ACT_PHANTASM_RELEASE;
+        sMb64E2eShowrunnerProbeParent->oTimer = 0;
     }
 
     sMb64E2eShowrunnerChildProbeSpikes = MAX(sMb64E2eShowrunnerChildProbeSpikes,
@@ -3855,23 +3866,27 @@ static void mb64_e2e_update_showrunner_children(void) {
         count_objects_with_behavior(bhvMb64ShowrunnerTennis));
     sMb64E2eShowrunnerChildProbeTrails = MAX(sMb64E2eShowrunnerChildProbeTrails,
         count_objects_with_behavior(bhvMb64ShowrunnerTennisTrail));
+    sMb64E2eShowrunnerChildProbeFlames = MAX(sMb64E2eShowrunnerChildProbeFlames,
+        count_objects_with_behavior(bhvMb64ShowrunnerFlame));
     sMb64E2eShowrunnerChildProbeParentAction = sMb64E2eShowrunnerProbeParent->oAction;
 
     if (sMb64E2eShowrunnerChildProbeSpikes > 0 &&
         sMb64E2eShowrunnerChildProbeTennis > 0 &&
-        sMb64E2eShowrunnerChildProbeTrails > 0) {
+        sMb64E2eShowrunnerChildProbeTrails > 0 &&
+        sMb64E2eShowrunnerChildProbeFlames > 0) {
         sMb64E2eShowrunnerChildProbePassed = 1;
     } else if (--sMb64E2eShowrunnerChildProbeFrames <= 0) {
         sMb64E2eShowrunnerChildProbePassed = 0;
     }
 
     if (sMb64E2eShowrunnerChildProbePassed >= 0) {
-        printf("[MB64_E2E] showrunner child probe passed=%d parent_action=%d spikes=%d tennis=%d trails=%d\n",
+        printf("[MB64_E2E] showrunner child probe passed=%d parent_action=%d spikes=%d tennis=%d trails=%d flames=%d\n",
                sMb64E2eShowrunnerChildProbePassed,
                sMb64E2eShowrunnerChildProbeParentAction,
                sMb64E2eShowrunnerChildProbeSpikes,
                sMb64E2eShowrunnerChildProbeTennis,
-               sMb64E2eShowrunnerChildProbeTrails);
+               sMb64E2eShowrunnerChildProbeTrails,
+               sMb64E2eShowrunnerChildProbeFlames);
     }
 }
 

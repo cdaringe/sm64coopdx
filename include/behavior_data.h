@@ -64,6 +64,7 @@ extern const BehaviorScript bhvMb64Showrunner[];
 extern const BehaviorScript bhvMb64ShowrunnerSpike[];
 extern const BehaviorScript bhvMb64ShowrunnerTennis[];
 extern const BehaviorScript bhvMb64ShowrunnerTennisTrail[];
+extern const BehaviorScript bhvMb64ShowrunnerFlame[];
 extern const BehaviorScript bhvMb64Rex[];
 extern const BehaviorScript bhvMb64Moleman[];
 extern const BehaviorScript bhvMb64Cobie[];
