@@ -175,6 +175,17 @@ REQUIRED_ONOFF_LIBMB64_CALLS: frozenset[str] = frozenset(
     }
 )
 
+REQUIRED_CRABLET_LIBMB64_CALLS: frozenset[str] = frozenset(
+    {
+        "mb64_crablet_config",
+        "mb64_crablet_hitbox",
+        "mb64_crablet_should_attack",
+        "mb64_crablet_should_end_attack",
+        "mb64_crablet_should_finish_recovery",
+        "mb64_crablet_hurt_quicksand_depth",
+    }
+)
+
 MB64_PHYSICS_LIST_SYMBOLS: frozenset[str] = frozenset(
     {
         "physics_object_list_head",
@@ -256,6 +267,27 @@ def verify_mb64_theme_boundary(coop_root: Path) -> list[str]:
         for reason, pattern in FORBIDDEN_COOPDX_THEME_BRANCH_PATTERNS:
             if pattern.search(text):
                 failures.append(f"{path}: {reason}")
+    return failures
+
+
+def verify_crablet_adapter_uses_libmb64(coop_root: Path) -> list[str]:
+    path = coop_root / "src/game/mb64_objects.c"
+    text = read_text(path)
+    failures: list[str] = []
+
+    missing_calls = sorted(call for call in REQUIRED_CRABLET_LIBMB64_CALLS if call not in text)
+    if missing_calls:
+        failures.append(
+            "MB64 Crablet adapter must keep portable action, hitbox, and "
+            "movement predicates owned by libmb64; missing calls/constants in "
+            f"mb64_objects.c: {', '.join(missing_calls)}"
+        )
+    if re.search(r"\benum\s+Mb64Crablet(?:Action|AttackState)\b", text):
+        failures.append(
+            "MB64 Crablet action/attack-state ids must come from libmb64, not "
+            "CoopDx-local enum declarations."
+        )
+
     return failures
 
 
@@ -603,6 +635,7 @@ def main() -> int:
     failures.extend(verify_conveyor_libmb64_boundary(args.coop_root))
     failures.extend(verify_noteblock_libmb64_boundary(args.coop_root))
     failures.extend(verify_onoff_libmb64_boundary(args.coop_root))
+    failures.extend(verify_crablet_adapter_uses_libmb64(args.coop_root))
     failures.extend(verify_mb64_host_load_boundary(args.coop_root))
     failures.extend(verify_mb64_e2e_lua_focus_boundary(args.coop_root))
     if failures:

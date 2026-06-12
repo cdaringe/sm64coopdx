@@ -2187,31 +2187,46 @@ void bhv_mb64_chicken_init(void) {
     cur_obj_scale(config->scale);
 }
 
-enum Mb64CrabletAction {
-    MB64_CRABLET_ACT_SPAWN = 0,
-    MB64_CRABLET_ACT_PATROL = 1,
-    MB64_CRABLET_ACT_TURN = 2,
-    MB64_CRABLET_ACT_KNOCKBACK_START = 3,
-    MB64_CRABLET_ACT_KNOCKBACK_AIR = 4,
-    MB64_CRABLET_ACT_RECOVER = 5,
-};
-
-enum Mb64CrabletAttackState {
-    MB64_CRABLET_ATTACK_READY = 0,
-    MB64_CRABLET_ATTACK_ACTIVE = 1,
-};
-
 static struct ObjectHitbox sMb64CrabletHitbox = {
     .interactType = INTERACT_BOUNCE_TOP,
-    .downOffset = 0,
-    .damageOrCoinValue = 1,
-    .health = 1,
-    .numLootCoins = 3,
-    .radius = 130,
-    .height = 70,
-    .hurtboxRadius = 90,
-    .hurtboxHeight = 60,
 };
+
+static void mb64_apply_crablet_hitbox_spec(void) {
+    const mb64_object_hitbox_t *hitbox = mb64_crablet_hitbox();
+
+    sMb64CrabletHitbox.downOffset = hitbox->down_offset;
+    sMb64CrabletHitbox.damageOrCoinValue = hitbox->damage_or_coin_value;
+    sMb64CrabletHitbox.health = hitbox->health;
+    sMb64CrabletHitbox.numLootCoins = hitbox->num_loot_coins;
+    sMb64CrabletHitbox.radius = hitbox->radius;
+    sMb64CrabletHitbox.height = hitbox->height;
+    sMb64CrabletHitbox.hurtboxRadius = hitbox->hurtbox_radius;
+    sMb64CrabletHitbox.hurtboxHeight = hitbox->hurtbox_height;
+}
+
+static void mb64_crablet_update_quicksand_depth(struct Object *obj) {
+    if (obj == NULL || obj->oFloor == NULL) {
+        return;
+    }
+
+    switch (obj->oFloor->type) {
+        case SURFACE_INSTANT_QUICKSAND:
+            obj->oMb64CrabletQuicksandDepth += 1.0f;
+            break;
+        case SURFACE_DEEP_QUICKSAND:
+            if (obj->oMb64CrabletQuicksandDepth < 15.0f) {
+                obj->oMb64CrabletQuicksandDepth += 1.0f;
+            }
+            break;
+        default:
+            if (obj->oMb64CrabletQuicksandDepth <= 10.0f) {
+                obj->oMb64CrabletQuicksandDepth = 0.0f;
+            } else {
+                obj->oMb64CrabletQuicksandDepth -= 10.0f;
+            }
+            break;
+    }
+}
 
 static s32 mb64_update_angle_from_move_flags(s32 *angle) {
     if (angle == NULL) {
@@ -2231,6 +2246,7 @@ static s32 mb64_update_angle_from_move_flags(s32 *angle) {
 void bhv_mb64_crablet_init(void) {
     const mb64_crablet_config_t *config = mb64_crablet_config();
 
+    mb64_apply_crablet_hitbox_spec();
     o->oWallHitboxRadius = config->wall_hitbox_radius;
     o->oGravity = config->gravity;
     o->oBounciness = config->bounciness;
@@ -2249,6 +2265,8 @@ void bhv_mb64_crablet_loop(void) {
     s16 angleDiff = abs_angle_diff(angleToPlayer, o->oMoveAngleYaw);
 
     cur_obj_update_floor_and_walls();
+    mb64_apply_crablet_hitbox_spec();
+    mb64_crablet_update_quicksand_depth(o);
 
     if (o->oAction != MB64_CRABLET_ACT_SPAWN &&
         cur_obj_set_hitbox_and_die_if_attacked(&sMb64CrabletHitbox, SOUND_OBJ_DYING_ENEMY1, o->oScuttlebugUnkF4)) {
@@ -2306,6 +2324,11 @@ void bhv_mb64_crablet_loop(void) {
             o->oForwardVel = config->knockback_forward_vel;
             o->oVelY = config->knockback_vel_y;
             cur_obj_play_sound_2(SOUND_OBJ2_SCUTTLEBUG_ALERT);
+            if (o->oMb64CrabletQuicksandDepth > 0.0f) {
+                o->oVelY = 0.0f;
+                o->oMb64CrabletQuicksandDepth =
+                    mb64_crablet_hurt_quicksand_depth((int) o->oMb64CrabletQuicksandDepth);
+            }
             o->oAction = MB64_CRABLET_ACT_KNOCKBACK_AIR;
             break;
 

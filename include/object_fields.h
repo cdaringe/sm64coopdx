@@ -819,6 +819,9 @@
 #define /*0x10C*/ oPokeyTurningAwayFromWall OBJECT_FIELD_S32(0x21)
 #define /*0x110*/ oMb64PokeyQuicksandDepth  OBJECT_FIELD_F32(0x22)
 
+/* MB64 Crablet */
+#define /*0x110*/ oMb64CrabletQuicksandDepth OBJECT_FIELD_F32(0x22)
+
 /* Pokey Body Part */
 #define /*0x0F8*/ oPokeyBodyPartDeathDelayAfterHeadKilled OBJECT_FIELD_S32(0x1C)
 #define /*0x110*/ oPokeyBodyPartBlinkTimer                OBJECT_FIELD_S32(0x22)
