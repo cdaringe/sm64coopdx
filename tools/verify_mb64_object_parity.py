@@ -259,7 +259,7 @@ STATIC_BEHAVIOR_STANDIN_TYPES = frozenset({
 
 MAX_ALLOWED_GAPS = 28
 MAX_RUNTIME_MODEL_FALLBACKS = 3
-MAX_MODEL_ONLY_GAPS = 1
+MAX_MODEL_ONLY_GAPS = 0
 
 
 def split_fields(text: str) -> list[str]:
