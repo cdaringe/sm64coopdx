@@ -125,6 +125,12 @@ REQUIRED_WOODPLAT_LIBMB64_CALLS: frozenset[str] = frozenset(
     }
 )
 
+REQUIRED_LOOPING_PLATFORM_LIBMB64_CALLS: frozenset[str] = frozenset(
+    {
+        "mb64_looping_platform_config",
+    }
+)
+
 REQUIRED_EXCLAMATION_BOX_LIBMB64_CALLS: frozenset[str] = frozenset(
     {
         "mb64_exclamation_box_config",
@@ -674,6 +680,38 @@ def verify_woodplat_engine_gap_inventory(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_looping_platform_libmb64_boundary(coop_root: Path) -> list[str]:
+    mb64_objects_path = coop_root / "src/game/mb64_objects.c"
+    platform_path = coop_root / "src/game/behaviors/platform_on_track.inc.c"
+    mb64_objects = read_text(mb64_objects_path)
+    platform = read_text(platform_path)
+    combined = f"{mb64_objects}\n{platform}"
+    failures: list[str] = []
+
+    missing_calls = sorted(call for call in REQUIRED_LOOPING_PLATFORM_LIBMB64_CALLS if call not in combined)
+    if missing_calls:
+        failures.append(
+            "MB64 looping-platform spawn/runtime policy must stay owned by "
+            "libmb64; missing calls in mb64_objects.c/platform_on_track.inc.c: "
+            f"{', '.join(missing_calls)}"
+        )
+
+    mb64_branch_matches = list(
+        re.finditer(
+            r"PLATFORM_ON_TRACK_BP_MB64_LOOPING(?P<body>.*?)(?:\}\s*else|return;|\n\s*\})",
+            platform,
+            re.DOTALL,
+        )
+    )
+    if any("15.0f" in match.group("body") for match in mb64_branch_matches):
+        failures.append(
+            "MB64 looping-platform speed belongs in libmb64, not raw 15.0f "
+            "literals inside platform_on_track.inc.c MB64 branches."
+        )
+
+    return failures
+
+
 def verify_exclamation_box_libmb64_boundary(coop_root: Path) -> list[str]:
     path = coop_root / "src/game/mb64_objects.c"
     text = read_text(path)
@@ -967,6 +1005,7 @@ def main() -> int:
     failures.extend(verify_mb64_e2e_lua_command_dispatch(args.coop_root))
     failures.extend(verify_mb64_e2e_uses_named_object_types(args.coop_root))
     failures.extend(verify_woodplat_engine_gap_inventory(args.coop_root))
+    failures.extend(verify_looping_platform_libmb64_boundary(args.coop_root))
     failures.extend(verify_exclamation_box_libmb64_boundary(args.coop_root))
     failures.extend(verify_floor_switch_libmb64_boundary(args.coop_root))
     failures.extend(verify_conveyor_libmb64_boundary(args.coop_root))
