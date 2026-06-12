@@ -253,6 +253,10 @@ EXACT_NATIVE_MODEL_TYPES = frozenset({
 STATIC_BEHAVIOR_STANDIN_TYPES = frozenset({
 })
 
+MAX_ALLOWED_GAPS = 28
+MAX_RUNTIME_MODEL_FALLBACKS = 3
+MAX_MODEL_ONLY_GAPS = 1
+
 
 def split_fields(text: str) -> list[str]:
     fields: list[str] = []
@@ -607,6 +611,30 @@ def main() -> int:
     static_behavior_standins = {
         row.type_name for row in exception_rows if row.category == "static_behavior_standin"
     }
+    runtime_model_fallbacks = {
+        row.type_name for row in exception_rows if row.category == "runtime_model_fallback"
+    }
+    model_only_gaps = {
+        row.type_name for row in exception_rows if row.field == "model"
+    }
+    if len(exception_rows) > MAX_ALLOWED_GAPS:
+        failures.append(
+            f"MB64 object parity gap budget regressed: {len(exception_rows)} "
+            f"allowed gaps exceeds budget {MAX_ALLOWED_GAPS}. Reduce debt or "
+            "explicitly lower existing gaps before raising this budget."
+        )
+    if len(runtime_model_fallbacks) > MAX_RUNTIME_MODEL_FALLBACKS:
+        failures.append(
+            f"MB64 runtime model fallback budget regressed: "
+            f"{len(runtime_model_fallbacks)} fallbacks exceeds budget "
+            f"{MAX_RUNTIME_MODEL_FALLBACKS}: {', '.join(sorted(runtime_model_fallbacks))}"
+        )
+    if len(model_only_gaps) > MAX_MODEL_ONLY_GAPS:
+        failures.append(
+            f"MB64 model-only gap budget regressed: {len(model_only_gaps)} "
+            f"model gaps exceeds budget {MAX_MODEL_ONLY_GAPS}: "
+            f"{', '.join(sorted(model_only_gaps))}"
+        )
     unexpected_static = sorted(static_behavior_standins - STATIC_BEHAVIOR_STANDIN_TYPES)
     missing_static = sorted(STATIC_BEHAVIOR_STANDIN_TYPES - static_behavior_standins)
     for type_name in unexpected_static:
