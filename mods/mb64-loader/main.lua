@@ -565,8 +565,21 @@ local function update_selector()
                     mb64_e2e_start_showrunner_child_probe()
                 elseif command:match("^pole%-climb%-probe") ~= nil and mb64_e2e_start_pole_climb_probe ~= nil then
                     mb64_e2e_start_pole_climb_probe()
-                elseif mb64_e2e_apply_command ~= nil then
-                    mb64_e2e_apply_command(command)
+                elseif command:match("^flat%-seam%-probe") ~= nil and mb64_e2e_start_flat_seam_probe ~= nil then
+                    mb64_e2e_start_flat_seam_probe()
+                elseif command:match("^walk%-off%-cliff%-probe") ~= nil and mb64_e2e_start_walk_off_cliff_probe ~= nil then
+                    mb64_e2e_start_walk_off_cliff_probe()
+                elseif command:match("^spire%-spawn%-back%-cliff%-probe") ~= nil and mb64_e2e_start_spire_spawn_back_cliff_probe ~= nil then
+                    mb64_e2e_start_spire_spawn_back_cliff_probe()
+                elseif command:match("^cliff%-audit") ~= nil and mb64_e2e_start_cliff_audit ~= nil then
+                    mb64_e2e_start_cliff_audit()
+                elseif command:match("^seam%-audit") ~= nil and mb64_e2e_start_seam_audit ~= nil then
+                    local audit_id = tonumber(command:match("^seam%-audit:(%-?%d+)$")) or -1
+                    mb64_e2e_start_seam_audit(audit_id)
+                elseif command:match("^spire%-spawn%-bridge%-seam%-probe") ~= nil and mb64_e2e_start_spire_spawn_bridge_seam_probe ~= nil then
+                    mb64_e2e_start_spire_spawn_bridge_seam_probe()
+                elseif command:match("^spire%-spawn%-bridge%-seam%-visual") ~= nil and mb64_e2e_start_spire_spawn_bridge_seam_visual ~= nil then
+                    mb64_e2e_start_spire_spawn_bridge_seam_visual()
                 end
             end
         end

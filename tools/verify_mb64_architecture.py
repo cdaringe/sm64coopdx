@@ -112,17 +112,7 @@ FORBIDDEN_COOPDX_THEME_BRANCH_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] 
     ),
 )
 
-ALLOWED_C_MB64_E2E_COMMAND_PREFIXES: frozenset[str] = frozenset(
-    {
-        # Existing C-owned proof commands. Do not add to this set by default:
-        # move new orchestration into mods/mb64-loader/main.lua or expose a
-        # narrow C query hook for Lua to drive.
-        "cliff-audit",
-        "flat-seam-probe",
-        "seam-audit",
-        "walk-off-cliff-probe",
-    }
-)
+ALLOWED_C_MB64_E2E_COMMAND_PREFIXES: frozenset[str] = frozenset()
 
 REQUIRED_WOODPLAT_LIBMB64_CALLS: frozenset[str] = frozenset(
     {
@@ -222,6 +212,8 @@ def verify_mb64_e2e_command_surface(coop_root: Path) -> list[str]:
     path = coop_root / "src/game/mb64_e2e.c"
     text = read_text(path)
     found = set(re.findall(r'\bstrncmp\s*\(\s*command\s*,\s*"([^"]+)"', text))
+    found.update(re.findall(r'\bstrcmp\s*\(\s*command\s*,\s*"([^"]+)"', text))
+    found.update(re.findall(r'\bmb64_e2e_command_starts_with\s*\(\s*command\s*,\s*"([^"]+)"', text))
     unexpected = sorted(found - ALLOWED_C_MB64_E2E_COMMAND_PREFIXES)
     missing = sorted(ALLOWED_C_MB64_E2E_COMMAND_PREFIXES - found)
 

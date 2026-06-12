@@ -533,8 +533,47 @@ void mb64_e2e_start_pole_climb_probe(void) {
     mb64_e2e_probe_pole_climb();
 }
 
-static bool mb64_e2e_command_starts_with(const char *command, const char *prefix) {
-    return command != NULL && prefix != NULL && strncmp(command, prefix, strlen(prefix)) == 0;
+void mb64_e2e_start_flat_seam_probe(void) {
+    mb64_e2e_record_lua_command("flat-seam-probe");
+    mb64_e2e_probe_flat_seam();
+}
+
+void mb64_e2e_start_walk_off_cliff_probe(void) {
+    mb64_e2e_record_lua_command("walk-off-cliff-probe");
+    mb64_e2e_probe_walk_off_cliff();
+}
+
+void mb64_e2e_start_spire_spawn_back_cliff_probe(void) {
+    mb64_e2e_record_lua_command("spire-spawn-back-cliff-probe");
+    mb64_e2e_probe_spire_spawn_back_cliff();
+}
+
+void mb64_e2e_start_cliff_audit(void) {
+    mb64_e2e_record_lua_command("cliff-audit");
+    mb64_e2e_audit_all_cliff_edges();
+}
+
+void mb64_e2e_start_seam_audit(int auditId) {
+    char command[64];
+    if (auditId >= 0) {
+        sMb64E2eSeamAuditId = auditId;
+        snprintf(command, sizeof(command), "seam-audit:%d", auditId);
+    } else {
+        sMb64E2eSeamAuditId++;
+        snprintf(command, sizeof(command), "seam-audit");
+    }
+    mb64_e2e_record_lua_command(command);
+    mb64_e2e_audit_all_flat_seams();
+}
+
+void mb64_e2e_start_spire_spawn_bridge_seam_probe(void) {
+    mb64_e2e_record_lua_command("spire-spawn-bridge-seam-probe");
+    mb64_e2e_probe_spire_spawn_bridge_seam();
+}
+
+void mb64_e2e_start_spire_spawn_bridge_seam_visual(void) {
+    mb64_e2e_record_lua_command("spire-spawn-bridge-seam-visual");
+    mb64_e2e_visual_spire_spawn_bridge_seam();
 }
 
 void mb64_e2e_set_network_loading(int active, int version,
@@ -548,31 +587,7 @@ void mb64_e2e_set_network_loading(int active, int version,
 
 void mb64_e2e_apply_command(const char *command) {
     if (command == NULL || command[0] == '\0') { return; }
-
-    bool isNewCommand = strncmp(command, sLastCommand, sizeof(sLastCommand)) != 0;
-    if (!isNewCommand) { return; }
-
-    sMb64E2eCommandSerial++;
-    printf("[MB64_E2E] command received: %s\n", command);
-    snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
-
-    if (strncmp(command, "flat-seam-probe", 15) == 0) {
-        mb64_e2e_probe_flat_seam();
-    } else if (strncmp(command, "walk-off-cliff-probe", 20) == 0) {
-        mb64_e2e_probe_walk_off_cliff();
-    } else if (mb64_e2e_command_starts_with(command, "spire-spawn-back-cliff-probe")) {
-        mb64_e2e_probe_spire_spawn_back_cliff();
-    } else if (strncmp(command, "cliff-audit", 11) == 0) {
-        mb64_e2e_audit_all_cliff_edges();
-    } else if (strncmp(command, "seam-audit", 10) == 0) {
-        const char *idText = strchr(command, ':');
-        sMb64E2eSeamAuditId = idText != NULL ? atoi(idText + 1) : sMb64E2eSeamAuditId + 1;
-        mb64_e2e_audit_all_flat_seams();
-    } else if (mb64_e2e_command_starts_with(command, "spire-spawn-bridge-seam-probe")) {
-        mb64_e2e_probe_spire_spawn_bridge_seam();
-    } else if (mb64_e2e_command_starts_with(command, "spire-spawn-bridge-seam-visual")) {
-        mb64_e2e_visual_spire_spawn_bridge_seam();
-    }
+    mb64_e2e_record_lua_command(command);
 }
 
 static void mb64_e2e_update_commands(void) {
