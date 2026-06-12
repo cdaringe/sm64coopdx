@@ -624,6 +624,7 @@ const BehaviorScript bhvMb64Conveyor[] = {
 };
 
 extern void bhv_mb64_timed_block_init(void);
+extern void bhv_mb64_timed_block_loop(void);
 const BehaviorScript bhvMb64TimedBlock[] = {
     BEGIN(OBJ_LIST_SURFACE),
     OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
@@ -632,7 +633,7 @@ const BehaviorScript bhvMb64TimedBlock[] = {
     SET_HOME(),
     CALL_NATIVE(bhv_mb64_timed_block_init),
     BEGIN_LOOP(),
-        CALL_NATIVE(load_object_collision_model),
+        CALL_NATIVE(bhv_mb64_timed_block_loop),
     END_LOOP(),
 };
 

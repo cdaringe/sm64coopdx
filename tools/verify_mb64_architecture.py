@@ -92,6 +92,7 @@ ALLOWED_COOPDX_MB64_BEHAVIOR_CALLBACKS: frozenset[str] = frozenset(
         "bhv_mb64_powerup_init",
         "bhv_mb64_powerup_loop",
         "bhv_mb64_timed_block_init",
+        "bhv_mb64_timed_block_loop",
         "bhv_mb64_woodplat_col_init",
         "bhv_mb64_woodplat_init",
         "bhv_mb64_woodplat_loop",
@@ -148,6 +149,8 @@ REQUIRED_FLOOR_SWITCH_LIBMB64_CALLS: frozenset[str] = frozenset(
         "mb64_floor_switch_scale_done",
         "mb64_floor_switch_should_timeout",
         "mb64_hidden_box_should_blink",
+        "mb64_timed_block_is_solid",
+        "mb64_timed_block_show_on_model",
     }
 )
 

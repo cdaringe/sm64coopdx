@@ -316,6 +316,7 @@ static u16 mb64_resolve_model(const mb64_obj_t *src, const struct Mb64ObjectAdap
 static f32 mb64_object_x(u8 gridX);
 static f32 mb64_object_y(u8 gridY, f32 yOffset);
 static f32 mb64_object_z(u8 gridZ);
+static struct Object *mb64_nearest_floor_switch_hidden_objects(void);
 
 static const char *mb64_imbue_name(u8 imbue) {
     switch (imbue) {
@@ -1289,14 +1290,15 @@ static void mb64_apply_conveyor_visual(struct Object *obj) {
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
-static void mb64_apply_timed_block_visual(struct Object *obj) {
+static void mb64_apply_timed_block_visual(struct Object *obj, bool showOnModel) {
     if (obj == NULL) {
         return;
     }
     obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
-        (Gfx *) onoffblock1_000_displaylist_mesh_layer_1,
+        showOnModel ? (Gfx *) onoffblock1_000_displaylist_mesh_layer_1 :
+            (Gfx *) onoffblock2_000_displaylist_mesh_layer_1,
         LAYER_OPAQUE);
-    obj->oAnimState = 2;
+    obj->oAnimState = showOnModel ? 2 : 3;
     obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
@@ -1575,7 +1577,7 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
             break;
 
         case MB64_OBJECT_TYPE_TIMEDBLOCK:
-            mb64_apply_timed_block_visual(obj);
+            mb64_apply_timed_block_visual(obj, true);
             break;
 
         case MB64_OBJECT_TYPE_RFBOX:
@@ -2165,7 +2167,30 @@ void bhv_mb64_conveyor_loop(void) {
 }
 
 void bhv_mb64_timed_block_init(void) {
-    mb64_apply_timed_block_visual(o);
+    mb64_apply_timed_block_visual(o, true);
+}
+
+static int mb64_timed_block_hidden_timer(void) {
+    const u8 doubleTime = FALSE;
+    struct Object *floorSwitch = o->oHiddenObjectUnkF4;
+    if (floorSwitch == NULL || floorSwitch->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        floorSwitch = mb64_nearest_floor_switch_hidden_objects();
+        o->oHiddenObjectUnkF4 = floorSwitch;
+    }
+    if (floorSwitch == NULL || floorSwitch->oAction != PURPLE_SWITCH_TICKING) {
+        return 0;
+    }
+
+    const int remaining = mb64_floor_switch_hidden_box_timer(doubleTime) - floorSwitch->oTimer;
+    return remaining > 0 ? remaining : 0;
+}
+
+void bhv_mb64_timed_block_loop(void) {
+    const int hiddenTimer = mb64_timed_block_hidden_timer();
+    mb64_apply_timed_block_visual(o, mb64_timed_block_show_on_model(hiddenTimer));
+    if (mb64_timed_block_is_solid(hiddenTimer)) {
+        load_object_collision_model();
+    }
 }
 
 static void mb64_fire_spinner_spawn_arm(const mb64_fire_spinner_config_t *config, s16 yaw) {

@@ -70,7 +70,6 @@ class ExceptionReportRow:
 # for new fallbacks: unsupported objects must stay unsupported until an MB64
 # behavior/model path exists, and supported mismatches must be listed here.
 PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
-    "OBJECT_TYPE_TIMEDBLOCK": ExceptionSpec(frozenset({"behavior"}), "native display-list adapter attaches exact MB64 off-block mesh/collision until bhvTimedBlock timing semantics can be shared"),
     "OBJECT_TYPE_TOAD": ExceptionSpec(frozenset({"behavior"}), "same-geo MB64 maker model alias is exact; behavior remains a CoopDx text adapter until MB64 dialog semantics are exported"),
     "OBJECT_TYPE_TUXIE": ExceptionSpec(frozenset({"behavior"}), "same-geo MB64 maker model alias is exact; behavior remains a CoopDx text adapter until MB64 dialog semantics are exported"),
     "OBJECT_TYPE_UKIKI": ExceptionSpec(frozenset({"behavior"}), "same-geo MB64 maker model alias is exact; behavior remains a CoopDx text adapter until MB64 dialog semantics are exported"),
@@ -344,6 +343,15 @@ GUARDED_LIBMB64_BEHAVIOR_ADAPTERS: dict[str, GuardedBehaviorAdapter] = {
             "mb64_hidden_box_should_blink(",
         }),
     ),
+    "OBJECT_TYPE_TIMEDBLOCK": GuardedBehaviorAdapter(
+        "bhvTimedBlock",
+        "bhvMb64TimedBlock",
+        frozenset({
+            "mb64_floor_switch_hidden_box_timer(",
+            "mb64_timed_block_is_solid(",
+            "mb64_timed_block_show_on_model(",
+        }),
+    ),
     "OBJECT_TYPE_WOODPLAT": GuardedBehaviorAdapter(
         "bhvWoodPlat",
         "bhvMb64WoodPlat",
@@ -413,7 +421,7 @@ BEHAVIOR_OWNED_MODEL_TYPES = frozenset({
 STATIC_BEHAVIOR_STANDIN_TYPES = frozenset({
 })
 
-MAX_ALLOWED_GAPS = 4
+MAX_ALLOWED_GAPS = 3
 MAX_RUNTIME_MODEL_FALLBACKS = 0
 MAX_MODEL_ONLY_GAPS = 0
 
