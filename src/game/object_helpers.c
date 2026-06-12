@@ -35,12 +35,64 @@
 
 u8 (*gContinueDialogFunction)(void) = NULL;
 struct Object* gContinueDialogFunctionObject = NULL;
+struct Object *physics_object_list_head = NULL;
+struct Object *physics_object_list_tail = NULL;
 
 s8 D_8032F0A0[] = { -8, 8, -4, 4 };
 s16 D_8032F0A4[] = { 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80 };
 static s8 sLevelsWithRooms[] = { LEVEL_BBH, LEVEL_CASTLE, LEVEL_HMC, -1 };
 
 #define o gCurrentObject
+
+void clear_physics_object_list(void) {
+    physics_object_list_head = NULL;
+    physics_object_list_tail = NULL;
+}
+
+void remove_object_from_physics_list(struct Object *obj) {
+    if (obj == NULL || !obj->oHasPhysics) {
+        return;
+    }
+
+    if (physics_object_list_head == obj) {
+        physics_object_list_head = obj->nextPhysicsObj;
+        if (physics_object_list_head == NULL) {
+            physics_object_list_tail = NULL;
+        }
+    } else {
+        struct Object *prev = NULL;
+        struct Object *cur = physics_object_list_head;
+        while (cur != NULL && cur != obj) {
+            prev = cur;
+            cur = cur->nextPhysicsObj;
+        }
+        if (cur != NULL && prev != NULL) {
+            prev->nextPhysicsObj = obj->nextPhysicsObj;
+            if (physics_object_list_tail == obj) {
+                physics_object_list_tail = prev;
+            }
+        }
+    }
+
+    obj->nextPhysicsObj = NULL;
+    obj->oHasPhysics = FALSE;
+}
+
+void add_obj_to_physics_list(struct Object *obj) {
+    if (obj == NULL || obj->oHasPhysics) {
+        return;
+    }
+
+    obj->oHasPhysics = TRUE;
+    obj->nextPhysicsObj = NULL;
+    if (physics_object_list_head != NULL) {
+        physics_object_list_tail->nextPhysicsObj = obj;
+        physics_object_list_tail = obj;
+    } else {
+        physics_object_list_head = obj;
+        physics_object_list_tail = obj;
+    }
+}
 
 /* |description|Clears the `flag` from the `bitSet`|descriptionEnd| */
 s32 clear_move_flag(INOUT u32 *bitSet, s32 flag) {

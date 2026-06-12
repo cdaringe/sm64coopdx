@@ -593,6 +593,7 @@ void clear_objects(void) {
 
     debug_unknown_level_select_check();
 
+    clear_physics_object_list();
     init_free_object_list();
     clear_object_lists(gObjectListArray);
 

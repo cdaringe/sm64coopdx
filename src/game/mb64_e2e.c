@@ -294,6 +294,7 @@ static s32 sMb64E2eWoodplatProbeMarioPlatformChild = 0;
 static s32 sMb64E2eWoodplatProbeFloorChild = 0;
 static s32 sMb64E2eWoodplatProbeControllerListDefault = 0;
 static s32 sMb64E2eWoodplatProbeChildListSurface = 0;
+static s32 sMb64E2eWoodplatProbeControllerPhysicsList = 0;
 static s32 sMb64E2eWoodplatWaterProbePassed = -1;
 static s32 sMb64E2eWoodplatWaterProbeStarted = 0;
 static s32 sMb64E2eWoodplatWaterProbeFrames = 0;
@@ -886,6 +887,7 @@ void mb64_e2e_write_state(void) {
             "woodplat_probe_floor_child %d\n"
             "woodplat_probe_controller_list_default %d\n"
             "woodplat_probe_child_list_surface %d\n"
+            "woodplat_probe_controller_physics_list %d\n"
             "woodplat_water_probe_passed %d\n"
             "woodplat_water_probe_started %d\n"
             "woodplat_water_probe_level %.3f\n"
@@ -1171,6 +1173,7 @@ void mb64_e2e_write_state(void) {
             sMb64E2eWoodplatProbeFloorChild,
             sMb64E2eWoodplatProbeControllerListDefault,
             sMb64E2eWoodplatProbeChildListSurface,
+            sMb64E2eWoodplatProbeControllerPhysicsList,
             sMb64E2eWoodplatWaterProbePassed,
             sMb64E2eWoodplatWaterProbeStarted,
             (double)sMb64E2eWoodplatWaterProbeLevel,
@@ -3346,6 +3349,8 @@ static void mb64_e2e_sample_woodplat_collision_child(void) {
         get_object_list_from_behavior(controllerBehavior) == OBJ_LIST_DEFAULT;
     sMb64E2eWoodplatProbeChildListSurface =
         get_object_list_from_behavior(childBehavior) == OBJ_LIST_SURFACE;
+    sMb64E2eWoodplatProbeControllerPhysicsList =
+        controller != NULL && controller->oHasPhysics ? 1 : 0;
     sMb64E2eWoodplatProbeExpectedHeight =
         controller != NULL ? mb64_e2e_woodplat_expected_height(controller) : 0.0f;
     sMb64E2eWoodplatProbeExactTile =
@@ -3493,6 +3498,7 @@ static bool mb64_e2e_probe_woodplat_collision_child(void) {
     sMb64E2eWoodplatProbeSurfaces = 0;
     sMb64E2eWoodplatProbeMarioPlatformChild = 0;
     sMb64E2eWoodplatProbeFloorChild = 0;
+    sMb64E2eWoodplatProbeControllerPhysicsList = 0;
     mb64_e2e_sample_woodplat_collision_child();
 
     struct Object *controller = mb64_e2e_first_woodplat_controller();
@@ -3541,6 +3547,7 @@ static void mb64_e2e_update_woodplat_collision_child(void) {
         sMb64E2eWoodplatProbeExactTile &&
         sMb64E2eWoodplatProbeControllerListDefault &&
         sMb64E2eWoodplatProbeChildListSurface &&
+        sMb64E2eWoodplatProbeControllerPhysicsList &&
         sMb64E2eWoodplatProbeExpectedHeight > 0.0f &&
         absf(sMb64E2eWoodplatProbeCollisionDistance - sMb64E2eWoodplatProbeExpectedHeight) <= 0.5f &&
         sMb64E2eWoodplatProbeSurfaces > 0 &&
@@ -3552,7 +3559,7 @@ static void mb64_e2e_update_woodplat_collision_child(void) {
     }
 
     if (sMb64E2eWoodplatProbePassed >= 0) {
-        printf("[MB64_E2E] woodplat collision child probe passed=%d controllers=%d children=%d exact=%d expected_height=%.1f collision_distance=%.1f surfaces=%d platform=%d floor=%d controller_default=%d child_surface=%d\n",
+        printf("[MB64_E2E] woodplat collision child probe passed=%d controllers=%d children=%d exact=%d expected_height=%.1f collision_distance=%.1f surfaces=%d platform=%d floor=%d controller_default=%d child_surface=%d controller_physics=%d\n",
                sMb64E2eWoodplatProbePassed,
                sMb64E2eWoodplatProbeControllers,
                sMb64E2eWoodplatProbeCollisionChildren,
@@ -3563,7 +3570,8 @@ static void mb64_e2e_update_woodplat_collision_child(void) {
                sMb64E2eWoodplatProbeMarioPlatformChild,
                sMb64E2eWoodplatProbeFloorChild,
                sMb64E2eWoodplatProbeControllerListDefault,
-               sMb64E2eWoodplatProbeChildListSurface);
+               sMb64E2eWoodplatProbeChildListSurface,
+               sMb64E2eWoodplatProbeControllerPhysicsList);
     }
 }
 

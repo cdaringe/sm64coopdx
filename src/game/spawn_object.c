@@ -209,6 +209,7 @@ void unload_object(struct Object *obj) {
     if (!obj) { return; }
     obj->activeFlags = ACTIVE_FLAG_DEACTIVATED;
     obj->prevObj = NULL;
+    remove_object_from_physics_list(obj);
 
     obj->header.gfx.throwMatrix = NULL;
     stop_sounds_from_source(obj->header.gfx.cameraToObject);
@@ -288,6 +289,8 @@ struct Object *allocate_object(struct ObjectNode *objList) {
     obj->activeFlags = ACTIVE_FLAG_ACTIVE | ACTIVE_FLAG_UNK8;
     obj->parentObj = obj;
     obj->prevObj = NULL;
+    obj->nextPhysicsObj = NULL;
+    obj->oHasPhysics = FALSE;
     obj->collidedObjInteractTypes = 0;
     obj->numCollidedObjs = 0;
 

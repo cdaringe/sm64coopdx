@@ -61,6 +61,8 @@ struct SpawnParticlesInfo
 extern u8 (*gContinueDialogFunction)(void);
 extern struct Object* gContinueDialogFunctionObject;
 extern s16 gRoomOverride;
+extern struct Object *physics_object_list_head;
+extern struct Object *physics_object_list_tail;
 
 Gfx *geo_update_projectile_pos_from_parent(s32 callContext, UNUSED struct GraphNode *node, Mat4 mtx);
 Gfx *geo_update_layer_transparency(s32 callContext, struct GraphNode *node, UNUSED void *context);
@@ -117,6 +119,9 @@ void cur_obj_move_using_vel(void);
 void obj_copy_graph_y_offset(struct Object *dst, struct Object *src);
 void obj_copy_pos_and_angle(struct Object *dst, struct Object *src);
 void obj_copy_pos(struct Object *dst, struct Object *src);
+void clear_physics_object_list(void);
+void remove_object_from_physics_list(struct Object *obj);
+void add_obj_to_physics_list(struct Object *obj);
 void obj_copy_angle(struct Object *dst, struct Object *src);
 void obj_set_gfx_pos_from_pos(struct Object *obj);
 void linear_mtxf_mul_vec3f(Mat4 m, VEC_OUT Vec3f dst, Vec3f v);

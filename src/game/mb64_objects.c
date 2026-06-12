@@ -1960,6 +1960,8 @@ void bhv_mb64_woodplat_loop(void) {
         return;
     }
 
+    add_obj_to_physics_list(o);
+
     if (o->oTimer == 1 && o->prevObj == NULL) {
         o->prevObj = spawn_object(o, MODEL_NONE, bhvMb64WoodPlatCol);
         if (o->prevObj != NULL) {

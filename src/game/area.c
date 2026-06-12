@@ -6,6 +6,7 @@
 #include "gfx_dimensions.h"
 #include "behavior_data.h"
 #include "game_init.h"
+#include "object_helpers.h"
 #include "object_list_processor.h"
 #include "engine/surface_load.h"
 #include "ingame_menu.h"
@@ -277,6 +278,7 @@ void load_area(s32 index) {
     if (gCurrentArea == NULL && gAreaData[index].root != NULL) {
         gCurrentArea = &gAreaData[index];
         gCurrentArea->localAreaTimer = 0;
+        clear_physics_object_list();
         if (gCurrentArea->objectSpawnInfos) {
             gCurrentArea->nextSyncID = gCurrentArea->objectSpawnInfos->syncID + 10;
         }

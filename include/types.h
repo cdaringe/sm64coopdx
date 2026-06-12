@@ -250,6 +250,7 @@ struct Object
     struct ObjectNode header;
     struct Object *prevObj;
     struct Object *parentObj;
+    struct Object *nextPhysicsObj;
     struct Object *usingObj;
     struct Object *platform;
     struct Object *collidedObjs[4];
@@ -294,6 +295,7 @@ struct Object
     u8 globalPlayerIndex;
     u8 coopFlags;
     u8 hookRender;
+    u8 oHasPhysics;
     
     union
     {
