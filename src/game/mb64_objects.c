@@ -2397,26 +2397,10 @@ static struct ObjectHitbox sMb64PhantasmHitbox = {
 
 static struct ObjectHitbox sMb64ShowrunnerHitbox = {
     .interactType = INTERACT_DAMAGE,
-    .downOffset = 0,
-    .damageOrCoinValue = 0,
-    .health = 3,
-    .numLootCoins = 0,
-    .radius = 300,
-    .height = 800,
-    .hurtboxRadius = 300,
-    .hurtboxHeight = 800,
 };
 
 static struct ObjectHitbox sMb64ShowrunnerTennisHitbox = {
     .interactType = INTERACT_BOUNCE_TOP,
-    .downOffset = 0,
-    .damageOrCoinValue = 1,
-    .health = 1,
-    .numLootCoins = 0,
-    .radius = 100,
-    .height = 100,
-    .hurtboxRadius = 80,
-    .hurtboxHeight = 80,
 };
 
 static struct SpawnParticlesInfo sMb64ShowrunnerSpikeParticles = {
@@ -2440,6 +2424,7 @@ enum Mb64ShowrunnerFlameAction {
 };
 
 static void mb64_phantasm_apply_hitbox(const mb64_phantasm_config_t *config, bool invincible);
+static void mb64_showrunner_apply_hitbox(const mb64_showrunner_config_t *config);
 
 static void mb64_hammer_bro_throw_hammer(const mb64_hammer_bro_config_t *config) {
     struct Object *hammer;
@@ -2875,7 +2860,7 @@ void bhv_mb64_showrunner_init(void) {
     o->oHealth = config->health;
     o->oDamageOrCoinValue = (s32)config->damage_or_coin_value;
     o->oDrawingDistance = 6000.0f;
-    obj_set_hitbox(o, &sMb64ShowrunnerHitbox);
+    mb64_showrunner_apply_hitbox(config);
     cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_IDLE);
 }
 
