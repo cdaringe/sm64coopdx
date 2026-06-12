@@ -63,7 +63,6 @@ class ExceptionReportRow:
 # for new fallbacks: unsupported objects must stay unsupported until an MB64
 # behavior/model path exists, and supported mismatches must be listed here.
 PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
-    "OBJECT_TYPE_BIG_BULLY": ExceptionSpec(frozenset({"model", "scale"}), "uses coopdx boss bully model without MB64 scale semantics"),
     "OBJECT_TYPE_BIG_GOOMBA": ExceptionSpec(frozenset({"behavior"}), "coopdx lacks MB64 bhvBigGoomba symbol; scale preserves large variant"),
     "OBJECT_TYPE_TINY_GOOMBA": ExceptionSpec(frozenset({"behavior"}), "coopdx lacks MB64 bhvTinyGoomba symbol; scale preserves tiny variant"),
     "OBJECT_TYPE_KOOPA": ExceptionSpec(frozenset({"behavior"}), "coopdx lacks MB64 bhvScaredKoopa semantics"),
@@ -75,7 +74,6 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_PLATFORM_LOOPING": ExceptionSpec(frozenset({"behavior", "model"}), "uses native geo wrapper and coop path behavior until MB64 looping platform behavior is exported"),
     "OBJECT_TYPE_FIRE_SPINNER": ExceptionSpec(frozenset({"model"}), "behavior owns fire-bar visuals; MB64 data uses MODEL_NONE"),
     "OBJECT_TYPE_POKEY": ExceptionSpec(frozenset({"behavior"}), "libmb64 helper-backed MB64 Pokey adapter; CoopDx owns only engine calls"),
-    "OBJECT_TYPE_BBOX_CRAZY": ExceptionSpec(frozenset({"model"}), "uses small box model with MB64 scale until maker model export is unified"),
     "OBJECT_TYPE_PURPLE_SWITCH": ExceptionSpec(frozenset({"behavior"}), "MB64 wrapper preserves MB64 purple-switch scale/state while converting MB64's 256-unit object world to CoopDx's 150-unit MB64 level world"),
     "OBJECT_TYPE_TIMED_BOX": ExceptionSpec(frozenset({"behavior"}), "MB64 hidden-box wrapper preserves bhvHiddenObject semantics while linking to the MB64 purple-switch wrapper instead of vanilla bhvFloorSwitchHiddenObjects"),
     "OBJECT_TYPE_BUTTON": ExceptionSpec(frozenset({"behavior", "model"}), "uses native geo/behavior wrapper for MB64 on/off switch mesh/state"),
@@ -84,26 +82,12 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_NOTEBLOCK": ExceptionSpec(frozenset({"behavior", "model"}), "native display-list adapter attaches exact MB64 noteblock mesh/collision until bhvNoteblock bounce semantics can be shared"),
     "OBJECT_TYPE_CONVEYOR": ExceptionSpec(frozenset({"behavior", "model"}), "native display-list adapter selects exact MB64 conveyor shape/color meshes and collision until bhvConveyor motion semantics can be shared"),
     "OBJECT_TYPE_TIMEDBLOCK": ExceptionSpec(frozenset({"behavior", "model"}), "native display-list adapter attaches exact MB64 off-block mesh/collision until bhvTimedBlock timing semantics can be shared"),
-    "OBJECT_TYPE_MOTOS": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Motos uses MB64-owned action ids/timing/predicates while CoopDx lacks MB64's Motos blue-coin/death-barrier/imbue shortcuts"),
-    "OBJECT_TYPE_REX": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Rex uses MB64-owned Rex constants with CoopDx's multiplayer-safe Goomba engine loop"),
-    "OBJECT_TYPE_PODOBOO": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; CoopDx calls engine services while libmb64 owns Podoboo action states, timing, gravity, roll, splash, and launch predicates"),
-    "OBJECT_TYPE_CRABLET": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Crablet uses MB64-owned Crablet constants with a CoopDx multiplayer-safe movement adapter"),
-    "OBJECT_TYPE_HAMMER_BRO": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64HammerBro uses MB64-owned Hammer Bro constants and projectile predicates while CoopDx owns engine calls"),
-    "OBJECT_TYPE_FIRE_BRO": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64FireBro uses MB64-owned Fire Bro constants and projectile predicates while CoopDx owns engine calls"),
-    "OBJECT_TYPE_CHICKEN": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Chicken uses MB64-owned chicken constants with CoopDx's multiplayer Fly Guy engine loop"),
     "OBJECT_TYPE_PHANTASM": ExceptionSpec(frozenset({"behavior"}), "MB64 uses Mario model; bhvMb64Phantasm uses MB64-owned action ids/timing/predicates while CoopDx lacks MB64 badge/imbue shortcuts"),
-    "OBJECT_TYPE_BADGE": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; libmb64 owns Badge collect/shrink/delete predicates while CoopDx still lacks MB64 save/dialog integration"),
     "OBJECT_TYPE_RFBOX": ExceptionSpec(frozenset({"behavior", "model"}), "native display-list adapter attaches exact MB64 reinforced-box mesh/textures and a CoopDx shim preserves bhvBreakableBoxRF rules until direct behavior sharing is possible"),
-    "OBJECT_TYPE_SHOWRUNNER": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Showrunner, cosmic projectile, spike, tennis, and phantasm-release child adapters use MB64-owned action ids/timing/predicates while CoopDx still owns engine-specific movement/spawn/network calls"),
-    "OBJECT_TYPE_CROWBAR": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; libmb64 owns pickup constants/predicates while CoopDx lacks MB64 player powerup state"),
-    "OBJECT_TYPE_MASK": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; libmb64 owns pickup constants/predicates while CoopDx lacks MB64 player powerup state"),
-    "OBJECT_TYPE_MOLEMAN": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Moleman uses MB64-owned NPC constants with CoopDx's multiplayer-safe Bob-omb Buddy text loop"),
-    "OBJECT_TYPE_COBIE": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Cobie uses MB64-owned NPC constants with CoopDx's multiplayer-safe Bob-omb Buddy text loop"),
     "OBJECT_TYPE_TOAD": ExceptionSpec(frozenset({"behavior", "runtime_model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; MB64 maker geo currently stalls DynOS, so runtime uses the native Toad model as visible temporary debt"),
     "OBJECT_TYPE_TUXIE": ExceptionSpec(frozenset({"behavior", "runtime_model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; MB64 maker geo currently stalls DynOS, so runtime uses the native Penguin model as visible temporary debt"),
     "OBJECT_TYPE_UKIKI": ExceptionSpec(frozenset({"behavior", "runtime_model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; MB64 maker geo currently stalls DynOS, so runtime uses the native Ukiki model as visible temporary debt"),
     "OBJECT_TYPE_TRIGGER": ExceptionSpec(frozenset({"behavior"}), "visible MB64 trigger marker is registered; behavior uses CoopDx hidden-star trigger adapter until MB64 trigger behavior is exported"),
-    "OBJECT_TYPE_TRIGGER_STAR": ExceptionSpec(frozenset({"model"}), "uses transparent star model for hidden trigger star"),
 }
 
 
@@ -600,6 +584,14 @@ def main() -> int:
     stale_exceptions = sorted(set(PARITY_EXCEPTIONS) - set(mb64_specs))
     for type_name in stale_exceptions:
         failures.append(f"{type_name}: stale parity exception, no such MB64 object")
+
+    used_exceptions = {row.type_name for row in exception_rows}
+    unused_exceptions = sorted(set(PARITY_EXCEPTIONS) - used_exceptions)
+    for type_name in unused_exceptions:
+        failures.append(
+            f"{type_name}: stale parity exception, no current report row uses it; "
+            "remove the exception or restore the verifier check that needs it"
+        )
 
     static_behavior_standins = {
         row.type_name for row in exception_rows if row.category == "static_behavior_standin"
