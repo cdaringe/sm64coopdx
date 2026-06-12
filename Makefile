@@ -1253,7 +1253,7 @@ $(BUILD_DIR)/src/game/characters.o:   $(SOUND_SAMPLE_TABLES)
 $(SOUND_BIN_DIR)/sound_data.o:        $(SOUND_BIN_DIR)/sound_data.ctl.inc.c $(SOUND_BIN_DIR)/sound_data.tbl.inc.c $(SOUND_BIN_DIR)/sequences.bin.inc.c $(SOUND_BIN_DIR)/bank_sets.inc.c
 $(BUILD_DIR)/levels/scripts.o:        $(BUILD_DIR)/include/level_headers.h
 
-$(MB64_OBJECT_PARITY_STAMP): tools/verify_mb64_object_parity.py src/game/mb64_objects.c $(MB64_SOURCE_DIR)/src/mb64/data.c
+$(MB64_OBJECT_PARITY_STAMP): Makefile tools/verify_mb64_object_parity.py src/game/mb64_objects.c $(MB64_SOURCE_DIR)/src/mb64/data.c
 	@mkdir -p $(@D)
 	$(V)$(PYTHON) tools/verify_mb64_object_parity.py \
 		--mb64-data $(MB64_SOURCE_DIR)/src/mb64/data.c \
@@ -1263,7 +1263,7 @@ $(MB64_OBJECT_PARITY_STAMP): tools/verify_mb64_object_parity.py src/game/mb64_ob
 
 $(BUILD_DIR)/src/game/mb64_objects.o: $(MB64_OBJECT_PARITY_STAMP)
 
-$(MB64_ACTOR_ASSET_PARITY_STAMP): tools/verify_mb64_actor_assets.py $(MB64_ACTOR_ASSET_DEPS)
+$(MB64_ACTOR_ASSET_PARITY_STAMP): Makefile tools/verify_mb64_actor_assets.py $(MB64_ACTOR_ASSET_DEPS)
 	@mkdir -p $(@D)
 	$(V)$(PYTHON) tools/verify_mb64_actor_assets.py \
 		--mb64-root $(MB64_SOURCE_DIR) \
