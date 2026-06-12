@@ -2089,20 +2089,22 @@ void bhv_mb64_noteblock_init(void) {
 }
 
 void bhv_mb64_noteblock_loop(void) {
+    const mb64_noteblock_config_t *config = mb64_noteblock_config();
     load_object_collision_model();
-    o->oGraphYOffset = sins(o->oTimer * 5000) * o->oVelY;
-    o->oVelY *= 0.95f;
+    o->oGraphYOffset = sins(mb64_noteblock_graph_angle(o->oTimer)) * o->oVelY;
+    o->oVelY = mb64_noteblock_next_velocity(o->oVelY);
     o->header.gfx.throwMatrix = NULL;
 
-    if ((gMarioState->action & ACT_FLAG_INTANGIBLE) ||
-        (gMarioState->action & ACT_FLAG_SWIMMING) ||
-        gMarioState->health <= 0x100 ||
-        !cur_obj_is_mario_on_platform()) {
+    if (!mb64_noteblock_should_bounce(
+            (gMarioState->action & ACT_FLAG_INTANGIBLE) != 0,
+            (gMarioState->action & ACT_FLAG_SWIMMING) != 0,
+            gMarioState->health,
+            cur_obj_is_mario_on_platform())) {
         return;
     }
 
     o->oTimer = 0;
-    o->oVelY = 50.0f;
+    o->oVelY = config->bounce_graph_vel_y;
     cur_obj_play_sound_2(SOUND_GENERAL_CRAZY_BOX_BOING_SLOW);
     reset_mario_pitch(gMarioState);
 
@@ -2126,7 +2128,7 @@ void bhv_mb64_noteblock_loop(void) {
     }
 
     set_mario_action(gMarioState, targetAction, targetSubaction);
-    gMarioState->vel[1] = 95.0f;
+    gMarioState->vel[1] = config->bounce_mario_vel_y;
     gMarioState->squishTimer = 0;
 }
 

@@ -153,6 +153,15 @@ REQUIRED_CONVEYOR_LIBMB64_CALLS: frozenset[str] = frozenset(
     }
 )
 
+REQUIRED_NOTEBLOCK_LIBMB64_CALLS: frozenset[str] = frozenset(
+    {
+        "mb64_noteblock_config",
+        "mb64_noteblock_graph_angle",
+        "mb64_noteblock_next_velocity",
+        "mb64_noteblock_should_bounce",
+    }
+)
+
 MB64_PHYSICS_LIST_SYMBOLS: frozenset[str] = frozenset(
     {
         "physics_object_list_head",
@@ -441,6 +450,39 @@ def verify_conveyor_libmb64_boundary(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_noteblock_libmb64_boundary(coop_root: Path) -> list[str]:
+    path = coop_root / "src/game/mb64_objects.c"
+    text = read_text(path)
+    failures: list[str] = []
+
+    missing_calls = sorted(call for call in REQUIRED_NOTEBLOCK_LIBMB64_CALLS if call not in text)
+    if missing_calls:
+        failures.append(
+            "MB64 noteblock adapter must keep portable timing, velocity, and "
+            "bounce predicates owned by libmb64; missing calls in "
+            f"mb64_objects.c: {', '.join(missing_calls)}"
+        )
+
+    body_match = re.search(
+        r"void\s+bhv_mb64_noteblock_loop\s*\([^)]*\)\s*\{(?P<body>.*?)\n\}",
+        text,
+        re.DOTALL,
+    )
+    body = body_match.group("body") if body_match else text
+    forbidden_literals = sorted(
+        literal
+        for literal in ("5000", "0.95f", "50.0f", "95.0f", "0x100")
+        if re.search(rf"\b{re.escape(literal)}\b", body)
+    )
+    if forbidden_literals:
+        failures.append(
+            "MB64 noteblock behavior constants belong in libmb64, not "
+            f"CoopDx mb64_objects.c: {', '.join(forbidden_literals)}"
+        )
+
+    return failures
+
+
 def verify_mb64_host_load_boundary(coop_root: Path) -> list[str]:
     smlua_path = coop_root / "src/pc/lua/smlua_functions.c"
     loader_path = coop_root / "mods/mb64-loader/main.lua"
@@ -530,6 +572,7 @@ def main() -> int:
     failures.extend(verify_exclamation_box_libmb64_boundary(args.coop_root))
     failures.extend(verify_floor_switch_libmb64_boundary(args.coop_root))
     failures.extend(verify_conveyor_libmb64_boundary(args.coop_root))
+    failures.extend(verify_noteblock_libmb64_boundary(args.coop_root))
     failures.extend(verify_mb64_host_load_boundary(args.coop_root))
     failures.extend(verify_mb64_e2e_lua_focus_boundary(args.coop_root))
     if failures:
