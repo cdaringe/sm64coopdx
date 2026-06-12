@@ -6349,7 +6349,9 @@ static void mb64_e2e_focus_object(void) {
     sMb64E2eForceFocusCameraOffset = false;
     sMb64E2eFocusLiveBullyObject = NULL;
 
-    if ((focus->type == 43 || focus->type == 44) && focus->bparam < 20) {
+    if ((focus->type == MB64_OBJECT_TYPE_PLATFORM_TRACK ||
+         focus->type == MB64_OBJECT_TYPE_PLATFORM_LOOPING) &&
+        focus->bparam < 20) {
         const mb64_traj_t *traj = &gMb64Level->trajectories[focus->bparam * 50];
         if (traj[0].t >= 0) {
             f32 focusX = mb64_e2e_grid_x(traj[0].x) + MB64_E2E_TILE_HALF_SCALE;
@@ -6377,7 +6379,7 @@ static void mb64_e2e_focus_object(void) {
     f32 focusX = mb64_e2e_grid_x(focus->x) + MB64_E2E_TILE_HALF_SCALE;
     f32 focusY = mb64_e2e_grid_y(focus->y) + 120.0f;
     f32 focusZ = mb64_e2e_grid_z(focus->z) + MB64_E2E_TILE_HALF_SCALE;
-    if (focus->type == 81) {
+    if (focus->type == MB64_OBJECT_TYPE_SPINDRIFT) {
         f32 x = focusX + 620.0f;
         f32 y = mb64_e2e_object_y(focus->y) + 360.0f;
         f32 z = focusZ + 760.0f;
@@ -6496,7 +6498,7 @@ static void mb64_e2e_focus_object(void) {
                (double)focusX, (double)focusY, (double)focusZ);
         return;
     }
-    if (focus->type == 79) {
+    if (focus->type == MB64_OBJECT_TYPE_BUTTON) {
         f32 x = focusX - 420.0f;
         f32 y = mb64_e2e_object_y(focus->y) + 220.0f;
         f32 z = focusZ - 460.0f;
@@ -6535,7 +6537,7 @@ static void mb64_e2e_focus_object(void) {
                (double)focusX, (double)focusY, (double)focusZ);
         return;
     }
-    if (focus->type == 63) {
+    if (focus->type == MB64_OBJECT_TYPE_COIN_FORMATION) {
         f32 x = focusX + 420.0f;
         f32 y = mb64_e2e_object_y(focus->y) + 160.0f;
         f32 z = focusZ + 780.0f;
@@ -6592,7 +6594,7 @@ static void mb64_e2e_focus_object(void) {
                (double)focusX, (double)focusY, (double)focusZ);
         return;
     }
-    if (focus->type == 55) {
+    if (focus->type == MB64_OBJECT_TYPE_FLY_GUY) {
         struct Object *liveFlyGuy = mb64_objects_find_nearest_fly_guy(focusX, mb64_e2e_object_y(focus->y), focusZ);
         if (liveFlyGuy != NULL) {
             focusX = liveFlyGuy->oPosX;
@@ -6844,7 +6846,8 @@ static void mb64_e2e_focus_object(void) {
                (double)focusX, (double)focusY, (double)focusZ);
         return;
     }
-    if (focus->type == 21 && target != NULL && strcmp(target, "bullet_bill_projectile") == 0) {
+    if (focus->type == MB64_OBJECT_TYPE_BULLET_BILL &&
+        target != NULL && strcmp(target, "bullet_bill_projectile") == 0) {
         s16 yaw = (s16)(focus->rot * 0x4000);
         f32 x = focusX + sins(yaw) * 1350.0f;
         f32 y = mb64_e2e_grid_y(focus->y) + 220.0f;

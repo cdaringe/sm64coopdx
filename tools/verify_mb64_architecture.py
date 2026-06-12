@@ -251,6 +251,19 @@ def verify_mb64_e2e_command_surface(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_mb64_e2e_uses_named_object_types(coop_root: Path) -> list[str]:
+    path = coop_root / "src/game/mb64_e2e.c"
+    text = read_text(path)
+    raw_type_pattern = re.compile(r"\bfocus->type\s*(?:==|!=)\s*\d+\b")
+    matches = [match.group(0) for match in raw_type_pattern.finditer(text)]
+    if not matches:
+        return []
+    return [
+        "mb64_e2e.c must compare MB64 focus object types with "
+        f"MB64_OBJECT_TYPE_* constants, not raw save-format ids: {', '.join(matches)}"
+    ]
+
+
 def verify_woodplat_engine_gap_inventory(coop_root: Path) -> list[str]:
     mb64_objects_path = coop_root / "src/game/mb64_objects.c"
     object_helpers_path = coop_root / "src/game/object_helpers.c"
@@ -347,6 +360,7 @@ def main() -> int:
     failures.extend(verify_mb64_behavior_port_allowlist(args.coop_root))
     failures.extend(verify_mb64_theme_boundary(args.coop_root))
     failures.extend(verify_mb64_e2e_command_surface(args.coop_root))
+    failures.extend(verify_mb64_e2e_uses_named_object_types(args.coop_root))
     failures.extend(verify_woodplat_engine_gap_inventory(args.coop_root))
     failures.extend(verify_mb64_host_load_boundary(args.coop_root))
     if failures:
