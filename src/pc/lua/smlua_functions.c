@@ -1469,20 +1469,6 @@ int smlua_func_mb64_e2e_read_command(lua_State* L) {
 }
 
 /**
- * mb64_e2e_apply_command(command) -> nil
- *
- * Test-only command dispatch used by the MB64 loader mod. Lua owns the command
- * file boundary; C only receives the already decoded command string.
- */
-int smlua_func_mb64_e2e_apply_command(lua_State* L) {
-    if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
-    const char* command = smlua_to_string(L, 1);
-    if (!gSmLuaConvertSuccess || command == NULL) { return 0; }
-    mb64_e2e_apply_command(command);
-    return 0;
-}
-
-/**
  * mb64_e2e_start_camera_spin_once() -> nil
  *
  * Narrow E2E camera hook. The loader Lua mod owns command dispatch; C only
@@ -2187,7 +2173,6 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_level_write_chunk", smlua_func_mb64_level_write_chunk);
     smlua_bind_function(L, "mb64_e2e_mark_selector_visible", smlua_func_mb64_e2e_mark_selector_visible);
     smlua_bind_function(L, "mb64_e2e_read_command", smlua_func_mb64_e2e_read_command);
-    smlua_bind_function(L, "mb64_e2e_apply_command", smlua_func_mb64_e2e_apply_command);
     smlua_bind_function(L, "mb64_e2e_start_camera_spin_once", smlua_func_mb64_e2e_start_camera_spin_once);
     smlua_bind_function(L, "mb64_e2e_start_traversal_nudge", smlua_func_mb64_e2e_start_traversal_nudge);
     smlua_bind_function(L, "mb64_e2e_start_death_respawn_probe", smlua_func_mb64_e2e_start_death_respawn_probe);

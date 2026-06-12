@@ -6,7 +6,6 @@
 struct Object;
 
 void mb64_e2e_write_state(void);
-void mb64_e2e_apply_command(const char *command);
 void mb64_e2e_start_traversal_nudge(void);
 void mb64_e2e_start_camera_spin_once(void);
 void mb64_e2e_start_death_respawn_probe(void);

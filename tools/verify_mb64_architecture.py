@@ -232,8 +232,8 @@ def verify_mb64_e2e_command_surface(coop_root: Path) -> list[str]:
     if "MB64_E2E_COMMAND_FILE" in text:
         failures.append(
             "mb64_e2e.c must not read MB64_E2E_COMMAND_FILE directly; "
-            "the mb64-loader Lua mod owns command-file polling and forwards "
-            "decoded commands through mb64_e2e_apply_command()."
+            "the mb64-loader Lua mod owns command-file polling and calls "
+            "narrow C E2E probe/camera entry points."
         )
     return failures
 

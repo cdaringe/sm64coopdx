@@ -585,11 +585,6 @@ void mb64_e2e_set_network_loading(int active, int version,
     sMb64E2eNetworkLoadingTotalBytes = totalBytes;
 }
 
-void mb64_e2e_apply_command(const char *command) {
-    if (command == NULL || command[0] == '\0') { return; }
-    mb64_e2e_record_lua_command(command);
-}
-
 static void mb64_e2e_update_commands(void) {
     if (sMb64E2eTraversalNudgeFrames > 0) {
         sMb64E2eTraversalNudgeZ += 18.0f;
