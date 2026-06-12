@@ -2322,6 +2322,31 @@ static struct Object *mb64_e2e_find_fire_spinner_flame(f32 parentX, f32 parentY,
     return best;
 }
 
+static void mb64_e2e_focus_fire_spinner_flame(struct Object *flame) {
+    if (flame == NULL) { return; }
+    flame->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    flame->oDrawingDistance = 20000.0f;
+    flame->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    vec3f_set(sMb64E2eFocusPoint,
+              flame->oPosX,
+              flame->oPosY,
+              flame->oPosZ);
+    Vec3f desiredOffset;
+    vec3f_set(desiredOffset, 0.0f, 120.0f, -520.0f);
+    mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+    sMb64E2eForceFocusCameraOffset = false;
+    gOverrideFOV = 24.0f;
+}
+
+static void mb64_e2e_focus_fire_spinner_parent(f32 parentX, f32 parentY, f32 parentZ) {
+    vec3f_set(sMb64E2eFocusPoint, parentX, parentY + 140.0f, parentZ);
+    Vec3f desiredOffset;
+    vec3f_set(desiredOffset, 0.0f, 180.0f, -720.0f);
+    mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+    sMb64E2eForceFocusCameraOffset = false;
+    gOverrideFOV = 32.0f;
+}
+
 static void mb64_e2e_release_to_gameplay(void) {
     if (gMb64Level == NULL || gMarioState == NULL) { return; }
     sMb64E2eFocusActive = false;
@@ -2507,16 +2532,7 @@ static void mb64_e2e_spin_camera(void) {
                         sMb64E2eFireSpinnerParentPoint[2]);
             }
             if (sMb64E2eFocusLiveFireSpinnerFlame != NULL) {
-                sMb64E2eFocusLiveFireSpinnerFlame->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
-                sMb64E2eFocusLiveFireSpinnerFlame->oDrawingDistance = 20000.0f;
-                sMb64E2eFocusLiveFireSpinnerFlame->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
-                vec3f_set(sMb64E2eFocusPoint,
-                          sMb64E2eFocusLiveFireSpinnerFlame->oPosX,
-                          sMb64E2eFocusLiveFireSpinnerFlame->oPosY + 40.0f,
-                          sMb64E2eFocusLiveFireSpinnerFlame->oPosZ);
-                vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 210.0f, -980.0f);
-                sMb64E2eForceFocusCameraOffset = true;
-                gOverrideFOV = 38.0f;
+                mb64_e2e_focus_fire_spinner_flame(sMb64E2eFocusLiveFireSpinnerFlame);
             }
         }
         mb64_e2e_hold_focus_bully();
@@ -6624,11 +6640,15 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eFocusLiveFireSpinnerFlame =
             mb64_e2e_find_fire_spinner_flame(focusX, parentY, focusZ);
         if (sMb64E2eFocusLiveFireSpinnerFlame != NULL) {
-            focusX = sMb64E2eFocusLiveFireSpinnerFlame->oPosX;
-            focusY = sMb64E2eFocusLiveFireSpinnerFlame->oPosY + 40.0f;
-            focusZ = sMb64E2eFocusLiveFireSpinnerFlame->oPosZ;
+            mb64_e2e_focus_fire_spinner_flame(sMb64E2eFocusLiveFireSpinnerFlame);
+            focusX = sMb64E2eFocusPoint[0];
+            focusY = sMb64E2eFocusPoint[1];
+            focusZ = sMb64E2eFocusPoint[2];
         } else {
-            focusY = parentY + 140.0f;
+            mb64_e2e_focus_fire_spinner_parent(focusX, parentY, focusZ);
+            focusX = sMb64E2eFocusPoint[0];
+            focusY = sMb64E2eFocusPoint[1];
+            focusZ = sMb64E2eFocusPoint[2];
         }
         vec3f_set(sMb64E2eFocusMarioPoint, focusX + 620.0f, focusY + 180.0f, focusZ - 980.0f);
         sMb64E2eFocusMarioActive = false;
@@ -6636,21 +6656,21 @@ static void mb64_e2e_focus_object(void) {
         if (gMarioObject != NULL) {
             gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
-        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 210.0f, -980.0f);
-        sMb64E2eForceFocusCameraOffset = true;
         sMb64E2eFocusActive = true;
         sMb64E2eFocusLiveFireSpinner = true;
-        gOverrideFOV = 38.0f;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
         mb64_e2e_ack_focus(target);
-        printf("[MB64_E2E] focused fire_spinner object bparam=%u grid=(%u,%u,%u) live_flame=%p parent=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f) camera_offset=(0.0,210.0,-980.0)\n",
+        printf("[MB64_E2E] focused fire_spinner object bparam=%u grid=(%u,%u,%u) live_flame=%p parent=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f) fov=%.1f\n",
                focus->bparam, focus->x, focus->y, focus->z,
                (void *)sMb64E2eFocusLiveFireSpinnerFlame,
                (double)sMb64E2eFireSpinnerParentPoint[0],
                (double)sMb64E2eFireSpinnerParentPoint[1],
                (double)sMb64E2eFireSpinnerParentPoint[2],
-               (double)focusX, (double)focusY, (double)focusZ);
+               (double)focusX, (double)focusY, (double)focusZ,
+               (double)sMb64E2eFocusCameraOffset[0],
+               (double)sMb64E2eFocusCameraOffset[1],
+               (double)sMb64E2eFocusCameraOffset[2],
+               (double)gOverrideFOV);
         return;
     }
     if (focus->type == MB64_OBJECT_TYPE_SPINDRIFT) {
