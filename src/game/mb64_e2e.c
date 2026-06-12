@@ -4042,6 +4042,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstBulletBillMaker = NULL;
     const mb64_obj_t *firstPlatformTrack = NULL;
     const mb64_obj_t *firstPlatformLooping = NULL;
+    const mb64_obj_t *firstFireSpinner = NULL;
     const mb64_obj_t *firstWoodPlat = NULL;
     const mb64_obj_t *firstFatWoodPlat = NULL;
     const mb64_obj_t *firstGreenCoin = NULL;
@@ -4124,6 +4125,9 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
         if (obj->type == MB64_OBJECT_TYPE_PLATFORM_LOOPING && firstPlatformLooping == NULL) {
             firstPlatformLooping = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_FIRE_SPINNER && firstFireSpinner == NULL) {
+            firstFireSpinner = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_WOODPLAT && firstWoodPlat == NULL) {
             firstWoodPlat = obj;
@@ -4239,6 +4243,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "blue_coin") == 0) { return firstBlueCoin; }
     if (target != NULL && strcmp(target, "platform_looping") == 0) { return firstPlatformLooping; }
     if (target != NULL && strcmp(target, "platform_track") == 0) { return firstPlatformTrack != NULL ? firstPlatformTrack : firstPlatformLooping; }
+    if (target != NULL && strcmp(target, "fire_spinner") == 0) { return firstFireSpinner; }
     if (target != NULL && (strcmp(target, "wooden_platform") == 0 || strcmp(target, "woodplat") == 0)) {
         return firstFatWoodPlat != NULL ? firstFatWoodPlat : firstWoodPlat;
     }
