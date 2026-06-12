@@ -69,11 +69,7 @@ class ExceptionReportRow:
 # Keep every known divergence explicit. This is technical debt, not permission
 # for new fallbacks: unsupported objects must stay unsupported until an MB64
 # behavior/model path exists, and supported mismatches must be listed here.
-PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
-    "OBJECT_TYPE_TOAD": ExceptionSpec(frozenset({"behavior"}), "same-geo MB64 maker model alias is exact; behavior remains a CoopDx text adapter until MB64 dialog semantics are exported"),
-    "OBJECT_TYPE_TUXIE": ExceptionSpec(frozenset({"behavior"}), "same-geo MB64 maker model alias is exact; behavior remains a CoopDx text adapter until MB64 dialog semantics are exported"),
-    "OBJECT_TYPE_UKIKI": ExceptionSpec(frozenset({"behavior"}), "same-geo MB64 maker model alias is exact; behavior remains a CoopDx text adapter until MB64 dialog semantics are exported"),
-}
+PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {}
 
 
 MODEL_ALIASES = {
@@ -352,6 +348,39 @@ GUARDED_LIBMB64_BEHAVIOR_ADAPTERS: dict[str, GuardedBehaviorAdapter] = {
             "mb64_timed_block_show_on_model(",
         }),
     ),
+    "OBJECT_TYPE_TOAD": GuardedBehaviorAdapter(
+        "bhvMakerToad",
+        "bhvMb64Toad",
+        frozenset({
+            "mb64_toad_config()",
+            "bhv_bobomb_buddy_init",
+            "bhv_bobomb_buddy_loop",
+            "INTERACT_TEXT",
+            "toad_seg6_anims_0600FB58",
+        }),
+    ),
+    "OBJECT_TYPE_TUXIE": GuardedBehaviorAdapter(
+        "bhvMakerTuxie",
+        "bhvMb64Tuxie",
+        frozenset({
+            "mb64_tuxie_config()",
+            "bhv_bobomb_buddy_init",
+            "bhv_bobomb_buddy_loop",
+            "INTERACT_TEXT",
+            "penguin_seg5_anims_05008B74",
+        }),
+    ),
+    "OBJECT_TYPE_UKIKI": GuardedBehaviorAdapter(
+        "bhvMakerUkiki",
+        "bhvMb64Ukiki",
+        frozenset({
+            "mb64_ukiki_config()",
+            "bhv_bobomb_buddy_init",
+            "bhv_bobomb_buddy_loop",
+            "INTERACT_TEXT",
+            "ukiki_seg5_anims_05015784",
+        }),
+    ),
     "OBJECT_TYPE_WOODPLAT": GuardedBehaviorAdapter(
         "bhvWoodPlat",
         "bhvMb64WoodPlat",
@@ -421,7 +450,7 @@ BEHAVIOR_OWNED_MODEL_TYPES = frozenset({
 STATIC_BEHAVIOR_STANDIN_TYPES = frozenset({
 })
 
-MAX_ALLOWED_GAPS = 3
+MAX_ALLOWED_GAPS = 0
 MAX_RUNTIME_MODEL_FALLBACKS = 0
 MAX_MODEL_ONLY_GAPS = 0
 
@@ -616,6 +645,15 @@ def parse_dynamic_model_fallbacks(path: Path) -> dict[str, str]:
     return bindings
 
 
+def guarded_adapter_source(path: Path) -> str:
+    source = path.read_text()
+    coop_root = path.parent.parent.parent
+    behavior_data = coop_root / "data" / "behavior_data.c"
+    if behavior_data.exists():
+        source = f"{source}\n{behavior_data.read_text()}"
+    return source
+
+
 def is_exact_mb64_reserved_slot(expected: str | None, actual: str | None) -> bool:
     if expected is None or actual is None:
         return False
@@ -721,6 +759,7 @@ def main() -> int:
     mb64_specs = parse_mb64_specs(args.mb64_data)
     coop_adapters = parse_coop_adapters(args.coop_adapter)
     coop_adapter_source = args.coop_adapter.read_text()
+    guard_source = guarded_adapter_source(args.coop_adapter)
     native_model_bindings = parse_native_model_bindings(args.coop_adapter)
     dynamic_model_fallbacks = parse_dynamic_model_fallbacks(args.coop_adapter)
     failures: list[str] = []
@@ -804,7 +843,7 @@ def main() -> int:
                 continue
             if field == "behavior" and platform_alias_allowed(type_name, expected, actual, coop_adapter_source):
                 continue
-            if field == "behavior" and guarded_libmb64_adapter_allowed(type_name, expected, actual, coop_adapter_source):
+            if field == "behavior" and guarded_libmb64_adapter_allowed(type_name, expected, actual, guard_source):
                 continue
             if field_allowed(type_name, field):
                 exception = PARITY_EXCEPTIONS[type_name]
