@@ -270,7 +270,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_MR_I] = MB64_EXT_MODEL("mr_i", E_MODEL_MR_I, bhvMrI, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_SCUTTLEBUG] = MB64_EXT_MODEL("scuttlebug", E_MODEL_SCUTTLEBUG, bhvScuttlebug, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_BOWSER_BOMB] = MB64_EXT_MODEL("bowser_bomb", MB64_EXPECTED_BOWSER_BOMB_MODEL, bhvBowserBomb, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_FIRE_SPINNER] = MB64_EXT_MODEL("fire_spinner", E_MODEL_NONE, bhvLllRotatingBlockWithFireBars, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_FIRE_SPINNER] = MB64_EXT_MODEL("fire_spinner", E_MODEL_NONE, bhvMb64FireSpinner, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_COIN_FORMATION] = MB64_SKIP_OBJECT("coin_formation"),
     [MB64_OBJECT_TYPE_RED_FLAME] = MB64_EXT_MODEL("red_flame", E_MODEL_RED_FLAME, bhvFlame, MB64_Y_OFFSET_90, 7.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_BLUE_FLAME] = MB64_EXT_MODEL("blue_flame", E_MODEL_BLUE_FLAME, bhvFlame, MB64_Y_OFFSET_90, 7.0f, MB64_OBJ_BILLBOARD),
@@ -2148,6 +2148,52 @@ void bhv_mb64_conveyor_loop(void) {
 
 void bhv_mb64_timed_block_init(void) {
     mb64_apply_timed_block_visual(o);
+}
+
+static void mb64_fire_spinner_spawn_arm(const mb64_fire_spinner_config_t *config, s16 yaw) {
+    const u8 flameCount = mb64_fire_spinner_flames_per_arm(o->oBehParams2ndByte);
+    f32 xOffset = sins(yaw) * config->first_flame_distance;
+    f32 zOffset = coss(yaw) * config->first_flame_distance;
+
+    for (u8 i = 0; i < flameCount; i++) {
+        struct Object *flame = spawn_object(o, MODEL_RED_FLAME, bhvLllRotatingHexFlame);
+        if (flame != NULL) {
+            flame->oLllRotatingHexFlameUnkF4 += xOffset;
+            flame->oLllRotatingHexFlameUnkF8 = o->oPosY - (2.0f * config->flame_y_offset);
+            flame->oLllRotatingHexFlameUnkFC += zOffset;
+            obj_scale_xyz(flame, config->flame_scale, config->flame_scale, config->flame_scale);
+        }
+        xOffset += sins(yaw) * config->flame_spacing;
+        zOffset += coss(yaw) * config->flame_spacing;
+    }
+}
+
+void bhv_mb64_fire_spinner_loop(void) {
+    const mb64_fire_spinner_config_t *config = mb64_fire_spinner_config();
+    if (!sync_object_is_initialized(o->oSyncID)) {
+        sync_object_init(o, 4000.0f);
+        sync_object_init_field(o, &o->oAngleVelYaw);
+    }
+
+    switch (o->oAction) {
+        case 0:
+            o->oAction = 1;
+            break;
+        case 1:
+            mb64_fire_spinner_spawn_arm(config, 0);
+            mb64_fire_spinner_spawn_arm(config, -0x8000);
+            o->oAngleVelYaw = 0;
+            o->oMoveAngleYaw = 0;
+            o->oAction = 2;
+            break;
+        case 2:
+            o->oAngleVelYaw = config->rotation_speed;
+            o->oMoveAngleYaw += o->oAngleVelYaw;
+            break;
+        case 3:
+            o->oAction = 0;
+            break;
+    }
 }
 
 static s32 mb64_cur_obj_was_attacked_not_by_mario(void) {

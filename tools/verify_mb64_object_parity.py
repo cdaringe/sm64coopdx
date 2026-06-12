@@ -72,7 +72,7 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_BOWLING_BALL": ExceptionSpec(frozenset({"behavior"}), "MB64 bowling-ball spawner behavior not exported through MB64 path yet"),
     "OBJECT_TYPE_EXCL_BOX": ExceptionSpec(frozenset({"behavior"}), "wrapper delegates to bhvExclamationBox and reapplies MB64 maker scale/native display binding after coopdx resets scale"),
     "OBJECT_TYPE_PLATFORM_LOOPING": ExceptionSpec(frozenset({"behavior"}), "uses native geo wrapper and coop path behavior until MB64 looping platform behavior is exported"),
-    "OBJECT_TYPE_FIRE_SPINNER": ExceptionSpec(frozenset({"model"}), "behavior owns fire-bar visuals; MB64 data uses MODEL_NONE"),
+    "OBJECT_TYPE_FIRE_SPINNER": ExceptionSpec(frozenset({"behavior"}), "bhvMb64FireSpinner uses libmb64-owned flame count/spacing/rotation helpers while CoopDx owns engine flame spawning"),
     "OBJECT_TYPE_POKEY": ExceptionSpec(frozenset({"behavior"}), "libmb64 helper-backed MB64 Pokey adapter; CoopDx owns only engine calls"),
     "OBJECT_TYPE_PURPLE_SWITCH": ExceptionSpec(frozenset({"behavior"}), "MB64 wrapper preserves MB64 purple-switch scale/state while converting MB64's 256-unit object world to CoopDx's 150-unit MB64 level world"),
     "OBJECT_TYPE_TIMED_BOX": ExceptionSpec(frozenset({"behavior"}), "MB64 hidden-box wrapper preserves bhvHiddenObject semantics while linking to the MB64 purple-switch wrapper instead of vanilla bhvFloorSwitchHiddenObjects"),
@@ -245,6 +245,10 @@ EXACT_NATIVE_MODEL_TYPES = frozenset({
     "OBJECT_TYPE_RFBOX",
     "OBJECT_TYPE_TIMEDBLOCK",
     "OBJECT_TYPE_WOODPLAT",
+})
+
+BEHAVIOR_OWNED_MODEL_TYPES = frozenset({
+    "OBJECT_TYPE_FIRE_SPINNER",
 })
 
 # Keep temporary static behavior ports as a shrinking, reviewed inventory. These
@@ -579,6 +583,8 @@ def main() -> int:
             if expected == actual:
                 continue
             if field == "model" and type_name in EXACT_NATIVE_MODEL_TYPES and coop.macro == "MB64_NATIVE_GEO":
+                continue
+            if field == "model" and type_name in BEHAVIOR_OWNED_MODEL_TYPES:
                 continue
             if field_allowed(type_name, field):
                 exception = PARITY_EXCEPTIONS[type_name]
