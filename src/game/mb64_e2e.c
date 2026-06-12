@@ -608,6 +608,23 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_red_coin_star();
 }
 
+static bool sMb64E2eFocusActive = false;
+static bool sMb64E2eFocusMarioActive = false;
+static bool sMb64E2eHideMarioForFocus = false;
+static bool sMb64E2eFocusLivePokey = false;
+static bool sMb64E2eFocusLiveBulletBill = false;
+static bool sMb64E2eFocusLiveBully = false;
+static bool sMb64E2eFocusLiveFireSpinner = false;
+static bool sMb64E2eForceFocusCameraOffset = false;
+static struct Object *sMb64E2eFocusLiveBullyObject = NULL;
+static struct Object *sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+static Vec3f sMb64E2eFocusPoint = { 0.0f, 0.0f, 0.0f };
+static Vec3f sMb64E2eFocusMarioPoint = { 0.0f, 0.0f, 0.0f };
+static Vec3f sMb64E2eFocusCameraOffset = { 450.0f, 650.0f, 850.0f };
+static Vec3f sMb64E2eBulletStagePoint = { 0.0f, 0.0f, 0.0f };
+static Vec3f sMb64E2eBullyStagePoint = { 0.0f, 0.0f, 0.0f };
+static Vec3f sMb64E2eFireSpinnerParentPoint = { 0.0f, 0.0f, 0.0f };
+
 void mb64_e2e_write_state(void) {
     static int sFrameSkip = 0;
     static f32 sMinY = 0.0f;
@@ -1272,22 +1289,24 @@ void mb64_e2e_write_state(void) {
             nearStars,
             nearHiddenStars,
             nearHiddenStarTriggers);
+    fprintf(fp,
+            "focus_active %d\n"
+            "focus_applied_target %s\n"
+            "focus_x %.3f\n"
+            "focus_y %.3f\n"
+            "focus_z %.3f\n"
+            "focus_live_fire_spinner %d\n"
+            "focus_live_fire_spinner_flame %d\n",
+            sMb64E2eFocusActive ? 1 : 0,
+            sMb64E2eFocusActive ? sMb64E2eActiveTarget : "",
+            (double)sMb64E2eFocusPoint[0],
+            (double)sMb64E2eFocusPoint[1],
+            (double)sMb64E2eFocusPoint[2],
+            sMb64E2eFocusLiveFireSpinner ? 1 : 0,
+            sMb64E2eFocusLiveFireSpinnerFlame != NULL &&
+                sMb64E2eFocusLiveFireSpinnerFlame->activeFlags != ACTIVE_FLAG_DEACTIVATED ? 1 : 0);
     fclose(fp);
 }
-
-static bool sMb64E2eFocusActive = false;
-static bool sMb64E2eFocusMarioActive = false;
-static bool sMb64E2eHideMarioForFocus = false;
-static bool sMb64E2eFocusLivePokey = false;
-static bool sMb64E2eFocusLiveBulletBill = false;
-static bool sMb64E2eFocusLiveBully = false;
-static bool sMb64E2eForceFocusCameraOffset = false;
-static struct Object *sMb64E2eFocusLiveBullyObject = NULL;
-static Vec3f sMb64E2eFocusPoint = { 0.0f, 0.0f, 0.0f };
-static Vec3f sMb64E2eFocusMarioPoint = { 0.0f, 0.0f, 0.0f };
-static Vec3f sMb64E2eFocusCameraOffset = { 450.0f, 650.0f, 850.0f };
-static Vec3f sMb64E2eBulletStagePoint = { 0.0f, 0.0f, 0.0f };
-static Vec3f sMb64E2eBullyStagePoint = { 0.0f, 0.0f, 0.0f };
 
 static bool mb64_e2e_wants_onoff_block_collision_debug(void) {
     if (sMb64E2eFocusActive && strcmp(sMb64E2eActiveTarget, "onoff_block_collision") == 0) {
@@ -2270,6 +2289,39 @@ static struct Object *mb64_e2e_find_focus_bullet_bill(void) {
         sMb64E2eBulletStagePoint[2]);
 }
 
+static struct Object *mb64_e2e_find_fire_spinner_flame(f32 parentX, f32 parentY, f32 parentZ) {
+    struct Object *best = NULL;
+    f32 bestRadial = -1.0f;
+    uintptr_t *spinnerBehavior = segmented_to_virtual(bhvMb64FireSpinner);
+
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            !obj_has_behavior(obj, bhvLllRotatingHexFlame) ||
+            obj->parentObj == NULL ||
+            obj->parentObj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            obj->parentObj->behavior != spinnerBehavior) {
+            continue;
+        }
+
+        f32 parentDx = obj->parentObj->oPosX - parentX;
+        f32 parentDy = obj->parentObj->oPosY - parentY;
+        f32 parentDz = obj->parentObj->oPosZ - parentZ;
+        if (parentDx * parentDx + parentDy * parentDy + parentDz * parentDz > 320.0f * 320.0f) {
+            continue;
+        }
+
+        f32 dx = obj->oPosX - obj->parentObj->oPosX;
+        f32 dz = obj->oPosZ - obj->parentObj->oPosZ;
+        f32 radial = dx * dx + dz * dz;
+        if (radial > bestRadial) {
+            best = obj;
+            bestRadial = radial;
+        }
+    }
+    return best;
+}
+
 static void mb64_e2e_release_to_gameplay(void) {
     if (gMb64Level == NULL || gMarioState == NULL) { return; }
     sMb64E2eFocusActive = false;
@@ -2277,6 +2329,10 @@ static void mb64_e2e_release_to_gameplay(void) {
     sMb64E2eHideMarioForFocus = false;
     sMb64E2eFocusLivePokey = false;
     sMb64E2eFocusLiveBulletBill = false;
+    sMb64E2eFocusLiveBully = false;
+    sMb64E2eFocusLiveFireSpinner = false;
+    sMb64E2eFocusLiveBullyObject = NULL;
+    sMb64E2eFocusLiveFireSpinnerFlame = NULL;
     sMb64E2eFocusMarioPlaced = false;
     mb64_objects_restore_e2e_visibility();
     if (gMarioObject != NULL) {
@@ -2333,6 +2389,10 @@ static bool mb64_e2e_focus_stands_on_block(const char *target) {
     sMb64E2eHideMarioForFocus = false;
     sMb64E2eFocusLivePokey = false;
     sMb64E2eFocusLiveBulletBill = false;
+    sMb64E2eFocusLiveBully = false;
+    sMb64E2eFocusLiveFireSpinner = false;
+    sMb64E2eFocusLiveBullyObject = NULL;
+    sMb64E2eFocusLiveFireSpinnerFlame = NULL;
     sMb64E2eFocusActive = true;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
     mb64_e2e_ack_focus(target);
@@ -2434,6 +2494,29 @@ static void mb64_e2e_spin_camera(void) {
                           getenv("MB64_E2E_BULLET_CAMERA_Y") != NULL ? (f32)atof(getenv("MB64_E2E_BULLET_CAMERA_Y")) : 160.0f,
                           getenv("MB64_E2E_BULLET_CAMERA_Z") != NULL ? (f32)atof(getenv("MB64_E2E_BULLET_CAMERA_Z")) : -1800.0f);
                 gOverrideFOV = getenv("MB64_E2E_BULLET_FOV") != NULL ? (f32)atof(getenv("MB64_E2E_BULLET_FOV")) : 45.0f;
+            }
+        }
+        if (sMb64E2eFocusLiveFireSpinner) {
+            if (sMb64E2eFocusLiveFireSpinnerFlame == NULL ||
+                sMb64E2eFocusLiveFireSpinnerFlame->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+                !obj_has_behavior(sMb64E2eFocusLiveFireSpinnerFlame, bhvLllRotatingHexFlame)) {
+                sMb64E2eFocusLiveFireSpinnerFlame =
+                    mb64_e2e_find_fire_spinner_flame(
+                        sMb64E2eFireSpinnerParentPoint[0],
+                        sMb64E2eFireSpinnerParentPoint[1],
+                        sMb64E2eFireSpinnerParentPoint[2]);
+            }
+            if (sMb64E2eFocusLiveFireSpinnerFlame != NULL) {
+                sMb64E2eFocusLiveFireSpinnerFlame->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+                sMb64E2eFocusLiveFireSpinnerFlame->oDrawingDistance = 20000.0f;
+                sMb64E2eFocusLiveFireSpinnerFlame->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+                vec3f_set(sMb64E2eFocusPoint,
+                          sMb64E2eFocusLiveFireSpinnerFlame->oPosX,
+                          sMb64E2eFocusLiveFireSpinnerFlame->oPosY + 40.0f,
+                          sMb64E2eFocusLiveFireSpinnerFlame->oPosZ);
+                vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 210.0f, -980.0f);
+                sMb64E2eForceFocusCameraOffset = true;
+                gOverrideFOV = 38.0f;
             }
         }
         mb64_e2e_hold_focus_bully();
@@ -4043,6 +4126,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstPlatformTrack = NULL;
     const mb64_obj_t *firstPlatformLooping = NULL;
     const mb64_obj_t *firstFireSpinner = NULL;
+    const mb64_obj_t *bestFireSpinner = NULL;
     const mb64_obj_t *firstWoodPlat = NULL;
     const mb64_obj_t *firstFatWoodPlat = NULL;
     const mb64_obj_t *firstGreenCoin = NULL;
@@ -4128,6 +4212,11 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
         if (obj->type == MB64_OBJECT_TYPE_FIRE_SPINNER && firstFireSpinner == NULL) {
             firstFireSpinner = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_FIRE_SPINNER &&
+            (bestFireSpinner == NULL || obj->bparam > bestFireSpinner->bparam ||
+             (obj->bparam == bestFireSpinner->bparam && obj->y < bestFireSpinner->y))) {
+            bestFireSpinner = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_WOODPLAT && firstWoodPlat == NULL) {
             firstWoodPlat = obj;
@@ -4243,7 +4332,9 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "blue_coin") == 0) { return firstBlueCoin; }
     if (target != NULL && strcmp(target, "platform_looping") == 0) { return firstPlatformLooping; }
     if (target != NULL && strcmp(target, "platform_track") == 0) { return firstPlatformTrack != NULL ? firstPlatformTrack : firstPlatformLooping; }
-    if (target != NULL && strcmp(target, "fire_spinner") == 0) { return firstFireSpinner; }
+    if (target != NULL && strcmp(target, "fire_spinner") == 0) {
+        return bestFireSpinner != NULL ? bestFireSpinner : firstFireSpinner;
+    }
     if (target != NULL && (strcmp(target, "wooden_platform") == 0 || strcmp(target, "woodplat") == 0)) {
         return firstFatWoodPlat != NULL ? firstFatWoodPlat : firstWoodPlat;
     }
@@ -6264,8 +6355,10 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eFocusLivePokey = false;
         sMb64E2eFocusLiveBulletBill = false;
         sMb64E2eFocusLiveBully = false;
+        sMb64E2eFocusLiveFireSpinner = false;
         sMb64E2eForceFocusCameraOffset = false;
         sMb64E2eFocusLiveBullyObject = NULL;
+        sMb64E2eFocusLiveFireSpinnerFlame = NULL;
         sReleasedGameplay = false;
         sGameplayReleaseFrames = 0;
         sMb64E2eFocusMarioPlaced = false;
@@ -6285,8 +6378,10 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eFocusLivePokey = false;
         sMb64E2eFocusLiveBulletBill = false;
         sMb64E2eFocusLiveBully = false;
+        sMb64E2eFocusLiveFireSpinner = false;
         sMb64E2eForceFocusCameraOffset = false;
         sMb64E2eFocusLiveBullyObject = NULL;
+        sMb64E2eFocusLiveFireSpinnerFlame = NULL;
         sReleasedGameplay = false;
         sGameplayReleaseFrames = 0;
         sMb64E2eFocusMarioPlaced = false;
@@ -6488,8 +6583,10 @@ static void mb64_e2e_focus_object(void) {
     sMb64E2eFocusLivePokey = false;
     sMb64E2eFocusLiveBulletBill = false;
     sMb64E2eFocusLiveBully = false;
+    sMb64E2eFocusLiveFireSpinner = false;
     sMb64E2eForceFocusCameraOffset = false;
     sMb64E2eFocusLiveBullyObject = NULL;
+    sMb64E2eFocusLiveFireSpinnerFlame = NULL;
 
     if ((focus->type == MB64_OBJECT_TYPE_PLATFORM_TRACK ||
          focus->type == MB64_OBJECT_TYPE_PLATFORM_LOOPING) &&
@@ -6521,6 +6618,41 @@ static void mb64_e2e_focus_object(void) {
     f32 focusX = mb64_e2e_grid_x(focus->x) + MB64_E2E_TILE_HALF_SCALE;
     f32 focusY = mb64_e2e_grid_y(focus->y) + 120.0f;
     f32 focusZ = mb64_e2e_grid_z(focus->z) + MB64_E2E_TILE_HALF_SCALE;
+    if (focus->type == MB64_OBJECT_TYPE_FIRE_SPINNER) {
+        f32 parentY = mb64_e2e_object_y(focus->y);
+        vec3f_set(sMb64E2eFireSpinnerParentPoint, focusX, parentY, focusZ);
+        sMb64E2eFocusLiveFireSpinnerFlame =
+            mb64_e2e_find_fire_spinner_flame(focusX, parentY, focusZ);
+        if (sMb64E2eFocusLiveFireSpinnerFlame != NULL) {
+            focusX = sMb64E2eFocusLiveFireSpinnerFlame->oPosX;
+            focusY = sMb64E2eFocusLiveFireSpinnerFlame->oPosY + 40.0f;
+            focusZ = sMb64E2eFocusLiveFireSpinnerFlame->oPosZ;
+        } else {
+            focusY = parentY + 140.0f;
+        }
+        vec3f_set(sMb64E2eFocusMarioPoint, focusX + 620.0f, focusY + 180.0f, focusZ - 980.0f);
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = true;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 210.0f, -980.0f);
+        sMb64E2eForceFocusCameraOffset = true;
+        sMb64E2eFocusActive = true;
+        sMb64E2eFocusLiveFireSpinner = true;
+        gOverrideFOV = 38.0f;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused fire_spinner object bparam=%u grid=(%u,%u,%u) live_flame=%p parent=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f) camera_offset=(0.0,210.0,-980.0)\n",
+               focus->bparam, focus->x, focus->y, focus->z,
+               (void *)sMb64E2eFocusLiveFireSpinnerFlame,
+               (double)sMb64E2eFireSpinnerParentPoint[0],
+               (double)sMb64E2eFireSpinnerParentPoint[1],
+               (double)sMb64E2eFireSpinnerParentPoint[2],
+               (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
     if (focus->type == MB64_OBJECT_TYPE_SPINDRIFT) {
         f32 x = focusX + 620.0f;
         f32 y = mb64_e2e_object_y(focus->y) + 360.0f;
