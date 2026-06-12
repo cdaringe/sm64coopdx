@@ -346,6 +346,12 @@ static const char *mb64_tree_variant_name(u8 bparam) {
     }
 }
 
+static bool mb64_object_type_is_goomba_variant(u8 type) {
+    return type == MB64_OBJECT_TYPE_GOOMBA ||
+        type == MB64_OBJECT_TYPE_BIG_GOOMBA ||
+        type == MB64_OBJECT_TYPE_TINY_GOOMBA;
+}
+
 static const mb64_exclamation_box_content_t *mb64_current_exclamation_box_content(u8 bparam) {
     return mb64_exclamation_box_content(sMb64ExclamationBoxGame, bparam);
 }
@@ -5603,7 +5609,13 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         obj->oFaceAngleYaw = (s16)(src->rot * 0x4000);
         obj->oMoveAngleYaw = (s16)(src->rot * 0x4000);
         obj->oBehParams2ndByte = src->bparam;
+        if (mb64_object_type_is_goomba_variant(src->type)) {
+            obj->oBehParams2ndByte = mb64_goomba_size_param_for_type(src->type);
+        }
         obj->oBehParams = ((u32)src->bparam << 16);
+        if (mb64_object_type_is_goomba_variant(src->type)) {
+            obj->oBehParams = ((u32)obj->oBehParams2ndByte << 16);
+        }
         f32 scale = adapter->scale;
         if ((adapter->flags & MB64_OBJ_MAKER_SCALE) != 0) {
             scale *= MB64_MAKER_MODEL_SCALE;

@@ -63,8 +63,6 @@ class ExceptionReportRow:
 # for new fallbacks: unsupported objects must stay unsupported until an MB64
 # behavior/model path exists, and supported mismatches must be listed here.
 PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
-    "OBJECT_TYPE_BIG_GOOMBA": ExceptionSpec(frozenset({"behavior"}), "coopdx lacks MB64 bhvBigGoomba symbol; scale preserves large variant"),
-    "OBJECT_TYPE_TINY_GOOMBA": ExceptionSpec(frozenset({"behavior"}), "coopdx lacks MB64 bhvTinyGoomba symbol; scale preserves tiny variant"),
     "OBJECT_TYPE_KOOPA": ExceptionSpec(frozenset({"behavior"}), "coopdx lacks MB64 bhvScaredKoopa semantics"),
     "OBJECT_TYPE_GREEN_COIN": ExceptionSpec(frozenset({"behavior"}), "native display-list adapter animates MB64 green coin texture frames; bhvMb64GreenCoin uses libmb64-owned coin value/hitbox constants with CoopDx coin collection"),
     "OBJECT_TYPE_BIG_BOO": ExceptionSpec(frozenset({"behavior"}), "MB64 balcony big boo behavior not exported through MB64 path yet"),
@@ -204,6 +202,11 @@ ALLOWED_RUNTIME_MODEL_FALLBACKS: dict[str, str] = {
     "OBJECT_TYPE_TOAD": "MODEL_TOAD",
     "OBJECT_TYPE_TUXIE": "MODEL_PENGUIN",
     "OBJECT_TYPE_UKIKI": "MODEL_UKIKI",
+}
+
+MB64_GOOMBA_BEHAVIOR_ALIASES: dict[str, tuple[str, str]] = {
+    "OBJECT_TYPE_BIG_GOOMBA": ("bhvBigGoomba", "bhvGoomba"),
+    "OBJECT_TYPE_TINY_GOOMBA": ("bhvTinyGoomba", "bhvGoomba"),
 }
 
 
@@ -465,6 +468,17 @@ def field_allowed(type_name: str, field: str) -> bool:
     return exception is not None and field in exception.fields
 
 
+def goomba_alias_allowed(type_name: str, expected: str | None, actual: str | None, adapter_source: str) -> bool:
+    alias = MB64_GOOMBA_BEHAVIOR_ALIASES.get(type_name)
+    if alias is None or (expected, actual) != alias:
+        return False
+    return (
+        "mb64_goomba_size_param_for_type(src->type)" in adapter_source
+        and "MB64_OBJECT_TYPE_BIG_GOOMBA" in adapter_source
+        and "MB64_OBJECT_TYPE_TINY_GOOMBA" in adapter_source
+    )
+
+
 def classify_exception(field: str, expected: str | None, actual: str | None) -> str:
     if field == "behavior" and actual == "bhvStaticObject" and expected not in {None, "bhvStaticObject"}:
         return "static_behavior_standin"
@@ -511,6 +525,7 @@ def main() -> int:
 
     mb64_specs = parse_mb64_specs(args.mb64_data)
     coop_adapters = parse_coop_adapters(args.coop_adapter)
+    coop_adapter_source = args.coop_adapter.read_text()
     native_model_bindings = parse_native_model_bindings(args.coop_adapter)
     dynamic_model_fallbacks = parse_dynamic_model_fallbacks(args.coop_adapter)
     failures: list[str] = []
@@ -585,6 +600,8 @@ def main() -> int:
             if field == "model" and type_name in EXACT_NATIVE_MODEL_TYPES and coop.macro == "MB64_NATIVE_GEO":
                 continue
             if field == "model" and type_name in BEHAVIOR_OWNED_MODEL_TYPES:
+                continue
+            if field == "behavior" and goomba_alias_allowed(type_name, expected, actual, coop_adapter_source):
                 continue
             if field_allowed(type_name, field):
                 exception = PARITY_EXCEPTIONS[type_name]
