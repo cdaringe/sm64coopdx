@@ -85,6 +85,8 @@ local gNetworkLoadingVersion = 0
 local gFrameCount = 0
 local gSelectorOpenedFrame = 0
 local gLastE2eCommand = ""
+local gLastE2eFocusTarget = ""
+local gLastE2eFocusSerial = -1
 local SELECTOR_PAGE_SIZE = 7
 local HUD_STATUS_X = 4
 local HUD_STATUS_Y = 72
@@ -502,6 +504,16 @@ hook_event(HOOK_UPDATE, keep_e2e_cheats_enabled)
 
 local function update_selector()
     gFrameCount = gFrameCount + 1
+    if mb64_e2e_read_focus_request ~= nil and mb64_e2e_request_focus ~= nil then
+        local target, serial = mb64_e2e_read_focus_request()
+        serial = tonumber(serial) or 0
+        if target ~= nil and target ~= "" and
+            (target ~= gLastE2eFocusTarget or serial ~= gLastE2eFocusSerial) then
+            gLastE2eFocusTarget = target
+            gLastE2eFocusSerial = serial
+            mb64_e2e_request_focus(target, serial)
+        end
+    end
     if gE2eCommandFile ~= nil and mb64_e2e_read_command ~= nil then
         local command = mb64_e2e_read_command()
         if command ~= nil then

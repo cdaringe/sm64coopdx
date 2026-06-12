@@ -243,6 +243,13 @@ def verify_mb64_e2e_command_surface(coop_root: Path) -> list[str]:
             "the mb64-loader Lua mod owns command-file polling and calls "
             "narrow C E2E probe/camera entry points."
         )
+    for env_name in ("MB64_E2E_FOCUS_FILE", "MB64_E2E_FOCUS_TARGET", "MB64_E2E_FOCUS_OBJECTS"):
+        if env_name in text:
+            failures.append(
+                "mb64_e2e.c must not poll MB64 focus request env/files directly; "
+                "the mb64-loader Lua mod owns focus request polling and calls "
+                f"mb64_e2e_request_focus(). Found {env_name}."
+            )
     return failures
 
 
@@ -399,6 +406,35 @@ def verify_mb64_host_load_boundary(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_mb64_e2e_lua_focus_boundary(coop_root: Path) -> list[str]:
+    smlua_path = coop_root / "src/pc/lua/smlua_functions.c"
+    loader_path = coop_root / "mods/mb64-loader/main.lua"
+    smlua = read_text(smlua_path)
+    loader = read_text(loader_path)
+
+    failures: list[str] = []
+    required_smlua_fragments = {
+        "restricted focus request reader": "smlua_func_mb64_e2e_read_focus_request",
+        "narrow focus request hook": "smlua_func_mb64_e2e_request_focus",
+        "focus reader binding": '"mb64_e2e_read_focus_request", smlua_func_mb64_e2e_read_focus_request',
+        "focus request binding": '"mb64_e2e_request_focus", smlua_func_mb64_e2e_request_focus',
+    }
+    for label, fragment in required_smlua_fragments.items():
+        if fragment not in smlua:
+            failures.append(f"{smlua_path}: missing MB64 E2E Lua focus boundary proof: {label}")
+
+    required_loader_fragments = {
+        "Lua polls focus request": "mb64_e2e_read_focus_request()",
+        "Lua forwards narrow focus request": "mb64_e2e_request_focus(target, serial)",
+        "Lua dedupes focus requests": "gLastE2eFocusSerial",
+    }
+    for label, fragment in required_loader_fragments.items():
+        if fragment not in loader:
+            failures.append(f"{loader_path}: missing MB64 E2E Lua focus boundary proof: {label}")
+
+    return failures
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--coop-root", required=True, type=Path)
@@ -413,6 +449,7 @@ def main() -> int:
     failures.extend(verify_woodplat_engine_gap_inventory(args.coop_root))
     failures.extend(verify_exclamation_box_libmb64_boundary(args.coop_root))
     failures.extend(verify_mb64_host_load_boundary(args.coop_root))
+    failures.extend(verify_mb64_e2e_lua_focus_boundary(args.coop_root))
     if failures:
         print("MB64 architecture check failed:", file=sys.stderr)
         for failure in failures:

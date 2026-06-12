@@ -1469,6 +1469,63 @@ int smlua_func_mb64_e2e_read_command(lua_State* L) {
 }
 
 /**
+ * mb64_e2e_read_focus_request() -> target, serial or nil
+ *
+ * Test-only focus request bridge used by the MB64 E2E harness. Lua owns the
+ * polling/dispatch loop; this only reads the restricted focus source.
+ */
+int smlua_func_mb64_e2e_read_focus_request(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+
+    const char* path = getenv("MB64_E2E_FOCUS_FILE");
+    if (path != NULL && path[0] != '\0') {
+        FILE* fp = fopen(path, "r");
+        if (fp != NULL) {
+            char line[64] = { 0 };
+            char target[32] = { 0 };
+            int serial = 0;
+            char* result = fgets(line, sizeof(line), fp);
+            fclose(fp);
+            if (result != NULL) {
+                line[strcspn(line, "\r\n")] = '\0';
+                if (sscanf(line, "%31s %d", target, &serial) >= 1 && target[0] != '\0') {
+                    lua_pushstring(L, target);
+                    lua_pushinteger(L, serial);
+                    return 2;
+                }
+            }
+        }
+    }
+
+    const char* enabled = getenv("MB64_E2E_FOCUS_OBJECTS");
+    const char* target = getenv("MB64_E2E_FOCUS_TARGET");
+    if (enabled != NULL && enabled[0] != '\0' && enabled[0] != '0' &&
+        target != NULL && target[0] != '\0') {
+        lua_pushstring(L, target);
+        lua_pushinteger(L, 0);
+        return 2;
+    }
+
+    lua_pushnil(L);
+    return 1;
+}
+
+/**
+ * mb64_e2e_request_focus(target, serial) -> nil
+ *
+ * Narrow E2E focus hook. The loader Lua mod owns focus request polling; C only
+ * owns target lookup and engine camera/Mario placement internals.
+ */
+int smlua_func_mb64_e2e_request_focus(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 2)) { return 0; }
+    const char* target = smlua_to_string(L, 1);
+    int serial = smlua_to_integer(L, 2);
+    if (!gSmLuaConvertSuccess || target == NULL) { return 0; }
+    mb64_e2e_request_focus(target, serial);
+    return 0;
+}
+
+/**
  * mb64_e2e_start_camera_spin_once() -> nil
  *
  * Narrow E2E camera hook. The loader Lua mod owns command dispatch; C only
@@ -2173,6 +2230,8 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_level_write_chunk", smlua_func_mb64_level_write_chunk);
     smlua_bind_function(L, "mb64_e2e_mark_selector_visible", smlua_func_mb64_e2e_mark_selector_visible);
     smlua_bind_function(L, "mb64_e2e_read_command", smlua_func_mb64_e2e_read_command);
+    smlua_bind_function(L, "mb64_e2e_read_focus_request", smlua_func_mb64_e2e_read_focus_request);
+    smlua_bind_function(L, "mb64_e2e_request_focus", smlua_func_mb64_e2e_request_focus);
     smlua_bind_function(L, "mb64_e2e_start_camera_spin_once", smlua_func_mb64_e2e_start_camera_spin_once);
     smlua_bind_function(L, "mb64_e2e_start_traversal_nudge", smlua_func_mb64_e2e_start_traversal_nudge);
     smlua_bind_function(L, "mb64_e2e_start_death_respawn_probe", smlua_func_mb64_e2e_start_death_respawn_probe);

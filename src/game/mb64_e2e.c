@@ -334,6 +334,7 @@ static bool sMb64E2eFocusMarioPlaced = false;
 static s32 sMb64E2eCommandSerial = 0;
 static char sLastCommand[128] = { 0 };
 static s32 sMb64E2eFocusRequestSerial = 0;
+static char sMb64E2eRequestedFocusTarget[32] = { 0 };
 static char sMb64E2eActiveTarget[32] = { 0 };
 static u16 sMb64E2eCameraSpinYaw = 0;
 static u32 sMb64E2eCameraSpinProgress = 0;
@@ -1606,6 +1607,16 @@ static void mb64_e2e_ack_focus(const char *target) {
     if (fp == NULL) { return; }
     fprintf(fp, "%s %d\n", target != NULL ? target : "", sMb64E2eFocusRequestSerial);
     fclose(fp);
+}
+
+void mb64_e2e_request_focus(const char *target, int serial) {
+    if (target == NULL || target[0] == '\0') {
+        sMb64E2eRequestedFocusTarget[0] = '\0';
+        sMb64E2eFocusRequestSerial = 0;
+        return;
+    }
+    snprintf(sMb64E2eRequestedFocusTarget, sizeof(sMb64E2eRequestedFocusTarget), "%s", target);
+    sMb64E2eFocusRequestSerial = serial;
 }
 
 static bool mb64_e2e_place_mario(Vec3f pos) {
@@ -6238,42 +6249,9 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
 }
 
 static void mb64_e2e_focus_object(void) {
-    static bool sInitialized = false;
-    static bool sEnvEnabled = false;
-    static const char *sFocusFile = NULL;
-    static const char *sEnvTarget = NULL;
     static bool sReleasedGameplay = false;
     static s32 sGameplayReleaseFrames = 0;
-    if (!sInitialized) {
-        const char *enabled = getenv("MB64_E2E_FOCUS_OBJECTS");
-        sEnvEnabled = enabled != NULL && enabled[0] != '\0' && enabled[0] != '0';
-        sFocusFile = getenv("MB64_E2E_FOCUS_FILE");
-        sEnvTarget = getenv("MB64_E2E_FOCUS_TARGET");
-        sInitialized = true;
-    }
-    bool fileEnabled = false;
-    char fileTarget[32] = { 0 };
-    s32 fileFocusSerial = 0;
-    if (sFocusFile != NULL && sFocusFile[0] != '\0') {
-        FILE *fp = fopen(sFocusFile, "r");
-        if (fp != NULL) {
-            char fileLine[64] = { 0 };
-            fileEnabled = true;
-            if (fgets(fileLine, sizeof(fileLine), fp) != NULL) {
-                fileLine[strcspn(fileLine, "\r\n")] = '\0';
-                if (sscanf(fileLine, "%31s %d", fileTarget, &fileFocusSerial) < 1) {
-                    fileTarget[0] = '\0';
-                    fileFocusSerial = 0;
-                }
-            }
-            fclose(fp);
-        }
-    }
-    const char *target = fileTarget[0] != '\0' ? fileTarget : (sEnvEnabled ? sEnvTarget : NULL);
-    s32 focusSerial = fileTarget[0] != '\0' ? fileFocusSerial : 0;
-    if (target != NULL && target[0] != '\0') {
-        sMb64E2eFocusRequestSerial = focusSerial;
-    }
+    const char *target = sMb64E2eRequestedFocusTarget[0] != '\0' ? sMb64E2eRequestedFocusTarget : NULL;
     if (target != NULL && strcmp(target, "e2e-idle") == 0) {
         sMb64E2eFocusActive = false;
         sMb64E2eFocusMarioActive = false;
@@ -6334,8 +6312,8 @@ static void mb64_e2e_focus_object(void) {
         sReleasedGameplay = false;
         sGameplayReleaseFrames = 0;
         sMb64E2eFocusMarioPlaced = false;
-        printf("[MB64_E2E_FOCUS_CMD] target=%s serial=%d previous=%s file=%d env=%d active=%d mario=%d object=%d\n",
-               target, sMb64E2eFocusRequestSerial, sMb64E2eActiveTarget, fileEnabled, sEnvEnabled, sMb64E2eFocusActive,
+        printf("[MB64_E2E_FOCUS_CMD] target=%s serial=%d previous=%s active=%d mario=%d object=%d\n",
+               target, sMb64E2eFocusRequestSerial, sMb64E2eActiveTarget, sMb64E2eFocusActive,
                gMarioState != NULL, gMarioObject != NULL);
         fflush(stdout);
     }
@@ -6343,7 +6321,7 @@ static void mb64_e2e_focus_object(void) {
         strncmp(sMb64E2eActiveTarget, target, sizeof(sMb64E2eActiveTarget)) == 0) {
         mb64_e2e_ack_focus(target);
     }
-    if ((!sEnvEnabled && !fileEnabled) || sMb64E2eFocusActive ||
+    if (sMb64E2eFocusActive || target == NULL || target[0] == '\0' ||
         gMarioState == NULL || gMarioObject == NULL) {
         return;
     }
