@@ -4307,8 +4307,20 @@ static bool mb64_e2e_flat_seam_has_headroom(const mb64_tile_t *a,
     if (a == NULL || b == NULL) {
         return false;
     }
-    return !mb64_e2e_collision_tile_at(a->x, a->y + 1, a->z) &&
-           !mb64_e2e_collision_tile_at(b->x, b->y + 1, b->z);
+    s32 minX = MIN(a->x, b->x) - 1;
+    s32 maxX = MAX(a->x, b->x) + 1;
+    s32 minZ = MIN(a->z, b->z) - 1;
+    s32 maxZ = MAX(a->z, b->z) + 1;
+    for (s32 y = a->y + 1; y <= a->y + 2; y++) {
+        for (s32 z = minZ; z <= maxZ; z++) {
+            for (s32 x = minX; x <= maxX; x++) {
+                if (mb64_e2e_collision_tile_at(x, y, z)) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
 }
 
 static s32 mb64_e2e_wall_collisions_at(f32 x, f32 y, f32 z) {
@@ -4413,6 +4425,7 @@ static Mb64E2eSeamAuditSample mb64_e2e_sample_flat_seam_pair(const mb64_tile_t *
     f32 sparseMinFloor = 100000.0f;
     f32 sparseMaxFloor = -100000.0f;
     s32 sparseFloorCount = 0;
+    s32 authoredBlockerWalls = 0;
     Vec3f direction = { bx - ax, 0.0f, bz - az };
     vec3f_normalize(direction);
 
@@ -4462,6 +4475,16 @@ static Mb64E2eSeamAuditSample mb64_e2e_sample_flat_seam_pair(const mb64_tile_t *
         s32 upperCols = find_wall_collisions(&upper);
         set_find_wall_direction(direction, false, false);
         result.wallCount += lowerCols + upperCols;
+        for (s32 w = 0; w < lower.numWalls; w++) {
+            if (lower.walls[w] != NULL && lower.walls[w]->type == SURFACE_NO_CAM_COLLISION) {
+                authoredBlockerWalls++;
+            }
+        }
+        for (s32 w = 0; w < upper.numWalls; w++) {
+            if (upper.walls[w] != NULL && upper.walls[w]->type == SURFACE_NO_CAM_COLLISION) {
+                authoredBlockerWalls++;
+            }
+        }
         f32 lowerPush = sqrtf(sqr(lower.x - x) + sqr(lower.z - z));
         f32 upperPush = sqrtf(sqr(upper.x - x) + sqr(upper.z - z));
         if (lowerPush > result.maxPush) { result.maxPush = lowerPush; }
@@ -4471,6 +4494,7 @@ static Mb64E2eSeamAuditSample mb64_e2e_sample_flat_seam_pair(const mb64_tile_t *
     result.floorDelta = result.floorCount > 0 ? maxFloor - minFloor : 99999.0f;
     result.candidate = endpointA > -10000.0f &&
                        endpointB > -10000.0f &&
+                       (result.wallCount == 0 || authoredBlockerWalls < result.wallCount) &&
                        absf(endpointA - endpointB) <= MB64_E2E_SEAM_AUDIT_MAX_FLAT_DELTA &&
                        sparseFloorCount == 5 &&
                        sparseMaxFloor - sparseMinFloor <= MB64_E2E_SEAM_AUDIT_MAX_FLAT_DELTA;
