@@ -306,7 +306,7 @@ REQUIRED_SHOWRUNNER_LIBMB64_SYMBOLS: frozenset[str] = frozenset(
 REQUIRED_LUA_E2E_COMMAND_DISPATCH: tuple[tuple[str, str, str | None], ...] = (
     ("load command", 'command:match("^load:(.+)$")', None),
     ("selector command", 'command == "selector"', None),
-    ("camera spin command", 'command == "camera-spin-once"', '"mb64_e2e_start_camera_spin_once"'),
+    ("camera spin command", 'command == "camera-spin-once"', None),
     ("traversal nudge command", 'command:match("^traversal%-nudge")', '"mb64_e2e_start_traversal_nudge"'),
     ("death respawn command", 'command:match("^death%-respawn%-probe")', '"mb64_e2e_start_death_respawn_probe"'),
     ("death state reset command", 'command:match("^death%-state%-reset%-probe")', '"mb64_e2e_start_death_state_reset_probe"'),
@@ -972,6 +972,8 @@ def verify_mb64_e2e_lua_focus_boundary(coop_root: Path) -> list[str]:
     forbidden_smlua_fragments = {
         "obsolete focus source reader": "smlua_func_mb64_e2e_read_focus_request",
         "obsolete focus reader binding": '"mb64_e2e_read_focus_request"',
+        "obsolete C camera spin command hook": "smlua_func_mb64_e2e_start_camera_spin_once",
+        "obsolete C camera spin binding": '"mb64_e2e_start_camera_spin_once"',
     }
     for label, fragment in forbidden_smlua_fragments.items():
         if fragment in smlua:
@@ -984,6 +986,7 @@ def verify_mb64_e2e_lua_focus_boundary(coop_root: Path) -> list[str]:
         "Lua polls focus request": "read_e2e_focus_request()",
         "Lua forwards narrow focus request": "mb64_e2e_request_focus(target, serial)",
         "Lua dedupes focus requests": "gLastE2eFocusSerial",
+        "Lua owns camera spin primitive": "update_lua_camera_spin()",
     }
     for label, fragment in required_loader_fragments.items():
         if fragment not in loader:

@@ -1518,18 +1518,6 @@ int smlua_func_mb64_e2e_request_focus(lua_State* L) {
 }
 
 /**
- * mb64_e2e_start_camera_spin_once() -> nil
- *
- * Narrow E2E camera hook. The loader Lua mod owns command dispatch; C only
- * owns the camera primitive because it already updates the engine camera.
- */
-int smlua_func_mb64_e2e_start_camera_spin_once(lua_State* L) {
-    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
-    mb64_e2e_start_camera_spin_once();
-    return 0;
-}
-
-/**
  * mb64_e2e_start_traversal_nudge() -> nil
  *
  * Narrow E2E state-output hook. Lua owns command dispatch; C only owns the
@@ -2224,7 +2212,6 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_read_command", smlua_func_mb64_e2e_read_command);
     smlua_bind_function(L, "mb64_e2e_read_focus_file", smlua_func_mb64_e2e_read_focus_file);
     smlua_bind_function(L, "mb64_e2e_request_focus", smlua_func_mb64_e2e_request_focus);
-    smlua_bind_function(L, "mb64_e2e_start_camera_spin_once", smlua_func_mb64_e2e_start_camera_spin_once);
     smlua_bind_function(L, "mb64_e2e_start_traversal_nudge", smlua_func_mb64_e2e_start_traversal_nudge);
     smlua_bind_function(L, "mb64_e2e_start_death_respawn_probe", smlua_func_mb64_e2e_start_death_respawn_probe);
     smlua_bind_function(L, "mb64_e2e_start_death_state_reset_probe", smlua_func_mb64_e2e_start_death_state_reset_probe);

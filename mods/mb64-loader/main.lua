@@ -49,6 +49,8 @@ local gE2eCommandFile = mb64_get_env("MB64_E2E_COMMAND_FILE")
 local gE2eFocusFile = mb64_get_env("MB64_E2E_FOCUS_FILE")
 local gE2eFocusObjects = mb64_get_env("MB64_E2E_FOCUS_OBJECTS")
 local gE2eFocusTarget = mb64_get_env("MB64_E2E_FOCUS_TARGET")
+local gE2eCameraSpinEnv = mb64_get_env("MB64_E2E_CAMERA_SPIN")
+local gE2eCameraSpinStepEnv = mb64_get_env("MB64_E2E_CAMERA_SPIN_STEP")
 local gPackagedLevelPath = nil
 local gPackagedAutoload = mb64_get_env("MB64_E2E_PACKAGED_AUTOLOAD") ~= nil
 local gShouldAutoLoad = gEnvLevelPath ~= nil
@@ -90,6 +92,18 @@ local gSelectorOpenedFrame = 0
 local gLastE2eCommand = ""
 local gLastE2eFocusTarget = ""
 local gLastE2eFocusSerial = -1
+local MB64_E2E_CAMERA_SPIN_MAX = 0x10000
+local MB64_E2E_CAMERA_SPIN_DEFAULT_STEP = 0x0060
+local gE2eCameraSpinContinuous = gE2eCameraSpinEnv ~= nil
+    and gE2eCameraSpinEnv ~= ""
+    and gE2eCameraSpinEnv ~= "0"
+local gE2eCameraSpinActive = gE2eCameraSpinContinuous
+local gE2eCameraSpinProgress = 0
+local gE2eCameraSpinYaw = 0
+local gE2eCameraSpinStep = tonumber(gE2eCameraSpinStepEnv or "") or MB64_E2E_CAMERA_SPIN_DEFAULT_STEP
+if gE2eCameraSpinStep == 0 then
+    gE2eCameraSpinStep = MB64_E2E_CAMERA_SPIN_DEFAULT_STEP
+end
 local SELECTOR_PAGE_SIZE = 7
 local HUD_STATUS_X = 4
 local HUD_STATUS_Y = 72
@@ -535,6 +549,65 @@ local function read_e2e_focus_request()
     return nil, nil
 end
 
+local function set_vec3f(vec, x, y, z)
+    if vec == nil then return end
+    vec.x = x
+    vec.y = y
+    vec.z = z
+end
+
+local function start_lua_camera_spin_once()
+    gE2eCameraSpinActive = true
+    gE2eCameraSpinProgress = 0
+    gE2eCameraSpinYaw = 0
+    log_to_console("[MB64_E2E] lua camera spin received", CONSOLE_MESSAGE_INFO)
+end
+
+local function update_lua_camera_spin()
+    if not gE2eCameraSpinActive then return end
+
+    local m = gMarioStates[0]
+    if m == nil then return end
+
+    if gE2eCameraSpinProgress < MB64_E2E_CAMERA_SPIN_MAX then
+        local remaining = MB64_E2E_CAMERA_SPIN_MAX - gE2eCameraSpinProgress
+        local yawStep = gE2eCameraSpinStep
+        if remaining < yawStep then yawStep = remaining end
+        gE2eCameraSpinYaw = (gE2eCameraSpinYaw + yawStep) & 0xFFFF
+        gE2eCameraSpinProgress = gE2eCameraSpinProgress + yawStep
+    elseif not gE2eCameraSpinContinuous then
+        gE2eCameraSpinActive = false
+        if camera_unfreeze ~= nil then camera_unfreeze() end
+        return
+    end
+
+    local radius = 950.0
+    local focusX = m.pos.x
+    local focusY = m.pos.y + 140.0
+    local focusZ = m.pos.z
+    local posX = focusX + sins(gE2eCameraSpinYaw) * radius
+    local posY = focusY + 360.0
+    local posZ = focusZ + coss(gE2eCameraSpinYaw) * radius
+    local yaw = (gE2eCameraSpinYaw + 0x8000) & 0xFFFF
+
+    if m.area ~= nil and m.area.camera ~= nil then
+        set_vec3f(m.area.camera.focus, focusX, focusY, focusZ)
+        set_vec3f(m.area.camera.pos, posX, posY, posZ)
+        m.area.camera.yaw = yaw
+        m.area.camera.nextYaw = yaw
+    end
+    set_vec3f(gLakituState.focus, focusX, focusY, focusZ)
+    set_vec3f(gLakituState.pos, posX, posY, posZ)
+    set_vec3f(gLakituState.curFocus, focusX, focusY, focusZ)
+    set_vec3f(gLakituState.curPos, posX, posY, posZ)
+    set_vec3f(gLakituState.goalFocus, focusX, focusY, focusZ)
+    set_vec3f(gLakituState.goalPos, posX, posY, posZ)
+    gLakituState.yaw = yaw
+    gLakituState.nextYaw = yaw
+    if skip_camera_interpolation ~= nil then skip_camera_interpolation() end
+    if camera_freeze ~= nil then camera_freeze() end
+end
+
 local function update_selector()
     gFrameCount = gFrameCount + 1
     if mb64_e2e_request_focus ~= nil then
@@ -571,8 +644,8 @@ local function update_selector()
                     end
                 elseif command == "selector" then
                     open_selector()
-                elseif command == "camera-spin-once" and mb64_e2e_start_camera_spin_once ~= nil then
-                    mb64_e2e_start_camera_spin_once()
+                elseif command == "camera-spin-once" then
+                    start_lua_camera_spin_once()
                 elseif command:match("^traversal%-nudge") ~= nil and mb64_e2e_start_traversal_nudge ~= nil then
                     mb64_e2e_start_traversal_nudge()
                 elseif command:match("^death%-respawn%-probe") ~= nil and mb64_e2e_start_death_respawn_probe ~= nil then
@@ -672,6 +745,7 @@ local function update_selector()
     end
 end
 hook_event(HOOK_UPDATE, update_selector)
+hook_event(HOOK_UPDATE, update_lua_camera_spin)
 
 local function apply_host_level_sync()
     if is_host_authority() or not gModsReady then return end
