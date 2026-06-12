@@ -273,7 +273,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_BULLET_BILL] = MB64_EXT_MODEL("bullet_bill_cannon", E_MODEL_MB64_BILL_MAKER, bhvMb64BulletBillCannon, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_HEAVE_HO] = MB64_EXT_MODEL("heave_ho", E_MODEL_HEAVE_HO, bhvHeaveHo, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [MB64_OBJECT_TYPE_MOTOS] = MB64_EXT_MODEL("motos", E_MODEL_MAKER_MOTOS, bhvMb64Motos, MB64_Y_OFFSET_NONE, 2.0f, 0),
-    [MB64_OBJECT_TYPE_TREE] = MB64_EXT_MODEL("tree", E_MODEL_PALM_TREE, bhvTree, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD | MB64_OBJ_TREE_VARIANT),
+    [MB64_OBJECT_TYPE_TREE] = MB64_EXT_MODEL("tree", E_MODEL_MAKER_TREE_1, bhvTree, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD | MB64_OBJ_TREE_VARIANT),
     [MB64_OBJECT_TYPE_EXCL_BOX] = MB64_NATIVE_GEO("exclamation_box", bhvMb64ExclamationBox, MB64_Y_OFFSET_HALF_TILE, 2.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_MARIO_SPAWN] = MB64_SKIP_OBJECT("mario_spawn"),
     [MB64_OBJECT_TYPE_REX] = MB64_EXT_MODEL("rex", E_MODEL_REX, bhvMb64Rex, MB64_Y_OFFSET_NONE, 1.5f, 0),
@@ -283,7 +283,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_FIRE_BRO] = MB64_EXT_MODEL("fire_bro", E_MODEL_HAMMER_BRO, bhvMb64FireBro, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CHICKEN] = MB64_EXT_MODEL("chicken", E_MODEL_MAKER_CHICKEN, bhvMb64Chicken, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_PHANTASM] = MB64_EXT_MODEL("phantasm", E_MODEL_MARIO, bhvMb64Phantasm, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_WARP_PIPE] = MB64_EXT_MODEL("warp_pipe", E_MODEL_BITS_WARP_PIPE, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_WARP_PIPE] = MB64_EXT_MODEL("warp_pipe", E_MODEL_MAKER_PIPE, bhvStaticObject, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_BADGE] = MB64_EXT_MODEL("badge", E_MODEL_BADGE, bhvMb64Badge, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_KING_BOBOMB] = MB64_EXT_MODEL("king_bobomb", MB64_EXPECTED_KING_BOBOMB_MODEL, bhvKingBobomb, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_KING_WHOMP] = MB64_EXT_MODEL("king_whomp", E_MODEL_WHOMP, bhvWhompKingBoss, MB64_Y_OFFSET_NONE, 2.0f, 0),
@@ -302,7 +302,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_TEST_MARIO] = MB64_SKIP_OBJECT("test_mario"),
     [MB64_OBJECT_TYPE_THWOMP] = MB64_EXT_MODEL("thwomp", E_MODEL_THWOMP, bhvThwomp, MB64_Y_OFFSET_NONE, 1.5f, 0),
     [MB64_OBJECT_TYPE_WHOMP] = MB64_EXT_MODEL("whomp", E_MODEL_WHOMP, bhvSmallWhomp, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_GRINDEL] = MB64_EXT_MODEL("grindel", E_MODEL_THWOMP, bhvGrindel, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_GRINDEL] = MB64_EXT_MODEL("grindel", E_MODEL_MAKER_GRINDEL, bhvGrindel, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_LAKITU] = MB64_EXT_MODEL("lakitu", E_MODEL_ENEMY_LAKITU, bhvEnemyLakitu, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_FLY_GUY] = MB64_EXT_MODEL("fly_guy", E_MODEL_FLYGUY, bhvFlyGuy, MB64_Y_OFFSET_HALF_TILE, 1.5f, 0),
     [MB64_OBJECT_TYPE_SNUFIT] = MB64_EXT_MODEL("snufit", E_MODEL_SNUFIT, bhvSnufit, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
@@ -316,7 +316,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_RED_FLAME] = MB64_EXT_MODEL("red_flame", E_MODEL_RED_FLAME, bhvFlame, MB64_Y_OFFSET_90, 7.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_BLUE_FLAME] = MB64_EXT_MODEL("blue_flame", E_MODEL_BLUE_FLAME, bhvFlame, MB64_Y_OFFSET_90, 7.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_FIRE_SPITTER] = MB64_EXT_MODEL("fire_spitter", E_MODEL_BOWLING_BALL, bhvFireSpitter, MB64_Y_OFFSET_HALF_TILE, 0.2f, MB64_OBJ_BILLBOARD),
-    [MB64_OBJECT_TYPE_FLAMETHROWER] = MB64_EXT_MODEL("flamethrower", E_MODEL_NONE, bhvFlamethrower, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_FLAMETHROWER] = MB64_EXT_MODEL("flamethrower", E_MODEL_MAKER_FLAMETHROWER, bhvFlamethrower, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_SPINDRIFT] = MB64_EXT_MODEL("spindrift", E_MODEL_SPINDRIFT, bhvSpindrift, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_MR_BLIZZARD] = MB64_EXT_MODEL("mr_blizzard", E_MODEL_MR_BLIZZARD, bhvMrBlizzard, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_MONEYBAG] = MB64_EXT_MODEL("moneybag", E_MODEL_MONEYBAG, bhvMoneybagHidden, MB64_Y_OFFSET_NONE, 1.0f, 0),
@@ -343,7 +343,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_COBIE] = MB64_EXT_MODEL("cobie", E_MODEL_MAKER_COBIE, bhvMb64Cobie, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CONVEYOR] = MB64_NATIVE_GEO("conveyor", bhvMb64Conveyor, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_TIMEDBLOCK] = MB64_NATIVE_GEO("timed_block", bhvMb64TimedBlock, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
-    [MB64_OBJECT_TYPE_TRIGGER] = MB64_EXT_MODEL("trigger", E_MODEL_TRANSPARENT_STAR, bhvHiddenStarTrigger, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
+    [MB64_OBJECT_TYPE_TRIGGER] = MB64_EXT_MODEL("trigger", E_MODEL_MAKER_IMBUE_TRIGGER, bhvHiddenStarTrigger, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_TRIGGER_STAR] = MB64_EXT_MODEL("trigger_star", E_MODEL_TRANSPARENT_STAR, bhvHiddenStar, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
 };
 
@@ -848,10 +848,12 @@ static void mb64_init_platform_trajectory(struct Object *obj, const mb64_obj_t *
 
 static enum ModelExtendedId mb64_tree_model_for_param(u8 bparam) {
     switch (bparam) {
-        case 0: return E_MODEL_BUBBLY_TREE;
-        case 1: return E_MODEL_PALM_TREE;
-        case 2: return E_MODEL_COURTYARD_SPIKY_TREE;
-        case 3: return E_MODEL_SNOW_TREE;
+        case 0: return E_MODEL_MAKER_TREE_1;
+        case 1: return E_MODEL_MAKER_TREE_2;
+        case 2: return E_MODEL_MAKER_TREE_3;
+        case 3: return E_MODEL_MAKER_TREE_4;
+        case 4: return E_MODEL_MAKER_TREE_5;
+        case 5: return E_MODEL_MAKER_TREE_6;
         default: return E_MODEL_ERROR_MODEL;
     }
 }
@@ -955,6 +957,16 @@ static bool mb64_extended_model_requires_dynamic_load(enum ModelExtendedId extId
         case E_MODEL_SPINDRIFT:
         case E_MODEL_MR_BLIZZARD:
         case E_MODEL_SNUFIT:
+        case E_MODEL_MAKER_TREE_1:
+        case E_MODEL_MAKER_TREE_2:
+        case E_MODEL_MAKER_TREE_3:
+        case E_MODEL_MAKER_TREE_4:
+        case E_MODEL_MAKER_TREE_5:
+        case E_MODEL_MAKER_TREE_6:
+        case E_MODEL_MAKER_PIPE:
+        case E_MODEL_MAKER_GRINDEL:
+        case E_MODEL_MAKER_FLAMETHROWER:
+        case E_MODEL_MAKER_IMBUE_TRIGGER:
             return true;
         default:
             return false;
@@ -1012,13 +1024,13 @@ static void mb64_validate_expected_object_assets(void) {
             continue;
         }
         if ((adapter->flags & MB64_OBJ_TREE_VARIANT) != 0) {
-            for (u8 bparam = 0; bparam < 4; bparam++) {
-                u16 treeModel = MODEL_ERROR_MODEL;
-                if (!mb64_native_model_for_extended(mb64_tree_model_for_param(bparam), &treeModel) ||
-                    treeModel == MODEL_ERROR_MODEL) {
+            for (u8 bparam = 0; bparam < 6; bparam++) {
+                enum ModelExtendedId treeModel = mb64_tree_model_for_param(bparam);
+                if (treeModel == E_MODEL_ERROR_MODEL || treeModel >= E_MODEL_MAX ||
+                    !mb64_extended_model_requires_dynamic_load(treeModel)) {
                     printf("[MB64_OBJECTS] EXPECTED_ASSET_MISMATCH type=%u name=%s tree_bparam=%u table_model=%d source=%d resolved=%u behavior_id=%d\n",
                            i, adapter->name != NULL ? adapter->name : "unknown", bparam,
-                           adapter->model, adapter->modelSource, treeModel,
+                           adapter->model, adapter->modelSource, MODEL_ERROR_MODEL,
                            adapter->behavior != NULL ? (s32)get_id_from_behavior(adapter->behavior) : -1);
                 }
             }

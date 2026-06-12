@@ -415,6 +415,16 @@ enum ModelExtendedId {
     E_MODEL_MAKER_TOAD,
     E_MODEL_MAKER_TUXIE,
     E_MODEL_MAKER_UKIKI,
+    E_MODEL_MAKER_TREE_1,
+    E_MODEL_MAKER_TREE_2,
+    E_MODEL_MAKER_TREE_3,
+    E_MODEL_MAKER_TREE_4,
+    E_MODEL_MAKER_TREE_5,
+    E_MODEL_MAKER_TREE_6,
+    E_MODEL_MAKER_PIPE,
+    E_MODEL_MAKER_GRINDEL,
+    E_MODEL_MAKER_FLAMETHROWER,
+    E_MODEL_MAKER_IMBUE_TRIGGER,
 
     /* MB64-only extended models are appended to avoid renumbering vanilla IDs. */
     E_MODEL_MB64_BULLET_BILL,

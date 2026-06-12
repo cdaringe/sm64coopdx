@@ -72,6 +72,8 @@ extern const struct AnimationTable bully_seg5_anims_0500470C;
 #include "billmask/geo_header.h"
 #include "moleman3/geo_header.h"
 #include "cobie2/geo_header.h"
+#include "gooner/geo_header.h"
+#include "imbuet/geo_header.h"
 extern const GeoLayout mb64_green_coin_geo[];
 extern const Gfx mb64_coin_seg3_dl_yellow_0[];
 extern const Gfx mb64_coin_seg3_dl_yellow_22_5[];

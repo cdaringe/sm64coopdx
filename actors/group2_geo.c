@@ -39,6 +39,8 @@
 #include "billmask/geo.inc.c"
 #include "moleman3/geo.inc.c"
 #include "cobie2/geo.inc.c"
+#include "gooner/geo.inc.c"
+#include "imbuet/geo.inc.c"
 #define LAYER_COIN LAYER_ALPHA
 #define yellow_coin_geo mb64_coin_yellow_coin_geo
 #define yellow_coin_no_shadow_geo mb64_coin_yellow_coin_no_shadow_geo

@@ -52,6 +52,9 @@
 #include "cobie2/model.inc.c"
 #include "cobie2/anims/data.inc.c"
 #include "cobie2/anims/table.inc.c"
+#include "gooner/model.inc.c"
+#include "gooner/collision.inc.c"
+#include "imbuet/model.inc.c"
 
 #define coin_seg3_dl_start mb64_coin_seg3_dl_start
 #define coin_seg3_dl_end mb64_coin_seg3_dl_end

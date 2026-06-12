@@ -490,6 +490,16 @@ struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO(E_MODEL_MAKER_TOAD,                     mb64_maker_toad_geo),
     MODEL_UTIL_GEO(E_MODEL_MAKER_TUXIE,                    mb64_maker_penguin_geo),
     MODEL_UTIL_GEO(E_MODEL_MAKER_UKIKI,                    mb64_maker_ukiki_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_TREE_1,                   bubbly_tree_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_TREE_2,                   palm_tree_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_TREE_3,                   spiky_tree_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_TREE_4,                   snow_tree_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_TREE_5,                   bubbly_tree_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_TREE_6,                   spiky_tree_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_PIPE,                     warp_pipe_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_GRINDEL,                  ssl_geo_000734),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_FLAMETHROWER,             gooner_geo),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_IMBUE_TRIGGER,            imbuet_geo),
 };
 
 #define CUSTOM_MODEL_CHUNK_SIZE 256
