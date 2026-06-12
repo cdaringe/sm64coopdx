@@ -533,6 +533,8 @@ local function update_selector()
                     mb64_e2e_start_traversal_nudge()
                 elseif command:match("^death%-respawn%-probe") ~= nil and mb64_e2e_start_death_respawn_probe ~= nil then
                     mb64_e2e_start_death_respawn_probe()
+                elseif command:match("^death%-state%-reset%-probe") ~= nil and mb64_e2e_start_death_state_reset_probe ~= nil then
+                    mb64_e2e_start_death_state_reset_probe()
                 elseif mb64_e2e_apply_command ~= nil then
                     mb64_e2e_apply_command(command)
                 end

@@ -1519,6 +1519,18 @@ int smlua_func_mb64_e2e_start_death_respawn_probe(lua_State* L) {
 }
 
 /**
+ * mb64_e2e_start_death_state_reset_probe() -> nil
+ *
+ * Narrow E2E death-state reset hook. Lua owns command dispatch; C only owns
+ * the probe state machine because it mutates and samples engine death state.
+ */
+int smlua_func_mb64_e2e_start_death_state_reset_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_death_state_reset_probe();
+    return 0;
+}
+
+/**
  * mb64_e2e_set_network_loading(active, version, downloadedBytes, totalBytes) -> nil
  *
  * Test-only status bridge used by the MB64 loader mod so the multiplayer E2E
@@ -2021,6 +2033,7 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_start_camera_spin_once", smlua_func_mb64_e2e_start_camera_spin_once);
     smlua_bind_function(L, "mb64_e2e_start_traversal_nudge", smlua_func_mb64_e2e_start_traversal_nudge);
     smlua_bind_function(L, "mb64_e2e_start_death_respawn_probe", smlua_func_mb64_e2e_start_death_respawn_probe);
+    smlua_bind_function(L, "mb64_e2e_start_death_state_reset_probe", smlua_func_mb64_e2e_start_death_state_reset_probe);
     smlua_bind_function(L, "mb64_e2e_set_network_loading", smlua_func_mb64_e2e_set_network_loading);
     smlua_bind_function(L, "mb64_get_loaded_level_info", smlua_func_mb64_get_loaded_level_info);
     smlua_bind_function(L, "mb64_get_collision_probe", smlua_func_mb64_get_collision_probe);

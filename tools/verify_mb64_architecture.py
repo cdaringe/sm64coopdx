@@ -121,7 +121,6 @@ ALLOWED_C_MB64_E2E_COMMAND_PREFIXES: frozenset[str] = frozenset(
         "cliff-audit",
         "death-bubble-probe",
         "death-plane-probe",
-        "death-state-reset-probe",
         "exclamation-box-content-probe",
         "fence-ground-probe",
         "flat-seam-probe",

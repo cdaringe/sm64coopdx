@@ -429,6 +429,16 @@ void mb64_e2e_start_death_respawn_probe(void) {
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "death_respawn");
 }
 
+static void mb64_e2e_mark_death_state_reset_target(void) {
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "death_state_reset");
+}
+
+void mb64_e2e_start_death_state_reset_probe(void) {
+    mb64_e2e_record_lua_command("death-state-reset-probe");
+    mb64_e2e_probe_death_state_reset();
+    mb64_e2e_mark_death_state_reset_target();
+}
+
 static bool mb64_e2e_command_starts_with(const char *command, const char *prefix) {
     return command != NULL && prefix != NULL && strncmp(command, prefix, strlen(prefix)) == 0;
 }
@@ -476,8 +486,6 @@ void mb64_e2e_apply_command(const char *command) {
         mb64_e2e_probe_death_plane();
     } else if (strncmp(command, "death-bubble-probe", 18) == 0) {
         mb64_e2e_probe_death_bubble();
-    } else if (strncmp(command, "death-state-reset-probe", 23) == 0) {
-        mb64_e2e_probe_death_state_reset();
     } else if (strncmp(command, "fence-ground-probe", 18) == 0) {
         mb64_e2e_probe_fence_ground();
     } else if (strncmp(command, "bottom-collision-probe", 22) == 0) {
@@ -5526,6 +5534,7 @@ static void mb64_e2e_update_death_state_reset_probe(void) {
             sMb64E2eDeathStateResetProbePhase = MB64_E2E_DEATH_RESET_PHASE_DIE;
             sMb64E2eDeathPlaneProbePassed = -1;
             mb64_e2e_probe_death_plane();
+            mb64_e2e_mark_death_state_reset_target();
             printf("[MB64_E2E] death state reset probe collected reds star_delta=%d counter=%d; triggering death plane\n",
                    sMb64E2eDeathStateResetProbeStarDelta,
                    sMb64E2eDeathStateResetProbeResetHiddenCounter);
@@ -5576,6 +5585,7 @@ static void mb64_e2e_update_death_state_reset_probe(void) {
             sMb64E2eDeathStateResetProbePassed = 1;
             sMb64E2eDeathStateResetProbeFrames = 0;
             sMb64E2eDeathStateResetProbePhase = MB64_E2E_DEATH_RESET_PHASE_IDLE;
+            mb64_e2e_mark_death_state_reset_target();
             printf("[MB64_E2E] death state reset probe passed distance=%.3f reset_reds=%d hidden_stars=%d hidden_counter=%d star_delta=%d health=%d hurt=%d heal=%d coins=%d hud_coins=%d\n",
                    (double)sMb64E2eDeathStateResetProbeDistance,
                    sMb64E2eDeathStateResetProbeResetRedCoins,
