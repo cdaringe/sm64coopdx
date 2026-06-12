@@ -1531,6 +1531,54 @@ int smlua_func_mb64_e2e_start_death_state_reset_probe(lua_State* L) {
 }
 
 /**
+ * mb64_e2e_start_quicksand_death_probe() -> nil
+ *
+ * Narrow E2E quicksand hook. Lua owns command dispatch; C only owns the
+ * authored-material sampler and Mario action probe.
+ */
+int smlua_func_mb64_e2e_start_quicksand_death_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_quicksand_death_probe();
+    return 0;
+}
+
+/**
+ * mb64_e2e_start_material_surfaces_probe() -> nil
+ *
+ * Narrow E2E material-surface hook. Lua owns command dispatch; C only owns the
+ * terrain-surface audit over loaded MB64 collision.
+ */
+int smlua_func_mb64_e2e_start_material_surfaces_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_material_surfaces_probe();
+    return 0;
+}
+
+/**
+ * mb64_e2e_start_death_plane_probe() -> nil
+ *
+ * Narrow E2E death-plane hook. Lua owns command dispatch; C only owns the
+ * engine action/warp sampler.
+ */
+int smlua_func_mb64_e2e_start_death_plane_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_death_plane_probe();
+    return 0;
+}
+
+/**
+ * mb64_e2e_start_death_bubble_probe() -> nil
+ *
+ * Narrow E2E death-bubble hook. Lua owns command dispatch; C only owns the
+ * engine death-bubble sampler.
+ */
+int smlua_func_mb64_e2e_start_death_bubble_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_death_bubble_probe();
+    return 0;
+}
+
+/**
  * mb64_e2e_set_network_loading(active, version, downloadedBytes, totalBytes) -> nil
  *
  * Test-only status bridge used by the MB64 loader mod so the multiplayer E2E
@@ -2034,6 +2082,10 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_start_traversal_nudge", smlua_func_mb64_e2e_start_traversal_nudge);
     smlua_bind_function(L, "mb64_e2e_start_death_respawn_probe", smlua_func_mb64_e2e_start_death_respawn_probe);
     smlua_bind_function(L, "mb64_e2e_start_death_state_reset_probe", smlua_func_mb64_e2e_start_death_state_reset_probe);
+    smlua_bind_function(L, "mb64_e2e_start_quicksand_death_probe", smlua_func_mb64_e2e_start_quicksand_death_probe);
+    smlua_bind_function(L, "mb64_e2e_start_material_surfaces_probe", smlua_func_mb64_e2e_start_material_surfaces_probe);
+    smlua_bind_function(L, "mb64_e2e_start_death_plane_probe", smlua_func_mb64_e2e_start_death_plane_probe);
+    smlua_bind_function(L, "mb64_e2e_start_death_bubble_probe", smlua_func_mb64_e2e_start_death_bubble_probe);
     smlua_bind_function(L, "mb64_e2e_set_network_loading", smlua_func_mb64_e2e_set_network_loading);
     smlua_bind_function(L, "mb64_get_loaded_level_info", smlua_func_mb64_get_loaded_level_info);
     smlua_bind_function(L, "mb64_get_collision_probe", smlua_func_mb64_get_collision_probe);

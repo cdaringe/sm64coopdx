@@ -439,6 +439,27 @@ void mb64_e2e_start_death_state_reset_probe(void) {
     mb64_e2e_mark_death_state_reset_target();
 }
 
+void mb64_e2e_start_quicksand_death_probe(void) {
+    mb64_e2e_record_lua_command("quicksand-death-probe");
+    mb64_e2e_probe_quicksand_death();
+}
+
+void mb64_e2e_start_material_surfaces_probe(void) {
+    mb64_e2e_record_lua_command("material-surfaces-probe");
+    mb64_e2e_probe_material_surfaces();
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "material_surfaces");
+}
+
+void mb64_e2e_start_death_plane_probe(void) {
+    mb64_e2e_record_lua_command("death-plane-probe");
+    mb64_e2e_probe_death_plane();
+}
+
+void mb64_e2e_start_death_bubble_probe(void) {
+    mb64_e2e_record_lua_command("death-bubble-probe");
+    mb64_e2e_probe_death_bubble();
+}
+
 static bool mb64_e2e_command_starts_with(const char *command, const char *prefix) {
     return command != NULL && prefix != NULL && strncmp(command, prefix, strlen(prefix)) == 0;
 }
@@ -478,14 +499,6 @@ void mb64_e2e_apply_command(const char *command) {
         mb64_e2e_probe_spire_spawn_bridge_seam();
     } else if (mb64_e2e_command_starts_with(command, "spire-spawn-bridge-seam-visual")) {
         mb64_e2e_visual_spire_spawn_bridge_seam();
-    } else if (strncmp(command, "quicksand-death-probe", 21) == 0) {
-        mb64_e2e_probe_quicksand_death();
-    } else if (strncmp(command, "material-surfaces-probe", 23) == 0) {
-        mb64_e2e_probe_material_surfaces();
-    } else if (strncmp(command, "death-plane-probe", 17) == 0) {
-        mb64_e2e_probe_death_plane();
-    } else if (strncmp(command, "death-bubble-probe", 18) == 0) {
-        mb64_e2e_probe_death_bubble();
     } else if (strncmp(command, "fence-ground-probe", 18) == 0) {
         mb64_e2e_probe_fence_ground();
     } else if (strncmp(command, "bottom-collision-probe", 22) == 0) {
