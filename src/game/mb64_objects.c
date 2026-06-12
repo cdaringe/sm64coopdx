@@ -2032,15 +2032,7 @@ void bhv_mb64_woodplat_col_init(void) {
 }
 
 static struct ObjectHitbox sMb64GreenCoinHitbox = {
-    INTERACT_COIN,
-    0,
-    3,
-    0,
-    0,
-    100,
-    64,
-    0,
-    0,
+    .interactType = INTERACT_COIN,
 };
 
 extern s32 bhv_coin_sparkles_init(void);
