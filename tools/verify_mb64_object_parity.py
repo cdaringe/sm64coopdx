@@ -82,7 +82,6 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_TOAD": ExceptionSpec(frozenset({"behavior", "runtime_model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; MB64 maker geo currently stalls DynOS, so runtime uses the native Toad model as visible temporary debt"),
     "OBJECT_TYPE_TUXIE": ExceptionSpec(frozenset({"behavior", "runtime_model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; MB64 maker geo currently stalls DynOS, so runtime uses the native Penguin model as visible temporary debt"),
     "OBJECT_TYPE_UKIKI": ExceptionSpec(frozenset({"behavior", "runtime_model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; MB64 maker geo currently stalls DynOS, so runtime uses the native Ukiki model as visible temporary debt"),
-    "OBJECT_TYPE_TRIGGER": ExceptionSpec(frozenset({"behavior"}), "visible MB64 trigger marker is registered; behavior uses CoopDx hidden-star trigger adapter until MB64 trigger behavior is exported"),
 }
 
 
@@ -265,7 +264,7 @@ BEHAVIOR_OWNED_MODEL_TYPES = frozenset({
 STATIC_BEHAVIOR_STANDIN_TYPES = frozenset({
 })
 
-MAX_ALLOWED_GAPS = 23
+MAX_ALLOWED_GAPS = 22
 MAX_RUNTIME_MODEL_FALLBACKS = 3
 MAX_MODEL_ONLY_GAPS = 0
 

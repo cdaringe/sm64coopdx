@@ -302,7 +302,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_COBIE] = MB64_EXT_MODEL("cobie", E_MODEL_MAKER_COBIE, bhvMb64Cobie, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CONVEYOR] = MB64_NATIVE_GEO("conveyor", bhvMb64Conveyor, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_TIMEDBLOCK] = MB64_NATIVE_GEO("timed_block", bhvMb64TimedBlock, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_MAKER_SCALE),
-    [MB64_OBJECT_TYPE_TRIGGER] = MB64_EXT_MODEL("trigger", E_MODEL_MAKER_IMBUE_TRIGGER, bhvHiddenStarTrigger, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
+    [MB64_OBJECT_TYPE_TRIGGER] = MB64_EXT_MODEL("trigger", E_MODEL_MAKER_IMBUE_TRIGGER, bhvStaticObject, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_TRIGGER_STAR] = MB64_EXT_MODEL("trigger_star", E_MODEL_TRANSPARENT_STAR, bhvHiddenStar, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
 };
 
@@ -5508,6 +5508,45 @@ struct Object *mb64_objects_stage_bullet_bill_for_e2e(f32 x, f32 y, f32 z, s16 y
     return bullet;
 }
 
+static bool mb64_spawn_hidden_star_trigger_proxy(const mb64_obj_t *src, u32 *failed, u32 *dropped) {
+    if (sSpawnedObjectCount >= MB64_OBJECT_LIMIT) {
+        if (dropped != NULL) {
+            (*dropped)++;
+        }
+        printf("[MB64_OBJECTS] drop_limit synthesized_hidden_star_trigger grid=(%u,%u,%u)\n",
+               src->x, src->y, src->z);
+        return false;
+    }
+
+    struct Object *trigger = spawn_object(gMarioObject, MODEL_NONE, bhvHiddenStarTrigger);
+    if (trigger == NULL) {
+        if (failed != NULL) {
+            (*failed)++;
+        }
+        printf("[MB64_OBJECTS] spawn_failed synthesized_hidden_star_trigger grid=(%u,%u,%u)\n",
+               src->x, src->y, src->z);
+        return false;
+    }
+
+    trigger->oPosX = mb64_object_x(src->x);
+    trigger->oPosY = mb64_object_y(src->y, MB64_Y_OFFSET_HALF_TILE);
+    trigger->oPosZ = mb64_object_z(src->z);
+    trigger->oHomeX = trigger->oPosX;
+    trigger->oHomeY = trigger->oPosY;
+    trigger->oHomeZ = trigger->oPosZ;
+    trigger->oFaceAngleYaw = (s16)(src->rot * 0x4000);
+    trigger->oMoveAngleYaw = trigger->oFaceAngleYaw;
+    trigger->oBehParams2ndByte = src->bparam;
+    trigger->oBehParams = ((u32)src->bparam << 16);
+    trigger->oMb64AuthoredType = src->type;
+    trigger->oMb64AuthoredImbue = src->imbue;
+    sSpawnedObjects[sSpawnedObjectCount++] = trigger;
+    printf("[MB64_OBJECTS] synthesized_hidden_star_trigger grid=(%u,%u,%u) pos=(%.1f,%.1f,%.1f)\n",
+           src->x, src->y, src->z,
+           (double)trigger->oPosX, (double)trigger->oPosY, (double)trigger->oPosZ);
+    return true;
+}
+
 void mb64_objects_spawn(const mb64_level_t *lvl) {
     u32 unsupported[MB64_OBJECT_TYPE_COUNT] = { 0 };
     u32 unsupportedCount = 0;
@@ -5548,6 +5587,15 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     }
     if (gCurrentArea != NULL) {
         gCurrentArea->numRedCoins = redCoinCount;
+    }
+
+    if (hasTrigger && hasTriggerStar) {
+        for (u32 i = 0; lvl->objects != NULL && i < lvl->header.object_count; i++) {
+            const mb64_obj_t *src = &lvl->objects[i];
+            if (src->type == MB64_OBJECT_TYPE_TRIGGER) {
+                (void)mb64_spawn_hidden_star_trigger_proxy(src, &failed, &dropped);
+            }
+        }
     }
 
     for (u32 i = 0; lvl->objects != NULL && i < lvl->header.object_count; i++) {
