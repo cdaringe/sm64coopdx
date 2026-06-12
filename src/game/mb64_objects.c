@@ -4364,7 +4364,6 @@ static struct Object *mb64_nearest_floor_switch_hidden_objects(void) {
 static void mb64_hidden_breakable_box_actions(void) {
     struct Object *floorSwitch;
     struct Object *obj = gCurrentObject;
-    const mb64_floor_switch_config_t *config = mb64_floor_switch_config();
     const u8 doubleTime = FALSE;
     if (obj == NULL) {
         return;
@@ -4386,10 +4385,14 @@ static void mb64_hidden_breakable_box_actions(void) {
             cur_obj_unhide();
         }
     } else if (obj->oAction == 1) {
+        const int hiddenBoxTimer = mb64_floor_switch_hidden_box_timer(doubleTime) - obj->oTimer;
         cur_obj_become_tangible();
-        if (cur_obj_wait_then_blink(mb64_floor_switch_hidden_box_timer(doubleTime) - config->hidden_box_blink_frames,
-                                    config->hidden_box_blink_frames / 2)) {
+        if (mb64_floor_switch_should_timeout(obj->oTimer, doubleTime)) {
             obj->oAction = 0;
+        } else if (mb64_hidden_box_should_blink(hiddenBoxTimer)) {
+            cur_obj_disable_rendering();
+        } else {
+            cur_obj_enable_rendering();
         }
         if (cur_obj_was_attacked_or_ground_pounded()) {
             spawn_mist_particles();

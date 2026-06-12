@@ -141,6 +141,7 @@ REQUIRED_FLOOR_SWITCH_LIBMB64_CALLS: frozenset[str] = frozenset(
         "mb64_floor_switch_should_press",
         "mb64_floor_switch_scale_done",
         "mb64_floor_switch_should_timeout",
+        "mb64_hidden_box_should_blink",
     }
 )
 
