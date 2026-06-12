@@ -204,11 +204,17 @@ REQUIRED_BRO_LIBMB64_CALLS: frozenset[str] = frozenset(
         "mb64_fire_bro_can_throw",
         "mb64_fire_bro_should_start_throw",
         "mb64_fire_bro_should_repeat_or_jump",
+        "mb64_fire_bro_should_delete_fireball",
+        "mb64_fire_bro_should_bounce_fireball",
         "mb64_hammer_bro_config",
         "mb64_hammer_projectile_hitbox",
         "mb64_hammer_bro_can_throw",
         "mb64_hammer_bro_should_start_throw",
+        "mb64_hammer_bro_should_leave_hold",
         "mb64_hammer_bro_should_repeat_or_jump",
+        "mb64_hammer_bro_random_range",
+        "mb64_hammer_bro_hurt_quicksand_depth",
+        "mb64_hammer_bro_projectile_y_offset",
         "mb64_hammer_should_arm_hitbox",
         "mb64_hammer_should_delete",
     }
@@ -301,9 +307,49 @@ REQUIRED_SHOWRUNNER_LIBMB64_SYMBOLS: frozenset[str] = frozenset(
         "MB64_SHOWRUNNER_FLAME_ACT_EXIST",
         "MB64_SHOWRUNNER_FLAME_ACT_DELETE",
         "mb64_showrunner_config",
+        "mb64_showrunner_should_trigger",
+        "mb64_showrunner_should_spawn_spike",
+        "mb64_showrunner_should_start_tennis_projectile",
+        "mb64_showrunner_should_recover_from_stun",
+        "mb64_showrunner_should_leave_damaged",
+        "mb64_showrunner_should_drop_items",
+        "mb64_showrunner_should_shrink",
+        "mb64_showrunner_should_delete",
+        "mb64_showrunner_should_spawn_ballerina_projectile",
+        "mb64_showrunner_should_spawn_phantasm_release_flames",
+        "mb64_showrunner_spike_should_lock_to_mario",
+        "mb64_showrunner_spike_should_leave_rumble",
+        "mb64_showrunner_spike_should_finish_rising",
+        "mb64_showrunner_spike_should_retract",
+        "mb64_showrunner_spike_should_delete",
+        "mb64_showrunner_tennis_should_return_to_parent",
+        "mb64_showrunner_tennis_should_reset_parent",
+        "mb64_showrunner_tennis_should_stun_parent",
+        "mb64_showrunner_tennis_trail_should_delete",
         "mb64_showrunner_thwomp_flame_should_leave_exist",
         "mb64_showrunner_thwomp_flame_should_delete",
+        "mb64_showrunner_thwomp_flame_scale",
+        "mb64_showrunner_cosmic_projectile_should_delete",
     }
+)
+
+REQUIRED_LIBMB64_SYMBOL_GROUPS: tuple[tuple[str, frozenset[str]], ...] = (
+    ("wood platform", REQUIRED_WOODPLAT_LIBMB64_CALLS),
+    ("looping platform", REQUIRED_LOOPING_PLATFORM_LIBMB64_CALLS),
+    ("exclamation box", REQUIRED_EXCLAMATION_BOX_LIBMB64_CALLS),
+    ("floor switch", REQUIRED_FLOOR_SWITCH_LIBMB64_CALLS),
+    ("conveyor", REQUIRED_CONVEYOR_LIBMB64_CALLS),
+    ("noteblock", REQUIRED_NOTEBLOCK_LIBMB64_CALLS),
+    ("on/off", REQUIRED_ONOFF_LIBMB64_CALLS),
+    ("crablet", REQUIRED_CRABLET_LIBMB64_CALLS),
+    ("bro", REQUIRED_BRO_LIBMB64_CALLS),
+    ("aux behavior", REQUIRED_AUX_BEHAVIOR_LIBMB64_CALLS),
+    ("collectible", REQUIRED_COLLECTIBLE_BEHAVIOR_LIBMB64_CALLS),
+    ("phantasm", REQUIRED_PHANTASM_LIBMB64_CALLS),
+    ("reinforced box", REQUIRED_REINFORCED_BOX_LIBMB64_CALLS),
+    ("fire spinner", REQUIRED_FIRE_SPINNER_LIBMB64_CALLS),
+    ("hitbox", REQUIRED_HITBOX_LIBMB64_CALLS),
+    ("showrunner", REQUIRED_SHOWRUNNER_LIBMB64_SYMBOLS),
 )
 
 REQUIRED_LUA_E2E_COMMAND_DISPATCH: tuple[tuple[str, str, str | None], ...] = (
@@ -910,6 +956,24 @@ def verify_static_hitbox_payloads_use_libmb64(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_required_libmb64_symbols_are_exported(coop_root: Path) -> list[str]:
+    libmb64_header = coop_root.resolve().parent / "Mario-Builder-64" / "libmb64" / "mb64.h"
+    if not libmb64_header.exists():
+        return [f"{libmb64_header}: missing libmb64 header for MB64 behavior ownership proof"]
+
+    header = read_text(libmb64_header)
+    failures: list[str] = []
+    for group, symbols in REQUIRED_LIBMB64_SYMBOL_GROUPS:
+        missing = sorted(symbol for symbol in symbols if symbol not in header)
+        if missing:
+            failures.append(
+                "MB64 behavior architecture verifier requires libmb64-owned "
+                f"{group} symbols that are not exported by libmb64/mb64.h: "
+                f"{', '.join(missing)}"
+            )
+    return failures
+
+
 def verify_mb64_host_load_boundary(coop_root: Path) -> list[str]:
     smlua_path = coop_root / "src/pc/lua/smlua_functions.c"
     loader_path = coop_root / "mods/mb64-loader/main.lua"
@@ -1026,6 +1090,7 @@ def main() -> int:
     failures.extend(verify_fire_spinner_adapter_uses_libmb64(args.coop_root))
     failures.extend(verify_showrunner_adapter_uses_libmb64(args.coop_root))
     failures.extend(verify_static_hitbox_payloads_use_libmb64(args.coop_root))
+    failures.extend(verify_required_libmb64_symbols_are_exported(args.coop_root))
     failures.extend(verify_mb64_host_load_boundary(args.coop_root))
     failures.extend(verify_mb64_e2e_lua_focus_boundary(args.coop_root))
     if failures:
