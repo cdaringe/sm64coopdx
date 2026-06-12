@@ -124,6 +124,14 @@ REQUIRED_WOODPLAT_LIBMB64_CALLS: frozenset[str] = frozenset(
     }
 )
 
+REQUIRED_EXCLAMATION_BOX_LIBMB64_CALLS: frozenset[str] = frozenset(
+    {
+        "mb64_exclamation_box_config",
+        "mb64_exclamation_box_should_explode",
+        "mb64_exclamation_box_should_respawn",
+    }
+)
+
 MB64_PHYSICS_LIST_SYMBOLS: frozenset[str] = frozenset(
     {
         "physics_object_list_head",
@@ -314,6 +322,38 @@ def verify_woodplat_engine_gap_inventory(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_exclamation_box_libmb64_boundary(coop_root: Path) -> list[str]:
+    path = coop_root / "src/game/mb64_objects.c"
+    text = read_text(path)
+    failures: list[str] = []
+
+    missing_calls = sorted(call for call in REQUIRED_EXCLAMATION_BOX_LIBMB64_CALLS if call not in text)
+    if missing_calls:
+        failures.append(
+            "MB64 exclamation-box adapter must keep portable MB64 constants and "
+            "predicates owned by libmb64; missing calls in mb64_objects.c: "
+            f"{', '.join(missing_calls)}"
+        )
+
+    forbidden_defines = sorted(
+        name
+        for name in (
+            "MB64_EXCLAMATION_BOX_SCALE_ANGLE_START",
+            "MB64_EXCLAMATION_BOX_SCALE_ANGLE_STEP",
+            "MB64_EXCLAMATION_BOX_EXPLODE_FRAME",
+            "MB64_EXCLAMATION_BOX_RESPAWN_FRAMES",
+        )
+        if re.search(rf"^\s*#\s*define\s+{name}\b", text, re.MULTILINE)
+    )
+    if forbidden_defines:
+        failures.append(
+            "MB64 exclamation-box behavior constants belong in libmb64, not "
+            f"CoopDx mb64_objects.c: {', '.join(forbidden_defines)}"
+        )
+
+    return failures
+
+
 def verify_mb64_host_load_boundary(coop_root: Path) -> list[str]:
     smlua_path = coop_root / "src/pc/lua/smlua_functions.c"
     loader_path = coop_root / "mods/mb64-loader/main.lua"
@@ -371,6 +411,7 @@ def main() -> int:
     failures.extend(verify_mb64_e2e_command_surface(args.coop_root))
     failures.extend(verify_mb64_e2e_uses_named_object_types(args.coop_root))
     failures.extend(verify_woodplat_engine_gap_inventory(args.coop_root))
+    failures.extend(verify_exclamation_box_libmb64_boundary(args.coop_root))
     failures.extend(verify_mb64_host_load_boundary(args.coop_root))
     if failures:
         print("MB64 architecture check failed:", file=sys.stderr)

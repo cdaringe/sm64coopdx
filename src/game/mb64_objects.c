@@ -120,12 +120,6 @@ Gfx *geo_badge_material(s32 callContext, struct GraphNode *node, UNUSED void *co
 #define MB64_ONOFF_INACTIVE_INDEX 0
 #define MB64_ONOFF_ACTIVE_INDEX 1
 #define MB64_ONOFF_STATE_COUNT 2
-#define MB64_EXCLAMATION_BOX_TYPE_COUNT 7
-#define MB64_EXCLAMATION_BOX_SCALE_ANGLE_START 0x4000
-#define MB64_EXCLAMATION_BOX_SCALE_ANGLE_STEP 0x1000
-#define MB64_EXCLAMATION_BOX_EXPLODE_FRAME 7
-#define MB64_EXCLAMATION_BOX_RESPAWN_FRAMES 300
-
 #define MB64_OBJ_BILLBOARD (1u << 0)
 #define MB64_OBJ_TREE_VARIANT (1u << 1)
 #define MB64_OBJ_MAKER_SCALE (1u << 2)
@@ -1397,6 +1391,8 @@ static void mb64_exclamation_box_act_outline(void) {
 }
 
 static void mb64_exclamation_box_act_active(void) {
+    const mb64_exclamation_box_config_t *config = mb64_exclamation_box_config();
+
     obj_set_hitbox(o, &sExclamationBoxHitbox);
     if (o->oTimer == 0) {
         cur_obj_unhide();
@@ -1409,9 +1405,9 @@ static void mb64_exclamation_box_act_active(void) {
     if (nearest_mario_state_to_object(o) == &gMarioStates[0] &&
         cur_obj_was_attacked_or_ground_pounded()) {
         cur_obj_become_intangible();
-        o->oExclamationBoxUnkFC = MB64_EXCLAMATION_BOX_SCALE_ANGLE_START;
-        o->oVelY = 30.0f;
-        o->oGravity = -8.0f;
+        o->oExclamationBoxUnkFC = config->scale_angle_start;
+        o->oVelY = config->hit_launch_vel_y;
+        o->oGravity = config->hit_gravity;
         o->oFloorHeight = o->oPosY;
         o->oAction = MB64_EXCLAMATION_BOX_ACT_SCALING;
         network_send_object(o);
@@ -1421,21 +1417,24 @@ static void mb64_exclamation_box_act_active(void) {
 }
 
 static void mb64_exclamation_box_act_scaling(void) {
+    const mb64_exclamation_box_config_t *config = mb64_exclamation_box_config();
+
     cur_obj_move_using_fvel_and_gravity();
     if (o->oVelY < 0.0f) {
         o->oVelY = 0.0f;
         o->oGravity = 0.0f;
     }
 
-    o->oExclamationBoxUnkF8 = (sins(o->oExclamationBoxUnkFC) + 1.0f) * 0.3f;
-    o->oExclamationBoxUnkF4 = (-sins(o->oExclamationBoxUnkFC) + 1.0f) * 0.5f + 1.0f;
-    o->oGraphYOffset = (-sins(o->oExclamationBoxUnkFC) + 1.0f) * 26.0f;
-    o->oExclamationBoxUnkFC += MB64_EXCLAMATION_BOX_SCALE_ANGLE_STEP;
-    o->header.gfx.scale[0] = o->oExclamationBoxUnkF4 * 2.0f;
-    o->header.gfx.scale[1] = o->oExclamationBoxUnkF8 * 2.0f;
-    o->header.gfx.scale[2] = o->oExclamationBoxUnkF4 * 2.0f;
+    o->oExclamationBoxUnkF8 = (sins(o->oExclamationBoxUnkFC) + 1.0f) * config->squash_scale_factor;
+    o->oExclamationBoxUnkF4 = (-sins(o->oExclamationBoxUnkFC) + 1.0f) * config->stretch_scale_factor +
+        config->stretch_scale_offset;
+    o->oGraphYOffset = (-sins(o->oExclamationBoxUnkFC) + 1.0f) * config->graph_y_offset_factor;
+    o->oExclamationBoxUnkFC += config->scale_angle_step;
+    o->header.gfx.scale[0] = o->oExclamationBoxUnkF4 * config->model_scale;
+    o->header.gfx.scale[1] = o->oExclamationBoxUnkF8 * config->model_scale;
+    o->header.gfx.scale[2] = o->oExclamationBoxUnkF4 * config->model_scale;
 
-    if (o->oTimer == MB64_EXCLAMATION_BOX_EXPLODE_FRAME) {
+    if (mb64_exclamation_box_should_explode(o->oTimer)) {
         o->oAction = MB64_EXCLAMATION_BOX_ACT_EXPLODE;
     }
 }
@@ -1461,7 +1460,7 @@ static void mb64_exclamation_box_act_explode(void) {
 }
 
 static void mb64_exclamation_box_act_wait_for_respawn(void) {
-    if (o->oTimer > MB64_EXCLAMATION_BOX_RESPAWN_FRAMES) {
+    if (mb64_exclamation_box_should_respawn(o->oTimer)) {
         o->oAction = MB64_EXCLAMATION_BOX_ACT_ACTIVE;
         sync_object_forget_last_reliable_packet(o->oSyncID);
     }
