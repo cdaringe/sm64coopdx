@@ -124,9 +124,9 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_MASK": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; libmb64 owns pickup constants/predicates while CoopDx lacks MB64 player powerup state"),
     "OBJECT_TYPE_MOLEMAN": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Moleman uses MB64-owned NPC constants with CoopDx's multiplayer-safe Bob-omb Buddy text loop"),
     "OBJECT_TYPE_COBIE": ExceptionSpec(frozenset({"behavior"}), "exact MB64 model is registered; bhvMb64Cobie uses MB64-owned NPC constants with CoopDx's multiplayer-safe Bob-omb Buddy text loop"),
-    "OBJECT_TYPE_TOAD": ExceptionSpec(frozenset({"behavior"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter"),
-    "OBJECT_TYPE_TUXIE": ExceptionSpec(frozenset({"behavior"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter"),
-    "OBJECT_TYPE_UKIKI": ExceptionSpec(frozenset({"behavior"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter"),
+    "OBJECT_TYPE_TOAD": ExceptionSpec(frozenset({"behavior", "runtime_model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; MB64 maker geo currently stalls DynOS, so runtime uses the native Toad model as visible temporary debt"),
+    "OBJECT_TYPE_TUXIE": ExceptionSpec(frozenset({"behavior", "runtime_model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; MB64 maker geo currently stalls DynOS, so runtime uses the native Penguin model as visible temporary debt"),
+    "OBJECT_TYPE_UKIKI": ExceptionSpec(frozenset({"behavior", "runtime_model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; MB64 maker geo currently stalls DynOS, so runtime uses the native Ukiki model as visible temporary debt"),
     "OBJECT_TYPE_TRIGGER": ExceptionSpec(frozenset({"behavior", "model"}), "debug-visible placeholder until MB64 trigger behavior is exported"),
     "OBJECT_TYPE_TRIGGER_STAR": ExceptionSpec(frozenset({"model"}), "uses transparent star model for hidden trigger star"),
     "OBJECT_TYPE_WHOMP": ExceptionSpec(frozenset({"model"}), "maker Whomp model not exported through MB64 model path yet"),
@@ -147,6 +147,9 @@ MODEL_ALIASES = {
     "E_MODEL_CHUCKYA": "MODEL_CHUCKYA",
     "E_MODEL_BULLY": "MODEL_BULLY",
     "E_MODEL_BULLY_BOSS": "MODEL_BULLY_BOSS",
+    "E_MODEL_BIG_CHILL_BULLY": "MODEL_BIG_CHILL_BULLY",
+    "E_MODEL_CHILL_BULLY": "MODEL_CHILL_BULLY",
+    "E_MODEL_BOWSER": "MODEL_BOWSER",
     "E_MODEL_BOWLING_BALL": "MODEL_BOWLING_BALL",
     "E_MODEL_BREAKABLE_BOX_SMALL": "MODEL_BREAKABLE_BOX_SMALL",
     "E_MODEL_BREAKABLE_BOX": "MODEL_BREAKABLE_BOX",
@@ -164,10 +167,14 @@ MODEL_ALIASES = {
     "E_MODEL_BLUE_FLAME": "MODEL_BLUE_FLAME",
     "E_MODEL_SPINDRIFT": "MODEL_SPINDRIFT",
     "E_MODEL_MR_BLIZZARD": "MODEL_MR_BLIZZARD",
+    "E_MODEL_FLYGUY": "MODEL_FLYGUY",
+    "E_MODEL_KING_BOBOMB": "MODEL_KING_BOBOMB",
     "E_MODEL_MONEYBAG": "MODEL_MONEYBAG",
     "E_MODEL_SKEETER": "MODEL_SKEETER",
     "E_MODEL_WDW_WATER_LEVEL_DIAMOND": "MODEL_WDW_WATER_LEVEL_DIAMOND",
     "E_MODEL_WOODEN_SIGNPOST": "MODEL_WOODEN_SIGNPOST",
+    "E_MODEL_PALM_TREE": "MODEL_SSL_PALM_TREE",
+    "E_MODEL_BITS_WARP_PIPE": "MODEL_BITS_WARP_PIPE",
     "E_MODEL_BOBOMB_BUDDY": "MODEL_BOBOMB_BUDDY",
     "E_MODEL_TOAD": "MODEL_TOAD",
     "E_MODEL_PENGUIN": "MODEL_PENGUIN",
@@ -198,6 +205,13 @@ MODEL_ALIASES = {
     "E_MODEL_MAKER_TOAD": "MODEL_MAKER_TOAD",
     "E_MODEL_MAKER_TUXIE": "MODEL_MAKER_TUXIE",
     "E_MODEL_MAKER_UKIKI": "MODEL_MAKER_UKIKI",
+}
+
+
+ALLOWED_RUNTIME_MODEL_FALLBACKS: dict[str, str] = {
+    "OBJECT_TYPE_TOAD": "MODEL_TOAD",
+    "OBJECT_TYPE_TUXIE": "MODEL_PENGUIN",
+    "OBJECT_TYPE_UKIKI": "MODEL_UKIKI",
 }
 
 
@@ -401,6 +415,25 @@ def parse_coop_adapters(path: Path) -> dict[str, CoopAdapterSpec]:
     return adapters
 
 
+def parse_native_model_bindings(path: Path) -> dict[str, str]:
+    source = path.read_text()
+    bindings: dict[str, str] = {}
+    pattern = re.compile(
+        r"case\s+(E_MODEL_[A-Z0-9_]+)\s*:\s*\*model\s*=\s*(MODEL_[A-Z0-9_]+)\s*;\s*return\s+true\s*;"
+    )
+    for ext_model, native_model in pattern.findall(source):
+        bindings[ext_model] = native_model
+    return bindings
+
+
+def is_exact_mb64_reserved_slot(expected: str | None, actual: str | None) -> bool:
+    if expected is None or actual is None:
+        return False
+    if not actual.startswith("MODEL_MB64_"):
+        return False
+    return actual.removeprefix("MODEL_MB64_") == expected.removeprefix("MODEL_")
+
+
 def field_allowed(type_name: str, field: str) -> bool:
     exception = PARITY_EXCEPTIONS.get(type_name)
     return exception is not None and field in exception.fields
@@ -452,6 +485,7 @@ def main() -> int:
 
     mb64_specs = parse_mb64_specs(args.mb64_data)
     coop_adapters = parse_coop_adapters(args.coop_adapter)
+    native_model_bindings = parse_native_model_bindings(args.coop_adapter)
     failures: list[str] = []
     exception_rows: list[ExceptionReportRow] = []
 
@@ -479,6 +513,36 @@ def main() -> int:
                 f"{type_name}: exact MB64-owned native display adapter required, "
                 f"got {coop.macro}"
             )
+
+        if coop.macro == "MB64_EXT_MODEL" and coop.model is not None:
+            runtime_model = native_model_bindings.get(normalize_expr(coop.model) or "")
+            if runtime_model is not None:
+                expected_runtime_model = normalize_model(coop.model)
+                actual_runtime_model = normalize_model(runtime_model)
+                if actual_runtime_model != expected_runtime_model:
+                    if is_exact_mb64_reserved_slot(expected_runtime_model, actual_runtime_model):
+                        continue
+                    allowed_runtime_model = ALLOWED_RUNTIME_MODEL_FALLBACKS.get(type_name)
+                    if (
+                        allowed_runtime_model is not None
+                        and field_allowed(type_name, "runtime_model")
+                        and actual_runtime_model == allowed_runtime_model
+                    ):
+                        exception = PARITY_EXCEPTIONS[type_name]
+                        exception_rows.append(ExceptionReportRow(
+                            type_name=type_name,
+                            field="runtime_model",
+                            expected=expected_runtime_model or "",
+                            actual=actual_runtime_model or "",
+                            category="runtime_model_fallback",
+                            reason=exception.reason,
+                        ))
+                    else:
+                        failures.append(
+                            f"{type_name}: runtime native model fallback: "
+                            f"adapter={expected_runtime_model} runtime={actual_runtime_model}; "
+                            "use the MB64 model or add a named runtime_model exception"
+                        )
 
         checks = {
             "behavior": (normalize_expr(mb64.behavior), normalize_expr(coop.behavior)),
