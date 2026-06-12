@@ -144,6 +144,9 @@ const LevelScript level_main_scripts_entry[] = {
     LOAD_MODEL_FROM_GEO(MODEL_WARIOS_WINGED_METAL_CAP,   warios_winged_metal_cap_geo),
 
     LOAD_MODEL_FROM_GEO(MODEL_ERROR_MODEL,               error_model_geo),
+    LOAD_MODEL_FROM_GEO(MODEL_MB64_MAKER_TOAD,           mb64_maker_toad_geo),
+    LOAD_MODEL_FROM_GEO(MODEL_MB64_MAKER_TUXIE,          mb64_maker_penguin_geo),
+    LOAD_MODEL_FROM_GEO(MODEL_MB64_MAKER_UKIKI,          mb64_maker_ukiki_geo),
 
     // CUSTOM MODELS END
 

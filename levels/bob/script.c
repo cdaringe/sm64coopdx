@@ -73,10 +73,6 @@ const LevelScript level_bob_entry[] = {
     LOAD_MODEL_FROM_GEO(MODEL_BOB_CHAIN_CHOMP_GATE, bob_geo_000440),
     LOAD_MODEL_FROM_GEO(MODEL_BOB_SEESAW_PLATFORM,  bob_geo_000458),
     LOAD_MODEL_FROM_GEO(MODEL_BOB_BARS_GRILLS,      bob_geo_000470),
-    LOAD_MODEL_FROM_GEO(MODEL_MB64_MAKER_TOAD,      mb64_maker_toad_geo),
-    LOAD_MODEL_FROM_GEO(MODEL_MB64_MAKER_TUXIE,     mb64_maker_penguin_geo),
-    LOAD_MODEL_FROM_GEO(MODEL_MB64_MAKER_UKIKI,     mb64_maker_ukiki_geo),
-
     AREA(/*index*/ 1, bob_geo_000488),
         JUMP_LINK(script_func_local_1),
         JUMP_LINK(script_func_local_2),
