@@ -1510,13 +1510,19 @@ void obj_become_tangible(struct Object *obj) {
 void cur_obj_update_floor_height(void) {
     if (!o) { return; }
     struct Surface *floor;
-    o->oFloorHeight = find_floor(o->oPosX, o->oPosY, o->oPosZ, &floor);
+    const f32 floorBuffer = (o->oFlags & OBJ_FLAG_SIMPLE_WALL_CHECKS)
+        ? 78.0f
+        : MAX(o->oWallHitboxRadius - 78.0f, 0.0f);
+    o->oFloorHeight = find_floor(o->oPosX, o->oPosY + floorBuffer, o->oPosZ, &floor);
 }
 
 struct Surface *cur_obj_update_floor_height_and_get_floor(void) {
     if (!o) { return NULL; }
     struct Surface *floor;
-    o->oFloorHeight = find_floor(o->oPosX, o->oPosY, o->oPosZ, &floor);
+    const f32 floorBuffer = (o->oFlags & OBJ_FLAG_SIMPLE_WALL_CHECKS)
+        ? 78.0f
+        : MAX(o->oWallHitboxRadius - 78.0f, 0.0f);
+    o->oFloorHeight = find_floor(o->oPosX, o->oPosY + floorBuffer, o->oPosZ, &floor);
     return floor;
 }
 
@@ -1554,7 +1560,10 @@ s32 cur_obj_move_xz(f32 steepSlopeNormalY, s32 careAboutEdgesAndSteepSlopes) {
     f32 intendedX = o->oPosX + o->oVelX;
     f32 intendedZ = o->oPosZ + o->oVelZ;
 
-    f32 intendedFloorHeight = find_floor(intendedX, o->oPosY, intendedZ, &intendedFloor);
+    const f32 floorBuffer = (o->oFlags & OBJ_FLAG_SIMPLE_WALL_CHECKS)
+        ? 78.0f
+        : MAX(o->oWallHitboxRadius - 78.0f, 0.0f);
+    f32 intendedFloorHeight = find_floor(intendedX, o->oPosY + floorBuffer, intendedZ, &intendedFloor);
     f32 deltaFloorHeight = intendedFloorHeight - o->oFloorHeight;
 
     UNUSED f32 unused;
@@ -2166,6 +2175,32 @@ void cur_obj_update_floor(void) {
     } else {
         o->oFloorType = 0;
         o->oFloorRoom = 0;
+    }
+}
+
+void cur_obj_update_ceiling(void) {
+    if (!o) { return; }
+
+    struct Surface *ceil;
+    f32 ceilHeight = find_ceil(
+        o->oPosX,
+        o->oPosY + o->hitboxHeight - o->hitboxDownOffset - 50.0f,
+        o->oPosZ,
+        &ceil);
+
+    if (ceil == NULL || o->oVelY < 0.0f) {
+        return;
+    }
+
+    if ((o->oPosY + o->oVelY + o->hitboxHeight - o->hitboxDownOffset) > ceilHeight) {
+        f32 targetY = ceilHeight - o->hitboxHeight + o->hitboxDownOffset;
+        if (targetY > o->oFloorHeight) {
+            o->oPosY = targetY;
+        }
+        o->oMoveFlags |= OBJ_MOVE_HIT_EDGE;
+        if (o->oVelY <= 4.0f) {
+            o->oForwardVel = 0.0f;
+        }
     }
 }
 

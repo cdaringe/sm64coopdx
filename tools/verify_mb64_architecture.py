@@ -75,6 +75,7 @@ ALLOWED_COOPDX_MB64_BEHAVIOR_CALLBACKS: frozenset[str] = frozenset(
         "bhv_mb64_tuxie_init",
         "bhv_mb64_ukiki_init",
         "bhv_mb64_conveyor_init",
+        "bhv_mb64_conveyor_loop",
         "bhv_mb64_exclamation_box_init",
         "bhv_mb64_exclamation_box_loop",
         "bhv_mb64_floor_switch_hidden_objects_loop",

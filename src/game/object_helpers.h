@@ -209,6 +209,7 @@ void cur_obj_spawn_loot_coin_at_mario_pos(struct MarioState* m);
 s32 cur_obj_advance_looping_anim(void);
 s32 cur_obj_resolve_wall_collisions(void);
 void cur_obj_update_floor(void);
+void cur_obj_update_ceiling(void);
 void cur_obj_update_floor_and_walls(void);
 void cur_obj_move_standard(s16 steepSlopeAngleDegrees);
 void cur_obj_move_using_vel_and_gravity(void);

@@ -599,6 +599,7 @@ const BehaviorScript bhvMb64Noteblock[] = {
 };
 
 extern void bhv_mb64_conveyor_init(void);
+extern void bhv_mb64_conveyor_loop(void);
 const BehaviorScript bhvMb64Conveyor[] = {
     BEGIN(OBJ_LIST_SURFACE),
     OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
@@ -607,6 +608,7 @@ const BehaviorScript bhvMb64Conveyor[] = {
     SET_HOME(),
     CALL_NATIVE(bhv_mb64_conveyor_init),
     BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_conveyor_loop),
         CALL_NATIVE(load_object_collision_model),
     END_LOOP(),
 };

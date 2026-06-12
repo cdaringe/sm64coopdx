@@ -46,6 +46,7 @@
 #define OBJ_FLAG_PERSISTENT_RESPAWN               (1 << 14) // 0x00004000
 #define OBJ_FLAG_8000                             (1 << 15) // 0x00008000
 #define OBJ_FLAG_EXACT_TILE_SIZE                  (1 << 16) // 0x00010000
+#define OBJ_FLAG_SIMPLE_WALL_CHECKS              (1 << 17) // 0x00020000
 #define OBJ_FLAG_30                               (1 << 30) // 0x40000000
 
 /* oHeldState */

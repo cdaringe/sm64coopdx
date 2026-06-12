@@ -1194,6 +1194,41 @@ static const Collision *mb64_conveyor_collision_for_param(u8 bparam) {
     }
 }
 
+static u8 mb64_conveyor_effective_shape(struct Object *obj) {
+    if (obj == NULL) {
+        return 0;
+    }
+
+    const u8 shape = obj->oBehParams2ndByte & 0x3;
+    const u8 onOffMode = obj->oBehParams2ndByte >> 2;
+
+    if (onOffMode == 0 || shape < 2) {
+        return shape;
+    }
+
+    if ((shape == 2 && sMb64PlayOnOff) || (shape == 3 && !sMb64PlayOnOff)) {
+        return 3;
+    }
+
+    return 2;
+}
+
+static u8 mb64_conveyor_effective_bparam(struct Object *obj) {
+    return (obj->oBehParams2ndByte & ~0x3) | mb64_conveyor_effective_shape(obj);
+}
+
+static bool mb64_conveyor_has_vertical_push(struct Object *obj) {
+    if (obj == NULL) {
+        return false;
+    }
+
+    if ((obj->oBehParams2ndByte >> 2) == 0) {
+        return (obj->oBehParams2ndByte & 0x3) >= 2;
+    }
+
+    return mb64_conveyor_effective_shape(obj) >= 2;
+}
+
 static void mb64_apply_onoff_block_visual(struct Object *obj, bool active) {
     if (obj == NULL) {
         return;
@@ -1224,11 +1259,11 @@ static void mb64_apply_conveyor_visual(struct Object *obj) {
     if (obj == NULL) {
         return;
     }
+    const u8 effectiveBparam = mb64_conveyor_effective_bparam(obj);
     obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
-        mb64_conveyor_display_list_for_param(obj->oBehParams2ndByte),
+        mb64_conveyor_display_list_for_param(effectiveBparam),
         LAYER_OPAQUE);
-    obj->collisionData = (Collision *) segmented_to_virtual(mb64_conveyor_collision_for_param(obj->oBehParams2ndByte));
-    obj->oAnimState = (obj->oBehParams2ndByte >> 2);
+    obj->collisionData = (Collision *) segmented_to_virtual(mb64_conveyor_collision_for_param(effectiveBparam));
     obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
@@ -1955,6 +1990,15 @@ void bhv_mb64_woodplat_loop(void) {
     }
 
     cur_obj_update_floor();
+    cur_obj_update_ceiling();
+    if (mb64_woodplat_should_use_simple_wall_checks(
+            o->oFloor != NULL && o->oFloorType == SURFACE_CONVEYOR,
+            o->oFloor != NULL && mb64_conveyor_has_vertical_push(o->oFloor->object),
+            (o->oMoveFlags & OBJ_MOVE_MASK_ON_GROUND) != 0)) {
+        o->oFlags |= OBJ_FLAG_SIMPLE_WALL_CHECKS;
+    } else {
+        o->oFlags &= ~OBJ_FLAG_SIMPLE_WALL_CHECKS;
+    }
     cur_obj_move_standard(config->steep_slope_degrees);
     cur_obj_resolve_wall_collisions();
 
@@ -2102,6 +2146,16 @@ void bhv_mb64_noteblock_loop(void) {
 }
 
 void bhv_mb64_conveyor_init(void) {
+    o->oAnimState = o->oBehParams2ndByte >> 2;
+    mb64_apply_conveyor_visual(o);
+}
+
+void bhv_mb64_conveyor_loop(void) {
+    if ((o->oBehParams2ndByte >> 2) > 0 && o->oAnimState != sMb64PlayOnOff + 1) {
+        o->oFaceAngleYaw += 0x8000;
+        o->oAnimState = sMb64PlayOnOff + 1;
+    }
+
     mb64_apply_conveyor_visual(o);
 }
 
