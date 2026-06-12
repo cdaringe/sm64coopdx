@@ -206,9 +206,10 @@ static u16 sMb64FatPlatModel = MODEL_NONE;
 static u16 sMb64HammerModel = MODEL_NONE;
 static struct Object *sMb64E2eBulletBillDisplay = NULL;
 static struct Object *sMb64E2eBulletBillCompare[4] = { NULL };
-static struct Object *sMb64E2eStaticCatalog[15] = { NULL };
+static struct Object *sMb64E2eStaticCatalog[16] = { NULL };
 static struct Object *sMb64E2eBigChillBully = NULL;
 static struct Object *sMb64E2eConveyor = NULL;
+static struct Object *sMb64E2eGreenCoinFocus = NULL;
 static struct Waypoint sMb64Trajectories[MB64_TRAJECTORY_COUNT][MB64_TRAJECTORY_WAYPOINTS];
 static u32 sMb64ExclamationBoxContentSpawns = 0;
 static struct Mb64ObjectSpawnDiagnostics sLastSpawnDiagnostics = { 0 };
@@ -260,7 +261,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_TINY_PIRANHA_PLANT] = MB64_EXT_MODEL("tiny_piranha_plant", E_MODEL_PIRANHA_PLANT, bhvFirePiranhaPlant, MB64_Y_OFFSET_NONE, 0.5f, 0),
     [MB64_OBJECT_TYPE_KOOPA] = MB64_EXT_MODEL("koopa", E_MODEL_KOOPA_WITH_SHELL, bhvKoopa, MB64_Y_OFFSET_NONE, 1.5f, 0),
     [MB64_OBJECT_TYPE_COIN] = MB64_EXT_MODEL("coin", E_MODEL_YELLOW_COIN, bhvYellowCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
-    [MB64_OBJECT_TYPE_GREEN_COIN] = MB64_EXT_MODEL("green_coin", E_MODEL_YELLOW_COIN, bhvYellowCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
+    [MB64_OBJECT_TYPE_GREEN_COIN] = MB64_NATIVE_GEO("green_coin", bhvMb64GreenCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_RED_COIN] = MB64_EXT_MODEL("red_coin", E_MODEL_RED_COIN, bhvRedCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_BLUE_COIN] = MB64_EXT_MODEL("blue_coin", E_MODEL_BLUE_COIN, bhvHiddenBlueCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_BLUE_COIN_SWITCH] = MB64_EXT_MODEL("blue_coin_switch", E_MODEL_BLUE_COIN_SWITCH, bhvBlueCoinSwitch, MB64_Y_OFFSET_NONE, 3.0f, 0),
@@ -1009,6 +1010,17 @@ static void mb64_validate_expected_object_assets(void) {
             }
             continue;
         }
+        enum ModelExtendedId extId = (enum ModelExtendedId) adapter->model;
+        if (mb64_extended_model_requires_dynamic_load(extId)) {
+            if (extId == E_MODEL_ERROR_MODEL || extId >= E_MODEL_MAX) {
+                printf("[MB64_OBJECTS] EXPECTED_ASSET_MISMATCH type=%u name=%s table_model=%d source=%d resolved=%u behavior_id=%d\n",
+                       i, adapter->name != NULL ? adapter->name : "unknown", adapter->model,
+                       adapter->modelSource, MODEL_ERROR_MODEL,
+                       adapter->behavior != NULL ? (s32)get_id_from_behavior(adapter->behavior) : -1);
+            }
+            continue;
+        }
+
         u16 resolvedModel = mb64_resolve_model(NULL, adapter);
         if (resolvedModel == MODEL_ERROR_MODEL) {
             printf("[MB64_OBJECTS] EXPECTED_ASSET_MISMATCH type=%u name=%s table_model=%d source=%d resolved=%u behavior_id=%d\n",
@@ -1974,6 +1986,58 @@ void bhv_mb64_woodplat_col_init(void) {
     o->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
     o->oCollisionDistance = height;
     o->header.gfx.scale[1] = height / 100.0f;
+}
+
+static struct ObjectHitbox sMb64GreenCoinHitbox = {
+    INTERACT_COIN,
+    0,
+    3,
+    0,
+    0,
+    100,
+    64,
+    0,
+    0,
+};
+
+extern s32 bhv_coin_sparkles_init(void);
+
+static void mb64_apply_green_coin_visual(struct Object *obj) {
+    static Gfx *sFrames[] = {
+        (Gfx *) mb64_coin_seg3_dl_green_0,
+        (Gfx *) mb64_coin_seg3_dl_green_22_5,
+        (Gfx *) mb64_coin_seg3_dl_green_45,
+        (Gfx *) mb64_coin_seg3_dl_green_67_5,
+        (Gfx *) mb64_coin_seg3_dl_green_90,
+        (Gfx *) mb64_coin_seg3_dl_green_67_5_r,
+        (Gfx *) mb64_coin_seg3_dl_green_45_r,
+        (Gfx *) mb64_coin_seg3_dl_green_22_5_r,
+    };
+    if (obj == NULL) {
+        return;
+    }
+    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
+        sFrames[obj->oAnimState & (ARRAY_COUNT(sFrames) - 1)], LAYER_ALPHA);
+    obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE | GRAPH_RENDER_BILLBOARD;
+    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+}
+
+void bhv_mb64_green_coin_init(void) {
+    const mb64_green_coin_config_t *config = mb64_green_coin_config();
+
+    cur_obj_set_behavior(bhvMb64GreenCoin);
+    sMb64GreenCoinHitbox.damageOrCoinValue = (s32)config->damage_or_coin_value;
+    sMb64GreenCoinHitbox.radius = (s32)config->hitbox_radius;
+    sMb64GreenCoinHitbox.height = (s32)config->hitbox_height;
+    obj_set_hitbox(o, &sMb64GreenCoinHitbox);
+    mb64_apply_green_coin_visual(o);
+    cur_obj_update_floor_height();
+}
+
+void bhv_mb64_green_coin_loop(void) {
+    bhv_coin_sparkles_init();
+    o->oAnimState++;
+    mb64_apply_green_coin_visual(o);
 }
 
 void bhv_mb64_noteblock_init(void) {
@@ -4231,6 +4295,7 @@ void mb64_objects_free(void) {
         mb64_objects_unload_active(sMb64E2eBulletBillDisplay);
         mb64_objects_unload_active(sMb64E2eBigChillBully);
         mb64_objects_unload_active(sMb64E2eConveyor);
+        mb64_objects_unload_active(sMb64E2eGreenCoinFocus);
         for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eStaticCatalog); i++) {
             mb64_objects_unload_active(sMb64E2eStaticCatalog[i]);
         }
@@ -4259,6 +4324,7 @@ void mb64_objects_free(void) {
     sMb64E2eBulletBillDisplay = NULL;
     sMb64E2eBigChillBully = NULL;
     sMb64E2eConveyor = NULL;
+    sMb64E2eGreenCoinFocus = NULL;
     for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eStaticCatalog); i++) {
         sMb64E2eStaticCatalog[i] = NULL;
     }
@@ -4272,6 +4338,7 @@ int mb64_objects_is_spawned(const struct Object *obj) {
         return FALSE;
     }
     if (obj == sMb64E2eBulletBillDisplay || obj == sMb64E2eBigChillBully || obj == sMb64E2eConveyor ||
+        obj == sMb64E2eGreenCoinFocus ||
         mb64_e2e_compare_contains((struct Object *)obj)) {
         return TRUE;
     }
@@ -4810,6 +4877,10 @@ void mb64_objects_restore_e2e_visibility(void) {
         sMb64E2eBulletBillDisplay->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
         sMb64E2eBulletBillDisplay->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
     }
+    if (sMb64E2eGreenCoinFocus != NULL &&
+        sMb64E2eGreenCoinFocus->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+        sMb64E2eGreenCoinFocus->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+    }
     for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eStaticCatalog); i++) {
         if (sMb64E2eStaticCatalog[i] != NULL &&
             sMb64E2eStaticCatalog[i]->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
@@ -4844,6 +4915,73 @@ static void mb64_objects_set_e2e_catalog_visibility(void) {
     }
 }
 
+struct Object *mb64_objects_stage_green_coin_for_e2e(f32 x, f32 y, f32 z, s16 yaw) {
+    if (gMarioObject == NULL) {
+        return NULL;
+    }
+
+    mb64_obj_t src = { 0 };
+    src.type = MB64_OBJECT_TYPE_GREEN_COIN;
+    src.x = MB64_GRID_CENTRE;
+    src.y = 0;
+    src.z = MB64_GRID_CENTRE;
+
+    const struct Mb64ObjectAdapter *adapter = &sAdapters[MB64_OBJECT_TYPE_GREEN_COIN];
+    u16 model = mb64_resolve_model(&src, adapter);
+    if (adapter->support != MB64_OBJECT_SPAWN || model == MODEL_ERROR_MODEL ||
+        adapter->behavior == NULL) {
+        printf("[MB64_E2E_GREEN_COIN] stage_failed support=%d model=%u behavior=%p\n",
+               adapter->support, model, (void *)adapter->behavior);
+        fflush(stdout);
+        return NULL;
+    }
+
+    struct Object *obj = sMb64E2eGreenCoinFocus;
+    if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        obj = spawn_object(gMarioObject, model, adapter->behavior);
+        sMb64E2eGreenCoinFocus = obj;
+    }
+    if (obj == NULL) {
+        printf("[MB64_E2E_GREEN_COIN] spawn_failed model=%u behavior=%p\n",
+               model, (void *)adapter->behavior);
+        fflush(stdout);
+        return NULL;
+    }
+
+    obj->oPosX = x;
+    obj->oPosY = y + adapter->yOffset;
+    obj->oPosZ = z;
+    obj->oHomeX = obj->oPosX;
+    obj->oHomeY = obj->oPosY;
+    obj->oHomeZ = obj->oPosZ;
+    obj->oFaceAngleYaw = yaw;
+    obj->oMoveAngleYaw = yaw;
+    obj->oBehParams2ndByte = src.bparam;
+    obj->oBehParams = ((u32)src.bparam << 16);
+    obj_scale(obj, adapter->scale);
+    obj->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    obj->oDrawingDistance = 100000.0f;
+    if ((adapter->flags & MB64_OBJ_BILLBOARD) != 0) {
+        obj->header.gfx.node.flags |= GRAPH_RENDER_BILLBOARD;
+    }
+    mb64_attach_native_geo(obj, &src, adapter);
+    mb64_apply_green_coin_visual(obj);
+    vec3f_set(obj->header.gfx.pos, obj->oPosX, obj->oPosY, obj->oPosZ);
+    obj->header.gfx.angle[1] = obj->oFaceAngleYaw;
+    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    mb64_objects_set_e2e_visibility(obj);
+    printf("[MB64_E2E_GREEN_COIN] staged type=%u model=%u object=%p shared=%p model_graph=%p active=0x%x graph_flags=0x%x pos=(%.1f,%.1f,%.1f) draw_dist=%.1f\n",
+           src.type, model, (void *)obj,
+           (void *)obj->header.gfx.sharedChild,
+           (void *)dynos_model_get_geo(model),
+           obj->activeFlags,
+           obj->header.gfx.node.flags,
+           (double)obj->oPosX, (double)obj->oPosY, (double)obj->oPosZ,
+           (double)obj->oDrawingDistance);
+    fflush(stdout);
+    return obj;
+}
+
 u32 mb64_objects_stage_static_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing) {
     static const u8 sCatalogTypes[] = {
         MB64_OBJECT_TYPE_MOTOS,
@@ -4861,6 +4999,7 @@ u32 mb64_objects_stage_static_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing) 
         MB64_OBJECT_TYPE_MASK,
         MB64_OBJECT_TYPE_MOLEMAN,
         MB64_OBJECT_TYPE_COBIE,
+        MB64_OBJECT_TYPE_GREEN_COIN,
     };
     STATIC_ASSERT(ARRAY_COUNT(sCatalogTypes) == ARRAY_COUNT(sMb64E2eStaticCatalog),
                   "MB64 E2E static catalog staging must match storage");

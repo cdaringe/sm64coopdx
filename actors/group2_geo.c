@@ -38,6 +38,143 @@
 #include "billmask/geo.inc.c"
 #include "moleman3/geo.inc.c"
 #include "cobie2/geo.inc.c"
+#define LAYER_COIN LAYER_ALPHA
+#define yellow_coin_geo mb64_coin_yellow_coin_geo
+#define yellow_coin_no_shadow_geo mb64_coin_yellow_coin_no_shadow_geo
+#define blue_coin_geo mb64_coin_blue_coin_geo
+#define blue_coin_no_shadow_geo mb64_coin_blue_coin_no_shadow_geo
+#define red_coin_geo mb64_coin_red_coin_geo
+#define red_coin_no_shadow_geo mb64_coin_red_coin_no_shadow_geo
+#define silver_coin_geo mb64_coin_silver_coin_geo
+#define silver_coin_no_shadow_geo mb64_coin_silver_coin_no_shadow_geo
+#define green_coin_geo mb64_green_coin_geo
+#define green_coin_no_shadow_geo mb64_green_coin_no_shadow_geo
+#define coin_seg3_dl_yellow_0 mb64_coin_seg3_dl_yellow_0
+#define coin_seg3_dl_yellow_22_5 mb64_coin_seg3_dl_yellow_22_5
+#define coin_seg3_dl_yellow_45 mb64_coin_seg3_dl_yellow_45
+#define coin_seg3_dl_yellow_67_5 mb64_coin_seg3_dl_yellow_67_5
+#define coin_seg3_dl_yellow_90 mb64_coin_seg3_dl_yellow_90
+#define coin_seg3_dl_yellow_67_5_r mb64_coin_seg3_dl_yellow_67_5_r
+#define coin_seg3_dl_yellow_45_r mb64_coin_seg3_dl_yellow_45_r
+#define coin_seg3_dl_yellow_22_5_r mb64_coin_seg3_dl_yellow_22_5_r
+#define coin_seg3_dl_blue_0 mb64_coin_seg3_dl_blue_0
+#define coin_seg3_dl_blue_22_5 mb64_coin_seg3_dl_blue_22_5
+#define coin_seg3_dl_blue_45 mb64_coin_seg3_dl_blue_45
+#define coin_seg3_dl_blue_67_5 mb64_coin_seg3_dl_blue_67_5
+#define coin_seg3_dl_blue_90 mb64_coin_seg3_dl_blue_90
+#define coin_seg3_dl_blue_67_5_r mb64_coin_seg3_dl_blue_67_5_r
+#define coin_seg3_dl_blue_45_r mb64_coin_seg3_dl_blue_45_r
+#define coin_seg3_dl_blue_22_5_r mb64_coin_seg3_dl_blue_22_5_r
+#define coin_seg3_dl_red_0 mb64_coin_seg3_dl_red_0
+#define coin_seg3_dl_red_22_5 mb64_coin_seg3_dl_red_22_5
+#define coin_seg3_dl_red_45 mb64_coin_seg3_dl_red_45
+#define coin_seg3_dl_red_67_5 mb64_coin_seg3_dl_red_67_5
+#define coin_seg3_dl_red_90 mb64_coin_seg3_dl_red_90
+#define coin_seg3_dl_red_67_5_r mb64_coin_seg3_dl_red_67_5_r
+#define coin_seg3_dl_red_45_r mb64_coin_seg3_dl_red_45_r
+#define coin_seg3_dl_red_22_5_r mb64_coin_seg3_dl_red_22_5_r
+#define coin_seg3_dl_secret_0 mb64_coin_seg3_dl_secret_0
+#define coin_seg3_dl_secret_22_5 mb64_coin_seg3_dl_secret_22_5
+#define coin_seg3_dl_secret_45 mb64_coin_seg3_dl_secret_45
+#define coin_seg3_dl_secret_67_5 mb64_coin_seg3_dl_secret_67_5
+#define coin_seg3_dl_secret_90 mb64_coin_seg3_dl_secret_90
+#define coin_seg3_dl_secret_67_5_r mb64_coin_seg3_dl_secret_67_5_r
+#define coin_seg3_dl_secret_45_r mb64_coin_seg3_dl_secret_45_r
+#define coin_seg3_dl_secret_22_5_r mb64_coin_seg3_dl_secret_22_5_r
+#define coin_seg3_dl_green_0 mb64_coin_seg3_dl_green_0
+#define coin_seg3_dl_green_22_5 mb64_coin_seg3_dl_green_22_5
+#define coin_seg3_dl_green_45 mb64_coin_seg3_dl_green_45
+#define coin_seg3_dl_green_67_5 mb64_coin_seg3_dl_green_67_5
+#define coin_seg3_dl_green_90 mb64_coin_seg3_dl_green_90
+#define coin_seg3_dl_green_67_5_r mb64_coin_seg3_dl_green_67_5_r
+#define coin_seg3_dl_green_45_r mb64_coin_seg3_dl_green_45_r
+#define coin_seg3_dl_green_22_5_r mb64_coin_seg3_dl_green_22_5_r
+#define coin_seg3_dl_yellow_front mb64_coin_seg3_dl_yellow_front
+#define coin_seg3_dl_yellow_tilt_right mb64_coin_seg3_dl_yellow_tilt_right
+#define coin_seg3_dl_yellow_side mb64_coin_seg3_dl_yellow_side
+#define coin_seg3_dl_yellow_tilt_left mb64_coin_seg3_dl_yellow_tilt_left
+#define coin_seg3_dl_blue_front mb64_coin_seg3_dl_blue_front
+#define coin_seg3_dl_blue_tilt_right mb64_coin_seg3_dl_blue_tilt_right
+#define coin_seg3_dl_blue_side mb64_coin_seg3_dl_blue_side
+#define coin_seg3_dl_blue_tilt_left mb64_coin_seg3_dl_blue_tilt_left
+#define coin_seg3_dl_red_front mb64_coin_seg3_dl_red_front
+#define coin_seg3_dl_red_tilt_right mb64_coin_seg3_dl_red_tilt_right
+#define coin_seg3_dl_red_side mb64_coin_seg3_dl_red_side
+#define coin_seg3_dl_red_tilt_left mb64_coin_seg3_dl_red_tilt_left
+#define coin_seg3_dl_green_front mb64_coin_seg3_dl_green_front
+#define coin_seg3_dl_green_tilt_right mb64_coin_seg3_dl_green_tilt_right
+#define coin_seg3_dl_green_side mb64_coin_seg3_dl_green_side
+#define coin_seg3_dl_green_tilt_left mb64_coin_seg3_dl_green_tilt_left
+#define IA8_30FPS_COINS
+#include "mb64_coin/geo.inc.c"
+#undef IA8_30FPS_COINS
+#undef coin_seg3_dl_green_tilt_left
+#undef coin_seg3_dl_green_side
+#undef coin_seg3_dl_green_tilt_right
+#undef coin_seg3_dl_green_front
+#undef coin_seg3_dl_red_tilt_left
+#undef coin_seg3_dl_red_side
+#undef coin_seg3_dl_red_tilt_right
+#undef coin_seg3_dl_red_front
+#undef coin_seg3_dl_blue_tilt_left
+#undef coin_seg3_dl_blue_side
+#undef coin_seg3_dl_blue_tilt_right
+#undef coin_seg3_dl_blue_front
+#undef coin_seg3_dl_yellow_tilt_left
+#undef coin_seg3_dl_yellow_side
+#undef coin_seg3_dl_yellow_tilt_right
+#undef coin_seg3_dl_yellow_front
+#undef coin_seg3_dl_green_22_5_r
+#undef coin_seg3_dl_green_45_r
+#undef coin_seg3_dl_green_67_5_r
+#undef coin_seg3_dl_green_90
+#undef coin_seg3_dl_green_67_5
+#undef coin_seg3_dl_green_45
+#undef coin_seg3_dl_green_22_5
+#undef coin_seg3_dl_green_0
+#undef coin_seg3_dl_secret_22_5_r
+#undef coin_seg3_dl_secret_45_r
+#undef coin_seg3_dl_secret_67_5_r
+#undef coin_seg3_dl_secret_90
+#undef coin_seg3_dl_secret_67_5
+#undef coin_seg3_dl_secret_45
+#undef coin_seg3_dl_secret_22_5
+#undef coin_seg3_dl_secret_0
+#undef coin_seg3_dl_red_22_5_r
+#undef coin_seg3_dl_red_45_r
+#undef coin_seg3_dl_red_67_5_r
+#undef coin_seg3_dl_red_90
+#undef coin_seg3_dl_red_67_5
+#undef coin_seg3_dl_red_45
+#undef coin_seg3_dl_red_22_5
+#undef coin_seg3_dl_red_0
+#undef coin_seg3_dl_blue_22_5_r
+#undef coin_seg3_dl_blue_45_r
+#undef coin_seg3_dl_blue_67_5_r
+#undef coin_seg3_dl_blue_90
+#undef coin_seg3_dl_blue_67_5
+#undef coin_seg3_dl_blue_45
+#undef coin_seg3_dl_blue_22_5
+#undef coin_seg3_dl_blue_0
+#undef coin_seg3_dl_yellow_22_5_r
+#undef coin_seg3_dl_yellow_45_r
+#undef coin_seg3_dl_yellow_67_5_r
+#undef coin_seg3_dl_yellow_90
+#undef coin_seg3_dl_yellow_67_5
+#undef coin_seg3_dl_yellow_45
+#undef coin_seg3_dl_yellow_22_5
+#undef coin_seg3_dl_yellow_0
+#undef green_coin_no_shadow_geo
+#undef green_coin_geo
+#undef silver_coin_no_shadow_geo
+#undef silver_coin_geo
+#undef red_coin_no_shadow_geo
+#undef red_coin_geo
+#undef blue_coin_no_shadow_geo
+#undef blue_coin_geo
+#undef yellow_coin_no_shadow_geo
+#undef yellow_coin_geo
+#undef LAYER_COIN
 #define toad_geo_000114 mb64_maker_toad_geo_000114
 #define toad_geo_00027C mb64_maker_toad_geo_00027C
 #define toad_geo mb64_maker_toad_geo

@@ -59,6 +59,7 @@ struct Object *mb64_objects_stage_big_chill_bully_for_e2e(f32 x, f32 y, f32 z, s
 struct Object *mb64_objects_stage_conveyor_for_e2e(u8 bparam, f32 x, f32 y, f32 z, s16 yaw);
 struct Object *mb64_objects_stage_bullet_bill_for_e2e(f32 x, f32 y, f32 z, s16 yaw);
 struct Object *mb64_objects_stage_bullet_bill_comparison_for_e2e(f32 x, f32 y, f32 z, s16 yaw);
+struct Object *mb64_objects_stage_green_coin_for_e2e(f32 x, f32 y, f32 z, s16 yaw);
 u32 mb64_objects_stage_static_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing);
 void mb64_objects_set_e2e_visibility(struct Object *visibleObject);
 void mb64_objects_set_e2e_pokey_visibility(struct Object *visiblePokey);

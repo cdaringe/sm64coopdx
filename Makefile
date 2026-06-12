@@ -1272,6 +1272,19 @@ $(MB64_ACTOR_ASSET_PARITY_STAMP): tools/verify_mb64_actor_assets.py $(MB64_ACTOR
 
 $(BUILD_DIR)/actors/group2_geo.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
 $(BUILD_DIR)/actors/mb64_maker.o: $(MB64_ACTOR_ASSET_PARITY_STAMP) \
+	$(BUILD_DIR)/actors/mb64_coin/coin_0.ia8.inc.c \
+	$(BUILD_DIR)/actors/mb64_coin/coin_22_5.ia8.inc.c \
+	$(BUILD_DIR)/actors/mb64_coin/coin_45.ia8.inc.c \
+	$(BUILD_DIR)/actors/mb64_coin/coin_67_5.ia8.inc.c \
+	$(BUILD_DIR)/actors/mb64_coin/coin_90.ia8.inc.c \
+	$(BUILD_DIR)/actors/mb64_coin/coin_front.ia8.inc.c \
+	$(BUILD_DIR)/actors/mb64_coin/coin_tilt_right.ia8.inc.c \
+	$(BUILD_DIR)/actors/mb64_coin/coin_side.ia8.inc.c \
+	$(BUILD_DIR)/actors/mb64_coin/coin_tilt_left.ia8.inc.c \
+	$(BUILD_DIR)/actors/mb64_coin/coin_front.ia16.inc.c \
+	$(BUILD_DIR)/actors/mb64_coin/coin_tilt_right.ia16.inc.c \
+	$(BUILD_DIR)/actors/mb64_coin/coin_side.ia16.inc.c \
+	$(BUILD_DIR)/actors/mb64_coin/coin_tilt_left.ia16.inc.c \
 	$(BUILD_DIR)/actors/mb64_toad/toad_face.rgba16.inc.c \
 	$(BUILD_DIR)/actors/mb64_toad/toad_head.rgba16.inc.c \
 	$(BUILD_DIR)/actors/mb64_penguin/penguin_beak.rgba16.inc.c \

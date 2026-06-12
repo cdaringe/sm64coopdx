@@ -43,6 +43,7 @@ extern const BehaviorScript bhvMb64BulletBill[];
 extern const BehaviorScript bhvMb64Podoboo[];
 extern const BehaviorScript bhvMb64WoodPlat[];
 extern const BehaviorScript bhvMb64WoodPlatCol[];
+extern const BehaviorScript bhvMb64GreenCoin[];
 extern const BehaviorScript bhvMb64Noteblock[];
 extern const BehaviorScript bhvMb64Conveyor[];
 extern const BehaviorScript bhvMb64TimedBlock[];

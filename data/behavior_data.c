@@ -570,6 +570,18 @@ const BehaviorScript bhvMb64WoodPlat[] = {
     END_LOOP(),
 };
 
+extern void bhv_mb64_green_coin_init(void);
+extern void bhv_mb64_green_coin_loop(void);
+const BehaviorScript bhvMb64GreenCoin[] = {
+    BEGIN(OBJ_LIST_LEVEL),
+    BILLBOARD(),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    CALL_NATIVE(bhv_mb64_green_coin_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_green_coin_loop),
+    END_LOOP(),
+};
+
 extern void bhv_mb64_noteblock_init(void);
 extern void bhv_mb64_noteblock_loop(void);
 const BehaviorScript bhvMb64Noteblock[] = {

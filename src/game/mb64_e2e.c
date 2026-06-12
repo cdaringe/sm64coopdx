@@ -3900,6 +3900,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstPlatformLooping = NULL;
     const mb64_obj_t *firstWoodPlat = NULL;
     const mb64_obj_t *firstFatWoodPlat = NULL;
+    const mb64_obj_t *firstGreenCoin = NULL;
     const mb64_obj_t *firstOnOffBlock = NULL;
     const mb64_obj_t *firstPurpleSwitch = NULL;
     const mb64_obj_t *chateauPurpleSwitchBlock = NULL;
@@ -3964,6 +3965,9 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
         if (obj->type == MB64_OBJECT_TYPE_BLUE_COIN && firstBlueCoin == NULL) {
             firstBlueCoin = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_GREEN_COIN && firstGreenCoin == NULL) {
+            firstGreenCoin = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_COIN_FORMATION && firstCoinFormation == NULL) {
             firstCoinFormation = obj;
@@ -4084,6 +4088,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "bullet_bill_projectile") == 0) { return firstBulletBillMaker; }
     if (target != NULL && strcmp(target, "bullet_bill_maker") == 0) { return firstBulletBillMaker; }
     if (target != NULL && strcmp(target, "yellow_coin") == 0) { return highYellowCoin != NULL ? highYellowCoin : firstYellowCoin; }
+    if (target != NULL && strcmp(target, "green_coin") == 0) { return firstGreenCoin; }
     if (target != NULL && strcmp(target, "coin_formation") == 0) {
         return lowCoinFormation != NULL ? lowCoinFormation : firstCoinFormation;
     }
@@ -6196,6 +6201,45 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
 
+    if (target != NULL && strcmp(target, "green_coin") == 0 &&
+        mb64_e2e_find_focus_object(target) == NULL) {
+        f32 focusX = gMarioState->pos[0];
+        f32 focusY = gMarioState->pos[1] + 340.0f;
+        f32 focusZ = gMarioState->pos[2];
+        printf("[MB64_E2E] green coin focus requested via isolated stage mario=(%.1f,%.1f,%.1f)\n",
+               (double)gMarioState->pos[0],
+               (double)gMarioState->pos[1],
+               (double)gMarioState->pos[2]);
+        fflush(stdout);
+        struct Object *coin = mb64_objects_stage_green_coin_for_e2e(focusX, focusY, focusZ, 0);
+        if (coin == NULL) {
+            printf("[MB64_E2E] green coin focus failed: stage returned NULL\n");
+            fflush(stdout);
+            return;
+        }
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = true;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+        obj_scale(coin, 4.0f);
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY + 35.0f, focusZ);
+        {
+            Vec3f desiredOffset = { 520.0f, 320.0f, 720.0f };
+            mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+        }
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused green coin isolated object=%p camera_focus=(%.1f,%.1f,%.1f)\n",
+               (void *)coin,
+               (double)sMb64E2eFocusPoint[0],
+               (double)sMb64E2eFocusPoint[1],
+               (double)sMb64E2eFocusPoint[2]);
+        fflush(stdout);
+        return;
+    }
+
     if (target != NULL && strcmp(target, "onoff_block_collision") == 0 &&
         mb64_e2e_probe_onoff_block_collision()) {
         return;
@@ -6471,7 +6515,7 @@ static void mb64_e2e_focus_object(void) {
                (double)focusX, (double)focusY, (double)focusZ);
         return;
     }
-    if (focus->type == 11) {
+    if (focus->type == MB64_OBJECT_TYPE_COIN || focus->type == MB64_OBJECT_TYPE_GREEN_COIN) {
         f32 x = focusX + 420.0f;
         f32 y = mb64_e2e_object_y(focus->y) + 120.0f;
         f32 z = focusZ + 780.0f;
@@ -6484,7 +6528,8 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
         mb64_e2e_ack_focus(target);
-        printf("[MB64_E2E] focused yellow coin object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
+        printf("[MB64_E2E] focused %s object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
+               focus->type == MB64_OBJECT_TYPE_GREEN_COIN ? "green coin" : "yellow coin",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
                (double)focusX, (double)focusY, (double)focusZ);

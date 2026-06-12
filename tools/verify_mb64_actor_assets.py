@@ -52,6 +52,7 @@ MB64_ACTOR_ROOTS: tuple[ActorRoot, ...] = (
     ActorRoot("actors/crowbar"),
     ActorRoot("actors/hammer"),
     ActorRoot("actors/maker"),
+    ActorRoot("actors/mb64_coin", "actors/coin", "renamed-root"),
     ActorRoot("actors/mb64_penguin", "actors/penguin", "renamed-root"),
     ActorRoot("actors/mb64_toad", "actors/toad", "renamed-root"),
     ActorRoot("actors/mb64_ukiki", "actors/ukiki", "renamed-root"),

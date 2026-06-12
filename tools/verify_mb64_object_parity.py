@@ -70,7 +70,7 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_BIG_PIRANHA_PLANT": ExceptionSpec(frozenset({"model"}), "uses closest loaded plant model until MB64 maker plant model is exported"),
     "OBJECT_TYPE_TINY_PIRANHA_PLANT": ExceptionSpec(frozenset({"model"}), "uses closest loaded plant model until MB64 maker plant model is exported"),
     "OBJECT_TYPE_KOOPA": ExceptionSpec(frozenset({"behavior"}), "coopdx lacks MB64 bhvScaredKoopa semantics"),
-    "OBJECT_TYPE_GREEN_COIN": ExceptionSpec(frozenset({"behavior", "model"}), "green coin still falls back to yellow coin behavior/model"),
+    "OBJECT_TYPE_GREEN_COIN": ExceptionSpec(frozenset({"behavior", "model"}), "native display-list adapter animates MB64 green coin texture frames; bhvMb64GreenCoin uses libmb64-owned coin value/hitbox constants with CoopDx coin collection"),
     "OBJECT_TYPE_BIG_CHILL_BULLY": ExceptionSpec(frozenset({"model", "scale"}), "chill bully boss model not exported through MB64 model path yet"),
     "OBJECT_TYPE_CHILL_BULLY": ExceptionSpec(frozenset({"model"}), "chill bully model not exported through MB64 model path yet"),
     "OBJECT_TYPE_BIG_BOO": ExceptionSpec(frozenset({"behavior", "model"}), "MB64 balcony big boo behavior/model not exported through MB64 path yet"),

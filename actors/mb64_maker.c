@@ -53,6 +53,172 @@
 #include "cobie2/anims/data.inc.c"
 #include "cobie2/anims/table.inc.c"
 
+#define coin_seg3_dl_start mb64_coin_seg3_dl_start
+#define coin_seg3_dl_end mb64_coin_seg3_dl_end
+#define coin_seg3_texture_front mb64_coin_seg3_texture_front
+#define coin_seg3_texture_tilt_right mb64_coin_seg3_texture_tilt_right
+#define coin_seg3_texture_side mb64_coin_seg3_texture_side
+#define coin_seg3_texture_tilt_left mb64_coin_seg3_texture_tilt_left
+#define coin_dl_start1 mb64_coin_dl_start1
+#define coin_dl_start2 mb64_coin_dl_start2
+#define coin_dl_start3 mb64_coin_dl_start3
+#define coin_dl_start4 mb64_coin_dl_start4
+#define coin_seg3_sub_dl_begin mb64_coin_seg3_sub_dl_begin
+#define coin_seg3_sub_dl_end mb64_coin_seg3_sub_dl_end
+#define coin_seg3_dl_yellow_0 mb64_coin_seg3_dl_yellow_0
+#define coin_seg3_dl_yellow_22_5 mb64_coin_seg3_dl_yellow_22_5
+#define coin_seg3_dl_yellow_45 mb64_coin_seg3_dl_yellow_45
+#define coin_seg3_dl_yellow_67_5 mb64_coin_seg3_dl_yellow_67_5
+#define coin_seg3_dl_yellow_90 mb64_coin_seg3_dl_yellow_90
+#define coin_seg3_dl_yellow_67_5_r mb64_coin_seg3_dl_yellow_67_5_r
+#define coin_seg3_dl_yellow_45_r mb64_coin_seg3_dl_yellow_45_r
+#define coin_seg3_dl_yellow_22_5_r mb64_coin_seg3_dl_yellow_22_5_r
+#define coin_seg3_dl_blue_0 mb64_coin_seg3_dl_blue_0
+#define coin_seg3_dl_blue_22_5 mb64_coin_seg3_dl_blue_22_5
+#define coin_seg3_dl_blue_45 mb64_coin_seg3_dl_blue_45
+#define coin_seg3_dl_blue_67_5 mb64_coin_seg3_dl_blue_67_5
+#define coin_seg3_dl_blue_90 mb64_coin_seg3_dl_blue_90
+#define coin_seg3_dl_blue_67_5_r mb64_coin_seg3_dl_blue_67_5_r
+#define coin_seg3_dl_blue_45_r mb64_coin_seg3_dl_blue_45_r
+#define coin_seg3_dl_blue_22_5_r mb64_coin_seg3_dl_blue_22_5_r
+#define coin_seg3_dl_red_0 mb64_coin_seg3_dl_red_0
+#define coin_seg3_dl_red_22_5 mb64_coin_seg3_dl_red_22_5
+#define coin_seg3_dl_red_45 mb64_coin_seg3_dl_red_45
+#define coin_seg3_dl_red_67_5 mb64_coin_seg3_dl_red_67_5
+#define coin_seg3_dl_red_90 mb64_coin_seg3_dl_red_90
+#define coin_seg3_dl_red_67_5_r mb64_coin_seg3_dl_red_67_5_r
+#define coin_seg3_dl_red_45_r mb64_coin_seg3_dl_red_45_r
+#define coin_seg3_dl_red_22_5_r mb64_coin_seg3_dl_red_22_5_r
+#define coin_seg3_dl_secret_0 mb64_coin_seg3_dl_secret_0
+#define coin_seg3_dl_secret_22_5 mb64_coin_seg3_dl_secret_22_5
+#define coin_seg3_dl_secret_45 mb64_coin_seg3_dl_secret_45
+#define coin_seg3_dl_secret_67_5 mb64_coin_seg3_dl_secret_67_5
+#define coin_seg3_dl_secret_90 mb64_coin_seg3_dl_secret_90
+#define coin_seg3_dl_secret_67_5_r mb64_coin_seg3_dl_secret_67_5_r
+#define coin_seg3_dl_secret_45_r mb64_coin_seg3_dl_secret_45_r
+#define coin_seg3_dl_secret_22_5_r mb64_coin_seg3_dl_secret_22_5_r
+#define coin_seg3_dl_green_0 mb64_coin_seg3_dl_green_0
+#define coin_seg3_dl_green_22_5 mb64_coin_seg3_dl_green_22_5
+#define coin_seg3_dl_green_45 mb64_coin_seg3_dl_green_45
+#define coin_seg3_dl_green_67_5 mb64_coin_seg3_dl_green_67_5
+#define coin_seg3_dl_green_90 mb64_coin_seg3_dl_green_90
+#define coin_seg3_dl_green_67_5_r mb64_coin_seg3_dl_green_67_5_r
+#define coin_seg3_dl_green_45_r mb64_coin_seg3_dl_green_45_r
+#define coin_seg3_dl_green_22_5_r mb64_coin_seg3_dl_green_22_5_r
+#define coin_seg3_dl_yellow_front mb64_coin_seg3_dl_yellow_front
+#define coin_seg3_dl_yellow_tilt_right mb64_coin_seg3_dl_yellow_tilt_right
+#define coin_seg3_dl_yellow_side mb64_coin_seg3_dl_yellow_side
+#define coin_seg3_dl_yellow_tilt_left mb64_coin_seg3_dl_yellow_tilt_left
+#define coin_seg3_dl_blue_front mb64_coin_seg3_dl_blue_front
+#define coin_seg3_dl_blue_tilt_right mb64_coin_seg3_dl_blue_tilt_right
+#define coin_seg3_dl_blue_side mb64_coin_seg3_dl_blue_side
+#define coin_seg3_dl_blue_tilt_left mb64_coin_seg3_dl_blue_tilt_left
+#define coin_seg3_dl_red_front mb64_coin_seg3_dl_red_front
+#define coin_seg3_dl_red_tilt_right mb64_coin_seg3_dl_red_tilt_right
+#define coin_seg3_dl_red_side mb64_coin_seg3_dl_red_side
+#define coin_seg3_dl_red_tilt_left mb64_coin_seg3_dl_red_tilt_left
+#define coin_seg3_dl_green_front mb64_coin_seg3_dl_green_front
+#define coin_seg3_dl_green_tilt_right mb64_coin_seg3_dl_green_tilt_right
+#define coin_seg3_dl_green_side mb64_coin_seg3_dl_green_side
+#define coin_seg3_dl_green_tilt_left mb64_coin_seg3_dl_green_tilt_left
+#define IA8_30FPS_COINS
+#include "mb64_coin/model.inc.c"
+#undef IA8_30FPS_COINS
+
+const Gfx mb64_coin_texture_setup_0[] = {
+    gsDPSetTextureImage(G_IM_FMT_IA, G_IM_SIZ_8b, 64, coin_seg3_texture_0_ia8),
+    gsSPEndDisplayList(),
+};
+
+const Gfx mb64_coin_texture_setup_22_5[] = {
+    gsDPSetTextureImage(G_IM_FMT_IA, G_IM_SIZ_8b, 64, coin_seg3_texture_22_5_ia8),
+    gsSPEndDisplayList(),
+};
+
+const Gfx mb64_coin_texture_setup_45[] = {
+    gsDPSetTextureImage(G_IM_FMT_IA, G_IM_SIZ_8b, 64, coin_seg3_texture_45_ia8),
+    gsSPEndDisplayList(),
+};
+
+const Gfx mb64_coin_texture_setup_67_5[] = {
+    gsDPSetTextureImage(G_IM_FMT_IA, G_IM_SIZ_8b, 64, coin_seg3_texture_67_5_ia8),
+    gsSPEndDisplayList(),
+};
+
+const Gfx mb64_coin_texture_setup_90[] = {
+    gsDPSetTextureImage(G_IM_FMT_IA, G_IM_SIZ_8b, 64, coin_seg3_texture_90_ia8),
+    gsSPEndDisplayList(),
+};
+
+#undef coin_seg3_dl_green_tilt_left
+#undef coin_seg3_dl_green_side
+#undef coin_seg3_dl_green_tilt_right
+#undef coin_seg3_dl_green_front
+#undef coin_seg3_dl_red_tilt_left
+#undef coin_seg3_dl_red_side
+#undef coin_seg3_dl_red_tilt_right
+#undef coin_seg3_dl_red_front
+#undef coin_seg3_dl_blue_tilt_left
+#undef coin_seg3_dl_blue_side
+#undef coin_seg3_dl_blue_tilt_right
+#undef coin_seg3_dl_blue_front
+#undef coin_seg3_dl_yellow_tilt_left
+#undef coin_seg3_dl_yellow_side
+#undef coin_seg3_dl_yellow_tilt_right
+#undef coin_seg3_dl_yellow_front
+#undef coin_seg3_dl_green_22_5_r
+#undef coin_seg3_dl_green_45_r
+#undef coin_seg3_dl_green_67_5_r
+#undef coin_seg3_dl_green_90
+#undef coin_seg3_dl_green_67_5
+#undef coin_seg3_dl_green_45
+#undef coin_seg3_dl_green_22_5
+#undef coin_seg3_dl_green_0
+#undef coin_seg3_dl_secret_22_5_r
+#undef coin_seg3_dl_secret_45_r
+#undef coin_seg3_dl_secret_67_5_r
+#undef coin_seg3_dl_secret_90
+#undef coin_seg3_dl_secret_67_5
+#undef coin_seg3_dl_secret_45
+#undef coin_seg3_dl_secret_22_5
+#undef coin_seg3_dl_secret_0
+#undef coin_seg3_dl_red_22_5_r
+#undef coin_seg3_dl_red_45_r
+#undef coin_seg3_dl_red_67_5_r
+#undef coin_seg3_dl_red_90
+#undef coin_seg3_dl_red_67_5
+#undef coin_seg3_dl_red_45
+#undef coin_seg3_dl_red_22_5
+#undef coin_seg3_dl_red_0
+#undef coin_seg3_dl_blue_22_5_r
+#undef coin_seg3_dl_blue_45_r
+#undef coin_seg3_dl_blue_67_5_r
+#undef coin_seg3_dl_blue_90
+#undef coin_seg3_dl_blue_67_5
+#undef coin_seg3_dl_blue_45
+#undef coin_seg3_dl_blue_22_5
+#undef coin_seg3_dl_blue_0
+#undef coin_seg3_dl_yellow_22_5_r
+#undef coin_seg3_dl_yellow_45_r
+#undef coin_seg3_dl_yellow_67_5_r
+#undef coin_seg3_dl_yellow_90
+#undef coin_seg3_dl_yellow_67_5
+#undef coin_seg3_dl_yellow_45
+#undef coin_seg3_dl_yellow_22_5
+#undef coin_seg3_dl_yellow_0
+#undef coin_seg3_sub_dl_end
+#undef coin_seg3_sub_dl_begin
+#undef coin_dl_start4
+#undef coin_dl_start3
+#undef coin_dl_start2
+#undef coin_dl_start1
+#undef coin_seg3_texture_tilt_left
+#undef coin_seg3_texture_side
+#undef coin_seg3_texture_tilt_right
+#undef coin_seg3_texture_front
+#undef coin_seg3_dl_end
+#undef coin_seg3_dl_start
+
 #define toad_seg6_dl_06007300 mb64_maker_toad_seg6_dl_06007300
 #define toad_seg6_dl_06007498 mb64_maker_toad_seg6_dl_06007498
 #define toad_seg6_dl_060076C0 mb64_maker_toad_seg6_dl_060076C0

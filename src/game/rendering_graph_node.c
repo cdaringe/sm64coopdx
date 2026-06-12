@@ -25,6 +25,7 @@
 #include "mb64_render.h"
 #include "mb64_objects.h"
 #include "object_list_processor.h"
+#include "actors/group2.h"
 
 /**
  * This file contains the code that processes the scene graph for rendering.
@@ -237,6 +238,92 @@ struct MtxInterp {
 };
 
 static struct GrowingArray* sMtxTbl = NULL;
+
+static Gfx *mb64_coin_texture_setup_for_display_list(void *displayList) {
+    static const Gfx *sMb64CoinFrame0[] = {
+        mb64_coin_seg3_dl_yellow_0,
+        mb64_coin_seg3_dl_blue_0,
+        mb64_coin_seg3_dl_red_0,
+        mb64_coin_seg3_dl_secret_0,
+        mb64_coin_seg3_dl_green_0,
+    };
+    static const Gfx *sMb64CoinFrame1[] = {
+        mb64_coin_seg3_dl_yellow_22_5,
+        mb64_coin_seg3_dl_blue_22_5,
+        mb64_coin_seg3_dl_red_22_5,
+        mb64_coin_seg3_dl_secret_22_5,
+        mb64_coin_seg3_dl_green_22_5,
+    };
+    static const Gfx *sMb64CoinFrame2[] = {
+        mb64_coin_seg3_dl_yellow_45,
+        mb64_coin_seg3_dl_blue_45,
+        mb64_coin_seg3_dl_red_45,
+        mb64_coin_seg3_dl_secret_45,
+        mb64_coin_seg3_dl_green_45,
+    };
+    static const Gfx *sMb64CoinFrame3[] = {
+        mb64_coin_seg3_dl_yellow_67_5,
+        mb64_coin_seg3_dl_blue_67_5,
+        mb64_coin_seg3_dl_red_67_5,
+        mb64_coin_seg3_dl_secret_67_5,
+        mb64_coin_seg3_dl_green_67_5,
+    };
+    static const Gfx *sMb64CoinFrame4[] = {
+        mb64_coin_seg3_dl_yellow_90,
+        mb64_coin_seg3_dl_blue_90,
+        mb64_coin_seg3_dl_red_90,
+        mb64_coin_seg3_dl_secret_90,
+        mb64_coin_seg3_dl_green_90,
+    };
+    static const Gfx *sMb64CoinFrame5[] = {
+        mb64_coin_seg3_dl_yellow_67_5_r,
+        mb64_coin_seg3_dl_blue_67_5_r,
+        mb64_coin_seg3_dl_red_67_5_r,
+        mb64_coin_seg3_dl_secret_67_5_r,
+        mb64_coin_seg3_dl_green_67_5_r,
+    };
+    static const Gfx *sMb64CoinFrame6[] = {
+        mb64_coin_seg3_dl_yellow_45_r,
+        mb64_coin_seg3_dl_blue_45_r,
+        mb64_coin_seg3_dl_red_45_r,
+        mb64_coin_seg3_dl_secret_45_r,
+        mb64_coin_seg3_dl_green_45_r,
+    };
+    static const Gfx *sMb64CoinFrame7[] = {
+        mb64_coin_seg3_dl_yellow_22_5_r,
+        mb64_coin_seg3_dl_blue_22_5_r,
+        mb64_coin_seg3_dl_red_22_5_r,
+        mb64_coin_seg3_dl_secret_22_5_r,
+        mb64_coin_seg3_dl_green_22_5_r,
+    };
+    const Gfx *candidate = (const Gfx *)displayList;
+
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64CoinFrame0); i++) {
+        if (candidate == sMb64CoinFrame0[i]) { return (Gfx *)mb64_coin_texture_setup_0; }
+    }
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64CoinFrame1); i++) {
+        if (candidate == sMb64CoinFrame1[i]) { return (Gfx *)mb64_coin_texture_setup_22_5; }
+    }
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64CoinFrame2); i++) {
+        if (candidate == sMb64CoinFrame2[i]) { return (Gfx *)mb64_coin_texture_setup_45; }
+    }
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64CoinFrame3); i++) {
+        if (candidate == sMb64CoinFrame3[i]) { return (Gfx *)mb64_coin_texture_setup_67_5; }
+    }
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64CoinFrame4); i++) {
+        if (candidate == sMb64CoinFrame4[i]) { return (Gfx *)mb64_coin_texture_setup_90; }
+    }
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64CoinFrame5); i++) {
+        if (candidate == sMb64CoinFrame5[i]) { return (Gfx *)mb64_coin_texture_setup_67_5; }
+    }
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64CoinFrame6); i++) {
+        if (candidate == sMb64CoinFrame6[i]) { return (Gfx *)mb64_coin_texture_setup_45; }
+    }
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64CoinFrame7); i++) {
+        if (candidate == sMb64CoinFrame7[i]) { return (Gfx *)mb64_coin_texture_setup_22_5; }
+    }
+    return NULL;
+}
 
 struct Object* gCurGraphNodeProcessingObject = NULL;
 struct MarioState* gCurGraphNodeMarioState = NULL;
@@ -545,6 +632,10 @@ static void geo_process_master_list_sub(struct GraphNodeMasterList *node) {
                 gSPMatrix(gDisplayListHead++, VIRTUAL_TO_PHYSICAL(currList->transformPrev),
                           G_MTX_MODELVIEW | G_MTX_LOAD | G_MTX_NOPUSH);
 
+                Gfx *mb64CoinTextureSetup = mb64_coin_texture_setup_for_display_list(currList->displayList);
+                if (mb64CoinTextureSetup != NULL) {
+                    gSPDisplayList(gDisplayListHead++, mb64CoinTextureSetup);
+                }
                 gSPDisplayList(gDisplayListHead++, currList->displayList);
 
                 currList = currList->next;
