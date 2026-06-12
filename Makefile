@@ -1302,7 +1302,20 @@ $(BUILD_DIR)/actors/mb64_maker.o: $(MB64_ACTOR_ASSET_PARITY_STAMP) \
 	$(BUILD_DIR)/actors/mb64_ukiki/ukiki_fur.rgba16.inc.c
 $(BUILD_DIR)/src/game/mb64_objects.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
 
-$(MB64_ARCHITECTURE_STAMP): tools/verify_mb64_architecture.py src/game/level_update.c src/pc/lua/smlua_functions.c mods/mb64-loader/main.lua
+$(MB64_ARCHITECTURE_STAMP): Makefile \
+	tools/verify_mb64_architecture.py \
+	src/game/level_update.c \
+	src/game/mb64_collision.c \
+	src/game/mb64_e2e.c \
+	src/game/mb64_integration.c \
+	src/game/mb64_objects.c \
+	src/game/mb64_render.c \
+	src/game/object_helpers.c \
+	src/pc/lua/smlua_functions.c \
+	include/behavior_data.h \
+	include/object_constants.h \
+	data/behavior_data.c \
+	mods/mb64-loader/main.lua
 	@mkdir -p $(@D)
 	$(V)$(PYTHON) tools/verify_mb64_architecture.py --coop-root .
 	@touch $@
