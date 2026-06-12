@@ -50,9 +50,7 @@
 #define MODEL_LEVEL_GEOMETRY_15                0x15
 #define MODEL_LEVEL_GEOMETRY_16                0x16
 
-// Reserved MB64 actor model slots. These are intentionally not bound by normal
-// level scripts until the loader can install group2 actor geos without DynOS
-// graph conversion crashes.
+// Reserved MB64 actor model slots loaded by the MB64 BOB host level.
 #define MODEL_MB64_MAKER_MOTOS                 MODEL_LEVEL_GEOMETRY_03
 #define MODEL_MB64_REX                         MODEL_LEVEL_GEOMETRY_04
 #define MODEL_MB64_PODOBOO                     MODEL_LEVEL_GEOMETRY_05
@@ -69,9 +67,6 @@
 #define MODEL_MB64_MAKER_SHOWRUNNER_SPIKE      MODEL_LEVEL_GEOMETRY_10
 #define MODEL_MB64_MAKER_SHOWRUNNER_BALL       MODEL_LEVEL_GEOMETRY_11
 #define MODEL_MB64_MAKER_SHOWRUNNER_BALL_2     MODEL_LEVEL_GEOMETRY_12
-#define MODEL_MB64_MAKER_TOAD                  0xF8 // mb64_maker_toad_geo
-#define MODEL_MB64_MAKER_TUXIE                 0xF9 // mb64_maker_penguin_geo
-#define MODEL_MB64_MAKER_UKIKI                 0xFA // mb64_maker_ukiki_geo
 
 #define MODEL_BOB_BUBBLY_TREE                  0x17        // bubbly_tree_geo
 #define MODEL_WDW_BUBBLY_TREE                  0x17        // bubbly_tree_geo

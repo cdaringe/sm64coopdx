@@ -892,9 +892,12 @@ static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *mode
         case E_MODEL_MAKER_SHOWRUNNER_SPIKE: *model = MODEL_MB64_MAKER_SHOWRUNNER_SPIKE; return true;
         case E_MODEL_MAKER_SHOWRUNNER_BALL: *model = MODEL_MB64_MAKER_SHOWRUNNER_BALL; return true;
         case E_MODEL_MAKER_SHOWRUNNER_BALL_2: *model = MODEL_MB64_MAKER_SHOWRUNNER_BALL_2; return true;
-        case E_MODEL_MAKER_TOAD: *model = MODEL_MB64_MAKER_TOAD; return true;
-        case E_MODEL_MAKER_TUXIE: *model = MODEL_MB64_MAKER_TUXIE; return true;
-        case E_MODEL_MAKER_UKIKI: *model = MODEL_MB64_MAKER_UKIKI; return true;
+        // These MB64 maker NPC geos currently stall DynOS when loaded dynamically,
+        // and low level-geometry slots resolve to the error model through obj_set_model.
+        // Use the matching engine-native NPCs until the MB64 geos are safe to load.
+        case E_MODEL_MAKER_TOAD: *model = MODEL_TOAD; return true;
+        case E_MODEL_MAKER_TUXIE: *model = MODEL_PENGUIN; return true;
+        case E_MODEL_MAKER_UKIKI: *model = MODEL_UKIKI; return true;
         case E_MODEL_ENEMY_LAKITU: *model = MODEL_ENEMY_LAKITU; return true;
         case E_MODEL_AMP: *model = MODEL_AMP; return true;
         case E_MODEL_BOO: *model = MODEL_BOO; return true;
