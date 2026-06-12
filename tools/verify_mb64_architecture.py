@@ -150,6 +150,16 @@ REQUIRED_WOODPLAT_LIBMB64_CALLS: frozenset[str] = frozenset(
     }
 )
 
+MB64_PHYSICS_LIST_SYMBOLS: frozenset[str] = frozenset(
+    {
+        "physics_object_list_head",
+        "physics_object_list_tail",
+        "add_obj_to_physics_list",
+        "nextPhysicsObj",
+        "oHasPhysics",
+    }
+)
+
 
 def read_text(path: Path) -> str:
     try:
@@ -301,6 +311,28 @@ def verify_woodplat_engine_gap_inventory(coop_root: Path) -> list[str]:
             "CoopDx now exposes OBJ_FLAG_SIMPLE_WALL_CHECKS; wire "
             "mb64_woodplat_should_use_simple_wall_checks into "
             "bhv_mb64_woodplat_loop before claiming wood-platform behavior parity."
+        )
+
+    physics_symbol_hits: dict[str, list[str]] = {}
+    for root in (coop_root / "src", coop_root / "include", coop_root / "data"):
+        for path in sorted(root.rglob("*")):
+            if path.suffix not in {".c", ".h"}:
+                continue
+            rel_path = str(path.relative_to(coop_root))
+            text = read_text(path)
+            for symbol in MB64_PHYSICS_LIST_SYMBOLS:
+                if symbol in text:
+                    physics_symbol_hits.setdefault(symbol, []).append(rel_path)
+
+    if physics_symbol_hits and "add_obj_to_physics_list(o)" not in mb64_objects:
+        hits = "; ".join(
+            f"{symbol}: {', '.join(paths)}" for symbol, paths in sorted(physics_symbol_hits.items())
+        )
+        failures.append(
+            "CoopDx has gained MB64 physics-list symbols without wiring "
+            "bhv_mb64_woodplat_loop to add_obj_to_physics_list(o). Either keep "
+            "the physics-list subsystem out of CoopDx or complete the MB64 "
+            f"wood-platform parity port. Hits: {hits}"
         )
 
     return failures
