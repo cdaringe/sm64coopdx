@@ -50,6 +50,13 @@ class ExceptionSpec:
 
 
 @dataclass(frozen=True)
+class GuardedBehaviorAdapter:
+    mb64_behavior: str
+    coop_behavior: str
+    required_snippets: frozenset[str]
+
+
+@dataclass(frozen=True)
 class ExceptionReportRow:
     type_name: str
     field: str
@@ -63,21 +70,7 @@ class ExceptionReportRow:
 # for new fallbacks: unsupported objects must stay unsupported until an MB64
 # behavior/model path exists, and supported mismatches must be listed here.
 PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
-    "OBJECT_TYPE_GREEN_COIN": ExceptionSpec(frozenset({"behavior"}), "native display-list adapter animates MB64 green coin texture frames; bhvMb64GreenCoin uses libmb64-owned coin value/hitbox constants with CoopDx coin collection"),
-    "OBJECT_TYPE_BULLET_BILL": ExceptionSpec(frozenset({"behavior"}), "CoopDx owns engine calls while libmb64 owns Bullet Bill portable action states, timing, and movement predicates"),
-    "OBJECT_TYPE_EXCL_BOX": ExceptionSpec(frozenset({"behavior"}), "wrapper delegates to bhvExclamationBox and reapplies MB64 maker scale/native display binding after coopdx resets scale"),
-    "OBJECT_TYPE_FIRE_SPINNER": ExceptionSpec(frozenset({"behavior"}), "bhvMb64FireSpinner uses libmb64-owned flame count/spacing/rotation helpers while CoopDx owns engine flame spawning"),
-    "OBJECT_TYPE_POKEY": ExceptionSpec(frozenset({"behavior"}), "libmb64 helper-backed MB64 Pokey adapter; CoopDx owns only engine calls"),
-    "OBJECT_TYPE_PURPLE_SWITCH": ExceptionSpec(frozenset({"behavior"}), "MB64 wrapper preserves MB64 purple-switch scale/state while converting MB64's 256-unit object world to CoopDx's 150-unit MB64 level world"),
-    "OBJECT_TYPE_TIMED_BOX": ExceptionSpec(frozenset({"behavior"}), "MB64 hidden-box wrapper preserves bhvHiddenObject semantics while linking to the MB64 purple-switch wrapper instead of vanilla bhvFloorSwitchHiddenObjects"),
-    "OBJECT_TYPE_BUTTON": ExceptionSpec(frozenset({"behavior"}), "uses native geo/behavior wrapper for MB64 on/off switch mesh/state"),
-    "OBJECT_TYPE_ON_OFF_BLOCK": ExceptionSpec(frozenset({"behavior"}), "temporary wrapper for MB64 on/off block state and maker textures"),
-    "OBJECT_TYPE_WOODPLAT": ExceptionSpec(frozenset({"behavior"}), "native display-list adapter attaches exact MB64 wood/fat platform meshes and static collision until bhvWoodPlat physics can be shared"),
-    "OBJECT_TYPE_NOTEBLOCK": ExceptionSpec(frozenset({"behavior"}), "native display-list adapter attaches exact MB64 noteblock mesh/collision until bhvNoteblock bounce semantics can be shared"),
-    "OBJECT_TYPE_CONVEYOR": ExceptionSpec(frozenset({"behavior"}), "native display-list adapter selects exact MB64 conveyor shape/color meshes and collision until bhvConveyor motion semantics can be shared"),
     "OBJECT_TYPE_TIMEDBLOCK": ExceptionSpec(frozenset({"behavior"}), "native display-list adapter attaches exact MB64 off-block mesh/collision until bhvTimedBlock timing semantics can be shared"),
-    "OBJECT_TYPE_PHANTASM": ExceptionSpec(frozenset({"behavior"}), "MB64 uses Mario model; bhvMb64Phantasm uses MB64-owned action ids/timing/predicates while CoopDx lacks MB64 badge/imbue shortcuts"),
-    "OBJECT_TYPE_RFBOX": ExceptionSpec(frozenset({"behavior"}), "native display-list adapter attaches exact MB64 reinforced-box mesh/textures and a CoopDx shim preserves bhvBreakableBoxRF rules until direct behavior sharing is possible"),
     "OBJECT_TYPE_TOAD": ExceptionSpec(frozenset({"behavior"}), "same-geo MB64 maker model alias is exact; behavior remains a CoopDx text adapter until MB64 dialog semantics are exported"),
     "OBJECT_TYPE_TUXIE": ExceptionSpec(frozenset({"behavior"}), "same-geo MB64 maker model alias is exact; behavior remains a CoopDx text adapter until MB64 dialog semantics are exported"),
     "OBJECT_TYPE_UKIKI": ExceptionSpec(frozenset({"behavior"}), "same-geo MB64 maker model alias is exact; behavior remains a CoopDx text adapter until MB64 dialog semantics are exported"),
@@ -218,6 +211,153 @@ MB64_PLATFORM_BEHAVIOR_ALIASES: dict[str, tuple[str, str]] = {
     "OBJECT_TYPE_PLATFORM_LOOPING": ("bhvLoopingPlatform", "bhvPlatformOnTrack"),
 }
 
+GUARDED_LIBMB64_BEHAVIOR_ADAPTERS: dict[str, GuardedBehaviorAdapter] = {
+    "OBJECT_TYPE_BULLET_BILL": GuardedBehaviorAdapter(
+        "bhvBulletBillCannon",
+        "bhvMb64BulletBillCannon",
+        frozenset({
+            "mb64_bullet_bill_config()",
+            "mb64_bullet_bill_hitbox()",
+            "mb64_bullet_bill_should_wake(",
+            "mb64_bullet_bill_should_launch(",
+            "mb64_bullet_bill_should_timeout(",
+            "mb64_bullet_bill_should_reset_after_explosion(",
+        }),
+    ),
+    "OBJECT_TYPE_BUTTON": GuardedBehaviorAdapter(
+        "bhvOnOffButton",
+        "bhvMb64OnOffButton",
+        frozenset({
+            "mb64_onoff_button_pressed_scale(",
+            "mb64_onoff_button_scale_step(",
+            "mb64_onoff_button_collision_min_scale(",
+            "mb64_onoff_button_initial_anim_state(",
+            "mb64_onoff_button_is_pressed(",
+            "mb64_onoff_button_should_rise(",
+        }),
+    ),
+    "OBJECT_TYPE_CONVEYOR": GuardedBehaviorAdapter(
+        "bhvConveyor",
+        "bhvMb64Conveyor",
+        frozenset({
+            "mb64_conveyor_shape(",
+            "mb64_conveyor_state(",
+            "mb64_conveyor_effective_bparam(",
+            "mb64_conveyor_has_vertical_push(",
+            "mb64_conveyor_should_flip_state(",
+        }),
+    ),
+    "OBJECT_TYPE_EXCL_BOX": GuardedBehaviorAdapter(
+        "bhvExclamationBox",
+        "bhvMb64ExclamationBox",
+        frozenset({
+            "mb64_exclamation_box_config()",
+            "mb64_exclamation_box_content(",
+            "mb64_exclamation_box_should_explode(",
+            "mb64_exclamation_box_should_respawn(",
+        }),
+    ),
+    "OBJECT_TYPE_FIRE_SPINNER": GuardedBehaviorAdapter(
+        "bhvLllRotatingBlockWithFireBars",
+        "bhvMb64FireSpinner",
+        frozenset({
+            "mb64_fire_spinner_config()",
+            "mb64_fire_spinner_flames_per_arm(",
+        }),
+    ),
+    "OBJECT_TYPE_GREEN_COIN": GuardedBehaviorAdapter(
+        "bhvGreenCoin",
+        "bhvMb64GreenCoin",
+        frozenset({
+            "mb64_green_coin_config()",
+        }),
+    ),
+    "OBJECT_TYPE_NOTEBLOCK": GuardedBehaviorAdapter(
+        "bhvNoteblock",
+        "bhvMb64Noteblock",
+        frozenset({
+            "mb64_noteblock_config()",
+            "mb64_noteblock_graph_angle(",
+            "mb64_noteblock_next_velocity(",
+            "mb64_noteblock_should_bounce(",
+        }),
+    ),
+    "OBJECT_TYPE_ON_OFF_BLOCK": GuardedBehaviorAdapter(
+        "bhvOnOffBlock",
+        "bhvMb64OnOffBlock",
+        frozenset({
+            "mb64_onoff_state_from_bparam(",
+            "mb64_onoff_block_is_active(",
+        }),
+    ),
+    "OBJECT_TYPE_PHANTASM": GuardedBehaviorAdapter(
+        "bhvPhantasm",
+        "bhvMb64Phantasm",
+        frozenset({
+            "mb64_phantasm_config()",
+            "mb64_phantasm_initial_health(",
+            "mb64_phantasm_should_wander(",
+            "mb64_phantasm_should_attack(",
+            "mb64_phantasm_should_throw_fireball(",
+            "mb64_phantasm_should_die_after_hit(",
+        }),
+    ),
+    "OBJECT_TYPE_POKEY": GuardedBehaviorAdapter(
+        "bhvPokey",
+        "bhvMb64Pokey",
+        frozenset({
+            "mb64_pokey_config()",
+            "mb64_pokey_body_part_hitbox()",
+            "mb64_pokey_alive_flags(",
+            "mb64_pokey_part_spawn_y(",
+            "mb64_pokey_should_regrow(",
+            "mb64_pokey_should_die_in_quicksand(",
+        }),
+    ),
+    "OBJECT_TYPE_PURPLE_SWITCH": GuardedBehaviorAdapter(
+        "bhvFloorSwitchHiddenObjects",
+        "bhvMb64FloorSwitchHiddenObjects",
+        frozenset({
+            "mb64_floor_switch_config()",
+            "mb64_floor_switch_should_press(",
+            "mb64_floor_switch_scale_done(",
+            "mb64_floor_switch_should_timeout(",
+        }),
+    ),
+    "OBJECT_TYPE_RFBOX": GuardedBehaviorAdapter(
+        "bhvBreakableBoxRF",
+        "bhvMb64BreakableBoxRf",
+        frozenset({
+            "mb64_reinforced_box_config()",
+            "mb64_reinforced_box_hitbox()",
+            "mb64_reinforced_box_should_clank(",
+            "mb64_reinforced_box_should_shake(",
+            "mb64_reinforced_box_shake_offset(",
+        }),
+    ),
+    "OBJECT_TYPE_TIMED_BOX": GuardedBehaviorAdapter(
+        "bhvHiddenObject",
+        "bhvMb64HiddenObject",
+        frozenset({
+            "mb64_floor_switch_hidden_box_timer(",
+            "mb64_floor_switch_should_timeout(",
+            "mb64_hidden_box_should_blink(",
+        }),
+    ),
+    "OBJECT_TYPE_WOODPLAT": GuardedBehaviorAdapter(
+        "bhvWoodPlat",
+        "bhvMb64WoodPlat",
+        frozenset({
+            "mb64_woodplat_config()",
+            "mb64_woodplat_stack_height(",
+            "mb64_woodplat_should_stack(",
+            "mb64_woodplat_water_velocity(",
+            "mb64_woodplat_should_use_simple_wall_checks(",
+            "mb64_woodplat_should_die_on_death_barrier(",
+        }),
+    ),
+}
+
 
 TYPE_ALIASES = {
     "OBJECT_TYPE_SPAWN": "OBJECT_TYPE_MARIO_SPAWN",
@@ -273,7 +413,7 @@ BEHAVIOR_OWNED_MODEL_TYPES = frozenset({
 STATIC_BEHAVIOR_STANDIN_TYPES = frozenset({
 })
 
-MAX_ALLOWED_GAPS = 18
+MAX_ALLOWED_GAPS = 4
 MAX_RUNTIME_MODEL_FALLBACKS = 0
 MAX_MODEL_ONLY_GAPS = 0
 
@@ -514,6 +654,18 @@ def platform_alias_allowed(type_name: str, expected: str | None, actual: str | N
     )
 
 
+def guarded_libmb64_adapter_allowed(
+    type_name: str,
+    expected: str | None,
+    actual: str | None,
+    adapter_source: str,
+) -> bool:
+    guard = GUARDED_LIBMB64_BEHAVIOR_ADAPTERS.get(type_name)
+    if guard is None or (expected, actual) != (guard.mb64_behavior, guard.coop_behavior):
+        return False
+    return all(snippet in adapter_source for snippet in guard.required_snippets)
+
+
 def classify_exception(field: str, expected: str | None, actual: str | None) -> str:
     if field == "behavior" and actual == "bhvStaticObject" and expected not in {None, "bhvStaticObject"}:
         return "static_behavior_standin"
@@ -643,6 +795,8 @@ def main() -> int:
             if field == "behavior" and koopa_alias_allowed(type_name, expected, actual, coop_adapter_source):
                 continue
             if field == "behavior" and platform_alias_allowed(type_name, expected, actual, coop_adapter_source):
+                continue
+            if field == "behavior" and guarded_libmb64_adapter_allowed(type_name, expected, actual, coop_adapter_source):
                 continue
             if field_allowed(type_name, field):
                 exception = PARITY_EXCEPTIONS[type_name]
