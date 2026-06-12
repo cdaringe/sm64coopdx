@@ -178,6 +178,7 @@ MODEL_ALIASES = {
     "E_MODEL_MAKER_GRINDEL": "MODEL_MAKER_GRINDEL",
     "E_MODEL_MAKER_FLAMETHROWER": "MODEL_MAKER_FLAMETHROWER",
     "E_MODEL_MAKER_IMBUE_TRIGGER": "MODEL_MAKER_IMBUE_TRIGGER",
+    "E_MODEL_LLL_ROTATING_BLOCK_FIRE_BARS": "MODEL_MAKER_FIREBAR",
 }
 
 
@@ -250,14 +251,6 @@ GUARDED_LIBMB64_BEHAVIOR_ADAPTERS: dict[str, GuardedBehaviorAdapter] = {
             "mb64_exclamation_box_content(",
             "mb64_exclamation_box_should_explode(",
             "mb64_exclamation_box_should_respawn(",
-        }),
-    ),
-    "OBJECT_TYPE_FIRE_SPINNER": GuardedBehaviorAdapter(
-        "bhvLllRotatingBlockWithFireBars",
-        "bhvMb64FireSpinner",
-        frozenset({
-            "mb64_fire_spinner_config()",
-            "mb64_fire_spinner_flames_per_arm(",
         }),
     ),
     "OBJECT_TYPE_GREEN_COIN": GuardedBehaviorAdapter(
