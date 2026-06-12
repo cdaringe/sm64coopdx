@@ -66,7 +66,6 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_GREEN_COIN": ExceptionSpec(frozenset({"behavior"}), "native display-list adapter animates MB64 green coin texture frames; bhvMb64GreenCoin uses libmb64-owned coin value/hitbox constants with CoopDx coin collection"),
     "OBJECT_TYPE_BULLET_BILL": ExceptionSpec(frozenset({"behavior"}), "CoopDx owns engine calls while libmb64 owns Bullet Bill portable action states, timing, and movement predicates"),
     "OBJECT_TYPE_EXCL_BOX": ExceptionSpec(frozenset({"behavior"}), "wrapper delegates to bhvExclamationBox and reapplies MB64 maker scale/native display binding after coopdx resets scale"),
-    "OBJECT_TYPE_PLATFORM_LOOPING": ExceptionSpec(frozenset({"behavior"}), "uses native geo wrapper and coop path behavior until MB64 looping platform behavior is exported"),
     "OBJECT_TYPE_FIRE_SPINNER": ExceptionSpec(frozenset({"behavior"}), "bhvMb64FireSpinner uses libmb64-owned flame count/spacing/rotation helpers while CoopDx owns engine flame spawning"),
     "OBJECT_TYPE_POKEY": ExceptionSpec(frozenset({"behavior"}), "libmb64 helper-backed MB64 Pokey adapter; CoopDx owns only engine calls"),
     "OBJECT_TYPE_PURPLE_SWITCH": ExceptionSpec(frozenset({"behavior"}), "MB64 wrapper preserves MB64 purple-switch scale/state while converting MB64's 256-unit object world to CoopDx's 150-unit MB64 level world"),
@@ -215,6 +214,10 @@ MB64_KOOPA_BEHAVIOR_ALIASES: dict[str, tuple[str, str]] = {
     "OBJECT_TYPE_KOOPA": ("bhvScaredKoopa", "bhvKoopa"),
 }
 
+MB64_PLATFORM_BEHAVIOR_ALIASES: dict[str, tuple[str, str]] = {
+    "OBJECT_TYPE_PLATFORM_LOOPING": ("bhvLoopingPlatform", "bhvPlatformOnTrack"),
+}
+
 
 TYPE_ALIASES = {
     "OBJECT_TYPE_SPAWN": "OBJECT_TYPE_MARIO_SPAWN",
@@ -270,7 +273,7 @@ BEHAVIOR_OWNED_MODEL_TYPES = frozenset({
 STATIC_BEHAVIOR_STANDIN_TYPES = frozenset({
 })
 
-MAX_ALLOWED_GAPS = 19
+MAX_ALLOWED_GAPS = 18
 MAX_RUNTIME_MODEL_FALLBACKS = 0
 MAX_MODEL_ONLY_GAPS = 0
 
@@ -498,6 +501,18 @@ def koopa_alias_allowed(type_name: str, expected: str | None, actual: str | None
         and "MB64_OBJECT_TYPE_KOOPA" in adapter_source
     )
 
+def platform_alias_allowed(type_name: str, expected: str | None, actual: str | None, adapter_source: str) -> bool:
+    alias = MB64_PLATFORM_BEHAVIOR_ALIASES.get(type_name)
+    if alias is None or (expected, actual) != alias:
+        return False
+    return (
+        "mb64_looping_platform_config()" in adapter_source
+        and "PLATFORM_ON_TRACK_TYPE_MB64_LOOPING" in adapter_source
+        and "PLATFORM_ON_TRACK_BP_MB64_LOOPING" in adapter_source
+        and "PLATFORM_ON_TRACK_BP_RETURN_TO_START" in adapter_source
+        and "PLATFORM_ON_TRACK_BP_DONT_DISAPPEAR" in adapter_source
+    )
+
 
 def classify_exception(field: str, expected: str | None, actual: str | None) -> str:
     if field == "behavior" and actual == "bhvStaticObject" and expected not in {None, "bhvStaticObject"}:
@@ -626,6 +641,8 @@ def main() -> int:
             if field == "behavior" and goomba_alias_allowed(type_name, expected, actual, coop_adapter_source):
                 continue
             if field == "behavior" and koopa_alias_allowed(type_name, expected, actual, coop_adapter_source):
+                continue
+            if field == "behavior" and platform_alias_allowed(type_name, expected, actual, coop_adapter_source):
                 continue
             if field_allowed(type_name, field):
                 exception = PARITY_EXCEPTIONS[type_name]
