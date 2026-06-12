@@ -143,6 +143,16 @@ REQUIRED_FLOOR_SWITCH_LIBMB64_CALLS: frozenset[str] = frozenset(
     }
 )
 
+REQUIRED_CONVEYOR_LIBMB64_CALLS: frozenset[str] = frozenset(
+    {
+        "mb64_conveyor_shape",
+        "mb64_conveyor_state",
+        "mb64_conveyor_effective_bparam",
+        "mb64_conveyor_has_vertical_push",
+        "mb64_conveyor_should_flip_state",
+    }
+)
+
 MB64_PHYSICS_LIST_SYMBOLS: frozenset[str] = frozenset(
     {
         "physics_object_list_head",
@@ -402,6 +412,35 @@ def verify_floor_switch_libmb64_boundary(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_conveyor_libmb64_boundary(coop_root: Path) -> list[str]:
+    path = coop_root / "src/game/mb64_objects.c"
+    text = read_text(path)
+    failures: list[str] = []
+
+    missing_calls = sorted(call for call in REQUIRED_CONVEYOR_LIBMB64_CALLS if call not in text)
+    if missing_calls:
+        failures.append(
+            "MB64 conveyor adapter must keep portable bparam shape/state and "
+            "on/off flip rules owned by libmb64; missing calls in "
+            f"mb64_objects.c: {', '.join(missing_calls)}"
+        )
+
+    forbidden_patterns = {
+        "raw conveyor shape mask": re.compile(r"oBehParams2ndByte\s*&\s*0x3"),
+        "raw conveyor state shift": re.compile(r"oBehParams2ndByte\s*>>\s*2"),
+        "raw conveyor bparam mask": re.compile(r"bparam\s*&\s*0x0?3"),
+        "raw conveyor bparam state": re.compile(r"bparam\s*>>\s*2"),
+    }
+    found = sorted(name for name, pattern in forbidden_patterns.items() if pattern.search(text))
+    if found:
+        failures.append(
+            "MB64 conveyor bparam decoding belongs in libmb64, not CoopDx "
+            f"mb64_objects.c: {', '.join(found)}"
+        )
+
+    return failures
+
+
 def verify_mb64_host_load_boundary(coop_root: Path) -> list[str]:
     smlua_path = coop_root / "src/pc/lua/smlua_functions.c"
     loader_path = coop_root / "mods/mb64-loader/main.lua"
@@ -490,6 +529,7 @@ def main() -> int:
     failures.extend(verify_woodplat_engine_gap_inventory(args.coop_root))
     failures.extend(verify_exclamation_box_libmb64_boundary(args.coop_root))
     failures.extend(verify_floor_switch_libmb64_boundary(args.coop_root))
+    failures.extend(verify_conveyor_libmb64_boundary(args.coop_root))
     failures.extend(verify_mb64_host_load_boundary(args.coop_root))
     failures.extend(verify_mb64_e2e_lua_focus_boundary(args.coop_root))
     if failures:

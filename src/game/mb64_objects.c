@@ -414,18 +414,18 @@ static const char *mb64_coin_formation_shape_name(u8 bparam) {
 }
 
 static const char *mb64_conveyor_shape_name(u8 bparam) {
-    switch (bparam & 0x03) {
-        case 1: return "full";
-        case 2: return "slope";
-        case 3: return "down_slope";
+    switch (mb64_conveyor_shape(bparam)) {
+        case MB64_CONVEYOR_SHAPE_FLAT: return "full";
+        case MB64_CONVEYOR_SHAPE_SLOPE: return "slope";
+        case MB64_CONVEYOR_SHAPE_DOWNSLOPE: return "down_slope";
         default: return "half";
     }
 }
 
 static const char *mb64_conveyor_state_name(u8 bparam) {
-    switch ((bparam >> 2) & 0x03) {
-        case 1: return "red";
-        case 2: return "blue";
+    switch (mb64_conveyor_state(bparam)) {
+        case MB64_CONVEYOR_STATE_RED: return "red";
+        case MB64_CONVEYOR_STATE_BLUE: return "blue";
         default: return "neutral";
     }
 }
@@ -1128,24 +1128,24 @@ static struct GraphNodeDisplayList *mb64_woodplat_display_list_node_for_param(u8
 }
 
 static Gfx *mb64_conveyor_display_list_for_param(u8 bparam) {
-    const u8 shape = bparam & 0x3;
-    const u8 state = (bparam >> 2) & 0x3;
+    const u8 shape = mb64_conveyor_shape(bparam);
+    const u8 state = mb64_conveyor_state(bparam);
     switch (shape) {
-        case 1:
-            return state == 1 ? conveyor_000_displaylist_mesh_layer_1_mat_override_conveyor_top_red_0 :
-                   state == 2 ? conveyor_000_displaylist_mesh_layer_1_mat_override_conveyor_top_blue_1 :
+        case MB64_CONVEYOR_SHAPE_FLAT:
+            return state == MB64_CONVEYOR_STATE_RED ? conveyor_000_displaylist_mesh_layer_1_mat_override_conveyor_top_red_0 :
+                   state == MB64_CONVEYOR_STATE_BLUE ? conveyor_000_displaylist_mesh_layer_1_mat_override_conveyor_top_blue_1 :
                                 conveyor_000_displaylist_mesh_layer_1;
-        case 2:
-            return state == 1 ? conveyor_slope_000_displaylist_mesh_layer_1_mat_override_conveyor_top_red_0 :
-                   state == 2 ? conveyor_slope_000_displaylist_mesh_layer_1_mat_override_conveyor_top_blue_1 :
+        case MB64_CONVEYOR_SHAPE_SLOPE:
+            return state == MB64_CONVEYOR_STATE_RED ? conveyor_slope_000_displaylist_mesh_layer_1_mat_override_conveyor_top_red_0 :
+                   state == MB64_CONVEYOR_STATE_BLUE ? conveyor_slope_000_displaylist_mesh_layer_1_mat_override_conveyor_top_blue_1 :
                                 conveyor_slope_000_displaylist_mesh_layer_1;
-        case 3:
-            return state == 1 ? conveyor_dslope_000_displaylist_mesh_layer_1_mat_override_conveyor_top_red_0 :
-                   state == 2 ? conveyor_dslope_000_displaylist_mesh_layer_1_mat_override_conveyor_top_blue_1 :
+        case MB64_CONVEYOR_SHAPE_DOWNSLOPE:
+            return state == MB64_CONVEYOR_STATE_RED ? conveyor_dslope_000_displaylist_mesh_layer_1_mat_override_conveyor_top_red_0 :
+                   state == MB64_CONVEYOR_STATE_BLUE ? conveyor_dslope_000_displaylist_mesh_layer_1_mat_override_conveyor_top_blue_1 :
                                 conveyor_dslope_000_displaylist_mesh_layer_1;
         default:
-            return state == 1 ? conveyor_half_000_displaylist_mesh_layer_1_mat_override_conveyor_top_red_0 :
-                   state == 2 ? conveyor_half_000_displaylist_mesh_layer_1_mat_override_conveyor_top_blue_1 :
+            return state == MB64_CONVEYOR_STATE_RED ? conveyor_half_000_displaylist_mesh_layer_1_mat_override_conveyor_top_red_0 :
+                   state == MB64_CONVEYOR_STATE_BLUE ? conveyor_half_000_displaylist_mesh_layer_1_mat_override_conveyor_top_blue_1 :
                                 conveyor_half_000_displaylist_mesh_layer_1;
     }
 }
@@ -1186,51 +1186,25 @@ static struct GraphNodeDisplayList *mb64_onoff_block_display_list_node(u8 bparam
 }
 
 static const Collision *mb64_conveyor_collision_for_param(u8 bparam) {
-    switch (bparam & 0x3) {
-        case 1:
+    switch (mb64_conveyor_shape(bparam)) {
+        case MB64_CONVEYOR_SHAPE_FLAT:
             return conveyor_collision;
-        case 2:
+        case MB64_CONVEYOR_SHAPE_SLOPE:
             return conveyor_slope_collision;
-        case 3:
+        case MB64_CONVEYOR_SHAPE_DOWNSLOPE:
             return conveyor_dslope_collision;
         default:
             return conveyor_half_collision;
     }
 }
 
-static u8 mb64_conveyor_effective_shape(struct Object *obj) {
-    if (obj == NULL) {
-        return 0;
-    }
-
-    const u8 shape = obj->oBehParams2ndByte & 0x3;
-    const u8 onOffMode = obj->oBehParams2ndByte >> 2;
-
-    if (onOffMode == 0 || shape < 2) {
-        return shape;
-    }
-
-    if ((shape == 2 && sMb64PlayOnOff) || (shape == 3 && !sMb64PlayOnOff)) {
-        return 3;
-    }
-
-    return 2;
+static u8 mb64_conveyor_object_effective_bparam(struct Object *obj) {
+    return obj != NULL ? mb64_conveyor_effective_bparam(obj->oBehParams2ndByte, sMb64PlayOnOff) :
+        MB64_CONVEYOR_SHAPE_HALF;
 }
 
-static u8 mb64_conveyor_effective_bparam(struct Object *obj) {
-    return (obj->oBehParams2ndByte & ~0x3) | mb64_conveyor_effective_shape(obj);
-}
-
-static bool mb64_conveyor_has_vertical_push(struct Object *obj) {
-    if (obj == NULL) {
-        return false;
-    }
-
-    if ((obj->oBehParams2ndByte >> 2) == 0) {
-        return (obj->oBehParams2ndByte & 0x3) >= 2;
-    }
-
-    return mb64_conveyor_effective_shape(obj) >= 2;
+static bool mb64_conveyor_object_has_vertical_push(struct Object *obj) {
+    return obj != NULL && mb64_conveyor_has_vertical_push(obj->oBehParams2ndByte, sMb64PlayOnOff);
 }
 
 static void mb64_apply_onoff_block_visual(struct Object *obj, bool active) {
@@ -1263,7 +1237,7 @@ static void mb64_apply_conveyor_visual(struct Object *obj) {
     if (obj == NULL) {
         return;
     }
-    const u8 effectiveBparam = mb64_conveyor_effective_bparam(obj);
+    const u8 effectiveBparam = mb64_conveyor_object_effective_bparam(obj);
     obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
         mb64_conveyor_display_list_for_param(effectiveBparam),
         LAYER_OPAQUE);
@@ -2004,7 +1978,7 @@ void bhv_mb64_woodplat_loop(void) {
     cur_obj_update_ceiling();
     if (mb64_woodplat_should_use_simple_wall_checks(
             o->oFloor != NULL && o->oFloorType == SURFACE_CONVEYOR,
-            o->oFloor != NULL && mb64_conveyor_has_vertical_push(o->oFloor->object),
+            o->oFloor != NULL && mb64_conveyor_object_has_vertical_push(o->oFloor->object),
             (o->oMoveFlags & OBJ_MOVE_MASK_ON_GROUND) != 0)) {
         o->oFlags |= OBJ_FLAG_SIMPLE_WALL_CHECKS;
     } else {
@@ -2157,12 +2131,12 @@ void bhv_mb64_noteblock_loop(void) {
 }
 
 void bhv_mb64_conveyor_init(void) {
-    o->oAnimState = o->oBehParams2ndByte >> 2;
+    o->oAnimState = mb64_conveyor_state(o->oBehParams2ndByte);
     mb64_apply_conveyor_visual(o);
 }
 
 void bhv_mb64_conveyor_loop(void) {
-    if ((o->oBehParams2ndByte >> 2) > 0 && o->oAnimState != sMb64PlayOnOff + 1) {
+    if (mb64_conveyor_should_flip_state(o->oAnimState, sMb64PlayOnOff)) {
         o->oFaceAngleYaw += 0x8000;
         o->oAnimState = sMb64PlayOnOff + 1;
     }
