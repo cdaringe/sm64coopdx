@@ -226,6 +226,47 @@ REQUIRED_AUX_BEHAVIOR_LIBMB64_CALLS: frozenset[str] = frozenset(
     }
 )
 
+REQUIRED_COLLECTIBLE_BEHAVIOR_LIBMB64_CALLS: frozenset[str] = frozenset(
+    {
+        "mb64_badge_config",
+        "mb64_badge_is_equipped",
+        "mb64_badge_should_collect",
+        "mb64_badge_next_collect_scale",
+        "mb64_badge_should_delete",
+        "mb64_green_coin_config",
+        "mb64_powerup_config",
+        "mb64_powerup_bit_for_bparam",
+        "mb64_powerup_should_sparkle",
+        "mb64_powerup_should_respawn",
+    }
+)
+
+REQUIRED_PHANTASM_LIBMB64_CALLS: frozenset[str] = frozenset(
+    {
+        "mb64_phantasm_config",
+        "mb64_phantasm_initial_health",
+        "mb64_phantasm_initial_loot_coins",
+        "mb64_phantasm_should_wander",
+        "mb64_phantasm_should_attack",
+        "mb64_phantasm_should_throw_fireball",
+        "mb64_phantasm_should_end_fireball_attack",
+        "mb64_phantasm_should_die_after_hit",
+        "mb64_phantasm_should_recover_after_hit",
+        "mb64_phantasm_kick_forward_vel",
+        "mb64_phantasm_should_prevent_ledge_drop",
+    }
+)
+
+REQUIRED_REINFORCED_BOX_LIBMB64_CALLS: frozenset[str] = frozenset(
+    {
+        "mb64_reinforced_box_config",
+        "mb64_reinforced_box_hitbox",
+        "mb64_reinforced_box_should_clank",
+        "mb64_reinforced_box_should_shake",
+        "mb64_reinforced_box_shake_offset",
+    }
+)
+
 REQUIRED_HITBOX_LIBMB64_CALLS: frozenset[str] = frozenset(
     {
         "mb64_bullet_bill_hitbox",
@@ -426,6 +467,54 @@ def verify_aux_behavior_adapters_use_libmb64(coop_root: Path) -> list[str]:
         )
 
     return failures
+
+
+def verify_collectible_adapters_use_libmb64(coop_root: Path) -> list[str]:
+    path = coop_root / "src/game/mb64_objects.c"
+    text = read_text(path)
+    missing_calls = sorted(call for call in REQUIRED_COLLECTIBLE_BEHAVIOR_LIBMB64_CALLS if call not in text)
+    if not missing_calls:
+        return []
+    return [
+        "MB64 Badge, Green Coin, and Powerup adapters must keep portable "
+        "collection, value, sparkle, and respawn predicates owned by libmb64; "
+        f"missing calls/constants in mb64_objects.c: {', '.join(missing_calls)}"
+    ]
+
+
+def verify_phantasm_adapter_uses_libmb64(coop_root: Path) -> list[str]:
+    path = coop_root / "src/game/mb64_objects.c"
+    text = read_text(path)
+    failures: list[str] = []
+
+    missing_calls = sorted(call for call in REQUIRED_PHANTASM_LIBMB64_CALLS if call not in text)
+    if missing_calls:
+        failures.append(
+            "MB64 Phantasm adapter must keep portable health, loot, action, "
+            "attack, movement, and ledge predicates owned by libmb64; missing "
+            f"calls/constants in mb64_objects.c: {', '.join(missing_calls)}"
+        )
+
+    if re.search(r"\benum\s+Mb64Phantasm", text):
+        failures.append(
+            "MB64 Phantasm portable action enums belong in libmb64, not "
+            "CoopDx mb64_objects.c"
+        )
+
+    return failures
+
+
+def verify_reinforced_box_adapter_uses_libmb64(coop_root: Path) -> list[str]:
+    path = coop_root / "src/game/mb64_objects.c"
+    text = read_text(path)
+    missing_calls = sorted(call for call in REQUIRED_REINFORCED_BOX_LIBMB64_CALLS if call not in text)
+    if not missing_calls:
+        return []
+    return [
+        "MB64 reinforced-box adapter must keep portable hitbox, clank, shake, "
+        "and break config owned by libmb64; missing calls/constants in "
+        f"mb64_objects.c: {', '.join(missing_calls)}"
+    ]
 
 
 def verify_mb64_e2e_command_surface(coop_root: Path) -> list[str]:
@@ -853,6 +942,9 @@ def main() -> int:
     failures.extend(verify_crablet_adapter_uses_libmb64(args.coop_root))
     failures.extend(verify_bro_adapters_use_libmb64(args.coop_root))
     failures.extend(verify_aux_behavior_adapters_use_libmb64(args.coop_root))
+    failures.extend(verify_collectible_adapters_use_libmb64(args.coop_root))
+    failures.extend(verify_phantasm_adapter_uses_libmb64(args.coop_root))
+    failures.extend(verify_reinforced_box_adapter_uses_libmb64(args.coop_root))
     failures.extend(verify_showrunner_adapter_uses_libmb64(args.coop_root))
     failures.extend(verify_static_hitbox_payloads_use_libmb64(args.coop_root))
     failures.extend(verify_mb64_host_load_boundary(args.coop_root))
