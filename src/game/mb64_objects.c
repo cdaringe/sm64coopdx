@@ -204,41 +204,8 @@ static struct Object *sMb64E2eConveyor = NULL;
 static struct Object *sMb64E2eGreenCoinFocus = NULL;
 static struct Waypoint sMb64Trajectories[MB64_TRAJECTORY_COUNT][MB64_TRAJECTORY_WAYPOINTS];
 static u32 sMb64ExclamationBoxContentSpawns = 0;
+static u8 sMb64ExclamationBoxGame = MB64_GAME_VANILLA;
 static struct Mb64ObjectSpawnDiagnostics sLastSpawnDiagnostics = { 0 };
-
-enum Mb64ExclamationBoxAction {
-    MB64_EXCLAMATION_BOX_ACT_INIT,
-    MB64_EXCLAMATION_BOX_ACT_OUTLINE,
-    MB64_EXCLAMATION_BOX_ACT_ACTIVE,
-    MB64_EXCLAMATION_BOX_ACT_SCALING,
-    MB64_EXCLAMATION_BOX_ACT_EXPLODE,
-    MB64_EXCLAMATION_BOX_ACT_WAIT_FOR_RESPAWN,
-};
-
-enum Mb64ExclamationBoxAnimState {
-    MB64_EXCLAMATION_BOX_ANIM_RED,
-    MB64_EXCLAMATION_BOX_ANIM_GREEN,
-    MB64_EXCLAMATION_BOX_ANIM_BLUE,
-    MB64_EXCLAMATION_BOX_ANIM_YELLOW,
-};
-
-struct Mb64ExclamationBoxContent {
-    u8 firstByte;
-    enum ModelExtendedId model;
-    const BehaviorScript *behavior;
-    u8 animState;
-    bool doRespawn;
-};
-
-static const struct Mb64ExclamationBoxContent sMb64ExclamationBoxContents[MB64_EXCLAMATION_BOX_TYPE_COUNT] = {
-    { 0, E_MODEL_MARIOS_WING_CAP,  bhvWingCap,              MB64_EXCLAMATION_BOX_ANIM_RED,    true },
-    { 6, E_MODEL_MARIOS_METAL_CAP, bhvMetalCap,             MB64_EXCLAMATION_BOX_ANIM_GREEN,  true },
-    { 0, E_MODEL_MARIOS_CAP,       bhvVanishCap,            MB64_EXCLAMATION_BOX_ANIM_BLUE,   true },
-    { 0, E_MODEL_KOOPA_SHELL,      bhvKoopaShell,           MB64_EXCLAMATION_BOX_ANIM_YELLOW, true },
-    { 0, E_MODEL_YELLOW_COIN,      bhvSingleCoinGetsSpawned, MB64_EXCLAMATION_BOX_ANIM_YELLOW, false },
-    { 0, E_MODEL_NONE,             bhvThreeCoinsSpawn,      MB64_EXCLAMATION_BOX_ANIM_YELLOW, false },
-    { 0, E_MODEL_NONE,             bhvTenCoinsSpawn,        MB64_EXCLAMATION_BOX_ANIM_YELLOW, false },
-};
 
 static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_SETTINGS] = MB64_SKIP_OBJECT("settings"),
@@ -379,17 +346,76 @@ static const char *mb64_tree_variant_name(u8 bparam) {
     }
 }
 
-static const char *mb64_exclamation_box_content_name(u8 bparam) {
-    switch (bparam) {
-        case 0: return "wing_cap";
-        case 1: return "metal_cap";
-        case 2: return "vanish_cap";
-        case 3: return "koopa_shell";
-        case 4: return "yellow_coin";
-        case 5: return "three_coins";
-        case 6: return "ten_coins";
+static const mb64_exclamation_box_content_t *mb64_current_exclamation_box_content(u8 bparam) {
+    return mb64_exclamation_box_content(sMb64ExclamationBoxGame, bparam);
+}
+
+static enum ModelExtendedId mb64_exclamation_box_model_token(u8 model) {
+    switch (model) {
+        case MB64_EXCLAMATION_BOX_MODEL_WING_CAP:
+            return E_MODEL_MARIOS_WING_CAP;
+        case MB64_EXCLAMATION_BOX_MODEL_METAL_CAP:
+            return E_MODEL_MARIOS_METAL_CAP;
+        case MB64_EXCLAMATION_BOX_MODEL_VANISH_CAP:
+            return E_MODEL_MARIOS_CAP;
+        case MB64_EXCLAMATION_BOX_MODEL_KOOPA_SHELL:
+            return E_MODEL_KOOPA_SHELL;
+        case MB64_EXCLAMATION_BOX_MODEL_YELLOW_COIN:
+            return E_MODEL_YELLOW_COIN;
+        case MB64_EXCLAMATION_BOX_MODEL_GREEN_COIN:
+            return E_MODEL_NONE;
+        case MB64_EXCLAMATION_BOX_MODEL_ROCKET_BOOTS:
+            return E_MODEL_MARIOS_WING_CAP;
+        case MB64_EXCLAMATION_BOX_MODEL_VANETAL_CAP:
+            return E_MODEL_MARIOS_CAP;
+        case MB64_EXCLAMATION_BOX_MODEL_NONE:
+        default:
+            return E_MODEL_NONE;
+    }
+}
+
+static const BehaviorScript *mb64_exclamation_box_behavior_token(u8 behavior) {
+    switch (behavior) {
+        case MB64_EXCLAMATION_BOX_BEHAVIOR_WING_CAP:
+            return bhvWingCap;
+        case MB64_EXCLAMATION_BOX_BEHAVIOR_METAL_CAP:
+            return bhvMetalCap;
+        case MB64_EXCLAMATION_BOX_BEHAVIOR_VANISH_CAP:
+            return bhvVanishCap;
+        case MB64_EXCLAMATION_BOX_BEHAVIOR_KOOPA_SHELL:
+            return bhvKoopaShell;
+        case MB64_EXCLAMATION_BOX_BEHAVIOR_SINGLE_COIN:
+            return bhvSingleCoinGetsSpawned;
+        case MB64_EXCLAMATION_BOX_BEHAVIOR_THREE_COINS:
+            return bhvThreeCoinsSpawn;
+        case MB64_EXCLAMATION_BOX_BEHAVIOR_TEN_COINS:
+            return bhvTenCoinsSpawn;
+        case MB64_EXCLAMATION_BOX_BEHAVIOR_GREEN_COIN:
+            return bhvMb64GreenCoin;
+        case MB64_EXCLAMATION_BOX_BEHAVIOR_NONE:
+        default:
+            return NULL;
+    }
+}
+
+static const char *mb64_exclamation_box_model_name(u8 model) {
+    switch (model) {
+        case MB64_EXCLAMATION_BOX_MODEL_WING_CAP: return "wing_cap";
+        case MB64_EXCLAMATION_BOX_MODEL_METAL_CAP: return "metal_cap";
+        case MB64_EXCLAMATION_BOX_MODEL_VANISH_CAP: return "vanish_cap";
+        case MB64_EXCLAMATION_BOX_MODEL_KOOPA_SHELL: return "koopa_shell";
+        case MB64_EXCLAMATION_BOX_MODEL_YELLOW_COIN: return "yellow_coin";
+        case MB64_EXCLAMATION_BOX_MODEL_GREEN_COIN: return "green_coin";
+        case MB64_EXCLAMATION_BOX_MODEL_ROCKET_BOOTS: return "rocket_boots";
+        case MB64_EXCLAMATION_BOX_MODEL_VANETAL_CAP: return "vanetal_cap";
+        case MB64_EXCLAMATION_BOX_MODEL_NONE: return "none";
         default: return "unknown";
     }
+}
+
+static const char *mb64_exclamation_box_content_name(u8 bparam) {
+    const mb64_exclamation_box_content_t *content = mb64_current_exclamation_box_content(bparam);
+    return content != NULL ? mb64_exclamation_box_model_name(content->model) : "unknown";
 }
 
 static const char *mb64_onoff_color_name(u8 bparam) {
@@ -459,13 +485,15 @@ static void mb64_object_semantic_summary(const mb64_obj_t *src, char *out, size_
             snprintf(out, outSize, "semantic=tree_variant:%s imbue_semantic=%s",
                      mb64_tree_variant_name(src->bparam), mb64_imbue_name(src->imbue));
             return;
-        case MB64_OBJECT_TYPE_EXCL_BOX:
+        case MB64_OBJECT_TYPE_EXCL_BOX: {
+            const mb64_exclamation_box_content_t *content =
+                mb64_current_exclamation_box_content(src->bparam);
             snprintf(out, outSize, "semantic=box_content:%s respawns=%d imbue_semantic=%s",
                      mb64_exclamation_box_content_name(src->bparam),
-                     src->bparam < MB64_EXCLAMATION_BOX_TYPE_COUNT &&
-                         sMb64ExclamationBoxContents[src->bparam].doRespawn ? 1 : 0,
+                     content != NULL && content->do_respawn ? 1 : 0,
                      mb64_imbue_name(src->imbue));
             return;
+        }
         case MB64_OBJECT_TYPE_BUTTON:
         case MB64_OBJECT_TYPE_ON_OFF_BLOCK:
             snprintf(out, outSize, "semantic=onoff_color:%s imbue_semantic=%s",
@@ -1074,16 +1102,9 @@ static struct GraphNodeDisplayList *mb64_tree_display_list_node(const mb64_obj_t
     return mb64_native_display_list_node((Gfx *) tree_seg3_dl_mb64_palm_transparent, LAYER_TRANSPARENT_INTER);
 }
 
-static const struct Mb64ExclamationBoxContent *mb64_exclamation_box_content(u8 bparam) {
-    if (bparam >= MB64_EXCLAMATION_BOX_TYPE_COUNT) {
-        return NULL;
-    }
-    return &sMb64ExclamationBoxContents[bparam];
-}
-
 static u8 mb64_exclamation_box_anim_state(u8 bparam) {
-    const struct Mb64ExclamationBoxContent *content = mb64_exclamation_box_content(bparam);
-    return content != NULL ? content->animState : MB64_EXCLAMATION_BOX_ANIM_YELLOW;
+    const mb64_exclamation_box_content_t *content = mb64_current_exclamation_box_content(bparam);
+    return content != NULL ? content->anim_state : MB64_EXCLAMATION_BOX_ANIM_YELLOW;
 }
 
 static struct GraphNodeDisplayList *mb64_exclamation_box_display_list_node_for_param(u8 bparam) {
@@ -1103,7 +1124,11 @@ static struct GraphNodeDisplayList *mb64_exclamation_box_display_list_node_for_p
         }
         sInitialized = true;
     }
-    return &sNodes[mb64_exclamation_box_anim_state(bparam)];
+    u8 animState = mb64_exclamation_box_anim_state(bparam);
+    if (animState >= ARRAY_COUNT(sVanillaBoxDisplayLists)) {
+        animState = MB64_EXCLAMATION_BOX_ANIM_YELLOW;
+    }
+    return &sNodes[animState];
 }
 
 static struct GraphNodeDisplayList *mb64_exclamation_box_display_list_node(const mb64_obj_t *src) {
@@ -1304,11 +1329,18 @@ static s32 mb64_exclamation_box_player_cap_model(struct MarioState *m, s32 model
 }
 
 static void mb64_exclamation_box_spawn_contents(void) {
-    const struct Mb64ExclamationBoxContent *content =
-        mb64_exclamation_box_content(o->oBehParams2ndByte);
+    const mb64_exclamation_box_content_t *content =
+        mb64_current_exclamation_box_content(o->oBehParams2ndByte);
     if (content == NULL) {
         printf("[MB64_OBJECTS] exclamation_box_unknown_content bparam=%d pos=(%.1f,%.1f,%.1f)\n",
                o->oBehParams2ndByte, o->oPosX, o->oPosY, o->oPosZ);
+        return;
+    }
+    const enum ModelExtendedId modelToken = mb64_exclamation_box_model_token(content->model);
+    const BehaviorScript *behavior = mb64_exclamation_box_behavior_token(content->behavior);
+    if (behavior == NULL) {
+        printf("[MB64_OBJECTS] exclamation_box_unknown_behavior behavior=%u bparam=%d pos=(%.1f,%.1f,%.1f)\n",
+               content->behavior, o->oBehParams2ndByte, o->oPosX, o->oPosY, o->oPosZ);
         return;
     }
 
@@ -1316,8 +1348,8 @@ static void mb64_exclamation_box_spawn_contents(void) {
     struct Object *player = marioState != NULL ? marioState->marioObj : NULL;
     s32 model = mb64_exclamation_box_player_cap_model(
         marioState,
-        smlua_model_util_load(content->model));
-    struct Object *spawned = spawn_object(o, model, content->behavior);
+        smlua_model_util_load(modelToken));
+    struct Object *spawned = spawn_object(o, model, behavior);
     if (spawned != NULL) {
         sMb64ExclamationBoxContentSpawns++;
         spawned->oVelY = 20.0f;
@@ -1327,12 +1359,12 @@ static void mb64_exclamation_box_spawn_contents(void) {
             spawned->globalPlayerIndex = player->globalPlayerIndex;
         }
 
-        enum BehaviorId behaviorId = get_id_from_behavior(content->behavior);
+        enum BehaviorId behaviorId = get_id_from_behavior(behavior);
         if (behaviorId != id_bhvSpawnedStar) {
             sync_object_set_id(spawned);
             struct SyncObject *syncObject = sync_object_get(spawned->oSyncID);
             if (syncObject != NULL) {
-                syncObject->extendedModelId = content->model;
+                syncObject->extendedModelId = modelToken;
             }
 
             struct Object *spawnObjects[] = { spawned };
@@ -1342,8 +1374,8 @@ static void mb64_exclamation_box_spawn_contents(void) {
     }
 
     o->oBehParams &= 0x00FFFFFF;
-    o->oBehParams |= (u32) content->firstByte << 24;
-    if (content->model == E_MODEL_STAR) {
+    o->oBehParams |= (u32) content->beh_params << 24;
+    if (modelToken == E_MODEL_STAR) {
         o->oFlags |= OBJ_FLAG_PERSISTENT_RESPAWN;
     }
 }
@@ -1412,14 +1444,14 @@ static void mb64_exclamation_box_act_scaling(void) {
 }
 
 static void mb64_exclamation_box_act_explode(void) {
-    const struct Mb64ExclamationBoxContent *content =
-        mb64_exclamation_box_content(o->oBehParams2ndByte);
+    const mb64_exclamation_box_content_t *content =
+        mb64_current_exclamation_box_content(o->oBehParams2ndByte);
     mb64_exclamation_box_spawn_contents();
     spawn_mist_particles_variable(0, 0, 46.0f);
     spawn_triangle_break_particles(20, 139, 0.3f, o->oAnimState);
     create_sound_spawner(SOUND_GENERAL_BREAK_BOX);
 
-    if (content != NULL && content->doRespawn) {
+    if (content != NULL && content->do_respawn) {
         o->oAction = MB64_EXCLAMATION_BOX_ACT_WAIT_FOR_RESPAWN;
         cur_obj_become_intangible();
         o->oPosY = o->oHomeY;
@@ -5445,6 +5477,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     mb64_validate_expected_object_assets();
     mb64_prepare_trajectories(lvl);
     sLastSpawnDiagnostics = (struct Mb64ObjectSpawnDiagnostics) { 0 };
+    sMb64ExclamationBoxGame = lvl != NULL ? lvl->header.game : MB64_GAME_VANILLA;
 
     if (lvl == NULL || gMarioObject == NULL) {
         if (gCurrentArea != NULL) {
