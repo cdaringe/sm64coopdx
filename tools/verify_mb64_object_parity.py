@@ -79,9 +79,9 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_TIMEDBLOCK": ExceptionSpec(frozenset({"behavior"}), "native display-list adapter attaches exact MB64 off-block mesh/collision until bhvTimedBlock timing semantics can be shared"),
     "OBJECT_TYPE_PHANTASM": ExceptionSpec(frozenset({"behavior"}), "MB64 uses Mario model; bhvMb64Phantasm uses MB64-owned action ids/timing/predicates while CoopDx lacks MB64 badge/imbue shortcuts"),
     "OBJECT_TYPE_RFBOX": ExceptionSpec(frozenset({"behavior"}), "native display-list adapter attaches exact MB64 reinforced-box mesh/textures and a CoopDx shim preserves bhvBreakableBoxRF rules until direct behavior sharing is possible"),
-    "OBJECT_TYPE_TOAD": ExceptionSpec(frozenset({"behavior", "runtime_model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; MB64 maker geo currently stalls DynOS, so runtime uses the native Toad model as visible temporary debt"),
-    "OBJECT_TYPE_TUXIE": ExceptionSpec(frozenset({"behavior", "runtime_model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; MB64 maker geo currently stalls DynOS, so runtime uses the native Penguin model as visible temporary debt"),
-    "OBJECT_TYPE_UKIKI": ExceptionSpec(frozenset({"behavior", "runtime_model"}), "libmb64-owned maker NPC constants with CoopDx Bob-omb Buddy text adapter; MB64 maker geo currently stalls DynOS, so runtime uses the native Ukiki model as visible temporary debt"),
+    "OBJECT_TYPE_TOAD": ExceptionSpec(frozenset({"behavior"}), "same-geo MB64 maker model alias is exact; behavior remains a CoopDx text adapter until MB64 dialog semantics are exported"),
+    "OBJECT_TYPE_TUXIE": ExceptionSpec(frozenset({"behavior"}), "same-geo MB64 maker model alias is exact; behavior remains a CoopDx text adapter until MB64 dialog semantics are exported"),
+    "OBJECT_TYPE_UKIKI": ExceptionSpec(frozenset({"behavior"}), "same-geo MB64 maker model alias is exact; behavior remains a CoopDx text adapter until MB64 dialog semantics are exported"),
 }
 
 
@@ -194,10 +194,16 @@ MODEL_ALIASES = {
 }
 
 
-ALLOWED_RUNTIME_MODEL_FALLBACKS: dict[str, str] = {
-    "OBJECT_TYPE_TOAD": "MODEL_TOAD",
-    "OBJECT_TYPE_TUXIE": "MODEL_PENGUIN",
-    "OBJECT_TYPE_UKIKI": "MODEL_UKIKI",
+ALLOWED_RUNTIME_MODEL_FALLBACKS: dict[str, str] = {}
+
+# MB64's own levels/scripts.c binds these maker model ids to the same geo
+# symbols as the vanilla ids: MODEL_MAKER_TOAD -> toad_geo,
+# MODEL_MAKER_TUXIE -> penguin_geo, and MODEL_MAKER_UKIKI -> ukiki_geo.
+# Treat these as exact same-geo aliases, not visual fallbacks.
+SAME_GEO_RUNTIME_MODEL_ALIASES: dict[str, str] = {
+    "MODEL_MAKER_TOAD": "MODEL_TOAD",
+    "MODEL_MAKER_TUXIE": "MODEL_PENGUIN",
+    "MODEL_MAKER_UKIKI": "MODEL_UKIKI",
 }
 
 MB64_GOOMBA_BEHAVIOR_ALIASES: dict[str, tuple[str, str]] = {
@@ -264,8 +270,8 @@ BEHAVIOR_OWNED_MODEL_TYPES = frozenset({
 STATIC_BEHAVIOR_STANDIN_TYPES = frozenset({
 })
 
-MAX_ALLOWED_GAPS = 22
-MAX_RUNTIME_MODEL_FALLBACKS = 3
+MAX_ALLOWED_GAPS = 19
+MAX_RUNTIME_MODEL_FALLBACKS = 0
 MAX_MODEL_ONLY_GAPS = 0
 
 
@@ -578,6 +584,8 @@ def main() -> int:
                 actual_runtime_model = normalize_model(runtime_model)
                 if actual_runtime_model != expected_runtime_model:
                     if is_exact_mb64_reserved_slot(expected_runtime_model, actual_runtime_model):
+                        continue
+                    if SAME_GEO_RUNTIME_MODEL_ALIASES.get(expected_runtime_model or "") == actual_runtime_model:
                         continue
                     allowed_runtime_model = ALLOWED_RUNTIME_MODEL_FALLBACKS.get(type_name)
                     if (

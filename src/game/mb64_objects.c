@@ -973,14 +973,14 @@ static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *mode
     }
 }
 
-static bool mb64_dynamic_model_fallback_for_extended(enum ModelExtendedId extId, enum ModelExtendedId *fallbackExtId) {
+static bool mb64_same_geo_model_alias_for_extended(enum ModelExtendedId extId, enum ModelExtendedId *aliasExtId) {
     switch (extId) {
-        // These MB64 maker NPC geos currently stall DynOS when loaded dynamically.
-        // Use matching engine-native NPC geos, but load them through DynOS so MB64
-        // does not depend on the host level script having that native slot loaded.
-        case E_MODEL_MAKER_TOAD: *fallbackExtId = E_MODEL_TOAD; return true;
-        case E_MODEL_MAKER_TUXIE: *fallbackExtId = E_MODEL_PENGUIN; return true;
-        case E_MODEL_MAKER_UKIKI: *fallbackExtId = E_MODEL_UKIKI; return true;
+        // MB64 levels/scripts.c binds these MODEL_MAKER_* ids to the same geo
+        // symbols as the vanilla NPC ids. Load the same geo through DynOS so
+        // MB64 runtime does not depend on the BOB host script's raw model slots.
+        case E_MODEL_MAKER_TOAD: *aliasExtId = E_MODEL_TOAD; return true;
+        case E_MODEL_MAKER_TUXIE: *aliasExtId = E_MODEL_PENGUIN; return true;
+        case E_MODEL_MAKER_UKIKI: *aliasExtId = E_MODEL_UKIKI; return true;
         default: return false;
     }
 }
@@ -1038,9 +1038,9 @@ static u16 mb64_resolve_model(const mb64_obj_t *src, const struct Mb64ObjectAdap
     }
     enum ModelExtendedId extId = (enum ModelExtendedId) adapter->model;
     mb64_prepare_extended_model_children(extId);
-    enum ModelExtendedId fallbackExtId = E_MODEL_NONE;
-    if (mb64_dynamic_model_fallback_for_extended(extId, &fallbackExtId)) {
-        return smlua_model_util_load(fallbackExtId);
+    enum ModelExtendedId sameGeoExtId = E_MODEL_NONE;
+    if (mb64_same_geo_model_alias_for_extended(extId, &sameGeoExtId)) {
+        return smlua_model_util_load(sameGeoExtId);
     }
     if (mb64_extended_model_requires_dynamic_load(extId)) {
         return smlua_model_util_load(extId);
