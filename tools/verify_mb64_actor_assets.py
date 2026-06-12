@@ -7,6 +7,10 @@ host libmb64.a parser archive, so CoopDx stages the target sources it needs and
 binds them into its actor groups. This check keeps Mario-Builder-64 as the
 source of truth: files must match byte-for-byte unless the CoopDx adaptation is
 named here and normalized below.
+
+Renamed MB64 actor PNGs are intentionally not staged. CoopDx builds their target
+texture .inc.c files directly from Mario-Builder-64 so binary source assets keep
+single ownership in the MB64 tree.
 """
 
 from __future__ import annotations
@@ -96,6 +100,13 @@ ACTOR_ASSET_SUFFIXES = (
     ".c",
     ".h",
     ".png",
+)
+
+EXTERNAL_MB64_TEXTURE_ROOTS = (
+    "actors/mb64_coin/",
+    "actors/mb64_penguin/",
+    "actors/mb64_toad/",
+    "actors/mb64_ukiki/",
 )
 
 
@@ -224,6 +235,14 @@ def normalize_metalstar_coopdx_text(text: str, source_path: str) -> str:
     return text
 
 
+def is_external_mb64_texture(rule: AssetRule) -> bool:
+    return (
+        rule.path.endswith(".png")
+        and rule.mode == "renamed-root"
+        and any(rule.path.startswith(root) for root in EXTERNAL_MB64_TEXTURE_ROOTS)
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mb64-root", required=True, type=Path)
@@ -241,7 +260,8 @@ def main() -> int:
         deps = [args.coop_root / path for path in MB64_BINDING_FILES]
         for rule in rules:
             deps.append(args.mb64_root / (rule.source_path or rule.path))
-            deps.append(args.coop_root / rule.path)
+            if not is_external_mb64_texture(rule):
+                deps.append(args.coop_root / rule.path)
         print(" ".join(str(path) for path in deps))
         return 0
 
@@ -250,6 +270,14 @@ def main() -> int:
         source_path = rule.source_path or rule.path
         mb64_path = args.mb64_root / source_path
         coop_path = args.coop_root / rule.path
+        if is_external_mb64_texture(rule):
+            if not mb64_path.is_file():
+                failures += 1
+                print(f"missing MB64-owned actor texture: {source_path}", file=sys.stderr)
+            if coop_path.exists():
+                failures += 1
+                print(f"unexpected staged MB64 actor texture duplicate: {rule.path}", file=sys.stderr)
+            continue
         if coop_path.suffix == ".png":
             if read_bytes(mb64_path) == read_bytes(coop_path):
                 continue

@@ -469,6 +469,12 @@ MB64_ACTOR_ASSET_DEPS = \
 		--mb64-root $(MB64_SOURCE_DIR) \
 		--coop-root . \
 		--print-deps 2>/dev/null)
+MB64_ACTOR_TEXTURES = \
+	$(patsubst $(MB64_SOURCE_DIR)/actors/coin/%.png,actors/mb64_coin/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/coin/*.png)) \
+	$(patsubst $(MB64_SOURCE_DIR)/actors/toad/%.png,actors/mb64_toad/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/toad/*.png)) \
+	$(patsubst $(MB64_SOURCE_DIR)/actors/penguin/%.png,actors/mb64_penguin/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/penguin/*.png)) \
+	$(patsubst $(MB64_SOURCE_DIR)/actors/ukiki/%.png,actors/mb64_ukiki/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/ukiki/*.png))
+MB64_ACTOR_TEXTURE_BUILD_FILES = $(addprefix $(BUILD_DIR)/,$(MB64_ACTOR_TEXTURES:.png=.inc.c))
 
 ifeq ($(filter clean distclean print-%,$(MAKECMDGOALS)),)
   ifeq ($(WINDOWS_AUTO_BUILDER),0)
@@ -1275,31 +1281,7 @@ $(BUILD_DIR)/actors/common1.o: \
 	$(BUILD_DIR)/actors/metalstar/custom_metalstartex.rgba16.inc.c \
 	$(BUILD_DIR)/actors/metalstar/star_eye.rgba16.inc.c
 $(BUILD_DIR)/actors/mb64_maker.o: $(MB64_ACTOR_ASSET_PARITY_STAMP) \
-	$(BUILD_DIR)/actors/mb64_coin/coin_0.ia8.inc.c \
-	$(BUILD_DIR)/actors/mb64_coin/coin_22_5.ia8.inc.c \
-	$(BUILD_DIR)/actors/mb64_coin/coin_45.ia8.inc.c \
-	$(BUILD_DIR)/actors/mb64_coin/coin_67_5.ia8.inc.c \
-	$(BUILD_DIR)/actors/mb64_coin/coin_90.ia8.inc.c \
-	$(BUILD_DIR)/actors/mb64_coin/coin_front.ia8.inc.c \
-	$(BUILD_DIR)/actors/mb64_coin/coin_tilt_right.ia8.inc.c \
-	$(BUILD_DIR)/actors/mb64_coin/coin_side.ia8.inc.c \
-	$(BUILD_DIR)/actors/mb64_coin/coin_tilt_left.ia8.inc.c \
-	$(BUILD_DIR)/actors/mb64_coin/coin_front.ia16.inc.c \
-	$(BUILD_DIR)/actors/mb64_coin/coin_tilt_right.ia16.inc.c \
-	$(BUILD_DIR)/actors/mb64_coin/coin_side.ia16.inc.c \
-	$(BUILD_DIR)/actors/mb64_coin/coin_tilt_left.ia16.inc.c \
-	$(BUILD_DIR)/actors/mb64_toad/toad_face.rgba16.inc.c \
-	$(BUILD_DIR)/actors/mb64_toad/toad_head.rgba16.inc.c \
-	$(BUILD_DIR)/actors/mb64_penguin/penguin_beak.rgba16.inc.c \
-	$(BUILD_DIR)/actors/mb64_penguin/penguin_eye_angry.rgba16.inc.c \
-	$(BUILD_DIR)/actors/mb64_penguin/penguin_eye_angry_unused.rgba16.inc.c \
-	$(BUILD_DIR)/actors/mb64_penguin/penguin_eye_closed.rgba16.inc.c \
-	$(BUILD_DIR)/actors/mb64_penguin/penguin_eye_half_closed.rgba16.inc.c \
-	$(BUILD_DIR)/actors/mb64_penguin/penguin_eye_open.rgba16.inc.c \
-	$(BUILD_DIR)/actors/mb64_ukiki/ukiki_butt.rgba16.inc.c \
-	$(BUILD_DIR)/actors/mb64_ukiki/ukiki_face.rgba16.inc.c \
-	$(BUILD_DIR)/actors/mb64_ukiki/ukiki_face_blink.rgba16.inc.c \
-	$(BUILD_DIR)/actors/mb64_ukiki/ukiki_fur.rgba16.inc.c
+	$(MB64_ACTOR_TEXTURE_BUILD_FILES)
 $(BUILD_DIR)/src/game/mb64_objects.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
 
 $(MB64_ARCHITECTURE_STAMP): Makefile \
@@ -1368,6 +1350,26 @@ DUMMY != mkdir -p $(ALL_DIRS)
 # Texture Generation                                                           #
 #==============================================================================#
 TEXTURE_ENCODING := u8
+
+$(BUILD_DIR)/actors/mb64_coin/%.inc.c: $(MB64_SOURCE_DIR)/actors/coin/%.png
+	$(call print,Converting:,$<,$@)
+	@mkdir -p $(@D)
+	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f $(lastword ,$(subst ., ,$(basename $<)))
+
+$(BUILD_DIR)/actors/mb64_toad/%.inc.c: $(MB64_SOURCE_DIR)/actors/toad/%.png
+	$(call print,Converting:,$<,$@)
+	@mkdir -p $(@D)
+	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f $(lastword ,$(subst ., ,$(basename $<)))
+
+$(BUILD_DIR)/actors/mb64_penguin/%.inc.c: $(MB64_SOURCE_DIR)/actors/penguin/%.png
+	$(call print,Converting:,$<,$@)
+	@mkdir -p $(@D)
+	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f $(lastword ,$(subst ., ,$(basename $<)))
+
+$(BUILD_DIR)/actors/mb64_ukiki/%.inc.c: $(MB64_SOURCE_DIR)/actors/ukiki/%.png
+	$(call print,Converting:,$<,$@)
+	@mkdir -p $(@D)
+	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f $(lastword ,$(subst ., ,$(basename $<)))
 
 # Convert PNGs to RGBA32, RGBA16, IA16, IA8, IA4, IA1, I8, I4 binary files
 $(BUILD_DIR)/%: %.png
