@@ -64,9 +64,7 @@ class ExceptionReportRow:
 # behavior/model path exists, and supported mismatches must be listed here.
 PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
     "OBJECT_TYPE_GREEN_COIN": ExceptionSpec(frozenset({"behavior"}), "native display-list adapter animates MB64 green coin texture frames; bhvMb64GreenCoin uses libmb64-owned coin value/hitbox constants with CoopDx coin collection"),
-    "OBJECT_TYPE_BIG_BOO": ExceptionSpec(frozenset({"behavior"}), "MB64 balcony big boo behavior not exported through MB64 path yet"),
     "OBJECT_TYPE_BULLET_BILL": ExceptionSpec(frozenset({"behavior"}), "CoopDx owns engine calls while libmb64 owns Bullet Bill portable action states, timing, and movement predicates"),
-    "OBJECT_TYPE_BOWLING_BALL": ExceptionSpec(frozenset({"behavior"}), "MB64 bowling-ball spawner behavior not exported through MB64 path yet"),
     "OBJECT_TYPE_EXCL_BOX": ExceptionSpec(frozenset({"behavior"}), "wrapper delegates to bhvExclamationBox and reapplies MB64 maker scale/native display binding after coopdx resets scale"),
     "OBJECT_TYPE_PLATFORM_LOOPING": ExceptionSpec(frozenset({"behavior"}), "uses native geo wrapper and coop path behavior until MB64 looping platform behavior is exported"),
     "OBJECT_TYPE_FIRE_SPINNER": ExceptionSpec(frozenset({"behavior"}), "bhvMb64FireSpinner uses libmb64-owned flame count/spacing/rotation helpers while CoopDx owns engine flame spawning"),
