@@ -111,8 +111,6 @@ Gfx *geo_badge_material(s32 callContext, struct GraphNode *node, UNUSED void *co
 #define MB64_Y_OFFSET_90        ((90.0f / 256.0f) * MB64_TILE_SCALE_F)
 #define MB64_Y_OFFSET_65        ((65.0f / 256.0f) * MB64_TILE_SCALE_F)
 #define MB64_MAKER_MODEL_SCALE  (MB64_TILE_SCALE_F / 256.0f)
-#define MB64_PURPLE_SWITCH_SCALE (1.28f * MB64_MAKER_MODEL_SCALE)
-#define MB64_PURPLE_SWITCH_PRESSED_SCALE (0.2f * MB64_MAKER_MODEL_SCALE)
 #define MB64_ONOFF_COLOR_RED 0
 #define MB64_ONOFF_COLOR_BLUE 1
 #define MB64_ONOFF_COLOR_YELLOW 2
@@ -4199,6 +4197,10 @@ void bhv_mb64_onoff_block_loop(void) {
 
 void bhv_mb64_floor_switch_hidden_objects_loop(void) {
     struct Object *cur = gCurrentObject;
+    const mb64_floor_switch_config_t *config = mb64_floor_switch_config();
+    const u8 doubleTime = FALSE;
+    const f32 switchScale = config->switch_scale * MB64_MAKER_MODEL_SCALE;
+    const f32 pressedScale = config->pressed_scale * MB64_MAKER_MODEL_SCALE;
     u8 anyPlayerOnPlatform = FALSE;
 
     if (!sync_object_is_initialized(cur->oSyncID)) {
@@ -4220,9 +4222,9 @@ void bhv_mb64_floor_switch_hidden_objects_loop(void) {
     switch (cur->oAction) {
         case PURPLE_SWITCH_IDLE:
             cur_obj_set_model(smlua_model_util_load(E_MODEL_PURPLE_SWITCH));
-            cur_obj_scale(MB64_PURPLE_SWITCH_SCALE);
+            cur_obj_scale(switchScale);
             if (gMarioObject != NULL && gMarioObject->platform == cur && !(gMarioStates[0].action & MARIO_UNKNOWN_13)) {
-                if (lateral_dist_between_objects(cur, gMarioObject) < 127.5f * MB64_MAKER_MODEL_SCALE) {
+                if (mb64_floor_switch_should_press(lateral_dist_between_objects(cur, gMarioObject) / MB64_MAKER_MODEL_SCALE)) {
                     cur->oAction = PURPLE_SWITCH_PRESSED;
                     network_send_object(cur);
                 }
@@ -4230,8 +4232,8 @@ void bhv_mb64_floor_switch_hidden_objects_loop(void) {
             break;
 
         case PURPLE_SWITCH_PRESSED:
-            cur_obj_scale_over_time(2, 3, MB64_PURPLE_SWITCH_SCALE, MB64_PURPLE_SWITCH_PRESSED_SCALE);
-            if (cur->oTimer >= 3) {
+            cur_obj_scale_over_time(2, config->scale_frames, switchScale, pressedScale);
+            if (mb64_floor_switch_scale_done(cur->oTimer)) {
                 cur_obj_play_sound_2(SOUND_GENERAL2_PURPLE_SWITCH);
                 cur->oAction = PURPLE_SWITCH_TICKING;
                 cur_obj_shake_screen(SHAKE_POS_SMALL);
@@ -4244,12 +4246,12 @@ void bhv_mb64_floor_switch_hidden_objects_loop(void) {
                 if (cur->oBehParams2ndByte == 1 && !anyPlayerOnPlatform) {
                     cur->oAction++;
                 } else {
-                    if (cur->oTimer < 360) {
+                    if (cur->oTimer < mb64_floor_switch_fast_tick_threshold(doubleTime)) {
                         play_sound(SOUND_GENERAL2_SWITCH_TICK_FAST, gGlobalSoundSource);
                     } else {
                         play_sound(SOUND_GENERAL2_SWITCH_TICK_SLOW, gGlobalSoundSource);
                     }
-                    if (cur->oTimer > 400) {
+                    if (mb64_floor_switch_should_timeout(cur->oTimer, doubleTime)) {
                         cur->oAction = PURPLE_SWITCH_WAIT_FOR_MARIO_TO_GET_OFF;
                     }
                 }
@@ -4257,8 +4259,8 @@ void bhv_mb64_floor_switch_hidden_objects_loop(void) {
             break;
 
         case PURPLE_SWITCH_UNPRESSED:
-            cur_obj_scale_over_time(2, 3, MB64_PURPLE_SWITCH_PRESSED_SCALE, MB64_PURPLE_SWITCH_SCALE);
-            if (cur->oTimer == 3) {
+            cur_obj_scale_over_time(2, config->scale_frames, pressedScale, switchScale);
+            if (mb64_floor_switch_scale_done(cur->oTimer)) {
                 cur->oAction = PURPLE_SWITCH_IDLE;
                 network_send_object(cur);
             }
@@ -4304,6 +4306,8 @@ static struct Object *mb64_nearest_floor_switch_hidden_objects(void) {
 static void mb64_hidden_breakable_box_actions(void) {
     struct Object *floorSwitch;
     struct Object *obj = gCurrentObject;
+    const mb64_floor_switch_config_t *config = mb64_floor_switch_config();
+    const u8 doubleTime = FALSE;
     if (obj == NULL) {
         return;
     }
@@ -4325,7 +4329,8 @@ static void mb64_hidden_breakable_box_actions(void) {
         }
     } else if (obj->oAction == 1) {
         cur_obj_become_tangible();
-        if (cur_obj_wait_then_blink(360, 20)) {
+        if (cur_obj_wait_then_blink(mb64_floor_switch_hidden_box_timer(doubleTime) - config->hidden_box_blink_frames,
+                                    config->hidden_box_blink_frames / 2)) {
             obj->oAction = 0;
         }
         if (cur_obj_was_attacked_or_ground_pounded()) {

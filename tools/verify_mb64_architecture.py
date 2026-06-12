@@ -132,6 +132,17 @@ REQUIRED_EXCLAMATION_BOX_LIBMB64_CALLS: frozenset[str] = frozenset(
     }
 )
 
+REQUIRED_FLOOR_SWITCH_LIBMB64_CALLS: frozenset[str] = frozenset(
+    {
+        "mb64_floor_switch_config",
+        "mb64_floor_switch_hidden_box_timer",
+        "mb64_floor_switch_fast_tick_threshold",
+        "mb64_floor_switch_should_press",
+        "mb64_floor_switch_scale_done",
+        "mb64_floor_switch_should_timeout",
+    }
+)
+
 MB64_PHYSICS_LIST_SYMBOLS: frozenset[str] = frozenset(
     {
         "physics_object_list_head",
@@ -361,6 +372,36 @@ def verify_exclamation_box_libmb64_boundary(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_floor_switch_libmb64_boundary(coop_root: Path) -> list[str]:
+    path = coop_root / "src/game/mb64_objects.c"
+    text = read_text(path)
+    failures: list[str] = []
+
+    missing_calls = sorted(call for call in REQUIRED_FLOOR_SWITCH_LIBMB64_CALLS if call not in text)
+    if missing_calls:
+        failures.append(
+            "MB64 floor-switch/hidden-box adapter must keep portable MB64 "
+            "timing, scale, and radius constants owned by libmb64; missing "
+            f"calls in mb64_objects.c: {', '.join(missing_calls)}"
+        )
+
+    forbidden_defines = sorted(
+        name
+        for name in (
+            "MB64_PURPLE_SWITCH_SCALE",
+            "MB64_PURPLE_SWITCH_PRESSED_SCALE",
+        )
+        if re.search(rf"^\s*#\s*define\s+{name}\b", text, re.MULTILINE)
+    )
+    if forbidden_defines:
+        failures.append(
+            "MB64 floor-switch behavior constants belong in libmb64, not "
+            f"CoopDx mb64_objects.c: {', '.join(forbidden_defines)}"
+        )
+
+    return failures
+
+
 def verify_mb64_host_load_boundary(coop_root: Path) -> list[str]:
     smlua_path = coop_root / "src/pc/lua/smlua_functions.c"
     loader_path = coop_root / "mods/mb64-loader/main.lua"
@@ -448,6 +489,7 @@ def main() -> int:
     failures.extend(verify_mb64_e2e_uses_named_object_types(args.coop_root))
     failures.extend(verify_woodplat_engine_gap_inventory(args.coop_root))
     failures.extend(verify_exclamation_box_libmb64_boundary(args.coop_root))
+    failures.extend(verify_floor_switch_libmb64_boundary(args.coop_root))
     failures.extend(verify_mb64_host_load_boundary(args.coop_root))
     failures.extend(verify_mb64_e2e_lua_focus_boundary(args.coop_root))
     if failures:
