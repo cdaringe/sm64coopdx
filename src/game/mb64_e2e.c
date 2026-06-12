@@ -404,6 +404,11 @@ void mb64_e2e_start_camera_spin_once(void) {
     sMb64E2eCameraSpinLevel = gMb64Level;
 }
 
+void mb64_e2e_start_traversal_nudge(void) {
+    sMb64E2eTraversalNudgeFrames = 90;
+    sMb64E2eTraversalNudgeZ = 0.0f;
+}
+
 static bool mb64_e2e_command_starts_with(const char *command, const char *prefix) {
     return command != NULL && prefix != NULL && strncmp(command, prefix, strlen(prefix)) == 0;
 }
@@ -428,10 +433,7 @@ void mb64_e2e_apply_command(const char *command) {
     printf("[MB64_E2E] command received: %s\n", command);
     snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
 
-    if (strncmp(command, "traversal-nudge", 15) == 0) {
-        sMb64E2eTraversalNudgeFrames = 90;
-        sMb64E2eTraversalNudgeZ = 0.0f;
-    } else if (strncmp(command, "flat-seam-probe", 15) == 0) {
+    if (strncmp(command, "flat-seam-probe", 15) == 0) {
         mb64_e2e_probe_flat_seam();
     } else if (strncmp(command, "walk-off-cliff-probe", 20) == 0) {
         mb64_e2e_probe_walk_off_cliff();
