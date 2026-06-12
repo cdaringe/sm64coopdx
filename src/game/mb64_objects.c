@@ -860,9 +860,17 @@ static void mb64_init_platform_trajectory(struct Object *obj, const mb64_obj_t *
 
     u16 params = PLATFORM_ON_TRACK_TYPE_CHECKERED << 4;
     if (src->type == MB64_OBJECT_TYPE_PLATFORM_LOOPING) {
+        const mb64_looping_platform_config_t *config = mb64_looping_platform_config();
         params = PLATFORM_ON_TRACK_TYPE_MB64_LOOPING << 4;
-        params |= PLATFORM_ON_TRACK_BP_RETURN_TO_START | PLATFORM_ON_TRACK_BP_DONT_DISAPPEAR |
-                  PLATFORM_ON_TRACK_BP_MB64_LOOPING;
+        if (config->returns_to_start) {
+            params |= PLATFORM_ON_TRACK_BP_RETURN_TO_START;
+        }
+        if (config->does_not_disappear) {
+            params |= PLATFORM_ON_TRACK_BP_DONT_DISAPPEAR;
+        }
+        if (config->activates_immediately) {
+            params |= PLATFORM_ON_TRACK_BP_MB64_LOOPING;
+        }
         obj->collisionData = segmented_to_virtual(loopingp_collision);
     }
 

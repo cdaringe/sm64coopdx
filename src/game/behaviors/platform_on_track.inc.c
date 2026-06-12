@@ -5,6 +5,8 @@
  * themselves as the platform moves past them.
  */
 
+#include "mb64.h"
+
 /**
  * Collision models for the different types of platforms.
  */
@@ -154,9 +156,10 @@ static void platform_on_track_act_init(void) {
     }
 
     if ((u16)(o->oBehParams >> 16) & PLATFORM_ON_TRACK_BP_MB64_LOOPING) {
+        const mb64_looping_platform_config_t *config = mb64_looping_platform_config();
         /* MB64 looping platforms are already activated by MB64 placement and
          * must continue through their imported path without waiting for Mario. */
-        o->oForwardVel = 15.0f;
+        o->oForwardVel = config->forward_vel;
         o->oAction = PLATFORM_ON_TRACK_ACT_MOVE_ALONG_TRACK;
         return;
     }
@@ -217,10 +220,11 @@ static void platform_on_track_act_move_along_track(void) {
         } else {
             // The ski lift accelerates, while the others instantly start
             if ((u16)(o->oBehParams >> 16) & PLATFORM_ON_TRACK_BP_MB64_LOOPING) {
+                const mb64_looping_platform_config_t *config = mb64_looping_platform_config();
                 /* MB64's looping platform behavior uses a constant maker-path
                  * speed. Coop keeps the stock platform integrator/network sync
                  * and only supplies the MB64-specific activation/speed policy. */
-                o->oForwardVel = 15.0f;
+                o->oForwardVel = config->forward_vel;
             } else if (!o->oPlatformOnTrackIsNotSkiLift) {
                 obj_forward_vel_approach(10.0, 0.1f);
             } else {
