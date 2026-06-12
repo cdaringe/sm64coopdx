@@ -63,7 +63,6 @@ class ExceptionReportRow:
 # for new fallbacks: unsupported objects must stay unsupported until an MB64
 # behavior/model path exists, and supported mismatches must be listed here.
 PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
-    "OBJECT_TYPE_KOOPA": ExceptionSpec(frozenset({"behavior"}), "coopdx lacks MB64 bhvScaredKoopa semantics"),
     "OBJECT_TYPE_GREEN_COIN": ExceptionSpec(frozenset({"behavior"}), "native display-list adapter animates MB64 green coin texture frames; bhvMb64GreenCoin uses libmb64-owned coin value/hitbox constants with CoopDx coin collection"),
     "OBJECT_TYPE_BIG_BOO": ExceptionSpec(frozenset({"behavior"}), "MB64 balcony big boo behavior not exported through MB64 path yet"),
     "OBJECT_TYPE_BULLET_BILL": ExceptionSpec(frozenset({"behavior"}), "CoopDx owns engine calls while libmb64 owns Bullet Bill portable action states, timing, and movement predicates"),
@@ -207,6 +206,10 @@ ALLOWED_RUNTIME_MODEL_FALLBACKS: dict[str, str] = {
 MB64_GOOMBA_BEHAVIOR_ALIASES: dict[str, tuple[str, str]] = {
     "OBJECT_TYPE_BIG_GOOMBA": ("bhvBigGoomba", "bhvGoomba"),
     "OBJECT_TYPE_TINY_GOOMBA": ("bhvTinyGoomba", "bhvGoomba"),
+}
+
+MB64_KOOPA_BEHAVIOR_ALIASES: dict[str, tuple[str, str]] = {
+    "OBJECT_TYPE_KOOPA": ("bhvScaredKoopa", "bhvKoopa"),
 }
 
 
@@ -479,6 +482,16 @@ def goomba_alias_allowed(type_name: str, expected: str | None, actual: str | Non
     )
 
 
+def koopa_alias_allowed(type_name: str, expected: str | None, actual: str | None, adapter_source: str) -> bool:
+    alias = MB64_KOOPA_BEHAVIOR_ALIASES.get(type_name)
+    if alias is None or (expected, actual) != alias:
+        return False
+    return (
+        "mb64_koopa_behavior_param_for_type(src->type, src->bparam)" in adapter_source
+        and "MB64_OBJECT_TYPE_KOOPA" in adapter_source
+    )
+
+
 def classify_exception(field: str, expected: str | None, actual: str | None) -> str:
     if field == "behavior" and actual == "bhvStaticObject" and expected not in {None, "bhvStaticObject"}:
         return "static_behavior_standin"
@@ -602,6 +615,8 @@ def main() -> int:
             if field == "model" and type_name in BEHAVIOR_OWNED_MODEL_TYPES:
                 continue
             if field == "behavior" and goomba_alias_allowed(type_name, expected, actual, coop_adapter_source):
+                continue
+            if field == "behavior" and koopa_alias_allowed(type_name, expected, actual, coop_adapter_source):
                 continue
             if field_allowed(type_name, field):
                 exception = PARITY_EXCEPTIONS[type_name]
