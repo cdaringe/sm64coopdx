@@ -1271,6 +1271,9 @@ $(MB64_ACTOR_ASSET_PARITY_STAMP): tools/verify_mb64_actor_assets.py $(MB64_ACTOR
 	@touch $@
 
 $(BUILD_DIR)/actors/group2_geo.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
+$(BUILD_DIR)/actors/common1.o: \
+	$(BUILD_DIR)/actors/metalstar/custom_metalstartex.rgba16.inc.c \
+	$(BUILD_DIR)/actors/metalstar/star_eye.rgba16.inc.c
 $(BUILD_DIR)/actors/mb64_maker.o: $(MB64_ACTOR_ASSET_PARITY_STAMP) \
 	$(BUILD_DIR)/actors/mb64_coin/coin_0.ia8.inc.c \
 	$(BUILD_DIR)/actors/mb64_coin/coin_22_5.ia8.inc.c \

@@ -892,6 +892,7 @@ static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *mode
         case E_MODEL_MAKER_SHOWRUNNER_SPIKE: *model = MODEL_MB64_MAKER_SHOWRUNNER_SPIKE; return true;
         case E_MODEL_MAKER_SHOWRUNNER_BALL: *model = MODEL_MB64_MAKER_SHOWRUNNER_BALL; return true;
         case E_MODEL_MAKER_SHOWRUNNER_BALL_2: *model = MODEL_MB64_MAKER_SHOWRUNNER_BALL_2; return true;
+        case E_MODEL_MAKER_SHOWRUNNER_STAR: *model = MODEL_MB64_MAKER_SHOWRUNNER_STAR; return true;
         case E_MODEL_ENEMY_LAKITU: *model = MODEL_ENEMY_LAKITU; return true;
         case E_MODEL_AMP: *model = MODEL_AMP; return true;
         case E_MODEL_BOO: *model = MODEL_BOO; return true;
@@ -2923,6 +2924,19 @@ static void mb64_showrunner_spawn_phantasm_release_flames(const mb64_showrunner_
     }
 }
 
+static void mb64_showrunner_spawn_ballerina_projectile(const mb64_showrunner_config_t *config) {
+    u32 projectileModel = MODEL_MB64_MAKER_SHOWRUNNER_STAR;
+    struct Object *projectile = spawn_object(o, MODEL_MB64_MAKER_SHOWRUNNER_STAR, bhvMb64CosmicProjectile);
+    if (projectile == NULL) {
+        return;
+    }
+    projectile->oPosY = o->oPosY + random_float() * config->ballerina_projectile_y_range;
+    projectile->oMoveAngleYaw = random_u16();
+    projectile->oMoveAnglePitch = 0;
+    sync_object_set_id(projectile);
+    network_send_spawn_objects(&projectile, &projectileModel, 1);
+}
+
 void bhv_mb64_showrunner_loop(void) {
     const mb64_showrunner_config_t *config = mb64_showrunner_config();
 
@@ -2994,6 +3008,9 @@ void bhv_mb64_showrunner_loop(void) {
         case MB64_SHOWRUNNER_ACT_BALLERINA:
             cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_BALLERINA);
             o->oDamageOrCoinValue = (s32)config->ballerina_damage_or_coin_value;
+            if (mb64_showrunner_should_spawn_ballerina_projectile(o->oTimer, o->oSubAction, o->oAngleVelYaw)) {
+                mb64_showrunner_spawn_ballerina_projectile(config);
+            }
             o->oFaceAngleYaw += o->oAngleVelYaw;
             o->oAngleVelYaw += config->ballerina_spin_accel;
             if (o->oAngleVelYaw > config->ballerina_spin_max) {
@@ -3137,6 +3154,20 @@ void bhv_mb64_showrunner_flame_loop(void) {
     o->oInteractStatus = 0;
     o->oIntangibleTimer = 0;
     o->oAnimState = (s32)(o->oTimer / 2);
+}
+
+void bhv_mb64_cosmic_projectile_loop(void) {
+    const mb64_showrunner_config_t *config = mb64_showrunner_config();
+
+    cur_obj_update_floor_and_walls();
+    o->oFaceAngleRoll += config->cosmic_projectile_roll_step;
+    o->oForwardVel = config->cosmic_projectile_forward_vel;
+    o->oPosX += sins(o->oMoveAngleYaw) * o->oForwardVel;
+    o->oPosZ += coss(o->oMoveAngleYaw) * o->oForwardVel;
+    o->oPosY += -sins(o->oMoveAnglePitch) * o->oForwardVel;
+    if (mb64_showrunner_cosmic_projectile_should_delete(o->oTimer, (o->oMoveFlags & OBJ_MOVE_HIT_WALL) != 0)) {
+        obj_mark_for_deletion(o);
+    }
 }
 
 void bhv_mb64_showrunner_tennis_trail_loop(void) {

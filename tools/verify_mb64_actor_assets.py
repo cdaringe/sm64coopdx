@@ -67,10 +67,12 @@ MB64_ACTOR_ROOTS: tuple[ActorRoot, ...] = (
     ActorRoot("actors/srball_1"),
     ActorRoot("actors/srball_2"),
     ActorRoot("actors/srspike"),
+    ActorRoot("actors/metalstar"),
 )
 
 ADAPTATION_MODES: dict[str, str] = {
     "actors/chicken/anims/anim_ArmatureAction.inc.c": "coopdx-animation-abi",
+    "actors/metalstar/model.inc.c": "metalstar-coopdx-symbols",
     "actors/blaster/geo_header.h": "const-gfx-header",
     "actors/maker/header.h": "maker-minecraft-header",
     "actors/maker/model.inc.c": "maker-minecraft-include",
@@ -80,6 +82,13 @@ ADAPTATION_MODES: dict[str, str] = {
     "actors/onoffswitch/geo_header.h": "const-gfx-header",
     "actors/onoffswitch/model.inc.c": "strip-trailing-blank-lines",
 }
+
+EXTRA_ASSET_RULES: tuple[AssetRule, ...] = (
+    AssetRule(
+        "actors/metalstar/custom_metalstartex.rgba16.png",
+        "actors/star/custom_metalstartex.rgba16.png",
+    ),
+)
 
 ACTOR_ASSET_SUFFIXES = (
     ".c",
@@ -191,6 +200,8 @@ def normalize(text: str, mode: str) -> str:
         return text.rstrip() + "\n"
     if mode == "coopdx-animation-abi":
         return normalize_coopdx_animation_abi(text)
+    if mode == "metalstar-coopdx-symbols":
+        return text
     raise SystemExit(f"unknown asset parity mode: {mode}")
 
 
@@ -198,6 +209,19 @@ def normalize_renamed_root_text(text: str, source_path: str, coop_path: str) -> 
     source_dir = source_path.rsplit("/", 1)[0]
     coop_dir = coop_path.rsplit("/", 1)[0]
     return text.replace(f'include "{source_dir}/', f'include "{coop_dir}/')
+
+
+def normalize_metalstar_coopdx_text(text: str, source_path: str) -> str:
+    text = text.replace("actors/star/custom_metalstartex.rgba16.inc.c", "actors/metalstar/custom_metalstartex.rgba16.inc.c")
+    text = text.replace("actors/star/star_eye.rgba16.inc.c", "actors/metalstar/star_eye.rgba16.inc.c")
+    if source_path == "actors/metalstar/model.inc.c":
+        text = text.replace("star_seg3_vertex_body", "star_seg3_vertex_0302B6F0")
+        text = text.replace("star_seg3_sub_dl_body", "star_seg3_dl_0302B7B0")
+        text = text.replace("metalstar_seg3_dl_0302B7B0", "metalstar_seg3_sub_dl_body")
+        text = text.replace("star_seg3_vertex_eyes", "star_seg3_vertex_0302B920")
+        text = text.replace("star_seg3_sub_dl_eyes", "star_seg3_dl_0302B9C0")
+        text = text.replace("metalstar_seg3_dl_0302B9C0", "metalstar_seg3_sub_dl_eyes")
+    return text
 
 
 def main() -> int:
@@ -212,6 +236,7 @@ def main() -> int:
     args = parser.parse_args()
 
     rules = discover_asset_rules(args.mb64_root, args.coop_root)
+    rules.extend(EXTRA_ASSET_RULES)
     if args.print_deps:
         deps = [args.coop_root / path for path in MB64_BINDING_FILES]
         for rule in rules:
@@ -235,6 +260,8 @@ def main() -> int:
         coop_text = normalize(read_text(coop_path), rule.mode)
         if rule.mode == "renamed-root":
             mb64_text = normalize_renamed_root_text(mb64_text, source_path, rule.path)
+        if rule.mode == "metalstar-coopdx-symbols":
+            mb64_text = normalize_metalstar_coopdx_text(mb64_text, source_path)
         if mb64_text == coop_text:
             continue
         failures += 1

@@ -67,6 +67,7 @@ extern const struct AnimationTable bully_seg5_anims_0500470C;
 #include "srspike/geo_header.h"
 #include "srball_1/geo_header.h"
 #include "srball_2/geo_header.h"
+#include "metalstar/geo_header.h"
 #include "crowbar/geo_header.h"
 #include "billmask/geo_header.h"
 #include "moleman3/geo_header.h"

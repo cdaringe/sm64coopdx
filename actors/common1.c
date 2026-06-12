@@ -66,6 +66,9 @@ UNUSED static const u64 binid_15 = 15;
 #include "star/model.inc.c"
 UNUSED static const u64 binid_16 = 16;
 
+#include "metalstar/model.inc.c"
+UNUSED static const u64 binid_16_mb64_metalstar = 16;
+
 #include "sand/model.inc.c"
 UNUSED static const u64 binid_17 = 17;
 

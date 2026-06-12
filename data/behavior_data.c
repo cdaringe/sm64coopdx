@@ -793,6 +793,7 @@ extern void bhv_mb64_showrunner_spike_loop(void);
 extern void bhv_mb64_showrunner_tennis_loop(void);
 extern void bhv_mb64_showrunner_tennis_trail_loop(void);
 extern void bhv_mb64_showrunner_flame_loop(void);
+extern void bhv_mb64_cosmic_projectile_loop(void);
 const BehaviorScript bhvMb64Showrunner[] = {
     BEGIN(OBJ_LIST_GENACTOR),
     OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
@@ -843,6 +844,20 @@ const BehaviorScript bhvMb64ShowrunnerFlame[] = {
     SET_INT(oIntangibleTimer, 0),
     BEGIN_LOOP(),
         CALL_NATIVE(bhv_mb64_showrunner_flame_loop),
+    END_LOOP(),
+};
+
+const BehaviorScript bhvMb64CosmicProjectile[] = {
+    BEGIN(OBJ_LIST_GENACTOR),
+    OR_INT(oFlags, (OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW)),
+    SET_INT(oDamageOrCoinValue, 2),
+    SET_OBJ_PHYSICS(/*Wall hitbox radius*/ 40, /*Gravity*/ 0, /*Bounciness*/ 0, /*Drag strength*/ 1000, /*Friction*/ 1000, /*Buoyancy*/ 0, /*Unused*/ 0, 0),
+    SET_FLOAT(oDrawingDistance, 7000),
+    SET_HITBOX(/*Radius*/ 70, /*Height*/ 50),
+    SET_INTERACT_TYPE(INTERACT_DAMAGE),
+    BEGIN_LOOP(),
+        SET_INT(oIntangibleTimer, 0),
+        CALL_NATIVE(bhv_mb64_cosmic_projectile_loop),
     END_LOOP(),
 };
 

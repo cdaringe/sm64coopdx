@@ -34,6 +34,7 @@
 #include "srspike/geo.inc.c"
 #include "srball_1/geo.inc.c"
 #include "srball_2/geo.inc.c"
+#include "metalstar/geo.inc.c"
 #include "crowbar/geo.inc.c"
 #include "billmask/geo.inc.c"
 #include "moleman3/geo.inc.c"
