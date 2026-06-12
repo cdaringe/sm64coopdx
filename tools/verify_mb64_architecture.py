@@ -247,6 +247,37 @@ REQUIRED_SHOWRUNNER_LIBMB64_SYMBOLS: frozenset[str] = frozenset(
     }
 )
 
+REQUIRED_LUA_E2E_COMMAND_DISPATCH: tuple[tuple[str, str, str | None], ...] = (
+    ("load command", 'command:match("^load:(.+)$")', None),
+    ("selector command", 'command == "selector"', None),
+    ("camera spin command", 'command == "camera-spin-once"', '"mb64_e2e_start_camera_spin_once"'),
+    ("traversal nudge command", 'command:match("^traversal%-nudge")', '"mb64_e2e_start_traversal_nudge"'),
+    ("death respawn command", 'command:match("^death%-respawn%-probe")', '"mb64_e2e_start_death_respawn_probe"'),
+    ("death state reset command", 'command:match("^death%-state%-reset%-probe")', '"mb64_e2e_start_death_state_reset_probe"'),
+    ("quicksand death command", 'command:match("^quicksand%-death%-probe")', '"mb64_e2e_start_quicksand_death_probe"'),
+    ("material surface command", 'command:match("^material%-surfaces%-probe")', '"mb64_e2e_start_material_surfaces_probe"'),
+    ("death plane command", 'command:match("^death%-plane%-probe")', '"mb64_e2e_start_death_plane_probe"'),
+    ("death bubble command", 'command:match("^death%-bubble%-probe")', '"mb64_e2e_start_death_bubble_probe"'),
+    ("fence ground command", 'command:match("^fence%-ground%-probe")', '"mb64_e2e_start_fence_ground_probe"'),
+    ("bottom collision command", 'command:match("^bottom%-collision%-probe")', '"mb64_e2e_start_bottom_collision_probe"'),
+    ("water behavior command", 'command:match("^water%-behavior%-probe")', '"mb64_e2e_start_water_behavior_probe"'),
+    ("red coin star command", 'command:match("^red%-coin%-star%-probe")', '"mb64_e2e_start_red_coin_star_probe"'),
+    ("purple switch hidden box command", 'command:match("^purple%-switch%-hidden%-box%-probe")', '"mb64_e2e_start_purple_switch_hidden_box_probe"'),
+    ("exclamation box content command", 'command:match("^exclamation%-box%-content%-probe")', '"mb64_e2e_start_exclamation_box_content_probe"'),
+    ("noteblock bounce command", 'command:match("^noteblock%-bounce%-probe")', '"mb64_e2e_start_noteblock_bounce_probe"'),
+    ("woodplat water command", 'command:match("^woodplat%-collision%-child%-probe:water")', '"mb64_e2e_start_woodplat_water_probe"'),
+    ("woodplat collision child command", 'command:match("^woodplat%-collision%-child%-probe")', '"mb64_e2e_start_woodplat_collision_child_probe"'),
+    ("showrunner child command", 'command:match("^showrunner%-child%-probe")', '"mb64_e2e_start_showrunner_child_probe"'),
+    ("pole climb command", 'command:match("^pole%-climb%-probe")', '"mb64_e2e_start_pole_climb_probe"'),
+    ("flat seam command", 'command:match("^flat%-seam%-probe")', '"mb64_e2e_start_flat_seam_probe"'),
+    ("walk off cliff command", 'command:match("^walk%-off%-cliff%-probe")', '"mb64_e2e_start_walk_off_cliff_probe"'),
+    ("spire spawn back cliff command", 'command:match("^spire%-spawn%-back%-cliff%-probe")', '"mb64_e2e_start_spire_spawn_back_cliff_probe"'),
+    ("cliff audit command", 'command:match("^cliff%-audit")', '"mb64_e2e_start_cliff_audit"'),
+    ("seam audit command", 'command:match("^seam%-audit")', '"mb64_e2e_start_seam_audit"'),
+    ("spire bridge seam command", 'command:match("^spire%-spawn%-bridge%-seam%-probe")', '"mb64_e2e_start_spire_spawn_bridge_seam_probe"'),
+    ("spire bridge seam visual command", 'command:match("^spire%-spawn%-bridge%-seam%-visual")', '"mb64_e2e_start_spire_spawn_bridge_seam_visual"'),
+)
+
 MB64_PHYSICS_LIST_SYMBOLS: frozenset[str] = frozenset(
     {
         "physics_object_list_head",
@@ -431,6 +462,28 @@ def verify_mb64_e2e_command_surface(coop_root: Path) -> list[str]:
                 "the mb64-loader Lua mod owns focus request polling and calls "
                 f"mb64_e2e_request_focus(). Found {env_name}."
             )
+    return failures
+
+
+def verify_mb64_e2e_lua_command_dispatch(coop_root: Path) -> list[str]:
+    loader_path = coop_root / "mods/mb64-loader/main.lua"
+    smlua_path = coop_root / "src/pc/lua/smlua_functions.c"
+    loader = read_text(loader_path)
+    smlua = read_text(smlua_path)
+
+    failures: list[str] = []
+    for label, lua_fragment, binding_fragment in REQUIRED_LUA_E2E_COMMAND_DISPATCH:
+        if lua_fragment not in loader:
+            failures.append(f"{loader_path}: missing Lua-owned MB64 E2E dispatch for {label}")
+        if binding_fragment is not None and binding_fragment not in smlua:
+            failures.append(f"{smlua_path}: missing narrow C Lua hook binding for {label}: {binding_fragment}")
+
+    if "mb64_e2e_apply_command" in loader:
+        failures.append(
+            f"{loader_path}: E2E commands must dispatch to explicit narrow hooks, "
+            "not a generic C mb64_e2e_apply_command bridge."
+        )
+
     return failures
 
 
@@ -789,6 +842,7 @@ def main() -> int:
     failures.extend(verify_mb64_behavior_port_allowlist(args.coop_root))
     failures.extend(verify_mb64_theme_boundary(args.coop_root))
     failures.extend(verify_mb64_e2e_command_surface(args.coop_root))
+    failures.extend(verify_mb64_e2e_lua_command_dispatch(args.coop_root))
     failures.extend(verify_mb64_e2e_uses_named_object_types(args.coop_root))
     failures.extend(verify_woodplat_engine_gap_inventory(args.coop_root))
     failures.extend(verify_exclamation_box_libmb64_boundary(args.coop_root))
