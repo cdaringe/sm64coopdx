@@ -4113,16 +4113,18 @@ void bhv_mb64_pokey_update(void) {
 void bhv_mb64_onoff_button_loop(void) {
     struct Object *cur = gCurrentObject;
     const f32 baseScale = cur->header.gfx.scale[0] > 0.0f ? cur->header.gfx.scale[0] : 1.0f;
-    const f32 pressedScale = baseScale * 0.1f;
-    const f32 scaleStep = baseScale * 0.1f;
+    const f32 pressedScale = mb64_onoff_button_pressed_scale(baseScale);
+    const f32 scaleStep = mb64_onoff_button_scale_step(baseScale);
 
-    load_object_collision_model();
+    if (cur->header.gfx.scale[1] > mb64_onoff_button_collision_min_scale(baseScale)) {
+        load_object_collision_model();
+    }
 
     switch (cur->oAction) {
         case 0:
-            cur->oAnimState = cur->oBehParams2ndByte != 0;
+            cur->oAnimState = mb64_onoff_button_initial_anim_state(cur->oBehParams2ndByte);
             cur->oAction = 1;
-            if ((cur->oAnimState == 0 && !sMb64PlayOnOff) || (cur->oAnimState != 0 && sMb64PlayOnOff)) {
+            if (mb64_onoff_button_is_pressed(cur->oAnimState, sMb64PlayOnOff)) {
                 cur->header.gfx.scale[1] = pressedScale;
                 cur->oAction = 2;
             }
@@ -4136,18 +4138,18 @@ void bhv_mb64_onoff_button_loop(void) {
                 }
                 if (gMarioStates[i].marioObj != NULL && gMarioStates[i].marioObj->platform == cur) {
                     cur_obj_play_sound_2(SOUND_GENERAL_BUTTON_PRESS);
-                    sMb64PlayOnOff = cur->oBehParams2ndByte != 0;
+                    sMb64PlayOnOff = mb64_onoff_state_from_bparam(cur->oBehParams2ndByte);
                     break;
                 }
             }
-            if ((cur->oAnimState == 0 && !sMb64PlayOnOff) || (cur->oAnimState != 0 && sMb64PlayOnOff)) {
+            if (mb64_onoff_button_is_pressed(cur->oAnimState, sMb64PlayOnOff)) {
                 cur->oAction = 2;
             }
             break;
 
         case 2:
             cur->header.gfx.scale[1] = approach_f32_symmetric(cur->header.gfx.scale[1], pressedScale, scaleStep);
-            if ((cur->oBehParams2ndByte == 0 && sMb64PlayOnOff) || (cur->oBehParams2ndByte != 0 && !sMb64PlayOnOff)) {
+            if (mb64_onoff_button_should_rise(cur->oBehParams2ndByte, sMb64PlayOnOff)) {
                 cur->oAction = 1;
             }
             break;
@@ -4158,13 +4160,13 @@ void bhv_mb64_onoff_block_init(void) {
     struct Object *cur = gCurrentObject;
     cur->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
     cur->oCollisionDistance = MB64_TILE_SCALE;
-    cur->oAnimState = cur->oBehParams2ndByte != 0;
-    mb64_apply_onoff_block_visual(cur, cur->oBehParams2ndByte != 0 ? sMb64PlayOnOff : !sMb64PlayOnOff);
+    cur->oAnimState = mb64_onoff_state_from_bparam(cur->oBehParams2ndByte);
+    mb64_apply_onoff_block_visual(cur, mb64_onoff_block_is_active(cur->oBehParams2ndByte, sMb64PlayOnOff));
 }
 
 void bhv_mb64_onoff_block_loop(void) {
     struct Object *cur = gCurrentObject;
-    const bool active = cur->oBehParams2ndByte != 0 ? sMb64PlayOnOff : !sMb64PlayOnOff;
+    const bool active = mb64_onoff_block_is_active(cur->oBehParams2ndByte, sMb64PlayOnOff);
     mb64_apply_onoff_block_visual(cur, active);
     if (active) {
         load_object_collision_model();

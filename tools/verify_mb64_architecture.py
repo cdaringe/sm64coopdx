@@ -162,6 +162,19 @@ REQUIRED_NOTEBLOCK_LIBMB64_CALLS: frozenset[str] = frozenset(
     }
 )
 
+REQUIRED_ONOFF_LIBMB64_CALLS: frozenset[str] = frozenset(
+    {
+        "mb64_onoff_button_pressed_scale",
+        "mb64_onoff_button_scale_step",
+        "mb64_onoff_button_collision_min_scale",
+        "mb64_onoff_button_initial_anim_state",
+        "mb64_onoff_button_is_pressed",
+        "mb64_onoff_button_should_rise",
+        "mb64_onoff_state_from_bparam",
+        "mb64_onoff_block_is_active",
+    }
+)
+
 MB64_PHYSICS_LIST_SYMBOLS: frozenset[str] = frozenset(
     {
         "physics_object_list_head",
@@ -483,6 +496,22 @@ def verify_noteblock_libmb64_boundary(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_onoff_libmb64_boundary(coop_root: Path) -> list[str]:
+    path = coop_root / "src/game/mb64_objects.c"
+    text = read_text(path)
+    failures: list[str] = []
+
+    missing_calls = sorted(call for call in REQUIRED_ONOFF_LIBMB64_CALLS if call not in text)
+    if missing_calls:
+        failures.append(
+            "MB64 on/off button/block adapter must keep portable scale and "
+            "state predicates owned by libmb64; missing calls in "
+            f"mb64_objects.c: {', '.join(missing_calls)}"
+        )
+
+    return failures
+
+
 def verify_mb64_host_load_boundary(coop_root: Path) -> list[str]:
     smlua_path = coop_root / "src/pc/lua/smlua_functions.c"
     loader_path = coop_root / "mods/mb64-loader/main.lua"
@@ -573,6 +602,7 @@ def main() -> int:
     failures.extend(verify_floor_switch_libmb64_boundary(args.coop_root))
     failures.extend(verify_conveyor_libmb64_boundary(args.coop_root))
     failures.extend(verify_noteblock_libmb64_boundary(args.coop_root))
+    failures.extend(verify_onoff_libmb64_boundary(args.coop_root))
     failures.extend(verify_mb64_host_load_boundary(args.coop_root))
     failures.extend(verify_mb64_e2e_lua_focus_boundary(args.coop_root))
     if failures:
