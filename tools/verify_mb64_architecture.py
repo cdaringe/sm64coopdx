@@ -203,6 +203,29 @@ REQUIRED_BRO_LIBMB64_CALLS: frozenset[str] = frozenset(
     }
 )
 
+REQUIRED_AUX_BEHAVIOR_LIBMB64_CALLS: frozenset[str] = frozenset(
+    {
+        "mb64_chicken_config",
+        "mb64_motos_config",
+        "mb64_motos_should_search",
+        "mb64_motos_should_stop_searching",
+        "mb64_motos_should_throw",
+        "mb64_motos_escape_succeeds",
+        "mb64_motos_should_leave_recover_wait",
+        "mb64_rex_config",
+        "mb64_moleman_config",
+        "mb64_cobie_config",
+        "mb64_toad_config",
+        "mb64_tuxie_config",
+        "mb64_ukiki_config",
+        "mb64_podoboo_config",
+        "mb64_podoboo_launch_velocity",
+        "mb64_podoboo_should_reset_idle_timer",
+        "mb64_podoboo_should_spawn_warmup_flame",
+        "mb64_podoboo_should_launch",
+    }
+)
+
 REQUIRED_HITBOX_LIBMB64_CALLS: frozenset[str] = frozenset(
     {
         "mb64_bullet_bill_hitbox",
@@ -340,6 +363,38 @@ def verify_bro_adapters_use_libmb64(coop_root: Path) -> list[str]:
         "and projectile predicates owned by libmb64; missing calls/constants "
         f"in mb64_objects.c: {', '.join(missing_calls)}"
     ]
+
+
+def verify_aux_behavior_adapters_use_libmb64(coop_root: Path) -> list[str]:
+    path = coop_root / "src/game/mb64_objects.c"
+    text = read_text(path)
+    failures: list[str] = []
+
+    missing_calls = sorted(call for call in REQUIRED_AUX_BEHAVIOR_LIBMB64_CALLS if call not in text)
+    if missing_calls:
+        failures.append(
+            "MB64 Motos, Chicken, Rex, Podoboo, and NPC adapters must keep "
+            "portable config/timing/action predicates owned by libmb64; "
+            f"missing calls/constants in mb64_objects.c: {', '.join(missing_calls)}"
+        )
+
+    forbidden_local_enums = sorted(
+        enum_name
+        for enum_name in (
+            "Mb64Chicken",
+            "Mb64Motos",
+            "Mb64Podoboo",
+            "Mb64Rex",
+        )
+        if re.search(rf"\benum\s+{enum_name}[A-Za-z0-9_]*\b", text)
+    )
+    if forbidden_local_enums:
+        failures.append(
+            "MB64 auxiliary behavior enums/config ids belong in libmb64, not "
+            f"CoopDx mb64_objects.c: {', '.join(forbidden_local_enums)}"
+        )
+
+    return failures
 
 
 def verify_mb64_e2e_command_surface(coop_root: Path) -> list[str]:
@@ -743,6 +798,7 @@ def main() -> int:
     failures.extend(verify_onoff_libmb64_boundary(args.coop_root))
     failures.extend(verify_crablet_adapter_uses_libmb64(args.coop_root))
     failures.extend(verify_bro_adapters_use_libmb64(args.coop_root))
+    failures.extend(verify_aux_behavior_adapters_use_libmb64(args.coop_root))
     failures.extend(verify_showrunner_adapter_uses_libmb64(args.coop_root))
     failures.extend(verify_static_hitbox_payloads_use_libmb64(args.coop_root))
     failures.extend(verify_mb64_host_load_boundary(args.coop_root))
