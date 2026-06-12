@@ -142,20 +142,18 @@ def discover_asset_rules(mb64_root: Path, coop_root: Path) -> list[AssetRule]:
         actor_dir = actor_root.coop_path
         if actor_dir not in bound_dirs:
             raise SystemExit(f"configured MB64 actor root is not bound by CoopDx actor sources: {actor_dir}")
-        coop_dir = coop_root / actor_dir
         mb64_dir = mb64_root / (actor_root.mb64_path or actor_dir)
         if not mb64_dir.is_dir():
             raise SystemExit(f"bound MB64 actor dir is missing in Mario-Builder-64: {actor_root.mb64_path or actor_dir}")
-        for coop_file in sorted(p for p in coop_dir.rglob("*") if p.is_file()):
-            if coop_file.suffix not in ACTOR_ASSET_SUFFIXES:
+        for mb64_file in sorted(p for p in mb64_dir.rglob("*") if p.is_file()):
+            if mb64_file.suffix not in ACTOR_ASSET_SUFFIXES:
                 continue
-            rel = coop_file.relative_to(coop_root).as_posix()
-            source_rel = rel
+            source_rel = mb64_file.relative_to(mb64_root).as_posix()
+            rel = source_rel
             if actor_root.mb64_path:
-                source_rel = actor_root.mb64_path + rel.removeprefix(actor_root.coop_path)
-            if (mb64_root / source_rel).is_file():
-                mode = ADAPTATION_MODES.get(rel, actor_root.mode)
-                rules.append(AssetRule(rel, source_rel, mode))
+                rel = actor_root.coop_path + source_rel.removeprefix(actor_root.mb64_path)
+            mode = ADAPTATION_MODES.get(rel, actor_root.mode)
+            rules.append(AssetRule(rel, source_rel, mode))
     return rules
 
 
