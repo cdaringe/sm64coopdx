@@ -1031,6 +1031,10 @@ def verify_mb64_e2e_lua_focus_boundary(coop_root: Path) -> list[str]:
         "focus file read binding": '"mb64_e2e_read_focus_file", smlua_func_mb64_e2e_read_focus_file',
         "narrow focus request hook": "smlua_func_mb64_e2e_request_focus",
         "focus request binding": '"mb64_e2e_request_focus", smlua_func_mb64_e2e_request_focus',
+        "narrow focus clear hook": "smlua_func_mb64_e2e_clear_focus",
+        "focus clear binding": '"mb64_e2e_clear_focus", smlua_func_mb64_e2e_clear_focus',
+        "narrow gameplay release hook": "smlua_func_mb64_e2e_release_focus_to_gameplay",
+        "gameplay release binding": '"mb64_e2e_release_focus_to_gameplay", smlua_func_mb64_e2e_release_focus_to_gameplay',
     }
     for label, fragment in required_smlua_fragments.items():
         if fragment not in smlua:
@@ -1051,6 +1055,10 @@ def verify_mb64_e2e_lua_focus_boundary(coop_root: Path) -> list[str]:
         "Lua records focus target env": 'mb64_get_env("MB64_E2E_FOCUS_TARGET")',
         "Lua passes focus path to narrow reader": "mb64_e2e_read_focus_file(gE2eFocusFile)",
         "Lua polls focus request": "read_e2e_focus_request()",
+        "Lua owns idle focus release": 'target == "e2e-idle"',
+        "Lua owns gameplay focus release": 'target == "gameplay"',
+        "Lua calls narrow focus clear": "mb64_e2e_clear_focus()",
+        "Lua calls narrow gameplay release": "mb64_e2e_release_focus_to_gameplay()",
         "Lua forwards narrow focus request": "mb64_e2e_request_focus(target, serial)",
         "Lua dedupes focus requests": "gLastE2eFocusSerial",
         "Lua owns camera spin primitive": "update_lua_camera_spin()",
@@ -1058,6 +1066,19 @@ def verify_mb64_e2e_lua_focus_boundary(coop_root: Path) -> list[str]:
     for label, fragment in required_loader_fragments.items():
         if fragment not in loader:
             failures.append(f"{loader_path}: missing MB64 E2E Lua focus boundary proof: {label}")
+
+    mb64_e2e = read_text(coop_root / "src/game/mb64_e2e.c")
+    forbidden_c_focus_release = {
+        "C focus resolver must not own e2e-idle command dispatch": re.compile(
+            r"strcmp\s*\(\s*target\s*,\s*\"e2e-idle\"\s*\)"
+        ),
+        "C focus resolver must not own gameplay command dispatch": re.compile(
+            r"strcmp\s*\(\s*target\s*,\s*\"gameplay\"\s*\)"
+        ),
+    }
+    for label, pattern in forbidden_c_focus_release.items():
+        if pattern.search(mb64_e2e):
+            failures.append(f"{coop_root / 'src/game/mb64_e2e.c'}: {label}; route through mb64-loader Lua release hooks")
 
     return failures
 

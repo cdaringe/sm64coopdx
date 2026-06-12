@@ -1518,6 +1518,30 @@ int smlua_func_mb64_e2e_request_focus(lua_State* L) {
 }
 
 /**
+ * mb64_e2e_clear_focus() -> nil
+ *
+ * Narrow E2E focus-release hook. Lua owns the `e2e-idle` control command; C
+ * only clears engine focus state and restores object/Mario visibility.
+ */
+int smlua_func_mb64_e2e_clear_focus(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_clear_focus();
+    return 0;
+}
+
+/**
+ * mb64_e2e_release_focus_to_gameplay() -> nil
+ *
+ * Narrow E2E focus-release hook. Lua owns the `gameplay` control command; C
+ * only reapplies the engine spawn/state release primitive for a short window.
+ */
+int smlua_func_mb64_e2e_release_focus_to_gameplay(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_release_focus_to_gameplay();
+    return 0;
+}
+
+/**
  * mb64_e2e_start_traversal_nudge() -> nil
  *
  * Narrow E2E state-output hook. Lua owns command dispatch; C only owns the
@@ -2212,6 +2236,8 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_read_command", smlua_func_mb64_e2e_read_command);
     smlua_bind_function(L, "mb64_e2e_read_focus_file", smlua_func_mb64_e2e_read_focus_file);
     smlua_bind_function(L, "mb64_e2e_request_focus", smlua_func_mb64_e2e_request_focus);
+    smlua_bind_function(L, "mb64_e2e_clear_focus", smlua_func_mb64_e2e_clear_focus);
+    smlua_bind_function(L, "mb64_e2e_release_focus_to_gameplay", smlua_func_mb64_e2e_release_focus_to_gameplay);
     smlua_bind_function(L, "mb64_e2e_start_traversal_nudge", smlua_func_mb64_e2e_start_traversal_nudge);
     smlua_bind_function(L, "mb64_e2e_start_death_respawn_probe", smlua_func_mb64_e2e_start_death_respawn_probe);
     smlua_bind_function(L, "mb64_e2e_start_death_state_reset_probe", smlua_func_mb64_e2e_start_death_state_reset_probe);

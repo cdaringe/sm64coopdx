@@ -616,7 +616,13 @@ local function update_selector()
             (target ~= gLastE2eFocusTarget or serial ~= gLastE2eFocusSerial) then
             gLastE2eFocusTarget = target
             gLastE2eFocusSerial = serial
-            mb64_e2e_request_focus(target, serial)
+            if target == "e2e-idle" and mb64_e2e_clear_focus ~= nil then
+                mb64_e2e_clear_focus()
+            elseif target == "gameplay" and mb64_e2e_release_focus_to_gameplay ~= nil then
+                mb64_e2e_release_focus_to_gameplay()
+            else
+                mb64_e2e_request_focus(target, serial)
+            end
         end
     end
     if gE2eCommandFile ~= nil and mb64_e2e_read_command ~= nil then

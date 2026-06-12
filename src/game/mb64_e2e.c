@@ -586,6 +586,7 @@ static bool sMb64E2eFocusLiveFireSpinner = false;
 static bool sMb64E2eForceFocusCameraOffset = false;
 static struct Object *sMb64E2eFocusLiveBullyObject = NULL;
 static struct Object *sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+static s32 sMb64E2eGameplayReleaseFrames = 0;
 static Vec3f sMb64E2eFocusPoint = { 0.0f, 0.0f, 0.0f };
 static Vec3f sMb64E2eFocusMarioPoint = { 0.0f, 0.0f, 0.0f };
 static Vec3f sMb64E2eFocusCameraOffset = { 450.0f, 650.0f, 850.0f };
@@ -1606,6 +1607,29 @@ void mb64_e2e_request_focus(const char *target, int serial) {
     sMb64E2eFocusRequestSerial = serial;
 }
 
+void mb64_e2e_clear_focus(void) {
+    sMb64E2eRequestedFocusTarget[0] = '\0';
+    sMb64E2eFocusRequestSerial = 0;
+    sMb64E2eFocusActive = false;
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusLivePokey = false;
+    sMb64E2eFocusLiveBulletBill = false;
+    sMb64E2eFocusLiveBully = false;
+    sMb64E2eFocusLiveFireSpinner = false;
+    sMb64E2eForceFocusCameraOffset = false;
+    sMb64E2eFocusLiveBullyObject = NULL;
+    sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+    sMb64E2eFocusMarioPlaced = false;
+    sMb64E2eGameplayReleaseFrames = 0;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "e2e-idle");
+    mb64_objects_restore_e2e_visibility();
+    if (gMarioObject != NULL) {
+        gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    }
+    mb64_e2e_ack_focus("e2e-idle");
+}
+
 static bool mb64_e2e_place_mario(Vec3f pos) {
     if (gMarioState == NULL || gMarioObject == NULL) { return false; }
     Vec3f vacant;
@@ -2341,6 +2365,22 @@ static void mb64_e2e_release_to_gameplay(void) {
             gMarioObject->oPosZ = gMarioState->pos[2];
             vec3f_copy(gMarioObject->header.gfx.pos, gMarioState->pos);
         }
+    }
+}
+
+void mb64_e2e_release_focus_to_gameplay(void) {
+    sMb64E2eRequestedFocusTarget[0] = '\0';
+    sMb64E2eFocusRequestSerial = 0;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "gameplay");
+    sMb64E2eGameplayReleaseFrames = 20;
+    mb64_e2e_release_to_gameplay();
+    mb64_e2e_ack_focus("gameplay");
+    if (gMarioState != NULL) {
+        printf("[MB64_E2E] released focus to gameplay at mario=(%.1f,%.1f,%.1f)\n",
+               (double)gMarioState->pos[0],
+               (double)gMarioState->pos[1],
+               (double)gMarioState->pos[2]);
+        fflush(stdout);
     }
 }
 
@@ -6303,31 +6343,7 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
 }
 
 static void mb64_e2e_focus_object(void) {
-    static bool sReleasedGameplay = false;
-    static s32 sGameplayReleaseFrames = 0;
     const char *target = sMb64E2eRequestedFocusTarget[0] != '\0' ? sMb64E2eRequestedFocusTarget : NULL;
-    if (target != NULL && strcmp(target, "e2e-idle") == 0) {
-        sMb64E2eFocusActive = false;
-        sMb64E2eFocusMarioActive = false;
-        sMb64E2eHideMarioForFocus = false;
-        sMb64E2eFocusLivePokey = false;
-        sMb64E2eFocusLiveBulletBill = false;
-        sMb64E2eFocusLiveBully = false;
-        sMb64E2eFocusLiveFireSpinner = false;
-        sMb64E2eForceFocusCameraOffset = false;
-        sMb64E2eFocusLiveBullyObject = NULL;
-        sMb64E2eFocusLiveFireSpinnerFlame = NULL;
-        sReleasedGameplay = false;
-        sGameplayReleaseFrames = 0;
-        sMb64E2eFocusMarioPlaced = false;
-        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
-        mb64_objects_restore_e2e_visibility();
-        if (gMarioObject != NULL) {
-            gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
-        }
-        mb64_e2e_ack_focus(target);
-        return;
-    }
     if (sMb64E2eFocusActive && target != NULL && target[0] != '\0' &&
         (strncmp(sMb64E2eActiveTarget, target, sizeof(sMb64E2eActiveTarget)) != 0)) {
         sMb64E2eFocusActive = false;
@@ -6340,35 +6356,14 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eForceFocusCameraOffset = false;
         sMb64E2eFocusLiveBullyObject = NULL;
         sMb64E2eFocusLiveFireSpinnerFlame = NULL;
-        sReleasedGameplay = false;
-        sGameplayReleaseFrames = 0;
         sMb64E2eFocusMarioPlaced = false;
         mb64_objects_restore_e2e_visibility();
         if (gMarioObject != NULL) {
             gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
         }
     }
-    if (target != NULL && strcmp(target, "gameplay") == 0) {
-        if (!sReleasedGameplay) {
-            snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
-            sReleasedGameplay = true;
-            sGameplayReleaseFrames = 20;
-        }
-        if (sGameplayReleaseFrames > 0) {
-            mb64_e2e_release_to_gameplay();
-            sGameplayReleaseFrames--;
-            mb64_e2e_ack_focus(target);
-            printf("[MB64_E2E] released focus to gameplay at mario=(%.1f,%.1f,%.1f)\n",
-                   (double)gMarioState->pos[0],
-                   (double)gMarioState->pos[1],
-                   (double)gMarioState->pos[2]);
-        }
-        return;
-    }
     if (target != NULL && target[0] != '\0' &&
         strncmp(sMb64E2eActiveTarget, target, sizeof(sMb64E2eActiveTarget)) != 0) {
-        sReleasedGameplay = false;
-        sGameplayReleaseFrames = 0;
         sMb64E2eFocusMarioPlaced = false;
         printf("[MB64_E2E_FOCUS_CMD] target=%s serial=%d previous=%s active=%d mario=%d object=%d\n",
                target, sMb64E2eFocusRequestSerial, sMb64E2eActiveTarget, sMb64E2eFocusActive,
@@ -7165,6 +7160,10 @@ void mb64_e2e_before_area_update(void) {
     mb64_e2e_apply_god_mode();
     mb64_e2e_hold_exclamation_box_content_cap();
     mb64_e2e_hold_death_bubble_probe();
+    if (sMb64E2eGameplayReleaseFrames > 0) {
+        mb64_e2e_release_to_gameplay();
+        sMb64E2eGameplayReleaseFrames--;
+    }
     if (sMb64E2eCliffWalkFrames > 0) {
         mb64_e2e_apply_cliff_walk_input();
     }
