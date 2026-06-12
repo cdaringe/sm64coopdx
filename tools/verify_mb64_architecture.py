@@ -186,6 +186,23 @@ REQUIRED_CRABLET_LIBMB64_CALLS: frozenset[str] = frozenset(
     }
 )
 
+REQUIRED_BRO_LIBMB64_CALLS: frozenset[str] = frozenset(
+    {
+        "mb64_fire_bro_config",
+        "mb64_fire_bro_hitbox",
+        "mb64_fire_bro_can_throw",
+        "mb64_fire_bro_should_start_throw",
+        "mb64_fire_bro_should_repeat_or_jump",
+        "mb64_hammer_bro_config",
+        "mb64_hammer_projectile_hitbox",
+        "mb64_hammer_bro_can_throw",
+        "mb64_hammer_bro_should_start_throw",
+        "mb64_hammer_bro_should_repeat_or_jump",
+        "mb64_hammer_should_arm_hitbox",
+        "mb64_hammer_should_delete",
+    }
+)
+
 MB64_PHYSICS_LIST_SYMBOLS: frozenset[str] = frozenset(
     {
         "physics_object_list_head",
@@ -289,6 +306,19 @@ def verify_crablet_adapter_uses_libmb64(coop_root: Path) -> list[str]:
         )
 
     return failures
+
+
+def verify_bro_adapters_use_libmb64(coop_root: Path) -> list[str]:
+    path = coop_root / "src/game/mb64_objects.c"
+    text = read_text(path)
+    missing_calls = sorted(call for call in REQUIRED_BRO_LIBMB64_CALLS if call not in text)
+    if not missing_calls:
+        return []
+    return [
+        "MB64 Fire Bro/Hammer Bro adapters must keep portable hitbox, timing, "
+        "and projectile predicates owned by libmb64; missing calls/constants "
+        f"in mb64_objects.c: {', '.join(missing_calls)}"
+    ]
 
 
 def verify_mb64_e2e_command_surface(coop_root: Path) -> list[str]:
@@ -636,6 +666,7 @@ def main() -> int:
     failures.extend(verify_noteblock_libmb64_boundary(args.coop_root))
     failures.extend(verify_onoff_libmb64_boundary(args.coop_root))
     failures.extend(verify_crablet_adapter_uses_libmb64(args.coop_root))
+    failures.extend(verify_bro_adapters_use_libmb64(args.coop_root))
     failures.extend(verify_mb64_host_load_boundary(args.coop_root))
     failures.extend(verify_mb64_e2e_lua_focus_boundary(args.coop_root))
     if failures:

@@ -2362,27 +2362,34 @@ void bhv_mb64_crablet_loop(void) {
 
 static struct ObjectHitbox sMb64FireBroHitbox = {
     .interactType = INTERACT_BOUNCE_TOP,
-    .downOffset = 0,
-    .damageOrCoinValue = 2,
-    .health = 1,
-    .numLootCoins = 6,
-    .radius = 80,
-    .height = 140,
-    .hurtboxRadius = 90,
-    .hurtboxHeight = 130,
 };
 
 static struct ObjectHitbox sMb64HammerHitbox = {
     .interactType = INTERACT_DAMAGE,
-    .downOffset = 40,
-    .damageOrCoinValue = 2,
-    .health = 1,
-    .numLootCoins = 7,
-    .radius = 40,
-    .height = 80,
-    .hurtboxRadius = 40,
-    .hurtboxHeight = 80,
 };
+
+static void mb64_apply_hitbox_spec(struct ObjectHitbox *dst, const mb64_object_hitbox_t *src) {
+    if (dst == NULL || src == NULL) {
+        return;
+    }
+
+    dst->downOffset = src->down_offset;
+    dst->damageOrCoinValue = src->damage_or_coin_value;
+    dst->health = src->health;
+    dst->numLootCoins = src->num_loot_coins;
+    dst->radius = src->radius;
+    dst->height = src->height;
+    dst->hurtboxRadius = src->hurtbox_radius;
+    dst->hurtboxHeight = src->hurtbox_height;
+}
+
+static void mb64_apply_fire_bro_hitbox_spec(void) {
+    mb64_apply_hitbox_spec(&sMb64FireBroHitbox, mb64_fire_bro_hitbox());
+}
+
+static void mb64_apply_hammer_hitbox_spec(void) {
+    mb64_apply_hitbox_spec(&sMb64HammerHitbox, mb64_hammer_projectile_hitbox());
+}
 
 static struct ObjectHitbox sMb64PhantasmHitbox = {
     .interactType = INTERACT_BOUNCE_TOP,
@@ -2469,6 +2476,7 @@ static void mb64_hammer_bro_throw_hammer(const mb64_hammer_bro_config_t *config)
 void bhv_mb64_hammer_bro_init(void) {
     const mb64_hammer_bro_config_t *config = mb64_hammer_bro_config();
 
+    mb64_apply_fire_bro_hitbox_spec();
     o->oAnimState = 0;
     o->oWallHitboxRadius = config->wall_hitbox_radius;
     o->oGravity = config->gravity;
@@ -2483,6 +2491,7 @@ void bhv_mb64_hammer_bro_init(void) {
 void bhv_mb64_hammer_bro_loop(void) {
     const mb64_hammer_bro_config_t *config = mb64_hammer_bro_config();
 
+    mb64_apply_fire_bro_hitbox_spec();
     o->oAnimState = 0;
     o->oFaceAngleYaw = o->oAngleToMario;
 
@@ -2574,6 +2583,7 @@ static void mb64_fire_bro_throw_fireball(const mb64_fire_bro_config_t *config) {
 void bhv_mb64_fire_bro_init(void) {
     const mb64_fire_bro_config_t *config = mb64_fire_bro_config();
 
+    mb64_apply_fire_bro_hitbox_spec();
     o->oBehParams2ndByte = config->behavior_param_2;
     o->oAnimState = config->behavior_param_2;
     o->oWallHitboxRadius = config->wall_hitbox_radius;
@@ -2589,6 +2599,7 @@ void bhv_mb64_fire_bro_init(void) {
 void bhv_mb64_fire_bro_loop(void) {
     const mb64_fire_bro_config_t *config = mb64_fire_bro_config();
 
+    mb64_apply_fire_bro_hitbox_spec();
     o->oAnimState = config->behavior_param_2;
     o->oFaceAngleYaw = o->oAngleToMario;
 
@@ -2664,6 +2675,7 @@ void bhv_mb64_hammer_loop(void) {
     u8 attacked;
     u8 interacted;
 
+    mb64_apply_hammer_hitbox_spec();
     if (o->oAction == 0) {
         o->oPosY += config->hammer_initial_y_offset;
         o->oAction = 1;
