@@ -332,6 +332,7 @@ static bool sMb64E2eCameraSpinContinuous = false;
 static bool sMb64E2eCameraSpinActive = false;
 static bool sMb64E2eFocusMarioPlaced = false;
 static s32 sMb64E2eCommandSerial = 0;
+static char sLastCommand[128] = { 0 };
 static s32 sMb64E2eFocusRequestSerial = 0;
 static char sMb64E2eActiveTarget[32] = { 0 };
 static u16 sMb64E2eCameraSpinYaw = 0;
@@ -396,7 +397,15 @@ static void mb64_e2e_init_camera_spin(void) {
     sMb64E2eCameraSpinInitialized = true;
 }
 
+static void mb64_e2e_record_lua_command(const char *command) {
+    if (command == NULL || command[0] == '\0') { return; }
+    sMb64E2eCommandSerial++;
+    snprintf(sLastCommand, sizeof(sLastCommand), "%s", command);
+    printf("[MB64_E2E] lua command received: %s\n", command);
+}
+
 void mb64_e2e_start_camera_spin_once(void) {
+    mb64_e2e_record_lua_command("camera-spin-once");
     mb64_e2e_init_camera_spin();
     sMb64E2eCameraSpinActive = true;
     sMb64E2eCameraSpinProgress = 0;
@@ -405,8 +414,19 @@ void mb64_e2e_start_camera_spin_once(void) {
 }
 
 void mb64_e2e_start_traversal_nudge(void) {
+    mb64_e2e_record_lua_command("traversal-nudge");
     sMb64E2eTraversalNudgeFrames = 90;
     sMb64E2eTraversalNudgeZ = 0.0f;
+}
+
+void mb64_e2e_start_death_respawn_probe(void) {
+    mb64_e2e_record_lua_command("death-respawn-probe");
+    sMb64E2eDeathRespawnProbePassed = -1;
+    sMb64E2eDeathRespawnProbeFrames = 900;
+    sMb64E2eDeathRespawnProbeSawWarp = 0;
+    sMb64E2eDeathRespawnProbeDistance = -1.0f;
+    mb64_e2e_probe_death_plane();
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "death_respawn");
 }
 
 static bool mb64_e2e_command_starts_with(const char *command, const char *prefix) {
@@ -423,7 +443,6 @@ void mb64_e2e_set_network_loading(int active, int version,
 }
 
 void mb64_e2e_apply_command(const char *command) {
-    static char sLastCommand[128] = { 0 };
     if (command == NULL || command[0] == '\0') { return; }
 
     bool isNewCommand = strncmp(command, sLastCommand, sizeof(sLastCommand)) != 0;
@@ -457,12 +476,6 @@ void mb64_e2e_apply_command(const char *command) {
         mb64_e2e_probe_death_plane();
     } else if (strncmp(command, "death-bubble-probe", 18) == 0) {
         mb64_e2e_probe_death_bubble();
-    } else if (strncmp(command, "death-respawn-probe", 19) == 0) {
-        sMb64E2eDeathRespawnProbePassed = -1;
-        sMb64E2eDeathRespawnProbeFrames = 900;
-        sMb64E2eDeathRespawnProbeSawWarp = 0;
-        sMb64E2eDeathRespawnProbeDistance = -1.0f;
-        mb64_e2e_probe_death_plane();
     } else if (strncmp(command, "death-state-reset-probe", 23) == 0) {
         mb64_e2e_probe_death_state_reset();
     } else if (strncmp(command, "fence-ground-probe", 18) == 0) {

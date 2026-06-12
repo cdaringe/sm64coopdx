@@ -531,6 +531,8 @@ local function update_selector()
                     mb64_e2e_start_camera_spin_once()
                 elseif command:match("^traversal%-nudge") ~= nil and mb64_e2e_start_traversal_nudge ~= nil then
                     mb64_e2e_start_traversal_nudge()
+                elseif command:match("^death%-respawn%-probe") ~= nil and mb64_e2e_start_death_respawn_probe ~= nil then
+                    mb64_e2e_start_death_respawn_probe()
                 elseif mb64_e2e_apply_command ~= nil then
                     mb64_e2e_apply_command(command)
                 end
