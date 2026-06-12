@@ -892,12 +892,6 @@ static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *mode
         case E_MODEL_MAKER_SHOWRUNNER_SPIKE: *model = MODEL_MB64_MAKER_SHOWRUNNER_SPIKE; return true;
         case E_MODEL_MAKER_SHOWRUNNER_BALL: *model = MODEL_MB64_MAKER_SHOWRUNNER_BALL; return true;
         case E_MODEL_MAKER_SHOWRUNNER_BALL_2: *model = MODEL_MB64_MAKER_SHOWRUNNER_BALL_2; return true;
-        // These MB64 maker NPC geos currently stall DynOS when loaded dynamically,
-        // and low level-geometry slots resolve to the error model through obj_set_model.
-        // Use the matching engine-native NPCs until the MB64 geos are safe to load.
-        case E_MODEL_MAKER_TOAD: *model = MODEL_TOAD; return true;
-        case E_MODEL_MAKER_TUXIE: *model = MODEL_PENGUIN; return true;
-        case E_MODEL_MAKER_UKIKI: *model = MODEL_UKIKI; return true;
         case E_MODEL_ENEMY_LAKITU: *model = MODEL_ENEMY_LAKITU; return true;
         case E_MODEL_AMP: *model = MODEL_AMP; return true;
         case E_MODEL_BOO: *model = MODEL_BOO; return true;
@@ -934,6 +928,18 @@ static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *mode
         case E_MODEL_BUBBLY_TREE: *model = MODEL_BOB_BUBBLY_TREE; return true;
         case E_MODEL_COURTYARD_SPIKY_TREE: *model = MODEL_COURTYARD_SPIKY_TREE; return true;
         case E_MODEL_SNOW_TREE: *model = MODEL_CCM_SNOW_TREE; return true;
+        default: return false;
+    }
+}
+
+static bool mb64_dynamic_model_fallback_for_extended(enum ModelExtendedId extId, enum ModelExtendedId *fallbackExtId) {
+    switch (extId) {
+        // These MB64 maker NPC geos currently stall DynOS when loaded dynamically.
+        // Use matching engine-native NPC geos, but load them through DynOS so MB64
+        // does not depend on the host level script having that native slot loaded.
+        case E_MODEL_MAKER_TOAD: *fallbackExtId = E_MODEL_TOAD; return true;
+        case E_MODEL_MAKER_TUXIE: *fallbackExtId = E_MODEL_PENGUIN; return true;
+        case E_MODEL_MAKER_UKIKI: *fallbackExtId = E_MODEL_UKIKI; return true;
         default: return false;
     }
 }
@@ -981,6 +987,10 @@ static u16 mb64_resolve_model(const mb64_obj_t *src, const struct Mb64ObjectAdap
     }
     enum ModelExtendedId extId = (enum ModelExtendedId) adapter->model;
     mb64_prepare_extended_model_children(extId);
+    enum ModelExtendedId fallbackExtId = E_MODEL_NONE;
+    if (mb64_dynamic_model_fallback_for_extended(extId, &fallbackExtId)) {
+        return smlua_model_util_load(fallbackExtId);
+    }
     if (mb64_extended_model_requires_dynamic_load(extId)) {
         return smlua_model_util_load(extId);
     }

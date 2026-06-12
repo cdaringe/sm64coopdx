@@ -6559,7 +6559,7 @@ static void mb64_e2e_focus_object(void) {
     if (target != NULL &&
         (strcmp(target, "chateau_toad") == 0 || strcmp(target, "chateau_tuxie") == 0)) {
         const BehaviorScript *npcBehavior =
-            focus->type == MB64_OBJECT_TYPE_TUXIE ? bhvSmallPenguin : bhvStaticObject;
+            focus->type == MB64_OBJECT_TYPE_TUXIE ? bhvMb64Tuxie : bhvMb64Toad;
         struct Object *liveNpc = mb64_e2e_nearest_object_with_behavior(
             npcBehavior, focusX, mb64_e2e_object_y(focus->y), focusZ, 320.0f);
         if (liveNpc != NULL) {

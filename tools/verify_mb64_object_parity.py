@@ -426,6 +426,18 @@ def parse_native_model_bindings(path: Path) -> dict[str, str]:
     return bindings
 
 
+def parse_dynamic_model_fallbacks(path: Path) -> dict[str, str]:
+    source = path.read_text()
+    bindings: dict[str, str] = {}
+    pattern = re.compile(
+        r"case\s+(E_MODEL_[A-Z0-9_]+)\s*:\s*\*fallbackExtId\s*=\s*(E_MODEL_[A-Z0-9_]+)\s*;\s*return\s+true\s*;"
+    )
+    for ext_model, fallback_ext_model in pattern.findall(source):
+        fallback_native_model = MODEL_ALIASES.get(fallback_ext_model, fallback_ext_model)
+        bindings[ext_model] = fallback_native_model
+    return bindings
+
+
 def is_exact_mb64_reserved_slot(expected: str | None, actual: str | None) -> bool:
     if expected is None or actual is None:
         return False
@@ -486,6 +498,7 @@ def main() -> int:
     mb64_specs = parse_mb64_specs(args.mb64_data)
     coop_adapters = parse_coop_adapters(args.coop_adapter)
     native_model_bindings = parse_native_model_bindings(args.coop_adapter)
+    dynamic_model_fallbacks = parse_dynamic_model_fallbacks(args.coop_adapter)
     failures: list[str] = []
     exception_rows: list[ExceptionReportRow] = []
 
@@ -516,6 +529,7 @@ def main() -> int:
 
         if coop.macro == "MB64_EXT_MODEL" and coop.model is not None:
             runtime_model = native_model_bindings.get(normalize_expr(coop.model) or "")
+            runtime_model = dynamic_model_fallbacks.get(normalize_expr(coop.model) or "", runtime_model)
             if runtime_model is not None:
                 expected_runtime_model = normalize_model(coop.model)
                 actual_runtime_model = normalize_model(runtime_model)
