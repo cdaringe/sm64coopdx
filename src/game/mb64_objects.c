@@ -1591,38 +1591,14 @@ void bhv_mb64_exclamation_box_loop(void) {
 
 static struct ObjectHitbox sMb64BulletBillHitbox = {
     /* interactType:      */ INTERACT_DAMAGE,
-    /* downOffset:        */ 250,
-    /* damageOrCoinValue: */ 2,
-    /* health:            */ 0,
-    /* numLootCoins:      */ 0,
-    /* radius:            */ 200,
-    /* height:            */ 400,
-    /* hurtboxRadius:     */ 0,
-    /* hurtboxHeight:     */ 0,
 };
 
 static struct ObjectHitbox sMb64PokeyBodyPartHitbox = {
     .interactType = INTERACT_BOUNCE_TOP,
-    .downOffset = 10,
-    .damageOrCoinValue = 2,
-    .health = 0,
-    .numLootCoins = 0,
-    .radius = 40,
-    .height = 30,
-    .hurtboxRadius = 42,
-    .hurtboxHeight = 20,
 };
 
 static struct ObjectHitbox sMb64RfboxHitbox = {
     .interactType = INTERACT_BREAKABLE,
-    .downOffset = 20,
-    .damageOrCoinValue = 0,
-    .health = 1,
-    .numLootCoins = 0,
-    .radius = 150,
-    .height = 200,
-    .hurtboxRadius = 150,
-    .hurtboxHeight = 200,
 };
 
 static u8 sMb64PokeyBodyPartAttackHandlers[] = {
@@ -2413,6 +2389,18 @@ static void mb64_apply_fire_bro_hitbox_spec(void) {
 
 static void mb64_apply_hammer_hitbox_spec(void) {
     mb64_apply_hitbox_spec(&sMb64HammerHitbox, mb64_hammer_projectile_hitbox());
+}
+
+static void mb64_apply_bullet_bill_hitbox_spec(void) {
+    mb64_apply_hitbox_spec(&sMb64BulletBillHitbox, mb64_bullet_bill_hitbox());
+}
+
+static void mb64_apply_pokey_body_part_hitbox_spec(void) {
+    mb64_apply_hitbox_spec(&sMb64PokeyBodyPartHitbox, mb64_pokey_body_part_hitbox());
+}
+
+static void mb64_apply_rfbox_hitbox_spec(void) {
+    mb64_apply_hitbox_spec(&sMb64RfboxHitbox, mb64_reinforced_box_hitbox());
 }
 
 static struct ObjectHitbox sMb64PhantasmHitbox = {
@@ -3713,6 +3701,7 @@ void bhv_mb64_breakable_box_rf_init(void) {
 void bhv_mb64_breakable_box_rf_loop(void) {
     const mb64_reinforced_box_config_t *config = mb64_reinforced_box_config();
 
+    mb64_apply_rfbox_hitbox_spec();
     obj_set_hitbox(o, &sMb64RfboxHitbox);
 
     if (mb64_cur_obj_was_attacked_not_by_mario()) {
@@ -3856,6 +3845,7 @@ static void mb64_bullet_bill_act_explode(void) {
 }
 
 void bhv_mb64_bullet_bill_loop(void) {
+    mb64_apply_bullet_bill_hitbox_spec();
     switch (o->oAction) {
         case MB64_BULLET_BILL_ACT_IDLE_RESET:
             mb64_bullet_bill_act_idle_reset();
@@ -3886,6 +3876,7 @@ void bhv_mb64_pokey_body_part_update(void) {
     s16 offsetAngle;
     f32 baseHeight;
 
+    mb64_apply_pokey_body_part_hitbox_spec();
     o->header.gfx.node.flags |= GRAPH_RENDER_BILLBOARD;
     if (o->header.gfx.sharedChild != NULL) {
         o->header.gfx.sharedChild->extraFlags &= ~GRAPH_EXTRA_FORCE_3D;

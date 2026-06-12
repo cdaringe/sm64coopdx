@@ -203,6 +203,14 @@ REQUIRED_BRO_LIBMB64_CALLS: frozenset[str] = frozenset(
     }
 )
 
+REQUIRED_HITBOX_LIBMB64_CALLS: frozenset[str] = frozenset(
+    {
+        "mb64_bullet_bill_hitbox",
+        "mb64_pokey_body_part_hitbox",
+        "mb64_reinforced_box_hitbox",
+    }
+)
+
 REQUIRED_SHOWRUNNER_LIBMB64_SYMBOLS: frozenset[str] = frozenset(
     {
         "MB64_SHOWRUNNER_ACT_WAIT",
@@ -609,6 +617,39 @@ def verify_showrunner_adapter_uses_libmb64(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_static_hitbox_payloads_use_libmb64(coop_root: Path) -> list[str]:
+    path = coop_root / "src/game/mb64_objects.c"
+    text = read_text(path)
+    failures: list[str] = []
+
+    missing = sorted(call for call in REQUIRED_HITBOX_LIBMB64_CALLS if call not in text)
+    if missing:
+        failures.append(
+            "MB64 Bullet Bill, Pokey body part, and reinforced-box hitbox "
+            "payloads must come from libmb64; missing calls in mb64_objects.c: "
+            f"{', '.join(missing)}"
+        )
+
+    for symbol in ("sMb64BulletBillHitbox", "sMb64PokeyBodyPartHitbox", "sMb64RfboxHitbox"):
+        match = re.search(
+            rf"static\s+struct\s+ObjectHitbox\s+{symbol}\s*=\s*\{{(?P<body>.*?)\n\}};",
+            text,
+            re.DOTALL,
+        )
+        if match is None:
+            continue
+        body = re.sub(r"/\*.*?\*/", "", match.group("body"), flags=re.DOTALL)
+        body = re.sub(r"\.[A-Za-z0-9_]+\s*=\s*", "", body)
+        numeric_literals = re.findall(r"(?<![A-Za-z0-9_])(?:[1-9][0-9]*|0x[0-9A-Fa-f]+)(?![A-Za-z0-9_])", body)
+        if numeric_literals:
+            failures.append(
+                f"{symbol}: numeric hitbox payloads belong in libmb64, not "
+                f"CoopDx static initializer: {', '.join(sorted(set(numeric_literals)))}"
+            )
+
+    return failures
+
+
 def verify_mb64_host_load_boundary(coop_root: Path) -> list[str]:
     smlua_path = coop_root / "src/pc/lua/smlua_functions.c"
     loader_path = coop_root / "mods/mb64-loader/main.lua"
@@ -703,6 +744,7 @@ def main() -> int:
     failures.extend(verify_crablet_adapter_uses_libmb64(args.coop_root))
     failures.extend(verify_bro_adapters_use_libmb64(args.coop_root))
     failures.extend(verify_showrunner_adapter_uses_libmb64(args.coop_root))
+    failures.extend(verify_static_hitbox_payloads_use_libmb64(args.coop_root))
     failures.extend(verify_mb64_host_load_boundary(args.coop_root))
     failures.extend(verify_mb64_e2e_lua_focus_boundary(args.coop_root))
     if failures:
