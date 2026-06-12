@@ -396,7 +396,7 @@ static void mb64_e2e_init_camera_spin(void) {
     sMb64E2eCameraSpinInitialized = true;
 }
 
-static void mb64_e2e_start_camera_spin_once(void) {
+void mb64_e2e_start_camera_spin_once(void) {
     mb64_e2e_init_camera_spin();
     sMb64E2eCameraSpinActive = true;
     sMb64E2eCameraSpinProgress = 0;
@@ -431,8 +431,6 @@ void mb64_e2e_apply_command(const char *command) {
     if (strncmp(command, "traversal-nudge", 15) == 0) {
         sMb64E2eTraversalNudgeFrames = 90;
         sMb64E2eTraversalNudgeZ = 0.0f;
-    } else if (strncmp(command, "camera-spin-once", 16) == 0) {
-        mb64_e2e_start_camera_spin_once();
     } else if (strncmp(command, "flat-seam-probe", 15) == 0) {
         mb64_e2e_probe_flat_seam();
     } else if (strncmp(command, "walk-off-cliff-probe", 20) == 0) {

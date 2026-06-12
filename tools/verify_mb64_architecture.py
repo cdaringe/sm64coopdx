@@ -118,7 +118,6 @@ ALLOWED_C_MB64_E2E_COMMAND_PREFIXES: frozenset[str] = frozenset(
         # move new orchestration into mods/mb64-loader/main.lua or expose a
         # narrow C query hook for Lua to drive.
         "bottom-collision-probe",
-        "camera-spin-once",
         "cliff-audit",
         "death-bubble-probe",
         "death-plane-probe",

@@ -1483,6 +1483,18 @@ int smlua_func_mb64_e2e_apply_command(lua_State* L) {
 }
 
 /**
+ * mb64_e2e_start_camera_spin_once() -> nil
+ *
+ * Narrow E2E camera hook. The loader Lua mod owns command dispatch; C only
+ * owns the camera primitive because it already updates the engine camera.
+ */
+int smlua_func_mb64_e2e_start_camera_spin_once(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_camera_spin_once();
+    return 0;
+}
+
+/**
  * mb64_e2e_set_network_loading(active, version, downloadedBytes, totalBytes) -> nil
  *
  * Test-only status bridge used by the MB64 loader mod so the multiplayer E2E
@@ -1982,6 +1994,7 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_mark_selector_visible", smlua_func_mb64_e2e_mark_selector_visible);
     smlua_bind_function(L, "mb64_e2e_read_command", smlua_func_mb64_e2e_read_command);
     smlua_bind_function(L, "mb64_e2e_apply_command", smlua_func_mb64_e2e_apply_command);
+    smlua_bind_function(L, "mb64_e2e_start_camera_spin_once", smlua_func_mb64_e2e_start_camera_spin_once);
     smlua_bind_function(L, "mb64_e2e_set_network_loading", smlua_func_mb64_e2e_set_network_loading);
     smlua_bind_function(L, "mb64_get_loaded_level_info", smlua_func_mb64_get_loaded_level_info);
     smlua_bind_function(L, "mb64_get_collision_probe", smlua_func_mb64_get_collision_probe);

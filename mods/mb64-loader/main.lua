@@ -527,6 +527,8 @@ local function update_selector()
                     end
                 elseif command == "selector" then
                     open_selector()
+                elseif command == "camera-spin-once" and mb64_e2e_start_camera_spin_once ~= nil then
+                    mb64_e2e_start_camera_spin_once()
                 elseif mb64_e2e_apply_command ~= nil then
                     mb64_e2e_apply_command(command)
                 end
