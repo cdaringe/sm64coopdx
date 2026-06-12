@@ -2442,11 +2442,6 @@ static struct SpawnParticlesInfo sMb64ShowrunnerSpikeParticles = {
     /* sizeRange:       */ 10.0f,
 };
 
-enum Mb64ShowrunnerFlameAction {
-    MB64_SHOWRUNNER_FLAME_ACT_EXIST,
-    MB64_SHOWRUNNER_FLAME_ACT_DELETE,
-};
-
 static void mb64_phantasm_apply_hitbox(const mb64_phantasm_config_t *config, bool invincible);
 static void mb64_showrunner_apply_hitbox(const mb64_showrunner_config_t *config);
 

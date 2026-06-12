@@ -203,6 +203,19 @@ REQUIRED_BRO_LIBMB64_CALLS: frozenset[str] = frozenset(
     }
 )
 
+REQUIRED_SHOWRUNNER_LIBMB64_SYMBOLS: frozenset[str] = frozenset(
+    {
+        "MB64_SHOWRUNNER_ACT_WAIT",
+        "MB64_SHOWRUNNER_SPIKE_ACT_RUMBLE",
+        "MB64_SHOWRUNNER_TENNIS_ACT_ACTIVE",
+        "MB64_SHOWRUNNER_FLAME_ACT_EXIST",
+        "MB64_SHOWRUNNER_FLAME_ACT_DELETE",
+        "mb64_showrunner_config",
+        "mb64_showrunner_thwomp_flame_should_leave_exist",
+        "mb64_showrunner_thwomp_flame_should_delete",
+    }
+)
+
 MB64_PHYSICS_LIST_SYMBOLS: frozenset[str] = frozenset(
     {
         "physics_object_list_head",
@@ -574,6 +587,28 @@ def verify_onoff_libmb64_boundary(coop_root: Path) -> list[str]:
     return failures
 
 
+def verify_showrunner_adapter_uses_libmb64(coop_root: Path) -> list[str]:
+    path = coop_root / "src/game/mb64_objects.c"
+    text = read_text(path)
+    failures: list[str] = []
+
+    missing = sorted(symbol for symbol in REQUIRED_SHOWRUNNER_LIBMB64_SYMBOLS if symbol not in text)
+    if missing:
+        failures.append(
+            "MB64 Showrunner adapters must keep portable action ids, flame "
+            "timing, and predicates owned by libmb64; missing symbols in "
+            f"mb64_objects.c: {', '.join(missing)}"
+        )
+
+    if re.search(r"\benum\s+Mb64Showrunner", text):
+        failures.append(
+            "MB64 Showrunner portable action enums belong in libmb64, not "
+            "CoopDx mb64_objects.c"
+        )
+
+    return failures
+
+
 def verify_mb64_host_load_boundary(coop_root: Path) -> list[str]:
     smlua_path = coop_root / "src/pc/lua/smlua_functions.c"
     loader_path = coop_root / "mods/mb64-loader/main.lua"
@@ -667,6 +702,7 @@ def main() -> int:
     failures.extend(verify_onoff_libmb64_boundary(args.coop_root))
     failures.extend(verify_crablet_adapter_uses_libmb64(args.coop_root))
     failures.extend(verify_bro_adapters_use_libmb64(args.coop_root))
+    failures.extend(verify_showrunner_adapter_uses_libmb64(args.coop_root))
     failures.extend(verify_mb64_host_load_boundary(args.coop_root))
     failures.extend(verify_mb64_e2e_lua_focus_boundary(args.coop_root))
     if failures:
