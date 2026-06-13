@@ -885,14 +885,23 @@ static void mb64_init_platform_trajectory(struct Object *obj, const mb64_obj_t *
     obj->oMoveAngleYaw = obj->oFaceAngleYaw;
 }
 
+enum Mb64TreeType {
+    MB64_TREE_TYPE_BUBBLY = 0,
+    MB64_TREE_TYPE_PALM = 1,
+    MB64_TREE_TYPE_SPIKY = 2,
+    MB64_TREE_TYPE_SNOW = 3,
+    MB64_TREE_TYPE_BUBBLY_1 = 4,
+    MB64_TREE_TYPE_SPIKY_1 = 5,
+};
+
 static enum ModelExtendedId mb64_tree_model_for_param(u8 bparam) {
     switch (bparam) {
-        case 0: return E_MODEL_MAKER_TREE_1;
-        case 1: return E_MODEL_MAKER_TREE_2;
-        case 2: return E_MODEL_MAKER_TREE_3;
-        case 3: return E_MODEL_MAKER_TREE_4;
-        case 4: return E_MODEL_MAKER_TREE_5;
-        case 5: return E_MODEL_MAKER_TREE_6;
+        case MB64_TREE_TYPE_BUBBLY: return E_MODEL_MAKER_TREE_1;
+        case MB64_TREE_TYPE_PALM: return E_MODEL_MAKER_TREE_2;
+        case MB64_TREE_TYPE_SPIKY: return E_MODEL_MAKER_TREE_3;
+        case MB64_TREE_TYPE_SNOW: return E_MODEL_MAKER_TREE_4;
+        case MB64_TREE_TYPE_BUBBLY_1: return E_MODEL_MAKER_TREE_5;
+        case MB64_TREE_TYPE_SPIKY_1: return E_MODEL_MAKER_TREE_6;
         default: return E_MODEL_ERROR_MODEL;
     }
 }
@@ -992,6 +1001,9 @@ static bool mb64_extended_model_requires_dynamic_load(enum ModelExtendedId extId
         case E_MODEL_BULLY:
         case E_MODEL_BULLY_BOSS:
         case E_MODEL_WHOMP:
+        case E_MODEL_THWOMP:
+        case E_MODEL_KING_BOBOMB:
+        case E_MODEL_BOWSER_BOMB:
         case E_MODEL_PENGUIN:
         case E_MODEL_SPINDRIFT:
         case E_MODEL_MR_BLIZZARD:
@@ -1096,7 +1108,7 @@ static void mb64_validate_expected_object_assets(void) {
     }
 }
 
-static struct GraphNodeDisplayList *mb64_native_display_list_node(Gfx *displayList, u8 layer) {
+static struct GraphNodeDisplayList *mb64_native_display_list_node(const Gfx *displayList, u8 layer) {
     struct GraphNodeDisplayList *node = dynamic_pool_alloc(gGraphNodePool, sizeof(struct GraphNodeDisplayList));
     if (node == NULL) {
         return NULL;
@@ -1104,7 +1116,7 @@ static struct GraphNodeDisplayList *mb64_native_display_list_node(Gfx *displayLi
 
     init_scene_graph_node_links(&node->node, GRAPH_NODE_TYPE_DISPLAY_LIST);
     node->node.flags = (layer << 8) | (node->node.flags & 0xFF);
-    node->displayList = displayList;
+    node->displayList = (Gfx *) displayList;
     return node;
 }
 
@@ -1115,10 +1127,24 @@ static Gfx sMb64RfboxDisplayList[] = {
 };
 
 static struct GraphNodeDisplayList *mb64_tree_display_list_node(const mb64_obj_t *src) {
-    if (src == NULL || src->bparam != 1) {
+    if (src == NULL) {
         return NULL;
     }
-    return mb64_native_display_list_node((Gfx *) tree_seg3_dl_mb64_palm_transparent, LAYER_TRANSPARENT_INTER);
+
+    switch (src->bparam) {
+        case MB64_TREE_TYPE_PALM:
+            return mb64_native_display_list_node(tree_seg3_dl_mb64_palm_transparent, LAYER_TRANSPARENT_INTER);
+        case MB64_TREE_TYPE_SPIKY:
+            return mb64_native_display_list_node(tree_seg3_dl_mb64_spiky_transparent, LAYER_TRANSPARENT_INTER);
+        case MB64_TREE_TYPE_SNOW:
+            return mb64_native_display_list_node(tree_seg3_dl_mb64_snow_transparent, LAYER_TRANSPARENT_INTER);
+        case MB64_TREE_TYPE_SPIKY_1:
+            return mb64_native_display_list_node(tree_seg3_dl_mb64_spiky1_transparent, LAYER_TRANSPARENT_INTER);
+        case MB64_TREE_TYPE_BUBBLY:
+        case MB64_TREE_TYPE_BUBBLY_1:
+        default:
+            return mb64_native_display_list_node(tree_seg3_dl_mb64_bubbly_transparent, LAYER_TRANSPARENT_INTER);
+    }
 }
 
 static u8 mb64_exclamation_box_anim_state(u8 bparam) {

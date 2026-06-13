@@ -679,12 +679,14 @@ static u32 mb64_collect_water_regions(const mb64_level_t *lvl,
     }
 
     if (lvl->header.waterlevel != MB64_WATER_LEVEL_NONE) {
+        const s16 minCoord = (s16)(((s32)mb64_level_grid_min(lvl) - MB64_GRID_CENTRE) * MB64_TILE_SCALE);
+        const s16 maxCoord = (s16)(minCoord + (s32)mb64_level_grid_size(lvl) * MB64_TILE_SCALE);
         regions[regionCount++] = (Mb64WaterRegion) {
             MB64_WATER_REGION_ID,
-            (s16)(-MB64_GRID_CENTRE * MB64_TILE_SCALE),
-            (s16)(-MB64_GRID_CENTRE * MB64_TILE_SCALE),
-            (s16)(MB64_GRID_CENTRE * MB64_TILE_SCALE),
-            (s16)(MB64_GRID_CENTRE * MB64_TILE_SCALE),
+            minCoord,
+            minCoord,
+            maxCoord,
+            maxCoord,
             mb64_water_plane_y(lvl->header.waterlevel),
         };
     }

@@ -2319,17 +2319,22 @@ static void mb64_e2e_focus_fire_spinner_flame(struct Object *flame) {
     flame->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
     flame->oDrawingDistance = 20000.0f;
     flame->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
-    obj_scale_xyz(flame, 10.0f, 10.0f, 10.0f);
+    obj_scale_xyz(flame, 18.0f, 18.0f, 18.0f);
     if (flame->parentObj != NULL) {
-        flame->parentObj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        flame->parentObj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        vec3f_set(sMb64E2eFocusPoint,
+                  (flame->oPosX + flame->parentObj->oPosX) * 0.5f,
+                  flame->oPosY + 90.0f,
+                  (flame->oPosZ + flame->parentObj->oPosZ) * 0.5f);
+    } else {
+        vec3f_set(sMb64E2eFocusPoint,
+                  flame->oPosX,
+                  flame->oPosY + 90.0f,
+                  flame->oPosZ);
     }
-    vec3f_set(sMb64E2eFocusPoint,
-              flame->oPosX,
-              flame->oPosY + 70.0f,
-              flame->oPosZ);
-    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 260.0f, -900.0f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 300.0f, -780.0f);
     sMb64E2eForceFocusCameraOffset = true;
-    gOverrideFOV = 44.0f;
+    gOverrideFOV = 58.0f;
 }
 
 static void mb64_e2e_focus_fire_spinner_parent(f32 parentX, f32 parentY, f32 parentZ) {
@@ -2414,10 +2419,10 @@ static bool mb64_e2e_focus_stands_on_block(const char *target) {
               gMarioState->pos[1],
               gMarioState->pos[2]);
     Vec3f desiredOffset;
-    vec3f_set(desiredOffset, 900.0f, 860.0f, -1250.0f);
+    vec3f_set(desiredOffset, 520.0f, 420.0f, -780.0f);
     mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
     sMb64E2eForceFocusCameraOffset = false;
-    gOverrideFOV = 48.0f;
+    gOverrideFOV = 64.0f;
     sMb64E2eFocusMarioActive = true;
     sMb64E2eHideMarioForFocus = false;
     sMb64E2eFocusLivePokey = false;

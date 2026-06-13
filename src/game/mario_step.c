@@ -10,8 +10,17 @@
 #include "mario_step.h"
 #include "pc/lua/smlua.h"
 #include "game/hardcoded.h"
+#include "game/mb64_collision.h"
+#include "game/mb64_integration.h"
 
 static s16 sMovingSandSpeeds[] = { 12, 8, 4, 0 };
+
+static f32 mario_step_find_water_level(struct MarioState *m, Vec3f pos) {
+    if (m != NULL && mb64_integration_is_active()) {
+        return mb64_collision_find_water_level(pos[0], pos[1], pos[2]);
+    }
+    return find_water_level(pos[0], pos[2]);
+}
 
 struct Surface gWaterSurfacePseudoFloor = {
     .type = SURFACE_VERY_SLIPPERY,
@@ -316,7 +325,7 @@ static s32 perform_ground_quarter_step(struct MarioState *m, Vec3f nextPos) {
     floorHeight = find_floor(nextPos[0], nextPos[1], nextPos[2], &floor);
     ceilHeight = vec3f_mario_ceil(nextPos, floorHeight, &ceil);
 
-    waterLevel = find_water_level(nextPos[0], nextPos[2]);
+    waterLevel = mario_step_find_water_level(m, nextPos);
 
     mario_update_wall(m, &upperWcd);
 
@@ -496,7 +505,7 @@ s32 perform_air_quarter_step(struct MarioState *m, Vec3f intendedPos, u32 stepAr
     floorHeight = find_floor(nextPos[0], nextPos[1], nextPos[2], &floor);
     ceilHeight = vec3f_mario_ceil(nextPos, floorHeight, &ceil);
 
-    waterLevel = find_water_level(nextPos[0], nextPos[2]);
+    waterLevel = mario_step_find_water_level(m, nextPos);
 
     m->wall = NULL;
 

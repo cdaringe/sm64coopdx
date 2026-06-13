@@ -73,7 +73,7 @@ static u32   sMb64VtxCount = 0;
 static Vtx  *sMb64FrameVtx[2] = { NULL, NULL };
 static Gfx  *sMb64FrameGfx[2] = { NULL, NULL };
 int          gMb64RenderReady = 0;
-static Vtx  *sMb64WaterVtx = NULL;
+static u32   sMb64WaterVtxOffset = 0;
 static u32   sMb64WaterVtxCount = 0;
 static u32   sMb64DuplicateFaceCount = 0;
 
@@ -122,7 +122,7 @@ static int mb64_render_geo_node_linked_to_current_camera(void);
 static void mb64_update_animated_materials(void);
 static void mb64_copy_frame_buffers(Vtx **frameVtx, Gfx **frameGfx);
 static void mb64_rebind_vertex_commands(Vtx *frameVtx, Gfx *frameGfx);
-static void mb64_update_water_vertices(void);
+static void mb64_update_water_vertices(Vtx *frameVtx);
 static Gfx *mb64_render_collision_debug_overlay(void);
 
 u32 mb64_render_last_duplicate_face_count(void) {
@@ -186,7 +186,7 @@ Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED void *mtxf) {
         return NULL;
     }
     mb64_rebind_vertex_commands(frameVtx, frameGfx);
-    mb64_update_water_vertices();
+    mb64_update_water_vertices(frameVtx);
 
     Gfx *debugGfx = mb64_render_collision_debug_overlay();
 
@@ -701,12 +701,13 @@ static void mb64_rebind_vertex_commands(Vtx *frameVtx, Gfx *frameGfx) {
 
 /* Ask libmb64 for the water vertex color waveform so CoopDx does not carry MB64
  * palette constants independently of the parser/render metadata source. */
-static void mb64_update_water_vertices(void) {
-    if (sMb64WaterVtx != NULL) {
+static void mb64_update_water_vertices(Vtx *frameVtx) {
+    if (frameVtx != NULL && sMb64WaterVtxCount > 0) {
+        Vtx *waterVtx = &frameVtx[sMb64WaterVtxOffset];
         for (u32 i = 0; i < sMb64WaterVtxCount; i++) {
             s16 phase = (s16)((gGlobalTimer + i * 3) & 0x1F);
             s16 wave = phase < 16 ? phase : 31 - phase;
-            mb64_water_vertex_color(NULL, (u8)wave, sMb64WaterVtx[i].v.cn);
+            mb64_water_vertex_color(NULL, (u8)wave, waterVtx[i].v.cn);
         }
     }
 }
@@ -1194,7 +1195,7 @@ void mb64_render_build(const mb64_level_t *lvl) {
         }
         mb64_material_texture_animation_t waterAnimation = mb64_texture_animation_for_water(lvl);
         mb64_register_animated_material(waterDl, waterAnimation);
-        sMb64WaterVtx = vtx;
+        sMb64WaterVtxOffset = (u32)(vtx - sMb64Vtx);
         gDPPipeSync(dl++);
         gDPSetRenderMode(dl++, G_RM_AA_ZB_XLU_SURF, G_RM_AA_ZB_XLU_SURF2);
         gSPDisplayList(dl++, waterDl);
@@ -1204,7 +1205,7 @@ void mb64_render_build(const mb64_level_t *lvl) {
             s16 uvSeed = (s16)(((face->v[0][0] * 13 + face->v[0][2] * 19) & 0x1F) << 5);
             emittedFaces += emit_face(&dl, &vtx, face, waterColor, waterColor[3], uvSeed, waterAnimation);
         }
-        sMb64WaterVtxCount = (u32)(vtx - sMb64WaterVtx);
+        sMb64WaterVtxCount = (u32)((vtx - sMb64Vtx) - sMb64WaterVtxOffset);
     }
     gDPPipeSync(dl++);
     gSPClearGeometryMode(dl++, G_TEXTURE_GEN | G_TEXTURE_GEN_LINEAR | G_CULL_BOTH | G_FOG);
@@ -1258,7 +1259,7 @@ void mb64_render_free(void) {
     sMb64VtxCount = 0;
     if (sMb64AnimatedFaces) { free(sMb64AnimatedFaces); sMb64AnimatedFaces = NULL; }
     if (sMb64VertexCommands) { free(sMb64VertexCommands); sMb64VertexCommands = NULL; }
-    sMb64WaterVtx = NULL;
+    sMb64WaterVtxOffset = 0;
     sMb64WaterVtxCount = 0;
     sMb64DuplicateFaceCount = 0;
     sMb64AnimatedMaterialCount = 0;
