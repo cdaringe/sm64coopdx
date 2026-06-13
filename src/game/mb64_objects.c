@@ -126,6 +126,7 @@ Gfx *geo_badge_material(s32 callContext, struct GraphNode *node, UNUSED void *co
 #define MB64_TRAJECTORY_LENGTH 50
 #define MB64_TRAJECTORY_WAYPOINTS (MB64_TRAJECTORY_LENGTH + 1)
 #define MB64_OBJECT_SEMANTIC_BUFFER_SIZE 160
+#define MB64_STAR_PARAM_INSTANCE_MASK 0xFFu
 
 enum Mb64ObjectSupport {
     MB64_OBJECT_SPAWN,
@@ -137,22 +138,6 @@ enum Mb64ModelSource {
     MB64_MODEL_EXTENDED,
     MB64_MODEL_LEVEL_SCRIPT,
     MB64_MODEL_NATIVE_GEO,
-};
-
-enum Mb64ImbueType {
-    MB64_IMBUE_NONE,
-    MB64_IMBUE_STAR,
-    MB64_IMBUE_THREE_COINS,
-    MB64_IMBUE_ONE_COIN,
-    MB64_IMBUE_GREEN_COIN,
-    MB64_IMBUE_BLUE_COIN,
-    MB64_IMBUE_RED_SWITCH,
-    MB64_IMBUE_BLUE_SWITCH,
-    MB64_IMBUE_RED_COIN,
-    MB64_IMBUE_TRIGGER,
-    MB64_IMBUE_CROWBAR,
-    MB64_IMBUE_BULLET_MASK,
-    MB64_IMBUE_BADGE_BASE,
 };
 
 #define MB64_EXPECTED_BOBOMB_MODEL E_MODEL_BLACK_BOBOMB
@@ -355,6 +340,17 @@ static bool mb64_object_type_is_goomba_variant(u8 type) {
 
 static bool mb64_object_type_is_koopa_variant(u8 type) {
     return type == MB64_OBJECT_TYPE_KOOPA;
+}
+
+static bool mb64_object_type_uses_hidden_star_dedup(u8 type) {
+    return type == MB64_OBJECT_TYPE_RED_COIN_STAR ||
+        type == MB64_OBJECT_TYPE_TRIGGER_STAR;
+}
+
+static u32 mb64_hidden_star_beh_params(const mb64_obj_t *src, u32 objectIndex) {
+    const u32 bparam = src != NULL ? src->bparam : 0;
+    const u32 type = src != NULL ? src->type : 0;
+    return (bparam << 16) | (type << 8) | (objectIndex & MB64_STAR_PARAM_INSTANCE_MASK);
 }
 
 static const mb64_exclamation_box_content_t *mb64_current_exclamation_box_content(u8 bparam) {
@@ -565,6 +561,11 @@ static const char *mb64_object_model_source_name(enum Mb64ModelSource source) {
         case MB64_MODEL_NATIVE_GEO: return "native_geo";
         default: return "unknown";
     }
+}
+
+static bool mb64_object_is_star_trigger_source(const mb64_obj_t *src) {
+    return src != NULL &&
+        (src->type == MB64_OBJECT_TYPE_TRIGGER || src->imbue == MB64_IMBUE_TRIGGER);
 }
 
 static bool mb64_object_binding_log_enabled(void) {
@@ -5613,6 +5614,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     u32 dropped = 0;
     u32 failed = 0;
     u8 redCoinCount = 0;
+    u8 secretCount = 0;
     bool hasTrigger = false;
     bool hasTriggerStar = false;
 
@@ -5635,8 +5637,11 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     if (lvl->objects != NULL) {
         for (u32 i = 0; i < lvl->header.object_count; i++) {
             const mb64_obj_t *src = &lvl->objects[i];
-            if (src->type == MB64_OBJECT_TYPE_TRIGGER) {
+            if (mb64_object_is_star_trigger_source(src)) {
                 hasTrigger = true;
+                if (secretCount < 255) {
+                    secretCount++;
+                }
             } else if (src->type == MB64_OBJECT_TYPE_TRIGGER_STAR) {
                 hasTriggerStar = true;
             } else if (src->type == MB64_OBJECT_TYPE_RED_COIN && redCoinCount < 255) {
@@ -5646,12 +5651,13 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     }
     if (gCurrentArea != NULL) {
         gCurrentArea->numRedCoins = redCoinCount;
+        gCurrentArea->numSecrets = hasTrigger && hasTriggerStar ? secretCount : 0;
     }
 
     if (hasTrigger && hasTriggerStar) {
         for (u32 i = 0; lvl->objects != NULL && i < lvl->header.object_count; i++) {
             const mb64_obj_t *src = &lvl->objects[i];
-            if (src->type == MB64_OBJECT_TYPE_TRIGGER) {
+            if (mb64_object_is_star_trigger_source(src)) {
                 (void)mb64_spawn_hidden_star_trigger_proxy(src, &failed, &dropped);
             }
         }
@@ -5730,6 +5736,9 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
             obj->oBehParams2ndByte = mb64_koopa_behavior_param_for_type(src->type, src->bparam);
         }
         obj->oBehParams = ((u32)src->bparam << 16);
+        if (mb64_object_type_uses_hidden_star_dedup(src->type)) {
+            obj->oBehParams = mb64_hidden_star_beh_params(src, i);
+        }
         if (mb64_object_type_is_goomba_variant(src->type)) {
             obj->oBehParams = ((u32)obj->oBehParams2ndByte << 16);
         }

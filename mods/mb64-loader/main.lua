@@ -674,6 +674,8 @@ local function update_selector()
                     mb64_e2e_start_water_behavior_probe()
                 elseif command:match("^red%-coin%-star%-probe") ~= nil and mb64_e2e_start_red_coin_star_probe ~= nil then
                     mb64_e2e_start_red_coin_star_probe()
+                elseif command:match("^secret%-star%-probe") ~= nil and mb64_e2e_start_secret_star_probe ~= nil then
+                    mb64_e2e_start_secret_star_probe()
                 elseif command:match("^purple%-switch%-hidden%-box%-probe") ~= nil and mb64_e2e_start_purple_switch_hidden_box_probe ~= nil then
                     mb64_e2e_start_purple_switch_hidden_box_probe()
                 elseif command:match("^exclamation%-box%-content%-probe") ~= nil and mb64_e2e_start_exclamation_box_content_probe ~= nil then

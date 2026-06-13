@@ -221,6 +221,15 @@ static s32 sMb64E2eRedCoinStarProbeStarDelta = 0;
 static s32 sMb64E2eRedCoinStarProbeCounter = -1;
 static s32 sMb64E2eRedCoinStarProbeFrames = 0;
 static s32 sMb64E2eRedCoinStarProbeStartStars = 0;
+static s32 sMb64E2eSecretStarProbePassed = -1;
+static s32 sMb64E2eSecretStarProbeAuthoredTriggers = 0;
+static s32 sMb64E2eSecretStarProbeAreaSecrets = 0;
+static s32 sMb64E2eSecretStarProbeLiveTriggers = 0;
+static s32 sMb64E2eSecretStarProbeHiddenStars = 0;
+static s32 sMb64E2eSecretStarProbeStarDelta = 0;
+static s32 sMb64E2eSecretStarProbeCounter = -1;
+static s32 sMb64E2eSecretStarProbeFrames = 0;
+static s32 sMb64E2eSecretStarProbeStartStars = 0;
 static s32 sMb64E2ePurpleSwitchBoxProbePassed = -1;
 static s32 sMb64E2ePurpleSwitchBoxProbeFrames = 0;
 static s32 sMb64E2ePurpleSwitchBoxProbeSwitches = 0;
@@ -349,6 +358,7 @@ static bool mb64_e2e_probe_fence_ground(void);
 static bool mb64_e2e_probe_bottom_collision(void);
 static bool mb64_e2e_probe_water_behavior(void);
 static bool mb64_e2e_probe_red_coin_star(void);
+static bool mb64_e2e_probe_secret_star(void);
 static bool mb64_e2e_probe_purple_switch_hidden_boxes(void);
 static bool mb64_e2e_probe_exclamation_box_contents(void);
 static bool mb64_e2e_probe_noteblock_bounce(void);
@@ -374,6 +384,7 @@ static void mb64_e2e_update_woodplat_water(void);
 static void mb64_e2e_update_pole_climb(void);
 static void mb64_e2e_update_showrunner_children(void);
 static void mb64_e2e_update_red_coin_star(void);
+static void mb64_e2e_update_secret_star(void);
 
 static void mb64_e2e_record_lua_command(const char *command) {
     if (command == NULL || command[0] == '\0') { return; }
@@ -458,6 +469,12 @@ void mb64_e2e_start_red_coin_star_probe(void) {
     mb64_e2e_record_lua_command("red-coin-star-probe");
     mb64_e2e_mark_runtime_proof_target("red_coin_star");
     mb64_e2e_probe_red_coin_star();
+}
+
+void mb64_e2e_start_secret_star_probe(void) {
+    mb64_e2e_record_lua_command("secret-star-probe");
+    mb64_e2e_mark_runtime_proof_target("secret_star");
+    mb64_e2e_probe_secret_star();
 }
 
 void mb64_e2e_start_purple_switch_hidden_box_probe(void) {
@@ -574,6 +591,7 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_pole_climb();
     mb64_e2e_update_showrunner_children();
     mb64_e2e_update_red_coin_star();
+    mb64_e2e_update_secret_star();
 }
 
 static bool sMb64E2eFocusActive = false;
@@ -821,6 +839,13 @@ void mb64_e2e_write_state(void) {
             "red_coin_star_probe_hidden_stars %d\n"
             "red_coin_star_probe_star_delta %d\n"
             "red_coin_star_probe_counter %d\n"
+            "secret_star_probe_passed %d\n"
+            "secret_star_probe_authored_triggers %d\n"
+            "secret_star_probe_area_secrets %d\n"
+            "secret_star_probe_live_triggers %d\n"
+            "secret_star_probe_hidden_stars %d\n"
+            "secret_star_probe_star_delta %d\n"
+            "secret_star_probe_counter %d\n"
             "mb64_network_loading_active %d\n"
             "mb64_network_loading_version %d\n"
             "mb64_network_loading_downloaded_bytes %u\n"
@@ -1107,6 +1132,13 @@ void mb64_e2e_write_state(void) {
             sMb64E2eRedCoinStarProbeHiddenStars,
             sMb64E2eRedCoinStarProbeStarDelta,
             sMb64E2eRedCoinStarProbeCounter,
+            sMb64E2eSecretStarProbePassed,
+            sMb64E2eSecretStarProbeAuthoredTriggers,
+            sMb64E2eSecretStarProbeAreaSecrets,
+            sMb64E2eSecretStarProbeLiveTriggers,
+            sMb64E2eSecretStarProbeHiddenStars,
+            sMb64E2eSecretStarProbeStarDelta,
+            sMb64E2eSecretStarProbeCounter,
             sMb64E2eNetworkLoadingActive,
             sMb64E2eNetworkLoadingVersion,
             sMb64E2eNetworkLoadingDownloadedBytes,
@@ -2741,6 +2773,19 @@ static s32 mb64_e2e_count_authored_objects(u8 type) {
     return count;
 }
 
+static s32 mb64_e2e_count_authored_imbues(u8 imbue) {
+    s32 count = 0;
+    if (gMb64Level == NULL || gMb64Level->objects == NULL) {
+        return 0;
+    }
+    for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
+        if (gMb64Level->objects[i].imbue == imbue) {
+            count++;
+        }
+    }
+    return count;
+}
+
 static struct Object *mb64_e2e_first_object_with_behavior(const BehaviorScript *behavior) {
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
         struct Object *obj = &gObjectPool[i];
@@ -2905,6 +2950,100 @@ static void mb64_e2e_sample_purple_switch_hidden_boxes(void) {
         if (obj->oAction == 1 && (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0) {
             sMb64E2ePurpleSwitchBoxProbeVisibleBoxes++;
         }
+    }
+}
+
+static bool mb64_e2e_probe_secret_star(void) {
+    sMb64E2eSecretStarProbePassed = 0;
+    sMb64E2eSecretStarProbeAuthoredTriggers =
+        mb64_e2e_count_authored_objects(MB64_OBJECT_TYPE_TRIGGER) +
+        mb64_e2e_count_authored_imbues(MB64_IMBUE_TRIGGER);
+    sMb64E2eSecretStarProbeAreaSecrets =
+        gCurrentArea != NULL ? gCurrentArea->numSecrets : -1;
+    sMb64E2eSecretStarProbeLiveTriggers = count_objects_with_behavior(bhvHiddenStarTrigger);
+    sMb64E2eSecretStarProbeHiddenStars = count_objects_with_behavior(bhvHiddenStar);
+    sMb64E2eSecretStarProbeStarDelta = 0;
+    sMb64E2eSecretStarProbeCounter = -1;
+    sMb64E2eSecretStarProbeFrames = 0;
+    sMb64E2eSecretStarProbeStartStars =
+        count_objects_with_behavior(bhvStar) + count_objects_with_behavior(bhvStarSpawnCoordinates);
+
+    const s32 authoredStars = mb64_e2e_count_authored_objects(MB64_OBJECT_TYPE_TRIGGER_STAR);
+    struct Object *hiddenStar = mb64_e2e_first_object_with_behavior(bhvHiddenStar);
+    if (hiddenStar != NULL) {
+        sMb64E2eSecretStarProbeCounter = hiddenStar->oHiddenStarTriggerCounter;
+    }
+    if (authoredStars <= 0 ||
+        sMb64E2eSecretStarProbeAuthoredTriggers <= 0 ||
+        sMb64E2eSecretStarProbeHiddenStars <= 0 ||
+        sMb64E2eSecretStarProbeAreaSecrets != sMb64E2eSecretStarProbeAuthoredTriggers) {
+        printf("[MB64_E2E] secret star probe failed to start authored_stars=%d authored_triggers=%d area_secrets=%d live_triggers=%d hidden_stars=%d counter=%d\n",
+               authoredStars,
+               sMb64E2eSecretStarProbeAuthoredTriggers,
+               sMb64E2eSecretStarProbeAreaSecrets,
+               sMb64E2eSecretStarProbeLiveTriggers,
+               sMb64E2eSecretStarProbeHiddenStars,
+               sMb64E2eSecretStarProbeCounter);
+        return false;
+    }
+
+    sMb64E2eSecretStarProbePassed = -1;
+    sMb64E2eSecretStarProbeFrames = 1;
+    printf("[MB64_E2E] secret star probe started authored_triggers=%d area_secrets=%d live_triggers=%d hidden_stars=%d start_stars=%d counter=%d\n",
+           sMb64E2eSecretStarProbeAuthoredTriggers,
+           sMb64E2eSecretStarProbeAreaSecrets,
+           sMb64E2eSecretStarProbeLiveTriggers,
+           sMb64E2eSecretStarProbeHiddenStars,
+           sMb64E2eSecretStarProbeStartStars,
+           sMb64E2eSecretStarProbeCounter);
+    return true;
+}
+
+static void mb64_e2e_update_secret_star(void) {
+    if (sMb64E2eSecretStarProbeFrames <= 0) {
+        return;
+    }
+    sMb64E2eSecretStarProbeFrames++;
+    if ((sMb64E2eSecretStarProbeFrames % 5) == 2) {
+        for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+            struct Object *obj = &gObjectPool[i];
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+                obj_has_behavior(obj, bhvHiddenStarTrigger)) {
+                obj->oInteractStatus |= INT_STATUS_INTERACTED;
+                break;
+            }
+        }
+    }
+    sMb64E2eSecretStarProbeAreaSecrets =
+        gCurrentArea != NULL ? gCurrentArea->numSecrets : -1;
+    sMb64E2eSecretStarProbeLiveTriggers = count_objects_with_behavior(bhvHiddenStarTrigger);
+    sMb64E2eSecretStarProbeHiddenStars = count_objects_with_behavior(bhvHiddenStar);
+    sMb64E2eSecretStarProbeStarDelta =
+        count_objects_with_behavior(bhvStar) +
+        count_objects_with_behavior(bhvStarSpawnCoordinates) -
+        sMb64E2eSecretStarProbeStartStars;
+    struct Object *hiddenStar = mb64_e2e_first_object_with_behavior(bhvHiddenStar);
+    if (hiddenStar != NULL) {
+        sMb64E2eSecretStarProbeCounter = hiddenStar->oHiddenStarTriggerCounter;
+    }
+
+    if (sMb64E2eSecretStarProbeLiveTriggers == 0 &&
+        sMb64E2eSecretStarProbeStarDelta > 0 &&
+        sMb64E2eSecretStarProbeCounter >= sMb64E2eSecretStarProbeAreaSecrets) {
+        sMb64E2eSecretStarProbePassed = 1;
+        sMb64E2eSecretStarProbeFrames = 0;
+        printf("[MB64_E2E] secret star probe passed area_secrets=%d star_delta=%d counter=%d\n",
+               sMb64E2eSecretStarProbeAreaSecrets,
+               sMb64E2eSecretStarProbeStarDelta,
+               sMb64E2eSecretStarProbeCounter);
+    } else if (sMb64E2eSecretStarProbeFrames > 150) {
+        sMb64E2eSecretStarProbePassed = 0;
+        sMb64E2eSecretStarProbeFrames = 0;
+        printf("[MB64_E2E] secret star probe failed area_secrets=%d live_triggers=%d star_delta=%d counter=%d\n",
+               sMb64E2eSecretStarProbeAreaSecrets,
+               sMb64E2eSecretStarProbeLiveTriggers,
+               sMb64E2eSecretStarProbeStarDelta,
+               sMb64E2eSecretStarProbeCounter);
     }
 }
 
