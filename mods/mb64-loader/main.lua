@@ -1,5 +1,5 @@
 -- name: MB64 Level Loader
--- description: Load Mario Builder 64 (.mb64) levels into sm64coopdx.\nUse the in-game selector or the mod menu to choose a level. For automated runs, set MB64_LEVEL or MB64_LEVEL_PATH before enabling this mod.\nThe loaded level data is available to other mods via mb64_get_loaded_level_info().
+-- description: Load Mario Builder 64 (.mb64) levels into sm64coopdx.\nUse the mod menu to choose a level. For automated runs, set MB64_LEVEL or MB64_LEVEL_PATH before enabling this mod.\nThe loaded level data is available to other mods via mb64_get_loaded_level_info().
 
 local MB64_EXTERNAL_LEVEL_DIR = "../../../assets"
 local MB64_DISTRIBUTION_LEVEL_DIR = "../../mb64"
@@ -80,7 +80,6 @@ local gLoadStatus = "not loaded"
 local gLevelInfo = nil
 local gQueuedPath = nil
 local gQueuedFrame = 0
-local gSelectorOpen = not gShouldAutoLoad
 local gModsReady = false
 local gAppliedHostLevelVersion = 0
 local gPendingHostTransfer = nil
@@ -88,7 +87,6 @@ local gNetworkLoadingActive = false
 local gNetworkLoadingName = ""
 local gNetworkLoadingVersion = 0
 local gFrameCount = 0
-local gSelectorOpenedFrame = 0
 local gLastE2eCommand = ""
 local gLastE2eFocusTarget = ""
 local gLastE2eFocusSerial = -1
@@ -104,7 +102,7 @@ local gE2eCameraSpinStep = tonumber(gE2eCameraSpinStepEnv or "") or MB64_E2E_CAM
 if gE2eCameraSpinStep == 0 then
     gE2eCameraSpinStep = MB64_E2E_CAMERA_SPIN_DEFAULT_STEP
 end
-local SELECTOR_PAGE_SIZE = 7
+local MOD_MENU_LEVEL_BUTTON_LIMIT = 48
 local HUD_STATUS_X = 4
 local HUD_STATUS_Y = 72
 local HUD_SUMMARY_Y = 91
@@ -160,6 +158,7 @@ local function level_label(level)
 end
 
 local refresh_levels
+local load_selected
 
 local function is_host_authority()
     return network_is_server == nil or network_is_server()
@@ -196,7 +195,6 @@ local function enter_network_loading(version, name, status)
     gNetworkLoadingActive = true
     gNetworkLoadingVersion = tonumber(version) or 0
     gNetworkLoadingName = basename(name or "")
-    gSelectorOpen = false
     if status ~= nil then
         gLoadStatus = status
     end
@@ -283,32 +281,13 @@ function refresh_levels()
     end
 end
 
-local function open_selector()
-    refresh_levels()
-    gSelectorOpen = true
-    gSelectorOpenedFrame = gFrameCount
-end
-
-local function close_selector()
-    gSelectorOpen = false
-end
-
-local function selector_page_count()
-    return math.max(1, math.ceil(#gLevels / SELECTOR_PAGE_SIZE))
-end
-
-local function selector_page()
-    if #gLevels == 0 then return 1 end
-    return math.floor((gSelectedIndex - 1) / SELECTOR_PAGE_SIZE) + 1
-end
-
 local function selected_level()
     return gLevels[gSelectedIndex]
 end
 
-local function select_delta(delta)
+local function select_level(index)
     if #gLevels == 0 then return end
-    gSelectedIndex = gSelectedIndex + delta
+    gSelectedIndex = index
     if gSelectedIndex < 1 then gSelectedIndex = #gLevels end
     if gSelectedIndex > #gLevels then gSelectedIndex = 1 end
     local level = selected_level()
@@ -318,15 +297,20 @@ local function select_delta(delta)
     end
 end
 
-local function select_page_delta(delta)
-    if #gLevels == 0 then return end
-    gSelectedIndex = gSelectedIndex + delta * SELECTOR_PAGE_SIZE
-    if gSelectedIndex < 1 then gSelectedIndex = 1 end
-    if gSelectedIndex > #gLevels then gSelectedIndex = #gLevels end
+local function select_delta(delta)
+    select_level(gSelectedIndex + delta)
+end
+
+local function acknowledge_menu_selector()
+    refresh_levels()
     local level = selected_level()
-    if level ~= nil then
-        gCurrentPath = level.path
-        gLoadStatus = "selected " .. level_label(level)
+    if mb64_e2e_mark_selector_visible ~= nil then
+        mb64_e2e_mark_selector_visible(#gLevels, level ~= nil and level_label(level) or "")
+    end
+    gLoadStatus = "use mod menu"
+    if gSelectorAutoPlay then
+        gSelectorAutoPlay = false
+        load_selected()
     end
 end
 
@@ -334,7 +318,6 @@ local function do_load(source)
     local hostSynced = source == "host_sync"
     if not hostSynced and not is_host_authority() then
         gLoadStatus = "waiting for host"
-        gSelectorOpen = false
         log_to_console("[MB64] Clients cannot load MB64 levels directly; waiting for host", CONSOLE_MESSAGE_INFO)
         return false
     end
@@ -346,7 +329,6 @@ local function do_load(source)
         gLevelInfo = mb64_get_loaded_level_info()
         gLoadStatus = "loaded " .. basename(gCurrentPath)
         gQueuedPath = nil
-        gSelectorOpen = false
         if hostSynced then
             leave_network_loading(nil)
         end
@@ -357,7 +339,6 @@ local function do_load(source)
     else
         gLevelInfo = nil
         gLoadStatus = "FAILED " .. basename(gCurrentPath)
-        gSelectorOpen = true
         if hostSynced then
             leave_network_loading(nil)
         end
@@ -386,10 +367,8 @@ local function request_host_synced_load(path, version)
             gLoadStatus = "syncing " .. basename(gCurrentPath)
             gQueuedPath = gCurrentPath
             gQueuedFrame = gFrameCount
-            gSelectorOpen = false
         else
             gLoadStatus = "FAILED host sync " .. basename(gCurrentPath)
-            gSelectorOpen = true
             leave_network_loading(version)
         end
     else
@@ -416,7 +395,6 @@ local function begin_host_level_transfer(version, hostPath, hostName, hostSize, 
 
     if cachePath == nil or cachePath == "" then
         gLoadStatus = "FAILED host level cache " .. basename(displayName)
-        gSelectorOpen = true
         leave_network_loading(version)
         return
     end
@@ -436,10 +414,9 @@ local function begin_host_level_transfer(version, hostPath, hostName, hostSize, 
     gLoadStatus = "downloading " .. basename(gPendingHostTransfer.name)
     update_network_loading_e2e()
     log_to_console(string.format("[MB64_TRANSFER] start version=%d name=%s size=%.0f hash=%s", version, basename(gPendingHostTransfer.name), gPendingHostTransfer.size, gPendingHostTransfer.hash), CONSOLE_MESSAGE_INFO)
-    gSelectorOpen = false
 end
 
-local function load_selected()
+load_selected = function()
     local level = selected_level()
     if level ~= nil then
         gCurrentPath = level.path
@@ -470,11 +447,21 @@ hook_mod_menu_button("Load selected MB64 level", function()
     load_selected()
 end)
 
-hook_mod_menu_button("Open MB64 selector", function()
-    open_selector()
-end)
+hook_mod_menu_text("MB64 levels")
 
-hook_mod_menu_text("Controller: L + R + D-Up opens selector; A loads; B closes; D-left/right pages")
+for i = 1, math.min(#gLevels, MOD_MENU_LEVEL_BUTTON_LIMIT) do
+    local levelIndex = i
+    hook_mod_menu_button("Load " .. level_label(gLevels[levelIndex]), function()
+        select_level(levelIndex)
+        load_selected()
+    end)
+end
+
+if #gLevels > MOD_MENU_LEVEL_BUTTON_LIMIT then
+    hook_mod_menu_text(string.format("%d more levels available via previous/next and load selected", #gLevels - MOD_MENU_LEVEL_BUTTON_LIMIT))
+end
+
+hook_mod_menu_text("Open the pause menu, choose Mods, then MB64 Level Loader.")
 
 hook_mod_menu_checkbox("Show MB64 debug HUD", gShowDebugHud, function(_, value)
     gShowDebugHud = value
@@ -640,16 +627,14 @@ local function update_selector()
                             gLoadStatus = "queued " .. basename(gCurrentPath)
                             gQueuedPath = gCurrentPath
                             gQueuedFrame = gFrameCount
-                            gSelectorOpen = false
                         else
                             gLoadStatus = "FAILED " .. basename(gCurrentPath)
-                            gSelectorOpen = true
                         end
                     else
                         do_load("host")
                     end
                 elseif command == "selector" then
-                    open_selector()
+                    acknowledge_menu_selector()
                 elseif command == "camera-spin-once" then
                     start_lua_camera_spin_once()
                 elseif command:match("^traversal%-nudge") ~= nil and mb64_e2e_start_traversal_nudge ~= nil then
@@ -708,48 +693,6 @@ local function update_selector()
                 end
             end
         end
-    end
-    local m = gMarioStates[0]
-    if m ~= nil and m.controller ~= nil then
-        local pressed = tonumber(m.controller.buttonPressed) or 0
-        local down = tonumber(m.controller.buttonDown) or 0
-        local selectorHotkey = (pressed & U_JPAD) ~= 0 and (down & L_TRIG) ~= 0 and (down & R_TRIG) ~= 0
-        if selectorHotkey then
-            if gSelectorOpen then
-                close_selector()
-            else
-                open_selector()
-            end
-            return
-        end
-    end
-
-    if not gSelectorOpen then return end
-
-    if (djui_hud_get_mouse_buttons_pressed() & L_MOUSE_BUTTON) ~= 0 then
-        load_selected()
-        return
-    end
-
-    if m ~= nil and m.controller ~= nil then
-        local pressed = tonumber(m.controller.buttonPressed) or 0
-        if (pressed & U_JPAD) ~= 0 then
-            select_delta(-1)
-        elseif (pressed & D_JPAD) ~= 0 then
-            select_delta(1)
-        elseif (pressed & L_JPAD) ~= 0 then
-            select_page_delta(-1)
-        elseif (pressed & R_JPAD) ~= 0 then
-            select_page_delta(1)
-        elseif (pressed & A_BUTTON) ~= 0 then
-            load_selected()
-        elseif (pressed & B_BUTTON) ~= 0 then
-            close_selector()
-        end
-    end
-
-    if gSelectorAutoPlay and (gFrameCount - gSelectorOpenedFrame) >= 180 then
-        load_selected()
     end
 end
 hook_event(HOOK_UPDATE, update_selector)
@@ -865,12 +808,12 @@ local function update_input_debug()
     local interesting = START_BUTTON | Z_TRIG | L_TRIG | R_TRIG
     if (pressed & interesting) == 0 and (down & interesting) == 0 then return end
     local frame = get_global_timer()
-    local signature = string.format("%04X:%04X:%08X:%s", pressed, down, tonumber(m.action) or 0, tostring(gSelectorOpen))
+    local signature = string.format("%04X:%04X:%08X", pressed, down, tonumber(m.action) or 0)
     if signature == gLastInputDebugSignature and frame - gLastInputDebugFrame < 30 then return end
     gLastInputDebugSignature = signature
     gLastInputDebugFrame = frame
     log_to_console(string.format(
-        "[MB64_INPUT] frame=%d pressed=0x%04X down=0x%04X start=%d z=%d l=%d r=%d action=0x%08X selector=%s paused=%s",
+        "[MB64_INPUT] frame=%d pressed=0x%04X down=0x%04X start=%d z=%d l=%d r=%d action=0x%08X paused=%s",
         frame,
         pressed,
         down,
@@ -879,7 +822,6 @@ local function update_input_debug()
         (down & L_TRIG) ~= 0 and 1 or 0,
         (down & R_TRIG) ~= 0 and 1 or 0,
         tonumber(m.action) or 0,
-        tostring(gSelectorOpen),
         tostring(is_game_paused())
     ), CONSOLE_MESSAGE_INFO)
 end
@@ -1160,39 +1102,6 @@ local function render_collision_debug()
     render_text_panel(lines, COLLISION_HUD_X, COLLISION_HUD_Y, COLLISION_HUD_SCALE, COLLISION_HUD_LINE_H)
 end
 
-local function render_selector()
-    if not gSelectorOpen then return end
-
-    djui_hud_set_resolution(RESOLUTION_N64)
-    djui_hud_set_font(FONT_NORMAL)
-    djui_hud_set_color(245, 245, 245, 238)
-    djui_hud_render_rect(26, 24, 270, 170)
-    djui_hud_set_color(0, 0, 0, 255)
-    djui_hud_print_text("MB64 LEVELS", 38, 36, 0.48)
-    djui_hud_set_color(70, 70, 70, 240)
-    djui_hud_print_text("A LOAD  B CLOSE  D-PAD CHOOSE/PAGE", 38, 51, 0.30)
-
-    local page = selector_page()
-    local startIndex = ((page - 1) * SELECTOR_PAGE_SIZE) + 1
-    local endIndex = math.min(#gLevels, startIndex + SELECTOR_PAGE_SIZE - 1)
-    for i = startIndex, endIndex do
-        local y = 70 + (i - startIndex) * 15
-        if i == gSelectedIndex then
-            djui_hud_set_color(0, 0, 0, 235)
-            djui_hud_render_rect(36, y - 2, 246, 12)
-            djui_hud_set_color(255, 255, 255, 255)
-            djui_hud_print_text(level_label(gLevels[i]), 42, y, 0.36)
-        else
-            djui_hud_set_color(30, 30, 30, 235)
-            djui_hud_print_text(level_label(gLevels[i]), 42, y, 0.36)
-        end
-    end
-
-    djui_hud_set_color(70, 70, 70, 240)
-    djui_hud_print_text(string.format("PAGE %d/%d   %d LEVELS", page, selector_page_count(), #gLevels), 38, 178, 0.32)
-    mb64_e2e_mark_selector_visible(#gLevels, level_label(gLevels[gSelectedIndex]))
-end
-
 local function render_network_loading()
     if not gNetworkLoadingActive then return end
 
@@ -1218,7 +1127,6 @@ local function on_hud_render()
     if not gShowDebugHud then
         render_network_loading()
         render_collision_debug()
-        render_selector()
         return
     end
 
@@ -1248,6 +1156,5 @@ local function on_hud_render()
 
     render_network_loading()
     render_collision_debug()
-    render_selector()
 end
 hook_event(HOOK_ON_HUD_RENDER, on_hud_render)
