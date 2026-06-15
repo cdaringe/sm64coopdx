@@ -4624,7 +4624,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     }
     if (target != NULL && strcmp(target, "chateau_toad") == 0) { return firstToad; }
     if (target != NULL && strcmp(target, "chateau_tuxie") == 0) { return firstTuxie; }
-    if (target != NULL && strcmp(target, "distant_tree") == 0) {
+    if (target != NULL && (strcmp(target, "distant_tree") == 0 || strcmp(target, "hill_tree_depth") == 0)) {
         return distantTree != NULL ? distantTree : firstTree;
     }
     if (target != NULL && strcmp(target, "stone_tree") == 0) {
@@ -7371,7 +7371,7 @@ static void mb64_e2e_focus_object(void) {
                (double)focusX, (double)focusY, (double)focusZ);
         return;
     }
-    if (target != NULL && strcmp(target, "distant_tree") == 0) {
+    if (target != NULL && (strcmp(target, "distant_tree") == 0 || strcmp(target, "hill_tree_depth") == 0)) {
         f32 x = focusX;
         f32 y = mb64_e2e_grid_y(focus->y) + 520.0f;
         f32 z = focusZ - 1050.0f;
