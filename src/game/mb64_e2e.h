@@ -14,6 +14,7 @@ void mb64_e2e_start_material_surfaces_probe(void);
 void mb64_e2e_start_death_plane_probe(void);
 void mb64_e2e_start_death_bubble_probe(void);
 void mb64_e2e_start_fence_ground_probe(void);
+void mb64_e2e_start_fence_barrier_probe(void);
 void mb64_e2e_start_bottom_collision_probe(void);
 void mb64_e2e_start_water_behavior_probe(void);
 void mb64_e2e_start_red_coin_star_probe(void);

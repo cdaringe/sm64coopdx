@@ -653,6 +653,8 @@ local function update_selector()
                     mb64_e2e_start_death_bubble_probe()
                 elseif command:match("^fence%-ground%-probe") ~= nil and mb64_e2e_start_fence_ground_probe ~= nil then
                     mb64_e2e_start_fence_ground_probe()
+                elseif command:match("^fence%-barrier%-probe") ~= nil and mb64_e2e_start_fence_barrier_probe ~= nil then
+                    mb64_e2e_start_fence_barrier_probe()
                 elseif command:match("^bottom%-collision%-probe") ~= nil and mb64_e2e_start_bottom_collision_probe ~= nil then
                     mb64_e2e_start_bottom_collision_probe()
                 elseif command:match("^water%-behavior%-probe") ~= nil and mb64_e2e_start_water_behavior_probe ~= nil then

@@ -205,6 +205,12 @@ static f32 sMb64E2eFenceGroundProbeWorstGap = -1.0f;
 static s32 sMb64E2eFenceGroundProbeWorstX = -1;
 static s32 sMb64E2eFenceGroundProbeWorstY = -1;
 static s32 sMb64E2eFenceGroundProbeWorstZ = -1;
+static s32 sMb64E2eFenceBarrierProbePassed = -1;
+static s32 sMb64E2eFenceBarrierProbeTested = 0;
+static s32 sMb64E2eFenceBarrierProbeFailed = 0;
+static s32 sMb64E2eFenceBarrierProbeWorstX = -1;
+static s32 sMb64E2eFenceBarrierProbeWorstY = -1;
+static s32 sMb64E2eFenceBarrierProbeWorstZ = -1;
 static s32 sMb64E2eBottomCollisionProbePassed = -1;
 static s32 sMb64E2eBottomCollisionProbeFaces = 0;
 static s32 sMb64E2eBottomCollisionProbeCeilHits = 0;
@@ -361,6 +367,7 @@ static bool mb64_e2e_probe_death_plane(void);
 static bool mb64_e2e_probe_death_bubble(void);
 static bool mb64_e2e_probe_death_state_reset(void);
 static bool mb64_e2e_probe_fence_ground(void);
+static bool mb64_e2e_probe_fence_barrier(void);
 static bool mb64_e2e_probe_bottom_collision(void);
 static bool mb64_e2e_probe_water_behavior(void);
 static bool mb64_e2e_probe_red_coin_star(void);
@@ -458,6 +465,12 @@ void mb64_e2e_start_fence_ground_probe(void) {
     mb64_e2e_record_lua_command("fence-ground-probe");
     mb64_e2e_mark_runtime_proof_target("fence_ground");
     mb64_e2e_probe_fence_ground();
+}
+
+void mb64_e2e_start_fence_barrier_probe(void) {
+    mb64_e2e_record_lua_command("fence-barrier-probe");
+    mb64_e2e_mark_runtime_proof_target("fence_barrier");
+    mb64_e2e_probe_fence_barrier();
 }
 
 void mb64_e2e_start_bottom_collision_probe(void) {
@@ -820,6 +833,12 @@ void mb64_e2e_write_state(void) {
             "fence_ground_probe_worst_x %d\n"
             "fence_ground_probe_worst_y %d\n"
             "fence_ground_probe_worst_z %d\n"
+            "fence_barrier_probe_passed %d\n"
+            "fence_barrier_probe_tested %d\n"
+            "fence_barrier_probe_failed %d\n"
+            "fence_barrier_probe_worst_x %d\n"
+            "fence_barrier_probe_worst_y %d\n"
+            "fence_barrier_probe_worst_z %d\n"
             "bottom_collision_probe_passed %d\n"
             "bottom_collision_probe_faces %d\n"
             "bottom_collision_probe_ceil_hits %d\n"
@@ -1116,6 +1135,12 @@ void mb64_e2e_write_state(void) {
             sMb64E2eFenceGroundProbeWorstX,
             sMb64E2eFenceGroundProbeWorstY,
             sMb64E2eFenceGroundProbeWorstZ,
+            sMb64E2eFenceBarrierProbePassed,
+            sMb64E2eFenceBarrierProbeTested,
+            sMb64E2eFenceBarrierProbeFailed,
+            sMb64E2eFenceBarrierProbeWorstX,
+            sMb64E2eFenceBarrierProbeWorstY,
+            sMb64E2eFenceBarrierProbeWorstZ,
             sMb64E2eBottomCollisionProbePassed,
             sMb64E2eBottomCollisionProbeFaces,
             sMb64E2eBottomCollisionProbeCeilHits,
@@ -1337,6 +1362,7 @@ bool mb64_e2e_wants_collision_debug_overlay(void) {
         (sMb64E2eFocusActive &&
          (strcmp(sMb64E2eActiveTarget, "collision_debug_wall") == 0 ||
           strcmp(sMb64E2eActiveTarget, "fence_ground") == 0 ||
+          strcmp(sMb64E2eActiveTarget, "fence_barrier") == 0 ||
           strcmp(sMb64E2eActiveTarget, "collision_floor_coverage") == 0));
 }
 
@@ -6215,6 +6241,143 @@ static bool mb64_e2e_probe_fence_ground(void) {
            sMb64E2eFenceGroundProbeWorstZ);
     fflush(stdout);
     return sMb64E2eFenceGroundProbePassed == 1;
+}
+
+static s32 mb64_e2e_fence_wall_hits(f32 x, f32 y, f32 z) {
+    struct WallCollisionData col = { 0 };
+    col.x = x;
+    col.y = y - 24.0f;
+    col.z = z;
+    col.offsetY = 24.0f;
+    col.radius = 50.0f;
+    s32 hits = find_wall_collisions(&col);
+    s32 fenceHits = 0;
+    for (s32 i = 0; i < col.numWalls; i++) {
+        if (col.walls[i] != NULL && col.walls[i]->type == SURFACE_NO_CAM_COLLISION) {
+            fenceHits++;
+        }
+    }
+    return hits > 0 ? fenceHits : 0;
+}
+
+static bool mb64_e2e_probe_fence_barrier(void) {
+    sMb64E2eFenceBarrierProbePassed = 0;
+    sMb64E2eFenceBarrierProbeTested = 0;
+    sMb64E2eFenceBarrierProbeFailed = 0;
+    sMb64E2eFenceBarrierProbeWorstX = -1;
+    sMb64E2eFenceBarrierProbeWorstY = -1;
+    sMb64E2eFenceBarrierProbeWorstZ = -1;
+    Vec3f bestStandPos = { 0.0f, 0.0f, 0.0f };
+    bool haveStandPos = false;
+
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) {
+        printf("[MB64_E2E] fence barrier failed: no active MB64 level\n");
+        return false;
+    }
+
+    mb64_mesh_t mesh = { 0 };
+    if (!mb64_build_collision_mesh(gMb64Level, &mesh)) {
+        printf("[MB64_E2E] fence barrier failed: libmb64 produced no collision mesh\n");
+        return false;
+    }
+
+    for (u32 i = 0; i < mesh.face_count; i++) {
+        const mb64_mesh_face_t *face = &mesh.faces[i];
+        if (face->tile_type != TILE_TYPE_FENCE ||
+            face->vertex_count < 4 ||
+            face->direction == MB64_MESH_FACE_TOP ||
+            face->direction == MB64_MESH_FACE_BOTTOM) {
+            continue;
+        }
+
+        f32 centerX = 0.0f;
+        f32 centerY = 0.0f;
+        f32 centerZ = 0.0f;
+        for (u8 v = 0; v < face->vertex_count; v++) {
+            centerX += (f32)face->v[v][0];
+            centerY += (f32)face->v[v][1];
+            centerZ += (f32)face->v[v][2];
+        }
+        const f32 scale = MB64_E2E_TILE_SCALE / MB64_E2E_TILE_SUBUNITS;
+        centerX = centerX * scale / (f32)face->vertex_count;
+        centerY = centerY * scale / (f32)face->vertex_count;
+        centerZ = centerZ * scale / (f32)face->vertex_count;
+
+        f32 nx = 0.0f;
+        f32 nz = 0.0f;
+        switch (face->direction) {
+            case MB64_MESH_FACE_POS_X: nx = 1.0f; break;
+            case MB64_MESH_FACE_NEG_X: nx = -1.0f; break;
+            case MB64_MESH_FACE_POS_Z: nz = 1.0f; break;
+            case MB64_MESH_FACE_NEG_Z: nz = -1.0f; break;
+            default: break;
+        }
+
+        const f32 sampleOffset = 36.0f;
+        const s32 frontHits = mb64_e2e_fence_wall_hits(
+            centerX + nx * sampleOffset,
+            centerY,
+            centerZ + nz * sampleOffset);
+        const s32 backHits = mb64_e2e_fence_wall_hits(
+            centerX - nx * sampleOffset,
+            centerY,
+            centerZ - nz * sampleOffset);
+        sMb64E2eFenceBarrierProbeTested++;
+        if (frontHits == 0 && backHits == 0) {
+            sMb64E2eFenceBarrierProbeFailed++;
+            if (sMb64E2eFenceBarrierProbeWorstX < 0) {
+                sMb64E2eFenceBarrierProbeWorstX = face->tile_x;
+                sMb64E2eFenceBarrierProbeWorstY = face->tile_y;
+                sMb64E2eFenceBarrierProbeWorstZ = face->tile_z;
+                vec3f_set(bestStandPos, centerX - nx * 95.0f, centerY - 70.0f, centerZ - nz * 95.0f);
+                haveStandPos = true;
+            }
+            printf("[MB64_E2E] fence barrier missing wall face=%u tile=(%u,%u,%u) dir=%u center=(%.1f,%.1f,%.1f) hits=%d/%d\n",
+                   i,
+                   face->tile_x,
+                   face->tile_y,
+                   face->tile_z,
+                   face->direction,
+                   (double)centerX,
+                   (double)centerY,
+                   (double)centerZ,
+                   frontHits,
+                   backHits);
+        } else if (!haveStandPos) {
+            vec3f_set(bestStandPos, centerX - nx * 95.0f, centerY - 70.0f, centerZ - nz * 95.0f);
+            haveStandPos = true;
+        }
+    }
+    mb64_free_render_mesh(&mesh);
+
+    sMb64E2eFenceBarrierProbePassed =
+        sMb64E2eFenceBarrierProbeTested > 0 &&
+        sMb64E2eFenceBarrierProbeFailed == 0 ? 1 : 0;
+    if (haveStandPos) {
+        struct Surface *floor = NULL;
+        f32 floorY = find_floor(bestStandPos[0], bestStandPos[1] + 180.0f, bestStandPos[2], &floor);
+        if (floor != NULL && floorY > -10000.0f) {
+            bestStandPos[1] = floorY;
+            mb64_e2e_place_mario(bestStandPos);
+            set_mario_action(gMarioState, ACT_IDLE, 0);
+            vec3f_set(sMb64E2eFocusPoint, bestStandPos[0], bestStandPos[1] + 115.0f, bestStandPos[2]);
+            vec3f_set(sMb64E2eFocusMarioPoint, bestStandPos[0], bestStandPos[1], bestStandPos[2]);
+            vec3f_set(sMb64E2eFocusCameraOffset, 620.0f, 420.0f, 760.0f);
+            sMb64E2eFocusMarioActive = true;
+            sMb64E2eHideMarioForFocus = false;
+            sMb64E2eFocusActive = true;
+            snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "fence_barrier");
+        }
+    }
+    printf("[MB64_E2E] fence barrier passed=%d tested=%d failed=%d worst=(%d,%d,%d)\n",
+           sMb64E2eFenceBarrierProbePassed,
+           sMb64E2eFenceBarrierProbeTested,
+           sMb64E2eFenceBarrierProbeFailed,
+           sMb64E2eFenceBarrierProbeWorstX,
+           sMb64E2eFenceBarrierProbeWorstY,
+           sMb64E2eFenceBarrierProbeWorstZ);
+    fflush(stdout);
+    return sMb64E2eFenceBarrierProbePassed == 1;
 }
 
 static bool mb64_e2e_probe_bottom_collision(void) {
