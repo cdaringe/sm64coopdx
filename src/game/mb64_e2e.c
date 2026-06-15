@@ -6773,6 +6773,25 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
         }
         return NULL;
     }
+    if (strcmp(target, "bars_spawn_middle") == 0) {
+        s16 spawnX = -1;
+        s16 spawnY = -1;
+        s16 spawnZ = -1;
+        mb64_collision_last_spawn_grid(&spawnX, &spawnY, &spawnZ);
+        if (spawnX < 0 || spawnY < 0 || spawnZ < 0 || spawnZ > 57) {
+            return NULL;
+        }
+        for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+            const mb64_tile_t *tile = &gMb64Level->tiles[i];
+            if (tile->type == TILE_TYPE_BARS &&
+                tile->x == (u8)spawnX &&
+                tile->y == (u8)spawnY &&
+                tile->z == (u8)(spawnZ + 6)) {
+                return tile;
+            }
+        }
+        return NULL;
+    }
     s32 targetFenceRot = -1;
     if (strncmp(target, "fence_rot", 9) == 0 && target[9] >= '0' && target[9] <= '3' && target[10] == '\0') {
         targetFenceRot = target[9] - '0';
@@ -6971,6 +6990,8 @@ static void mb64_e2e_focus_object(void) {
             if (target != NULL && strcmp(target, "fence") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, -650.0f, 360.0f, -850.0f);
             } else if (target != NULL && strcmp(target, "fence_spawn_front") == 0) {
+                vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 260.0f, -900.0f);
+            } else if (target != NULL && strcmp(target, "bars_spawn_middle") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 260.0f, -900.0f);
             } else if (target != NULL &&
                 (strcmp(target, "fence_rotated") == 0 || strncmp(target, "fence_rot", 9) == 0)) {
