@@ -719,6 +719,33 @@ struct Mb64MaterialDisplayLists {
     Gfx *revert;
 };
 
+/* HMC fences use the gray RHR mesh texture with MB64's fence UVs. The stock
+ * mesh material wraps a full 32x32 tile and leaves oversized transparent gaps
+ * on fence faces; this binding keeps libmb64's UVs and only fixes GBI state. */
+static Gfx mat_mb64_maker_hmc_fence_mesh[] = {
+    gsSPLightColor(LIGHT_1, 0xffffffff),
+    gsSPLightColor(LIGHT_2, 0x7f7f7fff),
+    gsDPPipeSync(),
+    gsDPSetCombineLERP(TEXEL0, 0, SHADE, 0, TEXEL0, 0, SHADE, 0, TEXEL0, 0, SHADE, 0, TEXEL0, 0, SHADE, 0),
+    gsDPSetTextureLUT(G_TT_RGBA16),
+    gsSPTexture(65535, 65535, 0, 0, 1),
+    gsDPSetTextureImage(G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, maker_rhrmesh_pal_rgba16),
+    gsDPSetTile(0, 0, 0, 256, 5, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0),
+    gsDPLoadTLUTCmd(5, 30),
+    gsDPSetTextureImage(G_IM_FMT_CI, G_IM_SIZ_8b_LOAD_BLOCK, 1, maker_rhrmesh_ci8),
+    gsDPSetTile(G_IM_FMT_CI, G_IM_SIZ_8b_LOAD_BLOCK, 0, 0, 7, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0),
+    gsDPLoadBlock(7, 0, 0, 511, 512),
+    gsDPSetTile(G_IM_FMT_CI, G_IM_SIZ_8b, 4, 0, 0, 0, G_TX_CLAMP | G_TX_NOMIRROR, 4, 1, G_TX_WRAP | G_TX_NOMIRROR, 5, 1),
+    gsDPSetTileSize(0, 0, 0, 124, 60),
+    gsSPEndDisplayList(),
+};
+
+static Gfx mat_revert_mb64_maker_hmc_fence_mesh[] = {
+    gsDPPipeSync(),
+    gsDPSetTextureLUT(G_TT_NONE),
+    gsSPEndDisplayList(),
+};
+
 /* CoopDx display-list pair for one MB64 material. libmb64 owns material ids and
  * texture animation metadata; this table maps resolved ids to imported
  * actors/maker GBI assets that the CoopDx renderer can actually submit. */
@@ -892,12 +919,8 @@ static struct Mb64MaterialDisplayLists mb64_fence_display_lists(const mb64_level
         case MB64_FENCE_WOOD2: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerWoodenFence, mat_revert_maker_MakerWoodenFence };
         case MB64_FENCE_DESERT: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDFence, mat_revert_maker_MakerDFence };
         case MB64_FENCE_BARBED: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBarbedWire, mat_revert_maker_MakerBarbedWire };
-        /* CoopDx imports these maker material symbols with names that do not
-         * match the MB64-visible fence styles. HMC/custom fence id 5 is the
-         * gray square-grid gate used by The Ledge, which lives in the imported
-         * RHR mesh display list rather than either *Fence display list. */
-        case MB64_FENCE_RHR: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerHFence, mat_revert_maker_MakerHFence };
-        case MB64_FENCE_HMC: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRHRMesh, mat_revert_maker_MakerRHRMesh };
+        case MB64_FENCE_RHR: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRHRFence, mat_revert_maker_MakerRHRFence };
+        case MB64_FENCE_HMC: return (struct Mb64MaterialDisplayLists) { mat_mb64_maker_hmc_fence_mesh, mat_revert_mb64_maker_hmc_fence_mesh };
         case MB64_FENCE_CASTLE: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerCFence, mat_revert_maker_MakerCFence };
         case MB64_FENCE_VIRTUAPLEX: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerVPFence, mat_revert_maker_MakerVPFence };
         case MB64_FENCE_BBH: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBBHFence, mat_revert_maker_MakerBBHFence };
