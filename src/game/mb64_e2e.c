@@ -6971,7 +6971,7 @@ static void mb64_e2e_focus_object(void) {
             if (target != NULL && strcmp(target, "fence") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, -650.0f, 360.0f, -850.0f);
             } else if (target != NULL && strcmp(target, "fence_spawn_front") == 0) {
-                vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 260.0f, 900.0f);
+                vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 260.0f, -900.0f);
             } else if (target != NULL &&
                 (strcmp(target, "fence_rotated") == 0 || strncmp(target, "fence_rot", 9) == 0)) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 1350.0f, 900.0f, 1700.0f);
