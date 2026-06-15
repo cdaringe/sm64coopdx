@@ -720,8 +720,9 @@ struct Mb64MaterialDisplayLists {
 };
 
 /* HMC fences use the gray RHR mesh texture with MB64's fence UVs. The stock
- * mesh material wraps a full 32x32 tile and leaves oversized transparent gaps
- * on fence faces; this binding keeps libmb64's UVs and only fixes GBI state. */
+ * mesh material wraps a full 32x32 tile in both axes; fence faces need the
+ * fence path's horizontal phase/clamp behavior while still sampling the full
+ * 32x32 gray mesh texture. */
 static Gfx mat_mb64_maker_hmc_fence_mesh[] = {
     gsSPLightColor(LIGHT_1, 0xffffffff),
     gsSPLightColor(LIGHT_2, 0x7f7f7fff),
@@ -735,8 +736,8 @@ static Gfx mat_mb64_maker_hmc_fence_mesh[] = {
     gsDPSetTextureImage(G_IM_FMT_CI, G_IM_SIZ_8b_LOAD_BLOCK, 1, maker_rhrmesh_ci8),
     gsDPSetTile(G_IM_FMT_CI, G_IM_SIZ_8b_LOAD_BLOCK, 0, 0, 7, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0, G_TX_WRAP | G_TX_NOMIRROR, 0, 0),
     gsDPLoadBlock(7, 0, 0, 511, 512),
-    gsDPSetTile(G_IM_FMT_CI, G_IM_SIZ_8b, 4, 0, 0, 0, G_TX_CLAMP | G_TX_NOMIRROR, 4, 1, G_TX_WRAP | G_TX_NOMIRROR, 5, 1),
-    gsDPSetTileSize(0, 0, 0, 124, 60),
+    gsDPSetTile(G_IM_FMT_CI, G_IM_SIZ_8b, 4, 0, 0, 0, G_TX_CLAMP | G_TX_NOMIRROR, 5, 0, G_TX_WRAP | G_TX_NOMIRROR, 5, 0),
+    gsDPSetTileSize(0, 0, 0, 124, 124),
     gsSPEndDisplayList(),
 };
 
