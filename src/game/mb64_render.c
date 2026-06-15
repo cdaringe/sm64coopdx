@@ -892,8 +892,12 @@ static struct Mb64MaterialDisplayLists mb64_fence_display_lists(const mb64_level
         case MB64_FENCE_WOOD2: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerWoodenFence, mat_revert_maker_MakerWoodenFence };
         case MB64_FENCE_DESERT: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDFence, mat_revert_maker_MakerDFence };
         case MB64_FENCE_BARBED: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBarbedWire, mat_revert_maker_MakerBarbedWire };
-        case MB64_FENCE_RHR: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRHRFence, mat_revert_maker_MakerRHRFence };
-        case MB64_FENCE_HMC: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerHFence, mat_revert_maker_MakerHFence };
+        /* The imported maker asset symbols are visually inverted for these two
+         * fence ids: MakerRHRFence contains the gray metal/netting texture, while
+         * MakerHFence contains the red/brown rail texture. Bind by MB64-visible
+         * fence id semantics instead of symbol name. */
+        case MB64_FENCE_RHR: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerHFence, mat_revert_maker_MakerHFence };
+        case MB64_FENCE_HMC: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerRHRFence, mat_revert_maker_MakerRHRFence };
         case MB64_FENCE_CASTLE: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerCFence, mat_revert_maker_MakerCFence };
         case MB64_FENCE_VIRTUAPLEX: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerVPFence, mat_revert_maker_MakerVPFence };
         case MB64_FENCE_BBH: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBBHFence, mat_revert_maker_MakerBBHFence };

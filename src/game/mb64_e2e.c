@@ -6533,13 +6533,28 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
         if (strcmp(target, spec->name) != 0) {
             continue;
         }
+        const mb64_tile_t *best = NULL;
+        s32 bestScore = -0x7fffffff;
         for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
             const mb64_tile_t *tile = &gMb64Level->tiles[i];
             if (tile->type == spec->type && tile->rot == spec->rot && mb64_tile_has_collision(tile)) {
-                return tile;
+                s32 edgeClearanceX = MIN((s32)tile->x, (s32)(MB64_E2E_GRID_SIZE - 1 - tile->x));
+                s32 edgeClearanceZ = MIN((s32)tile->z, (s32)(MB64_E2E_GRID_SIZE - 1 - tile->z));
+                s32 edgeClearance = MIN(edgeClearanceX, edgeClearanceZ);
+                s32 abovePenalty = mb64_e2e_collision_tile_at(tile->x, tile->y + 1, tile->z) ? 10 : 0;
+                s32 sameLevelNeighbors = 0;
+                if (tile->x > 0 && mb64_e2e_collision_tile_at((u8)(tile->x - 1), tile->y, tile->z)) { sameLevelNeighbors++; }
+                if (tile->x + 1 < MB64_E2E_GRID_SIZE && mb64_e2e_collision_tile_at((u8)(tile->x + 1), tile->y, tile->z)) { sameLevelNeighbors++; }
+                if (tile->z > 0 && mb64_e2e_collision_tile_at(tile->x, tile->y, (u8)(tile->z - 1))) { sameLevelNeighbors++; }
+                if (tile->z + 1 < MB64_E2E_GRID_SIZE && mb64_e2e_collision_tile_at(tile->x, tile->y, (u8)(tile->z + 1))) { sameLevelNeighbors++; }
+                s32 score = edgeClearance * 8 + (s32)tile->y - abovePenalty - sameLevelNeighbors;
+                if (best == NULL || score > bestScore) {
+                    best = tile;
+                    bestScore = score;
+                }
             }
         }
-        return NULL;
+        return best;
     }
     if (strcmp(target, "chateau_ground") == 0) {
         const mb64_tile_t *best = NULL;

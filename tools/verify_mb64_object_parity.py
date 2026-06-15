@@ -69,7 +69,15 @@ class ExceptionReportRow:
 # Keep every known divergence explicit. This is technical debt, not permission
 # for new fallbacks: unsupported objects must stay unsupported until an MB64
 # behavior/model path exists, and supported mismatches must be listed here.
-PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {}
+PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
+    "OBJECT_TYPE_TREE": ExceptionSpec(
+        frozenset({"billboard"}),
+        "CoopDx uses MB64's tree model and bhvTree, but must not force the "
+        "root object into the global billboard path; doing so caused distant "
+        "trees to draw in front of nearer level geometry. The tree behavior "
+        "and maker tree display list retain MB64/vanilla tree semantics.",
+    ),
+}
 
 
 MODEL_ALIASES = {
@@ -443,7 +451,7 @@ BEHAVIOR_OWNED_MODEL_TYPES = frozenset({
 STATIC_BEHAVIOR_STANDIN_TYPES = frozenset({
 })
 
-MAX_ALLOWED_GAPS = 0
+MAX_ALLOWED_GAPS = 1
 MAX_RUNTIME_MODEL_FALLBACKS = 0
 MAX_MODEL_ONLY_GAPS = 0
 
