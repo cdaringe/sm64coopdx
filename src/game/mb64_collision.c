@@ -216,11 +216,15 @@ f32 mb64_collision_find_water_level(f32 x, f32 y, f32 z) {
     }
 
     int waterTopGridY = -1;
-    if (!mb64_find_water_column_top(sLastLevel, gx, gy, gz, &waterTopGridY)) {
+    int waterFullblock = 0;
+    if (!mb64_find_water_query_surface(sLastLevel, gx, gy, gz, &waterTopGridY, &waterFullblock)) {
         return waterPlaneHeight;
     }
 
-    f32 waterBlockHeight = ((f32)waterTopGridY + 1.0f) * MB64_TILE_SCALE - MB64_WATER_FACE_SURFACE_OFFSET;
+    f32 waterBlockHeight = ((f32)waterTopGridY + 1.0f) * MB64_TILE_SCALE;
+    if (!waterFullblock) {
+        waterBlockHeight -= MB64_WATER_FACE_SURFACE_OFFSET;
+    }
     return waterBlockHeight > waterPlaneHeight ? waterBlockHeight : waterPlaneHeight;
 }
 

@@ -99,7 +99,6 @@
 #define /*0x140*/ oParentRelativePosZ         OBJECT_FIELD_F32(O_PARENT_RELATIVE_POS_INDEX + 2)
 #define /*0x144*/ oBehParams2ndByte           OBJECT_FIELD_S32(0x2F)
 #define /*0x148*/ oMb64AuthoredType           OBJECT_FIELD_S32(0x30)
-#define /*0x14C*/ oMb64AuthoredImbue          OBJECT_FIELD_S32(0x31)
 #define /*0x14C*/ oAction                     OBJECT_FIELD_S32(0x31)
 #define /*0x150*/ oSubAction                  OBJECT_FIELD_S32(0x32)
 #define /*0x154*/ oTimer                      OBJECT_FIELD_S32(0x33)
@@ -124,6 +123,8 @@
 #define /*0x1A0*/ oRoom                       OBJECT_FIELD_S32(0x46)
 #define /*0x1A4*/ oSyncDeath                  OBJECT_FIELD_U32(0x47)
 #define /*0x1A8*/ oUnk1A8                     OBJECT_FIELD_U32(0x48)
+#define /*0x1A8*/ oMb64AuthoredImbue          OBJECT_FIELD_S32(0x48)
+#define /*0x1A8*/ oImbue                      oMb64AuthoredImbue
 // 0x1AC-0x1B2 (0x48-0x4A) are object specific and defined below the common fields.
 #define /*0x1B4*/ oWallAngle                  OBJECT_FIELD_S32(0x4B)
 #define /*0x1B8*/ oFloorType                  OBJECT_FIELD_S16(0x4C, 0)

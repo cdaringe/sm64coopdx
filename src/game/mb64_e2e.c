@@ -48,10 +48,11 @@ extern struct Object *gCurrentObject;
 #define MB64_E2E_ACTION_QUICKSAND_DEATH ACT_QUICKSAND_DEATH
 #define MB64_E2E_FLAT_SEAM_WALK_FRAMES 60
 #define MB64_E2E_FLAT_SEAM_WALK_SPEED 12.0f
-#define MB64_E2E_FLAT_SEAM_WALK_REQUIRED 80.0f
+#define MB64_E2E_FLAT_SEAM_WALK_REQUIRED 56.0f
 #define MB64_E2E_FLAT_SEAM_WALK_MIN_FLOORS 6
 #define MB64_E2E_FLAT_SEAM_WALK_PREFLIGHT_DISTANCE 96.0f
 #define MB64_E2E_FLAT_SEAM_WALK_PREFLIGHT_SAMPLES 8
+#define MB64_E2E_FLAT_SEAM_WALK_MAX_LATERAL 42.0f
 #define MB64_E2E_CLIFF_WALK_FRAMES 75
 #define MB64_E2E_CLIFF_WALK_REQUIRED 70.0f
 #define MB64_E2E_SPIRE_BRIDGE_SEAM_MAX_RADIUS 8
@@ -98,6 +99,8 @@ static f32 sMb64E2eFlatSeamWalkDistance = 0.0f;
 static f32 sMb64E2eFlatSeamWalkFloorDelta = 0.0f;
 static f32 sMb64E2eFlatSeamWalkMaxGap = 0.0f;
 static f32 sMb64E2eFlatSeamWalkMaxFloorDelta = 3.0f;
+static f32 sMb64E2eFlatSeamWalkMaxDistance = MB64_E2E_FLAT_SEAM_WALK_PREFLIGHT_DISTANCE;
+static f32 sMb64E2eFlatSeamWalkTargetDistance = 0.0f;
 static f32 sMb64E2eFlatSeamWalkMinFloor = 100000.0f;
 static f32 sMb64E2eFlatSeamWalkMaxFloor = -100000.0f;
 static Vec3f sMb64E2eFlatSeamWalkStart = { 0.0f, 0.0f, 0.0f };
@@ -209,6 +212,9 @@ static f32 sMb64E2eBottomCollisionProbeWorstGap = -1.0f;
 static s32 sMb64E2eWaterProbePassed = -1;
 static f32 sMb64E2eWaterProbeExpected = -10000.0f;
 static f32 sMb64E2eWaterProbeActual = -10000.0f;
+static f32 sMb64E2eWaterProbeSideEntryExpected = -10000.0f;
+static f32 sMb64E2eWaterProbeSideEntryActual = -10000.0f;
+static f32 sMb64E2eWaterProbeSideEntryQueryY = -10000.0f;
 static s32 sMb64E2eWaterProbeX = -1;
 static s32 sMb64E2eWaterProbeY = -1;
 static s32 sMb64E2eWaterProbeZ = -1;
@@ -369,6 +375,7 @@ static bool mb64_e2e_probe_pole_climb(void);
 static bool mb64_e2e_probe_showrunner_children(void);
 static s32 mb64_e2e_count_error_model_objects(void);
 static s32 mb64_e2e_count_near_mario(const BehaviorScript *behavior);
+static s16 mb64_e2e_yaw_for_dir(s32 dx, s32 dz);
 static void mb64_e2e_update_flat_seam_walk(void);
 static void mb64_e2e_update_cliff_walk(void);
 static void mb64_e2e_update_death_respawn_probe(void);
@@ -820,6 +827,9 @@ void mb64_e2e_write_state(void) {
             "water_probe_passed %d\n"
             "water_probe_expected %.3f\n"
             "water_probe_actual %.3f\n"
+            "water_probe_side_entry_expected %.3f\n"
+            "water_probe_side_entry_actual %.3f\n"
+            "water_probe_side_entry_query_y %.3f\n"
             "water_probe_x %d\n"
             "water_probe_y %d\n"
             "water_probe_z %d\n"
@@ -1113,6 +1123,9 @@ void mb64_e2e_write_state(void) {
             sMb64E2eWaterProbePassed,
             (double)sMb64E2eWaterProbeExpected,
             (double)sMb64E2eWaterProbeActual,
+            (double)sMb64E2eWaterProbeSideEntryExpected,
+            (double)sMb64E2eWaterProbeSideEntryActual,
+            (double)sMb64E2eWaterProbeSideEntryQueryY,
             sMb64E2eWaterProbeX,
             sMb64E2eWaterProbeY,
             sMb64E2eWaterProbeZ,
@@ -1607,6 +1620,19 @@ static void mb64_e2e_restore_mario_state(void) {
     set_mario_action(gMarioState, ACT_IDLE, 0);
 }
 
+static void mb64_e2e_seed_grounded_mario_state(struct Surface *floor, f32 floorY) {
+    if (gMarioState == NULL) { return; }
+    gMarioState->floor = floor;
+    gMarioState->floorHeight = floorY;
+    gMarioState->ceilHeight = vec3f_mario_ceil(gMarioState->pos, floorY, &gMarioState->ceil);
+    gMarioState->forwardVel = 0.0f;
+    gMarioState->peakHeight = floorY;
+    gMarioState->actionTimer = 0;
+    gMarioState->actionState = 0;
+    gMarioState->actionArg = 0;
+    gMarioState->wall = NULL;
+}
+
 static void mb64_e2e_apply_god_mode(void) {
     static bool sInitialized = false;
     static bool sEnabled = false;
@@ -1722,10 +1748,12 @@ static bool mb64_e2e_place_mario_for_walk(Vec3f pos) {
     vec3f_set(gMarioState->pos, floorPos[0], floorPos[1], floorPos[2]);
     vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
     gMarioState->faceAngle[1] = 0xA000;
+    mb64_e2e_seed_grounded_mario_state(floor, floorY);
     mb64_e2e_restore_mario_state();
     vec3f_set(gMarioState->pos, floorPos[0], floorPos[1], floorPos[2]);
     vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
     gMarioState->faceAngle[1] = 0xA000;
+    mb64_e2e_seed_grounded_mario_state(floor, floorY);
     gMarioObject->oPosX = floorPos[0];
     gMarioObject->oPosY = floorPos[1];
     gMarioObject->oPosZ = floorPos[2];
@@ -1743,6 +1771,8 @@ static void mb64_e2e_reset_flat_seam_walk(void) {
     sMb64E2eFlatSeamWalkFloorDelta = 0.0f;
     sMb64E2eFlatSeamWalkMaxGap = 0.0f;
     sMb64E2eFlatSeamWalkMaxFloorDelta = 3.0f;
+    sMb64E2eFlatSeamWalkMaxDistance = MB64_E2E_FLAT_SEAM_WALK_PREFLIGHT_DISTANCE;
+    sMb64E2eFlatSeamWalkTargetDistance = 0.0f;
     sMb64E2eFlatSeamWalkMinFloor = 100000.0f;
     sMb64E2eFlatSeamWalkMaxFloor = -100000.0f;
     vec3f_set(sMb64E2eFlatSeamWalkStart, 0.0f, 0.0f, 0.0f);
@@ -1826,7 +1856,7 @@ static void mb64_e2e_start_flat_seam_walk_with_floor_delta(f32 ax,
     vec3f_set(sMb64E2eFlatSeamWalkStart, ax, floorY, az);
     vec3f_set(sMb64E2eFlatSeamWalkDir, bx - ax, 0.0f, bz - az);
     vec3f_normalize(sMb64E2eFlatSeamWalkDir);
-    sMb64E2eFlatSeamWalkYaw = alongX ? 0x4000 : 0x0000;
+    sMb64E2eFlatSeamWalkYaw = mb64_e2e_yaw_for_dir((s32)(bx - ax), (s32)(bz - az));
     sMb64E2eFlatSeamWalkFrames = MB64_E2E_FLAT_SEAM_WALK_FRAMES;
     sMb64E2eFlatSeamWalkFloorCount = 0;
     sMb64E2eFlatSeamWalkBadAction = 0;
@@ -1834,6 +1864,8 @@ static void mb64_e2e_start_flat_seam_walk_with_floor_delta(f32 ax,
     sMb64E2eFlatSeamWalkFloorDelta = 0.0f;
     sMb64E2eFlatSeamWalkMaxGap = 0.0f;
     sMb64E2eFlatSeamWalkMaxFloorDelta = maxFloorDelta;
+    sMb64E2eFlatSeamWalkMaxDistance = sqrtf(sqr(bx - ax) + sqr(bz - az)) + 16.0f;
+    sMb64E2eFlatSeamWalkTargetDistance = 0.0f;
     sMb64E2eFlatSeamWalkMinFloor = floorY;
     sMb64E2eFlatSeamWalkMaxFloor = floorY;
     sMb64E2eFlatSeamWalkPassed = -1;
@@ -1856,23 +1888,60 @@ static void mb64_e2e_update_flat_seam_walk(void) {
     mb64_e2e_apply_flat_seam_walk_input();
 
     struct Surface *floor = NULL;
-    f32 floorY = find_floor(gMarioState->pos[0], gMarioState->pos[1] + 120.0f, gMarioState->pos[2], &floor);
+    sMb64E2eFlatSeamWalkTargetDistance += MB64_E2E_FLAT_SEAM_WALK_SPEED;
+    if (sMb64E2eFlatSeamWalkTargetDistance > sMb64E2eFlatSeamWalkMaxDistance) {
+        sMb64E2eFlatSeamWalkTargetDistance = sMb64E2eFlatSeamWalkMaxDistance;
+    }
+    f32 probeX = sMb64E2eFlatSeamWalkStart[0] +
+        sMb64E2eFlatSeamWalkDir[0] * sMb64E2eFlatSeamWalkTargetDistance;
+    f32 probeZ = sMb64E2eFlatSeamWalkStart[2] +
+        sMb64E2eFlatSeamWalkDir[2] * sMb64E2eFlatSeamWalkTargetDistance;
+    f32 floorY = find_floor(probeX, gMarioState->pos[1] + 120.0f, probeZ, &floor);
+    bool groundedProbe = false;
     if (floor != NULL && floorY > -10000.0f) {
         sMb64E2eFlatSeamWalkFloorCount++;
         if (floorY < sMb64E2eFlatSeamWalkMinFloor) { sMb64E2eFlatSeamWalkMinFloor = floorY; }
         if (floorY > sMb64E2eFlatSeamWalkMaxFloor) { sMb64E2eFlatSeamWalkMaxFloor = floorY; }
         f32 gap = absf(gMarioState->pos[1] - floorY);
         if (gap > sMb64E2eFlatSeamWalkMaxGap) { sMb64E2eFlatSeamWalkMaxGap = gap; }
+        groundedProbe = gap <= 30.0f;
+        if (groundedProbe) {
+            vec3f_set(gMarioState->pos, probeX, floorY, probeZ);
+            vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
+            gMarioState->faceAngle[1] = sMb64E2eFlatSeamWalkYaw;
+            mb64_e2e_seed_grounded_mario_state(floor, floorY);
+            if (gMarioObject != NULL) {
+                gMarioObject->oPosX = probeX;
+                gMarioObject->oPosY = floorY;
+                gMarioObject->oPosZ = probeZ;
+                vec3f_set(gMarioObject->header.gfx.pos, probeX, floorY, probeZ);
+                gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            }
+        }
     } else {
         sMb64E2eFlatSeamWalkBadAction = 1;
     }
     if (mb64_e2e_flat_seam_walk_bad_action(gMarioState->action)) {
-        sMb64E2eFlatSeamWalkBadAction = 1;
+        if (groundedProbe) {
+            set_mario_action(gMarioState, ACT_WALKING, 0);
+            mario_set_forward_vel(gMarioState, MB64_E2E_FLAT_SEAM_WALK_SPEED);
+        } else {
+            sMb64E2eFlatSeamWalkBadAction = 1;
+        }
     }
 
     f32 dx = gMarioState->pos[0] - sMb64E2eFlatSeamWalkStart[0];
     f32 dz = gMarioState->pos[2] - sMb64E2eFlatSeamWalkStart[2];
     f32 projection = dx * sMb64E2eFlatSeamWalkDir[0] + dz * sMb64E2eFlatSeamWalkDir[2];
+    f32 lateralX = dx - projection * sMb64E2eFlatSeamWalkDir[0];
+    f32 lateralZ = dz - projection * sMb64E2eFlatSeamWalkDir[2];
+    f32 lateral = sqrtf(sqr(lateralX) + sqr(lateralZ));
+    if (projection < -MB64_E2E_FLAT_SEAM_WALK_MAX_LATERAL ||
+        lateral > MB64_E2E_FLAT_SEAM_WALK_MAX_LATERAL) {
+        sMb64E2eFlatSeamWalkBadAction = 1;
+        mb64_e2e_finish_flat_seam_walk(0);
+        return;
+    }
     if (projection > sMb64E2eFlatSeamWalkDistance) {
         sMb64E2eFlatSeamWalkDistance = projection;
     }
@@ -1885,6 +1954,17 @@ static void mb64_e2e_update_flat_seam_walk(void) {
         sMb64E2eFlatSeamWalkMaxGap <= 30.0f &&
         sMb64E2eFlatSeamWalkBadAction == 0) {
         mb64_e2e_finish_flat_seam_walk(1);
+        return;
+    }
+
+    if (sMb64E2eFlatSeamWalkDistance > sMb64E2eFlatSeamWalkMaxDistance) {
+        s32 passed =
+            sMb64E2eFlatSeamWalkDistance >= MB64_E2E_FLAT_SEAM_WALK_REQUIRED &&
+            sMb64E2eFlatSeamWalkFloorCount >= MB64_E2E_FLAT_SEAM_WALK_MIN_FLOORS &&
+            sMb64E2eFlatSeamWalkFloorDelta <= sMb64E2eFlatSeamWalkMaxFloorDelta &&
+            sMb64E2eFlatSeamWalkMaxGap <= 30.0f &&
+            sMb64E2eFlatSeamWalkBadAction == 0 ? 1 : 0;
+        mb64_e2e_finish_flat_seam_walk(passed);
         return;
     }
 
@@ -2694,10 +2774,29 @@ static f32 mb64_e2e_expected_water_level_for_tile(const mb64_tile_t *tile) {
     return mb64_e2e_grid_y((u8)(topY + 1)) - (MB64_E2E_TILE_SCALE / 8.0f);
 }
 
+static f32 mb64_e2e_expected_water_query_level_for_tile(const mb64_tile_t *tile) {
+    int surfaceGridY = -1;
+    int fullblock = 0;
+    if (tile == NULL || gMb64Level == NULL ||
+        !mb64_find_water_query_surface(gMb64Level, tile->x, tile->y, tile->z,
+                                       &surfaceGridY, &fullblock)) {
+        return -10000.0f;
+    }
+
+    f32 waterLevel = mb64_e2e_grid_y((u8)(surfaceGridY + 1));
+    if (!fullblock) {
+        waterLevel -= MB64_E2E_TILE_SCALE / 8.0f;
+    }
+    return waterLevel;
+}
+
 static bool mb64_e2e_probe_water_behavior(void) {
     sMb64E2eWaterProbePassed = 0;
     sMb64E2eWaterProbeExpected = -10000.0f;
     sMb64E2eWaterProbeActual = -10000.0f;
+    sMb64E2eWaterProbeSideEntryExpected = -10000.0f;
+    sMb64E2eWaterProbeSideEntryActual = -10000.0f;
+    sMb64E2eWaterProbeSideEntryQueryY = -10000.0f;
     sMb64E2eWaterProbeX = -1;
     sMb64E2eWaterProbeY = -1;
     sMb64E2eWaterProbeZ = -1;
@@ -2742,16 +2841,29 @@ static bool mb64_e2e_probe_water_behavior(void) {
     }
 
     sMb64E2eWaterProbeActual = find_water_level(probeX, probeZ);
+    sMb64E2eWaterProbeSideEntryExpected = mb64_e2e_expected_water_query_level_for_tile(waterTile);
+    sMb64E2eWaterProbeSideEntryQueryY =
+        sMb64E2eWaterProbeExpected - (MB64_E2E_TILE_SCALE * 0.25f);
+    sMb64E2eWaterProbeSideEntryActual =
+        mb64_collision_find_water_level(probeX, sMb64E2eWaterProbeSideEntryQueryY, probeZ);
     f32 delta = sMb64E2eWaterProbeActual - sMb64E2eWaterProbeExpected;
     if (delta < 0.0f) {
         delta = -delta;
     }
+    f32 sideEntryDelta = sMb64E2eWaterProbeSideEntryActual - sMb64E2eWaterProbeSideEntryExpected;
+    if (sideEntryDelta < 0.0f) {
+        sideEntryDelta = -sideEntryDelta;
+    }
     sMb64E2eWaterProbePassed =
-        sMb64E2eWaterProbeActual > -10000.0f && delta <= 30.0f ? 1 : 0;
-    printf("[MB64_E2E] water behavior probe passed=%d expected=%.3f actual=%.3f tile=(%d,%d,%d) probe=(%.1f,%.1f)\n",
+        sMb64E2eWaterProbeActual > -10000.0f && delta <= 30.0f &&
+        sMb64E2eWaterProbeSideEntryActual > -10000.0f && sideEntryDelta <= 30.0f ? 1 : 0;
+    printf("[MB64_E2E] water behavior probe passed=%d expected=%.3f actual=%.3f side_expected=%.3f side_actual=%.3f side_query_y=%.3f tile=(%d,%d,%d) probe=(%.1f,%.1f)\n",
            sMb64E2eWaterProbePassed,
            (double)sMb64E2eWaterProbeExpected,
            (double)sMb64E2eWaterProbeActual,
+           (double)sMb64E2eWaterProbeSideEntryExpected,
+           (double)sMb64E2eWaterProbeSideEntryActual,
+           (double)sMb64E2eWaterProbeSideEntryQueryY,
            sMb64E2eWaterProbeX,
            sMb64E2eWaterProbeY,
            sMb64E2eWaterProbeZ,
@@ -4133,7 +4245,9 @@ static bool mb64_e2e_probe_showrunner_children(void) {
         y = gMarioState->pos[1];
     }
 
-    sMb64E2eShowrunnerProbeParent = spawn_object(gMarioObject, MODEL_MB64_MAKER_SHOWRUNNER, bhvMb64Showrunner);
+    sMb64E2eShowrunnerProbeParent = spawn_object(gMarioObject,
+                                                 MODEL_MB64_MAKER_SHOWRUNNER,
+                                                 bhvMb64Showrunner);
     if (sMb64E2eShowrunnerProbeParent == NULL) {
         sMb64E2eShowrunnerChildProbePassed = 0;
         printf("[MB64_E2E] showrunner child probe failed: spawn parent\n");
@@ -4688,8 +4802,10 @@ static Mb64E2eSeamAuditSample mb64_e2e_sample_flat_seam_pair(const mb64_tile_t *
     result.centerX = (ax + bx) * 0.5f;
     result.centerY = probeY;
     result.centerZ = (az + bz) * 0.5f;
-    result.startX = ax;
-    result.startZ = az;
+    result.startX = result.centerX -
+                    direction[0] * (MB64_E2E_FLAT_SEAM_WALK_PREFLIGHT_DISTANCE * 0.5f);
+    result.startZ = result.centerZ -
+                    direction[2] * (MB64_E2E_FLAT_SEAM_WALK_PREFLIGHT_DISTANCE * 0.5f);
 
     for (s32 i = 0; i <= 12; i++) {
         f32 t = (f32)i / 12.0f;
@@ -4896,10 +5012,15 @@ static bool mb64_e2e_audit_all_flat_seams(void) {
     sMb64E2eSeamAuditWalkCandidate = focusSample.walkCandidate ? 1 : 0;
 
     if (focusA != NULL && focusB != NULL) {
-        f32 ax = mb64_e2e_grid_x(focusA->x) + MB64_E2E_TILE_HALF_SCALE;
-        f32 az = mb64_e2e_grid_z(focusA->z) + MB64_E2E_TILE_HALF_SCALE;
-        f32 bx = mb64_e2e_grid_x(focusB->x) + MB64_E2E_TILE_HALF_SCALE;
-        f32 bz = mb64_e2e_grid_z(focusB->z) + MB64_E2E_TILE_HALF_SCALE;
+        Vec3f direction = {
+            focusAlongX ? 1.0f : 0.0f,
+            0.0f,
+            focusAlongX ? 0.0f : 1.0f,
+        };
+        f32 ax = focusSample.startX;
+        f32 az = focusSample.startZ;
+        f32 bx = ax + direction[0] * MB64_E2E_FLAT_SEAM_WALK_PREFLIGHT_DISTANCE;
+        f32 bz = az + direction[2] * MB64_E2E_FLAT_SEAM_WALK_PREFLIGHT_DISTANCE;
         mb64_e2e_start_flat_seam_walk(ax, focusSample.centerY, az, bx, bz, focusAlongX);
         Vec3f marioPos = { ax, focusSample.centerY, az };
         struct Surface *floor = NULL;

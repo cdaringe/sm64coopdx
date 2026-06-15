@@ -1013,6 +1013,10 @@ ifeq ($(COOPNET),1)
   endif
 endif
 
+RPC_LIB_TARGETS := $(addprefix $(BUILD_DIR)/,$(RPC_LIBS))
+DISCORD_SDK_LIB_TARGETS := $(addprefix $(BUILD_DIR)/,$(DISCORD_SDK_LIBS))
+COOPNET_LIB_TARGETS := $(addprefix $(BUILD_DIR)/,$(COOPNET_LIBS))
+
 # mb64 library (scenario 9: compile and link sm64coopdx against libmb64.a)
 ifneq ($(TARGET_N64),1)
   LDFLAGS += -Llib/mb64 -lmb64
@@ -1229,14 +1233,20 @@ load: $(ROM)
 
 libultra: $(BUILD_DIR)/libultra.a
 
-$(BUILD_DIR)/$(RPC_LIBS):
+ifneq ($(strip $(RPC_LIBS)),)
+$(RPC_LIB_TARGETS):
 	@$(CP) -f $(RPC_LIBS) $(BUILD_DIR)
+endif
 
-$(BUILD_DIR)/$(DISCORD_SDK_LIBS):
+ifneq ($(strip $(DISCORD_SDK_LIBS)),)
+$(DISCORD_SDK_LIB_TARGETS):
 	@$(CP) -f $(DISCORD_SDK_LIBS) $(BUILD_DIR)
+endif
 
-$(BUILD_DIR)/$(COOPNET_LIBS):
+ifneq ($(strip $(COOPNET_LIBS)),)
+$(COOPNET_LIB_TARGETS):
 	@$(CP) -f $(COOPNET_LIBS) $(BUILD_DIR)
+endif
 
 $(BUILD_DIR)/$(LANG_DIR):
 	@$(CP) -f -r $(LANG_DIR) $(BUILD_DIR)
@@ -1651,7 +1661,7 @@ ifeq ($(TARGET_N64),1)
   $(BUILD_DIR)/$(TARGET).objdump: $(ELF)
 	$(OBJDUMP) -D $< > $@
 else
-  $(EXE): $(O_FILES) $(MIO0_FILES:.mio0=.o) $(ULTRA_O_FILES) $(GODDARD_O_FILES) lib/mb64/libmb64.a $(BUILD_DIR)/$(RPC_LIBS) $(BUILD_DIR)/$(DISCORD_SDK_LIBS) $(BUILD_DIR)/$(COOPNET_LIBS) $(BUILD_DIR)/$(LANG_DIR) $(BUILD_DIR)/$(MOD_DIR) $(BUILD_DIR)/$(PALETTES_DIR)
+  $(EXE): $(O_FILES) $(MIO0_FILES:.mio0=.o) $(ULTRA_O_FILES) $(GODDARD_O_FILES) lib/mb64/libmb64.a $(RPC_LIB_TARGETS) $(DISCORD_SDK_LIB_TARGETS) $(COOPNET_LIB_TARGETS) $(BUILD_DIR)/$(LANG_DIR) $(BUILD_DIR)/$(MOD_DIR) $(BUILD_DIR)/$(PALETTES_DIR)
 	@$(PRINT) "$(GREEN)Linking executable: $(BLUE)$@ $(NO_COL)\n"
 	$(V)$(LD) $(PROF_FLAGS) -L $(BUILD_DIR) -o $@ $(O_FILES) $(ULTRA_O_FILES) $(GODDARD_O_FILES) $(LDFLAGS)
 endif
