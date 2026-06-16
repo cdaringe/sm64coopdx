@@ -1018,6 +1018,11 @@ static u8 mb64_material_is_cutout(u8 resolvedMaterial) {
            resolvedMaterial == MB64_MAT_MC_GLASS;
 }
 
+static u8 mb64_material_uses_backface_culling(u8 resolvedMaterial) {
+    return resolvedMaterial == MB64_RENDER_MATERIAL_FENCE ||
+           resolvedMaterial == MB64_RENDER_MATERIAL_BARS;
+}
+
 /* Select water material for the MB64 theme. libmb64 provides the stable water
  * id; CoopDx maps that id to imported actors/maker Gfx symbols because those
  * symbols cannot live in the parser-only libmb64 archive. */
@@ -1161,11 +1166,13 @@ void mb64_render_build(const mb64_level_t *lvl) {
     gDPSetCombineMode(dl++, G_CC_SHADE, G_CC_SHADE);
     gSPTexture(dl++, 0, 0, 0, 0, FALSE);
 
+    u8 cullBackEnabled = FALSE;
     for (u32 i = 0; i < mesh.face_count; i++) {
         const mb64_mesh_face_t *face = &mesh.faces[i];
         if (face->is_water) { continue; }
         struct Mb64MaterialDisplayLists materialDls = mb64_material_display_lists(lvl, face->resolved_material);
         u8 cutoutMaterial = mb64_material_is_cutout(face->resolved_material);
+        u8 wantsCullBack = mb64_material_uses_backface_culling(face->resolved_material);
         mb64_material_texture_animation_t animation =
             mb64_texture_animation_for_material(face->resolved_material);
         if (materialDls.setup == NULL) {
@@ -1184,6 +1191,14 @@ void mb64_render_build(const mb64_level_t *lvl) {
         if (cutoutMaterial) {
             gDPPipeSync(dl++);
             gDPSetRenderMode(dl++, G_RM_AA_ZB_TEX_EDGE, G_RM_AA_ZB_TEX_EDGE2);
+        }
+        if (wantsCullBack != cullBackEnabled) {
+            if (wantsCullBack) {
+                gSPSetGeometryMode(dl++, G_CULL_BACK);
+            } else {
+                gSPClearGeometryMode(dl++, G_CULL_BACK);
+            }
+            cullBackEnabled = wantsCullBack;
         }
         gSPDisplayList(dl++, materialDls.setup);
         switch (face->direction) {
