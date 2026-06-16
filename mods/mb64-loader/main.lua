@@ -6,8 +6,10 @@ local MB64_DISTRIBUTION_LEVEL_DIR = "../../mb64"
 local MB64_DEFAULT_PATH = "../../../assets/Gargamel's Getaway.mb64"
 local MB64_PACKAGED_LEVEL_DIR = "levels"
 local MB64_PACKAGED_LEVEL_PATH = "levels/e2e.mb64"
+local MB64_SEQ_SMS_SECRET_COURSE = 0x65
 local MB64_SEQ_SKYLOFT = 0x6B
 local MB64_SEQ_BANK_CUSTOM = 0x25
+local MB64_SEQ_VOLUME_SMS_SECRET_COURSE = 80
 local MB64_SEQ_VOLUME_SKYLOFT = 70
 local MB64_PACKET_LEVEL_REQUEST = 6401
 local MB64_PACKET_LEVEL_CHUNK = 6402
@@ -120,6 +122,8 @@ local COLLISION_LINE_SIZE = 5.5
 
 local function register_mb64_music()
     if smlua_audio_utils_replace_sequence == nil then return end
+    -- The Ledge requests SMS Secret Course by MB64 music index.
+    smlua_audio_utils_replace_sequence(MB64_SEQ_SMS_SECRET_COURSE, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_SMS_SECRET_COURSE, "65_sms_secret_course")
     -- Gargamel's Getaway requests Skyloft (Skyward Sword) by MB64 music index.
     smlua_audio_utils_replace_sequence(MB64_SEQ_SKYLOFT, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_SKYLOFT, "6B_ss_skyloft")
 end

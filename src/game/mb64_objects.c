@@ -953,6 +953,7 @@ static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *mode
         case E_MODEL_MB64_HAMMER: *model = MODEL_MB64_HAMMER; return true;
         case E_MODEL_MAKER_CHICKEN: *model = MODEL_MB64_MAKER_CHICKEN; return true;
         case E_MODEL_BADGE: *model = MODEL_MB64_BADGE; return true;
+        case E_MODEL_MAKER_RFBOX: *model = MODEL_MB64_MAKER_RFBOX; return true;
         case E_MODEL_MAKER_SHOWRUNNER: *model = MODEL_MB64_MAKER_SHOWRUNNER; return true;
         case E_MODEL_MAKER_CROWBAR: *model = MODEL_MB64_MAKER_CROWBAR; return true;
         case E_MODEL_MAKER_MASK: *model = MODEL_MB64_MAKER_MASK; return true;

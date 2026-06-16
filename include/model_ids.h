@@ -68,6 +68,7 @@
 #define MODEL_MB64_MAKER_SHOWRUNNER_BALL       MODEL_LEVEL_GEOMETRY_11
 #define MODEL_MB64_MAKER_SHOWRUNNER_BALL_2     MODEL_LEVEL_GEOMETRY_12
 #define MODEL_MB64_MAKER_SHOWRUNNER_STAR       MODEL_LEVEL_GEOMETRY_13
+#define MODEL_MB64_MAKER_RFBOX                 MODEL_LEVEL_GEOMETRY_14
 
 #define MODEL_BOB_BUBBLY_TREE                  0x17        // bubbly_tree_geo
 #define MODEL_WDW_BUBBLY_TREE                  0x17        // bubbly_tree_geo
