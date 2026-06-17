@@ -28,6 +28,7 @@
 #include "debug_hud.h"
 #include "envfx.h"
 #include "geo_commands.h"
+#include "hardcoded.h"
 #include "interaction.h"
 #include "level_update.h"
 #include "level_geo.h"
@@ -43,13 +44,33 @@ mb64_level_t *gMb64Level = NULL;
 static int sMb64PendingActiveAreaApply = 0;
 static int sMb64PendingLoad = 0;
 static int sMb64PendingLoadForce = 0;
+static int sMb64PendingLoadFreshSpawn = 0;
+static int sMb64ApplyMoveMario = 1;
 static char sMb64PendingLoadPath[4096] = { 0 };
 static char sMb64LoadedPath[4096] = { 0 };
 static struct Object sMb64TilePoleObject;
 static struct Mb64IntegrationTiming sMb64IntegrationTiming = { 0 };
+static bool sMb64SavedFixCollisionBugsValid = false;
+static u8 sMb64SavedFixCollisionBugs = 0;
 
 static u32 mb64_integration_now_ms(void) {
     return (u32)((clock() * 1000) / CLOCKS_PER_SEC);
+}
+
+static void mb64_integration_enable_collision_selection(void) {
+    if (!sMb64SavedFixCollisionBugsValid) {
+        sMb64SavedFixCollisionBugs = gLevelValues.fixCollisionBugs;
+        sMb64SavedFixCollisionBugsValid = true;
+    }
+    gLevelValues.fixCollisionBugs = TRUE;
+}
+
+static void mb64_integration_restore_collision_selection(void) {
+    if (!sMb64SavedFixCollisionBugsValid) {
+        return;
+    }
+    gLevelValues.fixCollisionBugs = sMb64SavedFixCollisionBugs;
+    sMb64SavedFixCollisionBugsValid = false;
 }
 
 static const s8 sMb64SkyboxMap[] = {
@@ -147,6 +168,7 @@ static int mb64_integration_load_internal(const char *path, bool force) {
     const u32 loadMs = mb64_integration_now_ms() - loadStartMs;
     sMb64IntegrationTiming.loadMs = loadMs;
     if (gMb64Level == NULL) {
+        mb64_integration_restore_collision_selection();
         printf("[MB64_INTEGRATION] ERROR: failed to load %s load_ms=%u\n", path, loadMs);
         return 0;
     }
@@ -190,7 +212,20 @@ int mb64_integration_request_load(const char *path) {
     snprintf(sMb64PendingLoadPath, sizeof(sMb64PendingLoadPath), "%s", path);
     sMb64PendingLoad = 1;
     sMb64PendingLoadForce = 1;
+    sMb64PendingLoadFreshSpawn = 0;
     printf("[MB64_INTEGRATION] queued load %s\n", sMb64PendingLoadPath);
+    return 1;
+}
+
+int mb64_integration_request_host_synced_load(const char *path) {
+    if (path == NULL || path[0] == '\0') {
+        return 0;
+    }
+    snprintf(sMb64PendingLoadPath, sizeof(sMb64PendingLoadPath), "%s", path);
+    sMb64PendingLoad = 1;
+    sMb64PendingLoadForce = 1;
+    sMb64PendingLoadFreshSpawn = 1;
+    printf("[MB64_INTEGRATION] queued host-synced load %s fresh_spawn=1\n", sMb64PendingLoadPath);
     return 1;
 }
 
@@ -199,11 +234,15 @@ int mb64_integration_update(void) {
     if (sMb64PendingLoad) {
         char path[sizeof(sMb64PendingLoadPath)];
         int force = sMb64PendingLoadForce;
+        int freshSpawn = sMb64PendingLoadFreshSpawn;
         snprintf(path, sizeof(path), "%s", sMb64PendingLoadPath);
         sMb64PendingLoad = 0;
         sMb64PendingLoadForce = 0;
+        sMb64PendingLoadFreshSpawn = 0;
         sMb64PendingLoadPath[0] = '\0';
+        sMb64ApplyMoveMario = freshSpawn ? 0 : 1;
         if (!mb64_integration_load_internal(path, force != 0)) {
+            sMb64ApplyMoveMario = 1;
             return 0;
         }
         changed = 1;
@@ -217,11 +256,14 @@ int mb64_integration_update(void) {
     const u32 applyStartMs = mb64_integration_now_ms();
     mb64_integration_apply_theme(gMb64Level);
     mb64_render_on_level_init();
+    mb64_integration_enable_collision_selection();
     const u32 collisionStartMs = mb64_integration_now_ms();
     mb64_collision_load(gMb64Level);
     const u32 collisionMs = mb64_integration_now_ms() - collisionStartMs;
     sMb64IntegrationTiming.collisionMs = collisionMs;
-    mb64_collision_set_spawn(gMb64Level);
+    const bool moveMario = sMb64ApplyMoveMario != 0;
+    sMb64ApplyMoveMario = 1;
+    mb64_collision_set_spawn(gMb64Level, moveMario);
     const u32 objectsStartMs = mb64_integration_now_ms();
     mb64_objects_spawn(gMb64Level);
     const u32 objectsMs = mb64_integration_now_ms() - objectsStartMs;
@@ -231,6 +273,9 @@ int mb64_integration_update(void) {
     printf("[MB64_INTEGRATION] active area applied tiles=%u objs=%u collision_ms=%u objects_ms=%u total_ms=%u\n",
            gMb64Level->header.tile_count, gMb64Level->header.object_count,
            collisionMs, objectsMs, sMb64IntegrationTiming.activeAreaTotalMs);
+    if (!moveMario) {
+        printf("[MB64_INTEGRATION] host-synced load recorded spawn without direct Mario move\n");
+    }
     return 1;
 }
 
@@ -318,6 +363,10 @@ void mb64_integration_get_timing(struct Mb64IntegrationTiming *timing) {
         return;
     }
     *timing = sMb64IntegrationTiming;
+}
+
+const char *mb64_integration_loaded_path(void) {
+    return sMb64LoadedPath;
 }
 
 static s32 mb64_integration_col_pos_to_grid(f32 pos) {
@@ -424,10 +473,13 @@ void mb64_integration_free(void) {
     mb64_objects_free();
     mb64_free(gMb64Level);
     mb64_integration_apply_theme(NULL);
+    mb64_integration_restore_collision_selection();
     gMb64Level       = NULL;
     sMb64LoadedPath[0] = '\0';
     sMb64PendingActiveAreaApply = 0;
     sMb64PendingLoad = 0;
+    sMb64PendingLoadFreshSpawn = 0;
+    sMb64ApplyMoveMario = 1;
     sMb64PendingLoadPath[0] = '\0';
     sMb64IntegrationTiming = (struct Mb64IntegrationTiming) { 0 };
     gMb64TileCount   = 0;

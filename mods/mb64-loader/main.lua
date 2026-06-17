@@ -74,6 +74,11 @@ local gCollisionStuckLastLogFrame = -9999
 local gInputDebug = mb64_get_env("MB64_DEBUG_INPUT") == "1"
 local gLastInputDebugSignature = ""
 local gLastInputDebugFrame = -9999
+local gPeerDeathPlaneProbe = mb64_get_env("MB64_E2E_PEER_DEATH_PLANE_PROBE") == "1"
+local gPeerDeathPlaneProbeLevel = mb64_get_env("MB64_E2E_PEER_DEATH_PLANE_LEVEL")
+local gPeerDeathPlaneProbeStarted = false
+local gPeerDeathPlaneProbeEarliestFrame = 0
+local gPeerDeathPlaneProbeLastSkipFrame = -9999
 
 local gLevels = {}
 local gSelectedIndex = 1
@@ -82,6 +87,7 @@ local gLoadStatus = "not loaded"
 local gLevelInfo = nil
 local gQueuedPath = nil
 local gQueuedFrame = 0
+local gQueuedHostSyncFreshSpawn = false
 local gModsReady = false
 local gAppliedHostLevelVersion = 0
 local gPendingHostTransfer = nil
@@ -89,6 +95,7 @@ local gNetworkLoadingActive = false
 local gNetworkLoadingName = ""
 local gNetworkLoadingVersion = 0
 local gFrameCount = 0
+local gLastHostSyncProbeFrame = -9999
 local gLastE2eCommand = ""
 local gLastE2eFocusTarget = ""
 local gLastE2eFocusSerial = -1
@@ -145,8 +152,20 @@ local function basename(path)
     return (path:gsub("\\", "/"):match("([^/]+)$") or path)
 end
 
+local function mb64_multiplayer_log(message)
+    local line = "[MB64_MULTIPLAYER] " .. message
+    log_to_console(line, CONSOLE_MESSAGE_INFO)
+    if print ~= nil then
+        print(line)
+    end
+end
+
 local function mb64_level_stem(name)
     return (basename(name or ""):gsub("%.mb64$", ""))
+end
+
+local function mb64_normalized_level_stem(name)
+    return mb64_level_stem(name):lower():gsub("[^a-z0-9]+", "")
 end
 
 local function hud_text(text)
@@ -163,6 +182,7 @@ end
 
 local refresh_levels
 local load_selected
+local apply_host_level_sync
 
 local function is_host_authority()
     return network_is_server == nil or network_is_server()
@@ -177,6 +197,16 @@ local function publish_host_level(path)
     gGlobalSyncTable.mb64ActiveLevelHash = info ~= nil and info.exists and (info.hash or "") or ""
     gGlobalSyncTable.mb64ActiveLevelVersion = (tonumber(gGlobalSyncTable.mb64ActiveLevelVersion) or 0) + 1
     gAppliedHostLevelVersion = tonumber(gGlobalSyncTable.mb64ActiveLevelVersion) or 0
+end
+
+local function republish_host_level()
+    if not is_host_authority() then return end
+    if gCurrentPath == nil or gCurrentPath == "" then return end
+    if gLevelInfo == nil and mb64_get_loaded_level_info ~= nil then
+        gLevelInfo = mb64_get_loaded_level_info()
+    end
+    if gLevelInfo == nil then return end
+    publish_host_level(gCurrentPath)
 end
 
 local function update_network_loading_e2e()
@@ -305,6 +335,15 @@ local function select_delta(delta)
     select_level(gSelectedIndex + delta)
 end
 
+local function menu_page_count()
+    local count = math.max(1, math.ceil(#gLevels / MOD_MENU_LEVEL_BUTTON_LIMIT))
+    return count
+end
+
+local function selected_page_number()
+    return math.max(1, math.min(menu_page_count(), math.floor((gSelectedIndex - 1) / MOD_MENU_LEVEL_BUTTON_LIMIT) + 1))
+end
+
 local function acknowledge_menu_selector()
     refresh_levels()
     local level = selected_level()
@@ -333,8 +372,10 @@ local function do_load(source)
         gLevelInfo = mb64_get_loaded_level_info()
         gLoadStatus = "loaded " .. basename(gCurrentPath)
         gQueuedPath = nil
+        gQueuedHostSyncFreshSpawn = false
         if hostSynced then
             leave_network_loading(nil)
+            mb64_multiplayer_log(string.format("role=client event=loaded path=%s source=direct", gCurrentPath))
         end
         if not hostSynced then
             publish_host_level(gCurrentPath)
@@ -371,8 +412,11 @@ local function request_host_synced_load(path, version)
             gLoadStatus = "syncing " .. basename(gCurrentPath)
             gQueuedPath = gCurrentPath
             gQueuedFrame = gFrameCount
+            gQueuedHostSyncFreshSpawn = true
+            mb64_multiplayer_log(string.format("role=client event=host-level-requested version=%d path=%s", tonumber(version) or 0, gCurrentPath))
         else
             gLoadStatus = "FAILED host sync " .. basename(gCurrentPath)
+            gQueuedHostSyncFreshSpawn = false
             leave_network_loading(version)
         end
     else
@@ -439,19 +483,17 @@ hook_mod_menu_inputbox("Level path", gCurrentPath, 256, function(newPath)
     gCurrentPath = newPath
 end)
 
-hook_mod_menu_button("Previous MB64 level", function()
-    select_delta(-1)
-end)
-
-hook_mod_menu_button("Next MB64 level", function()
-    select_delta(1)
-end)
-
-hook_mod_menu_button("Load selected MB64 level", function()
-    load_selected()
-end)
-
 hook_mod_menu_text("MB64 levels")
+
+hook_mod_menu_button("<", function()
+    select_delta(-MOD_MENU_LEVEL_BUTTON_LIMIT)
+end)
+
+hook_mod_menu_text(string.format("Page %d/%d", selected_page_number(), menu_page_count()))
+
+hook_mod_menu_button(">", function()
+    select_delta(MOD_MENU_LEVEL_BUTTON_LIMIT)
+end)
 
 for i = 1, math.min(#gLevels, MOD_MENU_LEVEL_BUTTON_LIMIT) do
     local levelIndex = i
@@ -462,7 +504,7 @@ for i = 1, math.min(#gLevels, MOD_MENU_LEVEL_BUTTON_LIMIT) do
 end
 
 if #gLevels > MOD_MENU_LEVEL_BUTTON_LIMIT then
-    hook_mod_menu_text(string.format("%d more levels available via previous/next and load selected", #gLevels - MOD_MENU_LEVEL_BUTTON_LIMIT))
+    hook_mod_menu_text(string.format("%d more levels available via page controls", #gLevels - MOD_MENU_LEVEL_BUTTON_LIMIT))
 end
 
 hook_mod_menu_text("Open the pause menu, choose Mods, then MB64 Level Loader.")
@@ -502,6 +544,20 @@ local function on_mods_loaded()
     end
 end
 hook_event(HOOK_ON_MODS_LOADED, on_mods_loaded)
+
+local function on_sync_valid()
+    if is_host_authority() then
+        republish_host_level()
+    else
+        apply_host_level_sync()
+    end
+end
+hook_event(HOOK_ON_SYNC_VALID, on_sync_valid)
+
+local function on_player_connected()
+    republish_host_level()
+end
+hook_event(HOOK_ON_PLAYER_CONNECTED, on_player_connected)
 
 local function keep_e2e_cheats_enabled()
     if not gE2eGodMode or gPlayerSyncTable[0] == nil then return end
@@ -599,8 +655,34 @@ local function update_lua_camera_spin()
     if camera_freeze ~= nil then camera_freeze() end
 end
 
+local function maybe_start_peer_death_plane_probe(source)
+    if gPeerDeathPlaneProbe and not gPeerDeathPlaneProbeStarted and gFrameCount < gPeerDeathPlaneProbeEarliestFrame then
+        return
+    end
+    if gPeerDeathPlaneProbe
+        and not gPeerDeathPlaneProbeStarted
+        and not is_host_authority()
+        and not gNetworkLoadingActive
+        and gLevelInfo ~= nil
+        and mb64_e2e_start_death_plane_probe ~= nil then
+        local expected = mb64_normalized_level_stem(gPeerDeathPlaneProbeLevel or "")
+        local actual = mb64_normalized_level_stem(gCurrentPath or "")
+        if expected == "" or actual:find(expected, 1, true) ~= nil then
+            gPeerDeathPlaneProbeStarted = true
+            mb64_multiplayer_log(string.format("role=client event=peer-death-plane-probe-start source=%s path=%s", source or "unknown", gCurrentPath))
+            mb64_e2e_start_death_plane_probe()
+        else
+            if gFrameCount - gPeerDeathPlaneProbeLastSkipFrame > 30 then
+                gPeerDeathPlaneProbeLastSkipFrame = gFrameCount
+                mb64_multiplayer_log(string.format("role=client event=peer-death-plane-probe-skip source=%s reason=level-mismatch expected=%s actual=%s", source or "unknown", expected, actual))
+            end
+        end
+    end
+end
+
 local function update_selector()
     gFrameCount = gFrameCount + 1
+    maybe_start_peer_death_plane_probe("update")
     if mb64_e2e_request_focus ~= nil then
         local target, serial = read_e2e_focus_request()
         if target ~= nil and target ~= "" and
@@ -622,6 +704,7 @@ local function update_selector()
             command = command:gsub("^%s+", ""):gsub("%s+$", "")
             if command ~= "" and command ~= gLastE2eCommand then
                 gLastE2eCommand = command
+                log_to_console(string.format("[MB64_E2E_COMMAND] role=%s command=%s", is_host_authority() and "host" or "client", command), CONSOLE_MESSAGE_INFO)
                 local path = command:match("^load:(.+)$")
                 if path ~= nil and path ~= "" then
                     gCurrentPath = path
@@ -704,8 +787,10 @@ end
 hook_event(HOOK_UPDATE, update_selector)
 hook_event(HOOK_UPDATE, update_lua_camera_spin)
 
-local function apply_host_level_sync()
+apply_host_level_sync = function()
     if is_host_authority() or not gModsReady then return end
+    if gFrameCount - gLastHostSyncProbeFrame < 30 then return end
+    gLastHostSyncProbeFrame = gFrameCount
     local version = tonumber(gGlobalSyncTable.mb64ActiveLevelVersion) or 0
     if version <= 0 or version == gAppliedHostLevelVersion then return end
 
@@ -841,8 +926,22 @@ local function refresh_queued_load_status()
     gLevelInfo = info
     gLoadStatus = "loaded " .. basename(gQueuedPath)
     publish_host_level(gQueuedPath)
+    if gQueuedHostSyncFreshSpawn then
+        local np = gNetworkPlayers[0]
+        local level = np ~= nil and np.currLevelNum or LEVEL_BOB
+        local area = np ~= nil and np.currAreaIndex or 1
+        local act = np ~= nil and np.currActNum or 1
+        mb64_multiplayer_log(string.format("role=client event=loaded path=%s objects=%.0f", gQueuedPath, tonumber(info.objects or 0) or 0))
+        if warp_to_level ~= nil then
+            warp_to_level(level, area, act)
+            mb64_multiplayer_log(string.format("role=client event=fresh-spawn-request level=%d area=%d act=%d", level, area, act))
+            gPeerDeathPlaneProbeEarliestFrame = gFrameCount + 90
+        end
+    end
     gQueuedPath = nil
+    gQueuedHostSyncFreshSpawn = false
     leave_network_loading(nil)
+    maybe_start_peer_death_plane_probe("queued-load-complete")
 end
 hook_event(HOOK_UPDATE, refresh_queued_load_status)
 

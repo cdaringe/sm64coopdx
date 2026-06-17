@@ -24,6 +24,10 @@ int mb64_integration_load(const char *path);
 /* Queue an .mb64 load for the next MB64 integration update. */
 int mb64_integration_request_load(const char *path);
 
+/* Queue a host-synced peer load; spawn info is recorded but Mario is not
+ * directly moved during the load, so Lua can trigger a fresh same-level warp. */
+int mb64_integration_request_host_synced_load(const char *path);
+
 /* Apply a pending active-area MB64 reload outside Lua callbacks. */
 int mb64_integration_update(void);
 
@@ -62,5 +66,8 @@ u16 mb64_integration_music_sequence_for_e2e(u8 mb64Seq);
 
 /* Latest MB64 integration timing breakdown for observability/E2E reports. */
 void mb64_integration_get_timing(struct Mb64IntegrationTiming *timing);
+
+/* Absolute/relative path of the currently loaded MB64 file, or "" when inactive. */
+const char *mb64_integration_loaded_path(void);
 
 #endif /* MB64_INTEGRATION_H */

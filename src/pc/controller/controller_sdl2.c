@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <stdlib.h>
 #include <math.h>
 
 #if defined(_WIN32)
@@ -51,6 +52,11 @@ static bool joy_buttons[MAX_JOYBUTTONS] = { false };
 static u32 last_mouse = VK_INVALID;
 static u32 last_joybutton = VK_INVALID;
 static u32 last_gamepad = 0;
+
+static bool mb64_e2e_disable_external_input(void) {
+    const char *value = getenv("MB64_E2E_DISABLE_EXTERNAL_INPUT");
+    return value != NULL && value[0] != '\0' && value[0] != '0';
+}
 
 static s16 invert_s16(s16 val) {
     if (val == -0x8000) return 0x7FFF;
@@ -102,13 +108,18 @@ static void controller_sdl_bind(void) {
 }
 
 static void controller_sdl_init(void) {
+    if (mb64_e2e_disable_external_input()) {
+        configDisableGamepads = true;
+    }
+
     // Allows game to be controlled by gamepad when not in focus
     if (configBackgroundGamepad) {
         SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     }
     sBackgroundGamepad = configBackgroundGamepad;
 
-    if (SDL_Init(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0) {
+    const Uint32 initFlags = configDisableGamepads ? SDL_INIT_EVENTS : (SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS);
+    if (SDL_Init(initFlags) != 0) {
         fprintf(stderr, "SDL init error: %s\n", SDL_GetError());
         return;
     }
@@ -118,19 +129,21 @@ static void controller_sdl_init(void) {
     WIN_UpdateKeymap();
 #endif
 
-    haptics_enabled = (SDL_InitSubSystem(SDL_INIT_HAPTIC) == 0);
+    haptics_enabled = !configDisableGamepads && (SDL_InitSubSystem(SDL_INIT_HAPTIC) == 0);
 
     // try loading an external gamecontroller mapping file
     uint64_t gcsize = 0;
-    void *gcdata = fs_load_file("gamecontrollerdb.txt", &gcsize);
-    if (gcdata && gcsize) {
-        SDL_RWops *rw = SDL_RWFromConstMem(gcdata, gcsize);
-        if (rw) {
-            int nummaps = SDL_GameControllerAddMappingsFromRW(rw, SDL_TRUE);
-            if (nummaps >= 0)
-                printf("loaded %d controller mappings from 'gamecontrollerdb.txt'\n", nummaps);
+    if (!configDisableGamepads) {
+        void *gcdata = fs_load_file("gamecontrollerdb.txt", &gcsize);
+        if (gcdata && gcsize) {
+            SDL_RWops *rw = SDL_RWFromConstMem(gcdata, gcsize);
+            if (rw) {
+                int nummaps = SDL_GameControllerAddMappingsFromRW(rw, SDL_TRUE);
+                if (nummaps >= 0)
+                    printf("loaded %d controller mappings from 'gamecontrollerdb.txt'\n", nummaps);
+            }
+            free(gcdata);
         }
-        free(gcdata);
     }
 
     if (gNewCamera.isMouse) { controller_mouse_enter_relative(); }

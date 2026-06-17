@@ -1069,7 +1069,9 @@ static int smlua_mb64_request_load_file_common(lua_State* L, bool hostSynced) {
         lua_pushboolean(L, 0);
         return 1;
     }
-    int ok = mb64_integration_request_load(path);
+    int ok = hostSynced
+        ? mb64_integration_request_host_synced_load(path)
+        : mb64_integration_request_load(path);
     LOG_INFO("MB64 mod: %s(\"%s\") -> %s",
              hostSynced ? "mb64_request_host_synced_load_file" : "mb64_request_load_file",
              path, ok ? "queued" : "fail");

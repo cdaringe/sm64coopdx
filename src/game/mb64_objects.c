@@ -84,6 +84,9 @@
 #endif
 
 #define MB64_INTERACT_NONE 0
+#define MB64_OBJECT_SYNC_ID_BASE 2048
+#define MB64_OBJECT_SYNC_ID_LIMIT (SYNC_ID_BLOCK_SIZE - 1)
+#define MB64_OBJECT_SYNC_DISTANCE 12000.0f
 
 Gfx *geo_set_color_env(s32 callContext, struct GraphNode *node, UNUSED void *context) {
     Gfx *dlStart;
@@ -1696,7 +1699,7 @@ void bhv_mb64_exclamation_box_loop(void) {
 }
 
 static struct ObjectHitbox sMb64BulletBillHitbox = {
-    /* interactType:      */ INTERACT_DAMAGE,
+    .interactType = INTERACT_DAMAGE,
 };
 
 static struct ObjectHitbox sMb64PokeyBodyPartHitbox = {
@@ -4738,6 +4741,44 @@ static void mb64_objects_add_network_category(struct Mb64ObjectNetworkDiagnostic
     }
 }
 
+static u32 mb64_authored_sync_id(u32 authoredIndex) {
+    const u32 syncId = MB64_OBJECT_SYNC_ID_BASE + authoredIndex;
+    return syncId <= MB64_OBJECT_SYNC_ID_LIMIT ? syncId : 0;
+}
+
+static void mb64_init_authored_object_sync(struct Object *obj, u32 authoredIndex,
+                                           u32 *syncCandidates, u32 *syncInitialized) {
+    if (obj == NULL) {
+        return;
+    }
+
+    if (syncCandidates != NULL) {
+        (*syncCandidates)++;
+    }
+    if (obj->oSyncID == 0) {
+        obj->oSyncID = mb64_authored_sync_id(authoredIndex);
+    }
+
+    struct SyncObject *so = sync_object_init(obj, MB64_OBJECT_SYNC_DISTANCE);
+    if (so == NULL) {
+        return;
+    }
+    so->syncDeathEvent = true;
+    if (syncInitialized != NULL) {
+        (*syncInitialized)++;
+    }
+
+    if (so->extraFieldCount == 0) {
+        sync_object_init_field(obj, &obj->oAction);
+        sync_object_init_field(obj, &obj->oTimer);
+        sync_object_init_field(obj, &obj->oAnimState);
+        sync_object_init_field(obj, &obj->oInteractStatus);
+        sync_object_init_field(obj, &obj->oMoveFlags);
+        sync_object_init_field(obj, &obj->oBehParams);
+        sync_object_init_field(obj, &obj->oBehParams2ndByte);
+    }
+}
+
 const struct Mb64ObjectNetworkDiagnosticCount *mb64_objects_network_diagnostic(
     const struct Mb64ObjectNetworkDiagnostics *diag,
     enum Mb64ObjectNetworkDiagnosticKind kind) {
@@ -5631,7 +5672,9 @@ struct Object *mb64_objects_stage_bullet_bill_for_e2e(f32 x, f32 y, f32 z, s16 y
     return bullet;
 }
 
-static bool mb64_spawn_hidden_star_trigger_proxy(const mb64_obj_t *src, u32 *failed, u32 *dropped) {
+static bool mb64_spawn_hidden_star_trigger_proxy(const mb64_obj_t *src, u32 authoredIndex,
+                                                u32 *failed, u32 *dropped,
+                                                u32 *syncCandidates, u32 *syncInitialized) {
     if (sSpawnedObjectCount >= MB64_OBJECT_LIMIT) {
         if (dropped != NULL) {
             (*dropped)++;
@@ -5664,6 +5707,7 @@ static bool mb64_spawn_hidden_star_trigger_proxy(const mb64_obj_t *src, u32 *fai
     trigger->oMb64AuthoredType = src->type;
     trigger->oMb64AuthoredImbue = src->imbue;
     trigger->oImbue = src->imbue;
+    mb64_init_authored_object_sync(trigger, authoredIndex, syncCandidates, syncInitialized);
     sSpawnedObjects[sSpawnedObjectCount++] = trigger;
     printf("[MB64_OBJECTS] synthesized_hidden_star_trigger grid=(%u,%u,%u) pos=(%.1f,%.1f,%.1f)\n",
            src->x, src->y, src->z,
@@ -5681,6 +5725,8 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     u8 secretCount = 0;
     bool hasTrigger = false;
     bool hasTriggerStar = false;
+    u32 syncCandidates = 0;
+    u32 syncInitialized = 0;
 
     mb64_objects_free();
     mb64_validate_expected_object_assets();
@@ -5722,7 +5768,8 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         for (u32 i = 0; lvl->objects != NULL && i < lvl->header.object_count; i++) {
             const mb64_obj_t *src = &lvl->objects[i];
             if (mb64_object_is_star_trigger_source(src)) {
-                (void)mb64_spawn_hidden_star_trigger_proxy(src, &failed, &dropped);
+                (void)mb64_spawn_hidden_star_trigger_proxy(src, lvl->header.object_count + i, &failed, &dropped,
+                                                           &syncCandidates, &syncInitialized);
             }
         }
     }
@@ -5840,6 +5887,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         obj->oMb64AuthoredType = src->type;
         obj->oMb64AuthoredImbue = src->imbue;
         obj->oImbue = src->imbue;
+        mb64_init_authored_object_sync(obj, i, &syncCandidates, &syncInitialized);
         sSpawnedObjects[sSpawnedObjectCount++] = obj;
         mb64_log_object_binding(src, adapter, "spawned", model, obj);
     }
@@ -5856,10 +5904,11 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     sLastSpawnDiagnostics.vanillaRemovedObjectCount = vanillaRemoved;
     sLastSpawnDiagnostics.vanillaRemainingObjectCount = mb64_objects_count_vanilla_level_objects();
 
-    printf("[MB64_OBJECTS] spawned=%u unsupported=%u skipped=%u failed=%u dropped=%u vanilla_removed=%u vanilla_remaining=%u total=%u red_coins=%u\n",
+    printf("[MB64_OBJECTS] spawned=%u unsupported=%u skipped=%u failed=%u dropped=%u vanilla_removed=%u vanilla_remaining=%u total=%u red_coins=%u sync=%u/%u deterministic_base=%u\n",
            sSpawnedObjectCount, unsupportedCount, skipped, failed, dropped,
            vanillaRemoved, sLastSpawnDiagnostics.vanillaRemainingObjectCount,
-           lvl->header.object_count, redCoinCount);
+           lvl->header.object_count, redCoinCount, syncInitialized, syncCandidates,
+           MB64_OBJECT_SYNC_ID_BASE);
     for (u32 type = 0; type < MB64_OBJECT_TYPE_COUNT; type++) {
         if (unsupported[type] != 0) {
             const char *name = sAdapters[type].name != NULL ? sAdapters[type].name : "unknown";

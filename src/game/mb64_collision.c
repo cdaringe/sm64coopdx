@@ -228,7 +228,7 @@ f32 mb64_collision_find_water_level(f32 x, f32 y, f32 z) {
     return waterBlockHeight > waterPlaneHeight ? waterBlockHeight : waterPlaneHeight;
 }
 
-static void mb64_collision_apply_spawn(s16 wx, s16 wy, s16 wz, s16 yaw) {
+static void mb64_collision_apply_spawn(s16 wx, s16 wy, s16 wz, s16 yaw, bool moveMario) {
     for (u16 i = 0; i < MAX_PLAYERS; i++) {
         gPlayerSpawnInfos[i].startPos[0] = wx;
         gPlayerSpawnInfos[i].startPos[1] = wy;
@@ -241,7 +241,7 @@ static void mb64_collision_apply_spawn(s16 wx, s16 wy, s16 wz, s16 yaw) {
     sLastSpawnYaw = yaw;
     sLastSpawnValid = true;
 
-    if (gMarioState != NULL) {
+    if (moveMario && gMarioState != NULL) {
         gMarioState->pos[0] = (f32)wx;
         gMarioState->pos[1] = (f32)wy;
         gMarioState->pos[2] = (f32)wz;
@@ -1063,7 +1063,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
     mb64_free_render_mesh(&mesh);
 }
 
-void mb64_collision_set_spawn(const mb64_level_t *lvl) {
+void mb64_collision_set_spawn(const mb64_level_t *lvl, bool moveMario) {
     if (lvl == NULL || lvl->tiles == NULL || lvl->header.tile_count == 0) return;
 
     sLastSpawnAuthored = false;
@@ -1099,7 +1099,7 @@ void mb64_collision_set_spawn(const mb64_level_t *lvl) {
                 sLastSpawnX = (f32)wx;
                 sLastSpawnY = (f32)wy;
                 sLastSpawnZ = (f32)wz;
-                mb64_collision_apply_spawn(wx, wy, wz, yaw);
+                mb64_collision_apply_spawn(wx, wy, wz, yaw, moveMario);
                 printf("[MB64_COLLISION] spawn -> (%d, %d, %d) authored=1 object_grid(%u,%u,%u) rot=%u marker_y=%d floor=%.1f gap=%.1f\n",
                        (int)wx, (int)wy, (int)wz,
                        obj->x, obj->y, obj->z, obj->rot,
@@ -1123,7 +1123,7 @@ void mb64_collision_set_spawn(const mb64_level_t *lvl) {
                 sLastSpawnX = (f32)wx;
                 sLastSpawnY = (f32)wy;
                 sLastSpawnZ = (f32)wz;
-                mb64_collision_apply_spawn(wx, wy, wz, yaw);
+                mb64_collision_apply_spawn(wx, wy, wz, yaw, moveMario);
                 printf("[MB64_COLLISION] spawn -> (%d, %d, %d) authored=0 unsafe_authored_grid(%u,%u,%u) fallback_tile(%d,%d,%d) rot=%u marker_y=%d floor=%.1f gap=%.1f clearance=%d\n",
                        (int)wx, (int)wy, (int)wz,
                        obj->x, obj->y, obj->z,
@@ -1142,7 +1142,7 @@ void mb64_collision_set_spawn(const mb64_level_t *lvl) {
             sLastSpawnX = (f32)wx;
             sLastSpawnY = (f32)wy;
             sLastSpawnZ = (f32)wz;
-            mb64_collision_apply_spawn(wx, wy, wz, yaw);
+            mb64_collision_apply_spawn(wx, wy, wz, yaw, moveMario);
             printf("[MB64_COLLISION] WARNING: spawn -> (%d, %d, %d) authored=1 unsafe_no_fallback object_grid(%u,%u,%u) rot=%u marker_y=%d floor=%.1f gap=%.1f\n",
                    (int)wx, (int)wy, (int)wz,
                    obj->x, obj->y, obj->z, obj->rot,
@@ -1173,7 +1173,7 @@ void mb64_collision_set_spawn(const mb64_level_t *lvl) {
     sLastSpawnX = (f32)wx;
     sLastSpawnY = (f32)wy;
     sLastSpawnZ = (f32)wz;
-    mb64_collision_apply_spawn(wx, wy, wz, 0);
+    mb64_collision_apply_spawn(wx, wy, wz, 0, moveMario);
 
     printf("[MB64_COLLISION] spawn -> (%d, %d, %d) authored=0 above tile grid(%d,%d,%d) clearance=%d\n",
            (int)wx, (int)wy, (int)wz, best_tx, best_ty, best_tz, best_clearance);

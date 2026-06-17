@@ -48,7 +48,7 @@ void mb64_collision_free(void);
  * gPlayerSpawnInfos[0] so the same position is used on respawn.
  * Safe to call with NULL (no-op).
  */
-void mb64_collision_set_spawn(const mb64_level_t *lvl);
+void mb64_collision_set_spawn(const mb64_level_t *lvl, bool moveMario);
 
 /**
  * Re-apply the last MB64 spawn to CoopDx spawn state after a host warp has

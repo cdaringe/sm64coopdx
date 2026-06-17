@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include <stdbool.h>
+#include <stdlib.h>
 #include <math.h>
 
 #if defined(_WIN32)
@@ -61,6 +62,11 @@ static int num_joy_axes = 0;
 static int num_joy_buttons = 0;
 static int num_joy_hats = 0;
 
+static bool mb64_e2e_disable_external_input(void) {
+    const char *value = getenv("MB64_E2E_DISABLE_EXTERNAL_INPUT");
+    return value != NULL && value[0] != '\0' && value[0] != '0';
+}
+
 static inline void controller_add_binds(const u32 mask, const u32 *btns) {
     for (u32 i = 0; i < MAX_BINDS; ++i) {
         if (btns[i] >= VK_BASE_SDL_GAMEPAD && btns[i] <= VK_BASE_SDL_GAMEPAD + VK_SIZE) {
@@ -106,12 +112,16 @@ static void controller_sdl_bind(void) {
 }
 
 static void controller_sdl_init(void) {
-    if (SDL_Init(SDL_INIT_JOYSTICK) != 0) {
+    if (mb64_e2e_disable_external_input()) {
+        configDisableGamepads = true;
+    }
+
+    if (!configDisableGamepads && SDL_Init(SDL_INIT_JOYSTICK) != 0) {
         fprintf(stderr, "SDL init error: %s\n", SDL_GetError());
         return;
     }
 
-    if (SDL_NumJoysticks() > 0)
+    if (!configDisableGamepads && SDL_NumJoysticks() > 0)
         sdl_joy = SDL_JoystickOpen(0);
 
     if (sdl_joy) {

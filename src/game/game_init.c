@@ -27,6 +27,7 @@
 #include "bettercamera.h"
 #include "hud.h"
 #include "pc/controller/controller_mouse.h"
+#include <stdlib.h>
 
 // FIXME: I'm not sure all of these variables belong in this file, but I don't
 // know of a good way to split them
@@ -459,11 +460,30 @@ void run_demo_inputs(void) {
 
 // update the controller struct with available inputs if present.
 void read_controller_inputs(void) {
+    static s8 sE2eDisableExternalInput = -1;
+    if (sE2eDisableExternalInput < 0) {
+        const char *value = getenv("MB64_E2E_DISABLE_EXTERNAL_INPUT");
+        sE2eDisableExternalInput = (value != NULL && value[0] != '\0' && value[0] != '0') ? 1 : 0;
+    }
     // If any controllers are plugged in, update the
     // controller information.
     if (gControllerBits) {
         osRecvMesg(&gSIEventMesgQueue, &D_80339BEC, OS_MESG_BLOCK);
         osContGetReadData(gInteractableOverridePad ? &gInteractablePad : &gControllerPads[0]);
+    }
+    if (sE2eDisableExternalInput) {
+        for (s32 i = 0; i < 4; i++) {
+            gControllerPads[i].stick_x = 0;
+            gControllerPads[i].stick_y = 0;
+            gControllerPads[i].ext_stick_x = 0;
+            gControllerPads[i].ext_stick_y = 0;
+            gControllerPads[i].button = 0;
+        }
+        gInteractablePad.stick_x = 0;
+        gInteractablePad.stick_y = 0;
+        gInteractablePad.ext_stick_x = 0;
+        gInteractablePad.ext_stick_y = 0;
+        gInteractablePad.button = 0;
     }
     run_demo_inputs();
 

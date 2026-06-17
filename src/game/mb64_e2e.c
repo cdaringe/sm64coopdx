@@ -106,6 +106,18 @@ static f32 sMb64E2eFlatSeamWalkMaxFloor = -100000.0f;
 static Vec3f sMb64E2eFlatSeamWalkStart = { 0.0f, 0.0f, 0.0f };
 static Vec3f sMb64E2eFlatSeamWalkDir = { 0.0f, 0.0f, 0.0f };
 static s16 sMb64E2eFlatSeamWalkYaw = 0;
+static s32 sMb64E2eHillSandProbePassed = -1;
+static s32 sMb64E2eHillSandProbeFloorType = -1;
+static s32 sMb64E2eHillSandProbeExpectedSurface = -1;
+static s32 sMb64E2eHillSandProbeTileType = -1;
+static s32 sMb64E2eHillSandProbeTileMat = -1;
+static f32 sMb64E2eHillSandProbeFloorGap = 100000.0f;
+static f32 sMb64E2eHillSandProbeNormalY = -1.0f;
+static s32 sMb64E2eHillSandProbeGridX = -1;
+static s32 sMb64E2eHillSandProbeGridY = -1;
+static s32 sMb64E2eHillSandProbeGridZ = -1;
+static s32 sMb64E2eHillSandProbeSamples = 0;
+static s32 sMb64E2eHillSandProbeFailures = 0;
 static s32 sMb64E2eCliffWalkPassed = -1;
 static s32 sMb64E2eCliffWalkFrames = 0;
 static s32 sMb64E2eCliffWalkWalls = 0;
@@ -637,6 +649,7 @@ void mb64_e2e_write_state(void) {
     static f32 sMinY = 0.0f;
     static f32 sMaxY = 0.0f;
     static bool sHasYRange = false;
+    static u32 sLastPeerObjectSyncLogSignature = 0;
     const char *path = getenv("MB64_E2E_STATE_FILE");
     if (path == NULL || path[0] == '\0') { return; }
     if (gMb64Level == NULL || gMarioState == NULL) { return; }
@@ -672,6 +685,31 @@ void mb64_e2e_write_state(void) {
         mb64_objects_network_diagnostic(&objectDiag, MB64_OBJECT_NETWORK_DIAG_BULLET_BILL);
     const struct Mb64ObjectNetworkDiagnosticCount *flyGuyDiag =
         mb64_objects_network_diagnostic(&objectDiag, MB64_OBJECT_NETWORK_DIAG_FLY_GUY);
+    if (gNetworkType == NT_CLIENT && objectDiag.liveObjectCount > 0) {
+        u32 objectSyncLogSignature =
+            (objectDiag.liveObjectCount & 0xFFu) |
+            ((objectDiag.syncedObjectCount & 0xFFu) << 8) |
+            ((objectDiag.liveDynamicObjectCount & 0xFFu) << 16) |
+            ((objectDiag.syncedDynamicObjectCount & 0xFFu) << 24);
+        if (objectSyncLogSignature != sLastPeerObjectSyncLogSignature) {
+            printf("[MB64_MULTIPLAYER] role=client event=object-sync "
+                   "objects=%u synced=%u dynamic=%u/%u bullies=%u/%u thwomps=%u/%u "
+                   "bulletBills=%u/%u flyGuys=%u/%u\n",
+                   objectDiag.liveObjectCount,
+                   objectDiag.syncedObjectCount,
+                   objectDiag.syncedDynamicObjectCount,
+                   objectDiag.liveDynamicObjectCount,
+                   bullyDiag->syncedObjectCount,
+                   bullyDiag->liveObjectCount,
+                   thwompDiag->syncedObjectCount,
+                   thwompDiag->liveObjectCount,
+                   bulletBillDiag->syncedObjectCount,
+                   bulletBillDiag->liveObjectCount,
+                   flyGuyDiag->syncedObjectCount,
+                   flyGuyDiag->liveObjectCount);
+            sLastPeerObjectSyncLogSignature = objectSyncLogSignature;
+        }
+    }
     const s32 liveStars = count_objects_with_behavior(bhvStar);
     const s32 liveHiddenStars = count_objects_with_behavior(bhvHiddenStar);
     const s32 liveHiddenStarTriggers = count_objects_with_behavior(bhvHiddenStarTrigger);
@@ -746,6 +784,18 @@ void mb64_e2e_write_state(void) {
             "flat_seam_walk_floor_delta %.3f\n"
             "flat_seam_walk_max_gap %.3f\n"
             "flat_seam_walk_bad_action %d\n"
+            "hill_sand_probe_passed %d\n"
+            "hill_sand_probe_floor_type %d\n"
+            "hill_sand_probe_expected_surface %d\n"
+            "hill_sand_probe_tile_type %d\n"
+            "hill_sand_probe_tile_mat %d\n"
+            "hill_sand_probe_floor_gap %.3f\n"
+            "hill_sand_probe_normal_y %.3f\n"
+            "hill_sand_probe_grid_x %d\n"
+            "hill_sand_probe_grid_y %d\n"
+            "hill_sand_probe_grid_z %d\n"
+            "hill_sand_probe_samples %d\n"
+            "hill_sand_probe_failures %d\n"
             "cliff_walk_passed %d\n"
             "cliff_walk_distance %.3f\n"
             "cliff_walk_walls %d\n"
@@ -984,6 +1034,7 @@ void mb64_e2e_write_state(void) {
             "area %d\n"
             "network_type %d\n"
             "network_players %u\n"
+            "mb64_loaded_path %s\n"
             "mb64_objects_active %u\n"
             "mb64_objects_synced %u\n"
             "mb64_objects_spawned %u\n"
@@ -1048,6 +1099,18 @@ void mb64_e2e_write_state(void) {
             (double)sMb64E2eFlatSeamWalkFloorDelta,
             (double)sMb64E2eFlatSeamWalkMaxGap,
             sMb64E2eFlatSeamWalkBadAction,
+            sMb64E2eHillSandProbePassed,
+            sMb64E2eHillSandProbeFloorType,
+            sMb64E2eHillSandProbeExpectedSurface,
+            sMb64E2eHillSandProbeTileType,
+            sMb64E2eHillSandProbeTileMat,
+            (double)sMb64E2eHillSandProbeFloorGap,
+            (double)sMb64E2eHillSandProbeNormalY,
+            sMb64E2eHillSandProbeGridX,
+            sMb64E2eHillSandProbeGridY,
+            sMb64E2eHillSandProbeGridZ,
+            sMb64E2eHillSandProbeSamples,
+            sMb64E2eHillSandProbeFailures,
             sMb64E2eCliffWalkPassed,
             (double)sMb64E2eCliffWalkDistance,
             sMb64E2eCliffWalkWalls,
@@ -1286,6 +1349,7 @@ void mb64_e2e_write_state(void) {
             (int)gCurrAreaIndex,
             (int)gNetworkType,
             (unsigned int)network_player_connected_count(),
+            mb64_integration_loaded_path(),
             objectDiag.liveObjectCount,
             objectDiag.syncedObjectCount,
             spawnDiag.spawnedObjectCount,
@@ -1385,6 +1449,195 @@ static const mb64_tile_t *mb64_e2e_tile_at(u8 x, int y, u8 z);
 static bool mb64_e2e_collision_tile_at(u8 x, int y, u8 z);
 static bool mb64_e2e_tile_is_open_collision(const mb64_tile_t *tile);
 static bool mb64_e2e_place_mario(Vec3f pos);
+static void mb64_e2e_set_valid_camera_offset(Vec3f focus, Vec3f desired);
+static void mb64_e2e_ack_focus(const char *target);
+
+static f32 mb64_e2e_subunit_to_world(s16 value) {
+    return (f32)value * (MB64_E2E_TILE_SCALE / MB64_E2E_TILE_SUBUNITS);
+}
+
+static bool mb64_e2e_material_is_sand_like(u8 material) {
+    return material == MB64_MAT_SAND ||
+           material == MB64_MAT_JRB_SAND ||
+           material == MB64_MAT_MC_SAND;
+}
+
+static bool mb64_e2e_tile_type_is_shaped_ground(u8 tileType) {
+    return (tileType >= TILE_TYPE_SLOPE && tileType <= TILE_TYPE_DLGENTLE) ||
+           tileType == TILE_TYPE_SSLOPE ||
+           tileType == TILE_TYPE_SSLAB;
+}
+
+static void mb64_e2e_mesh_triangle_sample_world(const mb64_mesh_face_t *face,
+                                                u8 ia,
+                                                u8 ib,
+                                                u8 ic,
+                                                f32 u,
+                                                f32 v,
+                                                Vec3f out) {
+    const f32 w = 1.0f - u - v;
+    out[0] = mb64_e2e_subunit_to_world(face->v[ia][0]) * w +
+             mb64_e2e_subunit_to_world(face->v[ib][0]) * u +
+             mb64_e2e_subunit_to_world(face->v[ic][0]) * v;
+    out[1] = ((f32)face->v[ia][1] * w +
+              (f32)face->v[ib][1] * u +
+              (f32)face->v[ic][1] * v) *
+             (MB64_E2E_TILE_SCALE / MB64_E2E_TILE_SUBUNITS);
+    out[2] = mb64_e2e_subunit_to_world(face->v[ia][2]) * w +
+             mb64_e2e_subunit_to_world(face->v[ib][2]) * u +
+             mb64_e2e_subunit_to_world(face->v[ic][2]) * v;
+}
+
+static bool mb64_e2e_hill_sand_sample_ok(const mb64_mesh_face_t *face,
+                                          Vec3f pos,
+                                          s16 expectedSurface,
+                                          f32 *outFloorY,
+                                          s32 *outFloorType,
+                                          f32 *outGap,
+                                          f32 *outNormalY) {
+    struct Surface *floor = NULL;
+    const f32 floorY = find_floor(pos[0], pos[1] + 220.0f, pos[2], &floor);
+    const s32 floorType = floor != NULL ? floor->type : -1;
+    const f32 gap = floor != NULL ? absf(floorY - pos[1]) : 100000.0f;
+    const f32 normalY = floor != NULL ? floor->normal.y : -1.0f;
+    if (outFloorY != NULL) { *outFloorY = floor != NULL ? floorY : pos[1]; }
+    if (outFloorType != NULL) { *outFloorType = floorType; }
+    if (outGap != NULL) { *outGap = gap; }
+    if (outNormalY != NULL) { *outNormalY = normalY; }
+    return floor != NULL &&
+           floorType == expectedSurface &&
+           gap <= 8.0f &&
+           normalY > 0.15f &&
+           mb64_mesh_face_has_terrain_collision(face);
+}
+
+static bool mb64_e2e_focus_hill_sand_clipping(const char *target) {
+    if (target == NULL || strcmp(target, "hill_sand_clipping") != 0 ||
+        gMb64Level == NULL || gMarioState == NULL || gMarioObject == NULL) {
+        return false;
+    }
+
+    mb64_mesh_t mesh;
+    if (!mb64_build_collision_mesh(gMb64Level, &mesh)) {
+        sMb64E2eHillSandProbePassed = 0;
+        printf("[MB64_E2E] hill_sand_clipping failed: collision mesh unavailable\n");
+        return false;
+    }
+
+    const mb64_mesh_face_t *best = NULL;
+    Vec3f bestPos = { 0.0f, 0.0f, 0.0f };
+    f32 bestFloorY = 0.0f;
+    s32 bestFloorType = -1;
+    f32 bestGap = -1.0f;
+    f32 bestNormalY = -1.0f;
+    s16 bestExpectedSurface = -1;
+    sMb64E2eHillSandProbeSamples = 0;
+    sMb64E2eHillSandProbeFailures = 0;
+
+    static const Vec3f triSamples[] = {
+        { 0.333f, 0.333f, 0.0f },
+        { 0.150f, 0.150f, 0.0f },
+        { 0.700f, 0.150f, 0.0f },
+        { 0.150f, 0.700f, 0.0f },
+        { 0.475f, 0.050f, 0.0f },
+        { 0.050f, 0.475f, 0.0f },
+        { 0.475f, 0.475f, 0.0f },
+    };
+
+    for (u32 i = 0; i < mesh.face_count; i++) {
+        const mb64_mesh_face_t *face = &mesh.faces[i];
+        if (face->direction != MB64_MESH_FACE_TOP || face->vertex_count < 3) { continue; }
+        if (!mb64_e2e_material_is_sand_like(face->resolved_material)) { continue; }
+        if (!mb64_mesh_face_has_terrain_collision(face)) { continue; }
+        if (!mb64_e2e_tile_type_is_shaped_ground(face->tile_type)) { continue; }
+
+        const s16 expectedSurface = mb64_collision_surface_for_material(face->resolved_material);
+        const u8 triangleCount = face->vertex_count == 4 ? 2 : 1;
+        for (u8 triangleIndex = 0; triangleIndex < triangleCount; triangleIndex++) {
+            const u8 ia = triangleIndex == 0 ? 0 : 1;
+            const u8 ib = triangleIndex == 0 ? 1 : 3;
+            const u8 ic = 2;
+            const u32 sampleCount = (u32)(sizeof(triSamples) / sizeof(triSamples[0]));
+            for (u32 j = 0; j < sampleCount; j++) {
+                Vec3f pos;
+                f32 floorY;
+                s32 floorType;
+                f32 gap;
+                f32 normalY;
+                mb64_e2e_mesh_triangle_sample_world(
+                    face, ia, ib, ic, triSamples[j][0], triSamples[j][1], pos);
+                const bool sampleOk = mb64_e2e_hill_sand_sample_ok(
+                    face, pos, expectedSurface, &floorY, &floorType, &gap, &normalY);
+                sMb64E2eHillSandProbeSamples++;
+                if (!sampleOk) {
+                    sMb64E2eHillSandProbeFailures++;
+                }
+                if (best == NULL ||
+                    (!sampleOk && sMb64E2eHillSandProbeFailures == 1) ||
+                    (!sampleOk && gap > bestGap) ||
+                    (sMb64E2eHillSandProbeFailures == 0 && gap > bestGap)) {
+                    best = face;
+                    vec3f_copy(bestPos, pos);
+                    bestFloorY = floorY;
+                    bestFloorType = floorType;
+                    bestGap = gap;
+                    bestNormalY = normalY;
+                    bestExpectedSurface = expectedSurface;
+                }
+            }
+        }
+    }
+
+    if (best == NULL) {
+        sMb64E2eHillSandProbePassed = 0;
+        mb64_free_render_mesh(&mesh);
+        printf("[MB64_E2E] hill_sand_clipping failed: no sand-like shaped terrain face\n");
+        return false;
+    }
+
+    sMb64E2eHillSandProbeFloorType = bestFloorType;
+    sMb64E2eHillSandProbeExpectedSurface = bestExpectedSurface;
+    sMb64E2eHillSandProbeTileType = best->tile_type;
+    sMb64E2eHillSandProbeTileMat = best->resolved_material;
+    sMb64E2eHillSandProbeFloorGap = bestGap;
+    sMb64E2eHillSandProbeNormalY = bestNormalY;
+    sMb64E2eHillSandProbeGridX = best->tile_x;
+    sMb64E2eHillSandProbeGridY = best->tile_y;
+    sMb64E2eHillSandProbeGridZ = best->tile_z;
+    sMb64E2eHillSandProbePassed =
+        sMb64E2eHillSandProbeSamples > 0 &&
+        sMb64E2eHillSandProbeFailures == 0 &&
+        sMb64E2eHillSandProbeFloorType == bestExpectedSurface &&
+        sMb64E2eHillSandProbeFloorGap <= 8.0f &&
+        sMb64E2eHillSandProbeNormalY > 0.15f ? 1 : 0;
+
+    Vec3f marioPos = { bestPos[0], bestFloorY, bestPos[2] };
+    mb64_e2e_place_mario(marioPos);
+    vec3f_set(sMb64E2eFocusPoint, bestPos[0], marioPos[1] + 95.0f, bestPos[2]);
+    Vec3f desiredOffset = { 620.0f, 320.0f, 760.0f };
+    mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+    sMb64E2eFocusActive = true;
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = false;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+    mb64_e2e_ack_focus(target);
+    printf("[MB64_E2E] hill_sand_clipping passed=%d samples=%d failures=%d grid=(%d,%d,%d) type=%d mat=%d floor_type=%d expected=%d gap=%.3f normal_y=%.3f pos=(%.1f,%.1f,%.1f)\n",
+           sMb64E2eHillSandProbePassed,
+           sMb64E2eHillSandProbeSamples,
+           sMb64E2eHillSandProbeFailures,
+           sMb64E2eHillSandProbeGridX,
+           sMb64E2eHillSandProbeGridY,
+           sMb64E2eHillSandProbeGridZ,
+           sMb64E2eHillSandProbeTileType,
+           sMb64E2eHillSandProbeTileMat,
+           sMb64E2eHillSandProbeFloorType,
+           sMb64E2eHillSandProbeExpectedSurface,
+           (double)sMb64E2eHillSandProbeFloorGap,
+           (double)sMb64E2eHillSandProbeNormalY,
+           (double)marioPos[0], (double)marioPos[1], (double)marioPos[2]);
+    mb64_free_render_mesh(&mesh);
+    return true;
+}
 
 static void mb64_e2e_hold_focus_bully(void) {
     if (!sMb64E2eFocusActive || !sMb64E2eFocusLiveBully || sMb64E2eFocusLiveBullyObject == NULL) {
@@ -2498,7 +2751,7 @@ static void mb64_e2e_release_to_gameplay(void) {
     if (gMarioObject != NULL) {
         gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     }
-    mb64_collision_set_spawn(gMb64Level);
+    mb64_collision_set_spawn(gMb64Level, true);
     if (gMarioState != NULL) {
         vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
         mb64_e2e_restore_mario_state();
@@ -4424,6 +4677,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *firstTimedBlock = NULL;
     const mb64_obj_t *firstTimedBox = NULL;
     const mb64_obj_t *chateauNearTimedBox = NULL;
+    const mb64_obj_t *firstRfbox = NULL;
     const mb64_obj_t *firstToad = NULL;
     const mb64_obj_t *firstTuxie = NULL;
     if (gMb64Level == NULL || gMb64Level->objects == NULL) { return NULL; }
@@ -4524,6 +4778,9 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         if (obj->type == MB64_OBJECT_TYPE_TIMED_BOX && chateauNearTimedBox == NULL &&
             obj->y >= 40 && obj->z <= 8) {
             chateauNearTimedBox = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_RFBOX && firstRfbox == NULL) {
+            firstRfbox = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_TOAD && firstToad == NULL) {
             firstToad = obj;
@@ -4648,6 +4905,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "chateau_timed_box") == 0) {
         return chateauNearTimedBox != NULL ? chateauNearTimedBox : firstTimedBox;
     }
+    if (target != NULL && strcmp(target, "reinforced_box") == 0) { return firstRfbox; }
     if (target != NULL && strcmp(target, "chateau_toad") == 0) { return firstToad; }
     if (target != NULL && strcmp(target, "chateau_tuxie") == 0) { return firstTuxie; }
     if (target != NULL && (strcmp(target, "distant_tree") == 0 || strcmp(target, "hill_tree_depth") == 0)) {
@@ -6884,6 +7142,10 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
 
+    if (mb64_e2e_focus_hill_sand_clipping(target)) {
+        return;
+    }
+
     if (target != NULL && strcmp(target, "green_coin") == 0 &&
         mb64_e2e_find_focus_object(target) == NULL) {
         f32 focusX = gMarioState->pos[0];
@@ -6972,6 +7234,11 @@ static void mb64_e2e_focus_object(void) {
         f32 focusX = mb64_e2e_grid_x(tile->x) + MB64_E2E_TILE_HALF_SCALE;
         f32 focusY = mb64_e2e_grid_y(tile->y) + 120.0f;
         f32 focusZ = mb64_e2e_grid_z(tile->z) + MB64_E2E_TILE_HALF_SCALE;
+        s32 targetFenceRot = -1;
+        if (target != NULL && strncmp(target, "fence_rot", 9) == 0 &&
+            target[9] >= '0' && target[9] <= '3' && target[10] == '\0') {
+            targetFenceRot = target[9] - '0';
+        }
         f32 x = focusX + 650.0f;
         f32 y = mb64_e2e_grid_y(tile->y) + 350.0f;
         f32 z = focusZ + 850.0f;
@@ -6993,9 +7260,18 @@ static void mb64_e2e_focus_object(void) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 260.0f, -900.0f);
             } else if (target != NULL && strcmp(target, "bars_spawn_middle") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 260.0f, -900.0f);
-            } else if (target != NULL &&
-                (strcmp(target, "fence_rotated") == 0 || strncmp(target, "fence_rot", 9) == 0)) {
-                vec3f_set(sMb64E2eFocusCameraOffset, 1350.0f, 900.0f, 1700.0f);
+            } else if (targetFenceRot >= 0) {
+                static const Vec3f sFenceRotCameraOffsets[4] = {
+                    { 0.0f, 330.0f, -840.0f },
+                    { -840.0f, 330.0f, 0.0f },
+                    { 0.0f, 330.0f, 840.0f },
+                    { 840.0f, 330.0f, 0.0f },
+                };
+                focusY = mb64_e2e_grid_y(tile->y) + 210.0f;
+                vec3f_copy(sMb64E2eFocusCameraOffset, sFenceRotCameraOffsets[targetFenceRot]);
+            } else if (target != NULL && strcmp(target, "fence_rotated") == 0) {
+                focusY = mb64_e2e_grid_y(tile->y) + 210.0f;
+                vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 330.0f, -840.0f);
             } else if (target != NULL && strcmp(target, "chateau_slope_gap") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 950.0f, 560.0f, 1020.0f);
             } else if (target != NULL && strcmp(target, "chateau_ground") == 0) {
@@ -7198,6 +7474,58 @@ static void mb64_e2e_focus_object(void) {
         printf("[MB64_E2E] focused chateau timed box type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
+               (double)focusX, (double)focusY, (double)focusZ,
+               (double)sMb64E2eFocusCameraOffset[0],
+               (double)sMb64E2eFocusCameraOffset[1],
+               (double)sMb64E2eFocusCameraOffset[2]);
+        return;
+    }
+    if (target != NULL && strcmp(target, "reinforced_box") == 0) {
+        struct Object *liveRfbox = mb64_objects_find_nearest_authored_type(
+            MB64_OBJECT_TYPE_RFBOX, focusX, mb64_e2e_object_y(focus->y), focusZ);
+        if (liveRfbox != NULL) {
+            f32 spawnX = focusX;
+            f32 spawnY = mb64_e2e_object_y(focus->y);
+            f32 spawnZ = focusZ;
+            mb64_collision_last_spawn_pos(&spawnX, &spawnY, &spawnZ);
+            f32 stageX = spawnX;
+            f32 stageY = spawnY + 760.0f;
+            f32 stageZ = spawnZ - 1350.0f;
+            liveRfbox->oPosX = stageX;
+            liveRfbox->oPosY = stageY;
+            liveRfbox->oPosZ = stageZ;
+            liveRfbox->oHomeX = stageX;
+            liveRfbox->oHomeY = stageY;
+            liveRfbox->oHomeZ = stageZ;
+            liveRfbox->oFaceAngleYaw = 0;
+            liveRfbox->oMoveAngleYaw = 0;
+            liveRfbox->oDrawingDistance = 20000.0f;
+            vec3f_set(liveRfbox->header.gfx.pos, stageX, stageY, stageZ);
+            vec3s_set(liveRfbox->header.gfx.angle, 0, 0, 0);
+            focusX = liveRfbox->oPosX;
+            focusY = liveRfbox->oPosY + 115.0f;
+            focusZ = liveRfbox->oPosZ;
+            liveRfbox->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            mb64_objects_set_e2e_visibility(liveRfbox);
+        } else {
+            focusY = mb64_e2e_object_y(focus->y) + 78.0f;
+        }
+        vec3f_set(sMb64E2eFocusMarioPoint, focusX + 520.0f, focusY + 180.0f, focusZ + 640.0f);
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = true;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 210.0f, -920.0f);
+        sMb64E2eForceFocusCameraOffset = true;
+        gOverrideFOV = 28.0f;
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused reinforced box type=%u bparam=%u grid=(%u,%u,%u) live=%d camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               liveRfbox != NULL,
                (double)focusX, (double)focusY, (double)focusZ,
                (double)sMb64E2eFocusCameraOffset[0],
                (double)sMb64E2eFocusCameraOffset[1],

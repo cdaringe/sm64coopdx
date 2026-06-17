@@ -473,6 +473,8 @@ MB64_ACTOR_TEXTURES = \
 	$(patsubst $(MB64_SOURCE_DIR)/actors/coin/%.png,actors/mb64_coin/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/coin/*.png)) \
 	$(patsubst $(MB64_SOURCE_DIR)/actors/toad/%.png,actors/mb64_toad/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/toad/*.png)) \
 	$(patsubst $(MB64_SOURCE_DIR)/actors/penguin/%.png,actors/mb64_penguin/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/penguin/*.png)) \
+	$(patsubst $(MB64_SOURCE_DIR)/actors/pokey/%.png,actors/mb64_pokey/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/pokey/*.png)) \
+	$(patsubst $(MB64_SOURCE_DIR)/actors/tree/%.png,actors/mb64_tree/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/tree/*.png)) \
 	$(patsubst $(MB64_SOURCE_DIR)/actors/ukiki/%.png,actors/mb64_ukiki/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/ukiki/*.png))
 MB64_ACTOR_TEXTURE_BUILD_FILES = $(addprefix $(BUILD_DIR)/,$(MB64_ACTOR_TEXTURES:.png=.inc.c))
 
@@ -1288,8 +1290,10 @@ $(MB64_ACTOR_ASSET_PARITY_STAMP): Makefile tools/verify_mb64_actor_assets.py $(M
 
 $(BUILD_DIR)/actors/group2_geo.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
 $(BUILD_DIR)/actors/common1.o: \
+	$(MB64_ACTOR_TEXTURE_BUILD_FILES) \
 	$(BUILD_DIR)/actors/metalstar/custom_metalstartex.rgba16.inc.c \
 	$(BUILD_DIR)/actors/metalstar/star_eye.rgba16.inc.c
+$(BUILD_DIR)/actors/group5.o: $(MB64_ACTOR_TEXTURE_BUILD_FILES)
 $(BUILD_DIR)/actors/mb64_maker.o: $(MB64_ACTOR_ASSET_PARITY_STAMP) \
 	$(MB64_ACTOR_TEXTURE_BUILD_FILES)
 $(BUILD_DIR)/src/game/mb64_objects.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
@@ -1372,6 +1376,16 @@ $(BUILD_DIR)/actors/mb64_toad/%.inc.c: $(MB64_SOURCE_DIR)/actors/toad/%.png
 	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f $(lastword ,$(subst ., ,$(basename $<)))
 
 $(BUILD_DIR)/actors/mb64_penguin/%.inc.c: $(MB64_SOURCE_DIR)/actors/penguin/%.png
+	$(call print,Converting:,$<,$@)
+	@mkdir -p $(@D)
+	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f $(lastword ,$(subst ., ,$(basename $<)))
+
+$(BUILD_DIR)/actors/mb64_pokey/%.inc.c: $(MB64_SOURCE_DIR)/actors/pokey/%.png
+	$(call print,Converting:,$<,$@)
+	@mkdir -p $(@D)
+	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f $(lastword ,$(subst ., ,$(basename $<)))
+
+$(BUILD_DIR)/actors/mb64_tree/%.inc.c: $(MB64_SOURCE_DIR)/actors/tree/%.png
 	$(call print,Converting:,$<,$@)
 	@mkdir -p $(@D)
 	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f $(lastword ,$(subst ., ,$(basename $<)))
