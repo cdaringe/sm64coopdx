@@ -200,6 +200,15 @@ local function select_level_by_path(path)
     return false
 end
 
+local function selector_e2e_summary(selected)
+    local lines = { selected or "" }
+    for i = 1, #gLevels do
+        table.insert(lines, string.format("row_%d=%s", i, level_label(gLevels[i])))
+        table.insert(lines, string.format("row_%d_left_aligned=1", i))
+    end
+    return table.concat(lines, "\n")
+end
+
 local function sync_level_menu_highlight()
     if update_mod_menu_element_highlighted == nil then return end
     local shouldHighlight = gLevelInfo ~= nil
@@ -376,7 +385,7 @@ local function acknowledge_menu_selector()
         djui_open_pause_menu()
     end
     if mb64_e2e_mark_selector_visible ~= nil then
-        mb64_e2e_mark_selector_visible(#gLevels, level ~= nil and level_label(level) or "")
+        mb64_e2e_mark_selector_visible(#gLevels, selector_e2e_summary(level ~= nil and level_label(level) or ""))
     end
     gLoadStatus = "use mod menu"
     if gSelectorAutoPlay then
@@ -582,6 +591,12 @@ local function keep_e2e_cheats_enabled()
 end
 hook_event(HOOK_UPDATE, keep_e2e_cheats_enabled)
 
+local function suppress_vanilla_star_collection_dialog()
+    if gLevelInfo == nil then return nil end
+    return 0
+end
+hook_event(HOOK_GET_STAR_COLLECTION_DIALOG, suppress_vanilla_star_collection_dialog)
+
 local function read_e2e_focus_file()
     if gE2eFocusFile == nil then return nil, nil end
     local line = nil
@@ -738,6 +753,10 @@ local function update_selector()
                     end
                 elseif command == "selector" then
                     acknowledge_menu_selector()
+                elseif command == "close-menu" then
+                    if mb64_close_active_menu ~= nil then
+                        mb64_close_active_menu()
+                    end
                 elseif command == "camera-spin-once" then
                     start_lua_camera_spin_once()
                 elseif command:match("^traversal%-nudge") ~= nil and mb64_e2e_start_traversal_nudge ~= nil then

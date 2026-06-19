@@ -588,10 +588,11 @@ bool smlua_call_event_hooks_HOOK_GET_STAR_COLLECTION_DIALOG(s32 *dialogID) {
         // return dialogID
         if (lua_type(L, -1) == LUA_TNUMBER) {
             *dialogID = smlua_to_integer(L, -1);
+            lua_settop(L, prevTop);
+            return true;
         }
 
         lua_settop(L, prevTop);
-        return true;
     }
     return false;
 }

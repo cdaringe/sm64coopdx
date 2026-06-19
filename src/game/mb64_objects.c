@@ -1130,34 +1130,34 @@ static void mb64_attach_compiled_geo(struct Object *obj, enum ModelExtendedId ex
 
 static const Gfx *mb64_coin_display_list_for_extended(enum ModelExtendedId extId, s32 animState) {
     static const Gfx *const sYellowFrames[] = {
-        mb64_coin_seg3_dl_yellow_front,
-        mb64_coin_seg3_dl_yellow_front,
-        mb64_coin_seg3_dl_yellow_tilt_right,
-        mb64_coin_seg3_dl_yellow_tilt_right,
-        mb64_coin_seg3_dl_yellow_side,
-        mb64_coin_seg3_dl_yellow_side,
-        mb64_coin_seg3_dl_yellow_tilt_left,
-        mb64_coin_seg3_dl_yellow_tilt_left,
+        coin_seg3_dl_03007800,
+        coin_seg3_dl_03007800,
+        coin_seg3_dl_03007828,
+        coin_seg3_dl_03007828,
+        coin_seg3_dl_03007850,
+        coin_seg3_dl_03007850,
+        coin_seg3_dl_03007878,
+        coin_seg3_dl_03007878,
     };
     static const Gfx *const sRedFrames[] = {
-        mb64_coin_seg3_dl_red_front,
-        mb64_coin_seg3_dl_red_front,
-        mb64_coin_seg3_dl_red_tilt_right,
-        mb64_coin_seg3_dl_red_tilt_right,
-        mb64_coin_seg3_dl_red_side,
-        mb64_coin_seg3_dl_red_side,
-        mb64_coin_seg3_dl_red_tilt_left,
-        mb64_coin_seg3_dl_red_tilt_left,
+        coin_seg3_dl_03007940,
+        coin_seg3_dl_03007940,
+        coin_seg3_dl_03007968,
+        coin_seg3_dl_03007968,
+        coin_seg3_dl_03007990,
+        coin_seg3_dl_03007990,
+        coin_seg3_dl_030079B8,
+        coin_seg3_dl_030079B8,
     };
     static const Gfx *const sBlueFrames[] = {
-        mb64_coin_seg3_dl_blue_front,
-        mb64_coin_seg3_dl_blue_front,
-        mb64_coin_seg3_dl_blue_tilt_right,
-        mb64_coin_seg3_dl_blue_tilt_right,
-        mb64_coin_seg3_dl_blue_side,
-        mb64_coin_seg3_dl_blue_side,
-        mb64_coin_seg3_dl_blue_tilt_left,
-        mb64_coin_seg3_dl_blue_tilt_left,
+        coin_seg3_dl_030078A0,
+        coin_seg3_dl_030078A0,
+        coin_seg3_dl_030078C8,
+        coin_seg3_dl_030078C8,
+        coin_seg3_dl_030078F0,
+        coin_seg3_dl_030078F0,
+        coin_seg3_dl_03007918,
+        coin_seg3_dl_03007918,
     };
     u32 frame = (u32)animState & 7;
 
