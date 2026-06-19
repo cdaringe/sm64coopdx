@@ -108,9 +108,7 @@
 #define coin_seg3_dl_green_tilt_right mb64_coin_seg3_dl_green_tilt_right
 #define coin_seg3_dl_green_side mb64_coin_seg3_dl_green_side
 #define coin_seg3_dl_green_tilt_left mb64_coin_seg3_dl_green_tilt_left
-#define IA8_30FPS_COINS
 #include "mb64_coin/geo.inc.c"
-#undef IA8_30FPS_COINS
 #undef coin_seg3_dl_green_tilt_left
 #undef coin_seg3_dl_green_side
 #undef coin_seg3_dl_green_tilt_right

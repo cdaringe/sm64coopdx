@@ -1365,6 +1365,11 @@ DUMMY != mkdir -p $(ALL_DIRS)
 #==============================================================================#
 TEXTURE_ENCODING := u8
 
+$(BUILD_DIR)/actors/mb64_coin/%.ia16.inc.c: $(MB64_SOURCE_DIR)/actors/coin/%.ia8.png
+	$(call print,Converting:,$<,$@)
+	@mkdir -p $(@D)
+	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f ia16
+
 $(BUILD_DIR)/actors/mb64_coin/%.inc.c: $(MB64_SOURCE_DIR)/actors/coin/%.png
 	$(call print,Converting:,$<,$@)
 	@mkdir -p $(@D)

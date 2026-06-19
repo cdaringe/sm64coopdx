@@ -119,6 +119,8 @@ struct LuaHookedModMenuElement {
     u32 sliderMin;
     u32 sliderMax;
     int reference;
+    bool leftAlignText;
+    bool highlighted;
     struct Mod* mod;
     struct ModFile* modFile;
 };
@@ -137,6 +139,8 @@ extern int gHookedModMenuElementsCount;
     smlua_call_event_hooks_##hookEventType(__VA_ARGS__)
 
 int smlua_hook_custom_bhv(BehaviorScript *bhvScript, const char *bhvName);
+int smlua_hook_mod_menu_button_left(lua_State* L);
+int smlua_update_mod_menu_element_highlighted(lua_State* L);
 enum BehaviorId smlua_get_original_behavior_id(const BehaviorScript* behavior);
 const BehaviorScript* smlua_override_behavior(const BehaviorScript* behavior);
 const BehaviorScript* smlua_get_hooked_behavior_from_id(enum BehaviorId id, bool returnOriginal);

@@ -20,7 +20,7 @@ static void djui_button_update_style(struct DjuiBase* base) {
         djui_base_set_border_color(base, bc.r, bc.g, bc.b, bc.a);
         djui_base_set_color(&button->rect->base, rc.r, rc.g, rc.b, rc.a);
         djui_base_set_location(&button->text->base, 1.0f, 1.0f);
-    } else if (gDjuiHovered == base) {
+    } else if (gDjuiHovered == base || button->highlighted) {
         struct DjuiColor bc = theme->interactables.hoveredBorderColor;
         struct DjuiColor rc = theme->interactables.hoveredRectColor;
 
@@ -39,6 +39,11 @@ static void djui_button_update_style(struct DjuiBase* base) {
 
 void djui_button_set_style(struct DjuiButton* button, enum DjuiButtonStyle style) {
     button->style = style;
+    djui_button_update_style(&button->base);
+}
+
+void djui_button_set_highlighted(struct DjuiButton* button, bool highlighted) {
+    button->highlighted = highlighted;
     djui_button_update_style(&button->base);
 }
 

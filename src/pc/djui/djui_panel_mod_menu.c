@@ -65,6 +65,12 @@ static void djui_panel_mod_menu_mod_create_element(struct DjuiBase* parent, int 
         }
         case MOD_MENU_ELEMENT_BUTTON: {
             struct DjuiButton* button = djui_button_create(parent, hooked->name, DJUI_BUTTON_STYLE_NORMAL, djui_panel_mod_menu_mod_button);
+            if (hooked->leftAlignText) {
+                djui_text_set_alignment(button->text, DJUI_HALIGN_LEFT, DJUI_VALIGN_CENTER);
+            }
+            if (hooked->highlighted) {
+                djui_button_set_highlighted(button, true);
+            }
             button->base.tag = i;
             break;
         }
@@ -104,10 +110,10 @@ static void djui_panel_mod_menu_mod_create_element(struct DjuiBase* parent, int 
     }
 }
 
-void djui_panel_mod_menu_mod_create(struct DjuiBase* caller) {
+static void djui_panel_mod_menu_mod_create_for_index_internal(int modIndex, struct DjuiBase* caller) {
     struct Mod* mod = NULL;
     for (int i = 0; i < gActiveMods.entryCount; i++) {
-        if (gActiveMods.entries[i]->index == caller->tag) {
+        if (gActiveMods.entries[i]->index == modIndex) {
             mod = gActiveMods.entries[i];
         }
     }
@@ -118,10 +124,19 @@ void djui_panel_mod_menu_mod_create(struct DjuiBase* caller) {
     {
         struct DjuiPaginated* paginated = djui_paginated_create(body, 8);
         struct DjuiBase* layoutBase = &paginated->layout->base;
+        int modElementIndex = 0;
+        int highlightedIndex = -1;
         for (int i = 0; i < gHookedModMenuElementsCount; i++) {
             if (gHookedModMenuElements[i].mod == mod) {
+                if (highlightedIndex < 0 && gHookedModMenuElements[i].highlighted) {
+                    highlightedIndex = modElementIndex;
+                }
                 djui_panel_mod_menu_mod_create_element(layoutBase, i);
+                modElementIndex++;
             }
+        }
+        if (highlightedIndex >= 0) {
+            paginated->startIndex = (highlightedIndex / paginated->showCount) * paginated->showCount;
         }
         djui_paginated_calculate_height(paginated);
         djui_base_set_size(layoutBase, layoutBase->width.value, 700);
@@ -130,6 +145,15 @@ void djui_panel_mod_menu_mod_create(struct DjuiBase* caller) {
     }
 
     djui_panel_add(caller, panel, NULL);
+}
+
+void djui_panel_mod_menu_mod_create_for_index(int modIndex) {
+    djui_panel_mod_menu_mod_create_for_index_internal(modIndex, NULL);
+}
+
+void djui_panel_mod_menu_mod_create(struct DjuiBase* caller) {
+    if (caller == NULL) { return; }
+    djui_panel_mod_menu_mod_create_for_index_internal(caller->tag, caller);
 }
 
 void djui_panel_mod_menu_create(struct DjuiBase* caller) {

@@ -1141,6 +1141,8 @@ int smlua_hook_mod_menu_text(lua_State* L) {
     hooked->sliderMin = 0;
     hooked->sliderMax = 0;
     hooked->reference = 0;
+    hooked->leftAlignText = false;
+    hooked->highlighted = false;
     hooked->mod = gLuaActiveMod;
     hooked->modFile = gLuaActiveModFile;
 
@@ -1180,12 +1182,21 @@ int smlua_hook_mod_menu_button(lua_State* L) {
     hooked->sliderMin = 0;
     hooked->sliderMax = 0;
     hooked->reference = ref;
+    hooked->leftAlignText = false;
+    hooked->highlighted = false;
     hooked->mod = gLuaActiveMod;
     hooked->modFile = gLuaActiveModFile;
 
     lua_pushinteger(L, gHookedModMenuElementsCount);
     gHookedModMenuElementsCount++;
     return 1;
+}
+
+int smlua_hook_mod_menu_button_left(lua_State* L) {
+    int result = smlua_hook_mod_menu_button(L);
+    if (result == 0 || gHookedModMenuElementsCount <= 0) { return result; }
+    gHookedModMenuElements[gHookedModMenuElementsCount - 1].leftAlignText = true;
+    return result;
 }
 
 int smlua_hook_mod_menu_checkbox(lua_State* L) {
@@ -1225,6 +1236,8 @@ int smlua_hook_mod_menu_checkbox(lua_State* L) {
     hooked->sliderMin = 0;
     hooked->sliderMax = 0;
     hooked->reference = ref;
+    hooked->leftAlignText = false;
+    hooked->highlighted = false;
     hooked->mod = gLuaActiveMod;
     hooked->modFile = gLuaActiveModFile;
 
@@ -1282,6 +1295,8 @@ int smlua_hook_mod_menu_slider(lua_State* L) {
     hooked->sliderMin = sliderMin;
     hooked->sliderMax = sliderMax;
     hooked->reference = ref;
+    hooked->leftAlignText = false;
+    hooked->highlighted = false;
     hooked->mod = gLuaActiveMod;
     hooked->modFile = gLuaActiveModFile;
 
@@ -1334,6 +1349,8 @@ int smlua_hook_mod_menu_inputbox(lua_State* L) {
     hooked->sliderMin = 0;
     hooked->sliderMax = 0;
     hooked->reference = ref;
+    hooked->leftAlignText = false;
+    hooked->highlighted = false;
     hooked->mod = gLuaActiveMod;
     hooked->modFile = gLuaActiveModFile;
 
@@ -1359,6 +1376,26 @@ int smlua_update_mod_menu_element_name(lua_State* L) {
     }
 
     snprintf(gHookedModMenuElements[index].name, 64, "%s", name);
+    return 1;
+}
+
+int smlua_update_mod_menu_element_highlighted(lua_State* L) {
+    if (L == NULL) { return 0; }
+    if (!smlua_functions_valid_param_count(L, 2)) { return 0; }
+
+    int index = smlua_to_integer(L, 1);
+    if (index < 0 || index >= gHookedModMenuElementsCount || !gSmLuaConvertSuccess) {
+        LOG_LUA_LINE("Update mod menu element: tried to update invalid element");
+        return 0;
+    }
+
+    bool highlighted = smlua_to_boolean(L, 2);
+    if (!gSmLuaConvertSuccess) {
+        LOG_LUA_LINE("Update mod menu element: tried to update invalid element");
+        return 0;
+    }
+
+    gHookedModMenuElements[index].highlighted = highlighted;
     return 1;
 }
 
@@ -1569,6 +1606,8 @@ void smlua_clear_hooks(void) {
         hooked->sliderMin = 0;
         hooked->sliderMax = 0;
         hooked->reference = 0;
+        hooked->leftAlignText = false;
+        hooked->highlighted = false;
         hooked->mod = NULL;
         hooked->modFile = NULL;
     }
@@ -1616,11 +1655,13 @@ void smlua_bind_hooks(void) {
     smlua_bind_function(L, "hook_behavior", smlua_hook_behavior);
     smlua_bind_function(L, "hook_mod_menu_text", smlua_hook_mod_menu_text);
     smlua_bind_function(L, "hook_mod_menu_button", smlua_hook_mod_menu_button);
+    smlua_bind_function(L, "hook_mod_menu_button_left", smlua_hook_mod_menu_button_left);
     smlua_bind_function(L, "hook_mod_menu_checkbox", smlua_hook_mod_menu_checkbox);
     smlua_bind_function(L, "hook_mod_menu_slider", smlua_hook_mod_menu_slider);
     smlua_bind_function(L, "hook_mod_menu_inputbox", smlua_hook_mod_menu_inputbox);
     smlua_bind_function(L, "update_chat_command_description", smlua_update_chat_command_description);
     smlua_bind_function(L, "update_mod_menu_element_name", smlua_update_mod_menu_element_name);
+    smlua_bind_function(L, "update_mod_menu_element_highlighted", smlua_update_mod_menu_element_highlighted);
     smlua_bind_function(L, "update_mod_menu_element_checkbox", smlua_update_mod_menu_element_checkbox);
     smlua_bind_function(L, "update_mod_menu_element_slider", smlua_update_mod_menu_element_slider);
     smlua_bind_function(L, "update_mod_menu_element_inputbox", smlua_update_mod_menu_element_inputbox);

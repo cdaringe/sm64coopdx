@@ -2,5 +2,6 @@
 #include "djui.h"
 
 void djui_panel_mod_menu_mod_button(struct DjuiBase* caller);
+void djui_panel_mod_menu_mod_create_for_index(int modIndex);
 void djui_panel_mod_menu_mod_create(struct DjuiBase* caller);
 void djui_panel_mod_menu_create(struct DjuiBase* caller);

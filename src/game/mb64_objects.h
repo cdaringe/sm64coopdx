@@ -47,6 +47,8 @@ const struct Mb64ObjectNetworkDiagnosticCount *mb64_objects_network_diagnostic(
     enum Mb64ObjectNetworkDiagnosticKind kind);
 struct Object *mb64_objects_find_nearest_pokey(f32 x, f32 y, f32 z);
 struct Object *mb64_objects_find_nearest_pokey_part(f32 x, f32 y, f32 z);
+void mb64_objects_count_pokey_parts(struct Object *pokey, s32 *activeParts, s32 *drawableParts);
+void mb64_objects_stage_e2e_pokey_stack(struct Object *pokey);
 struct Object *mb64_objects_find_nearest_authored_type(u8 type, f32 x, f32 y, f32 z);
 struct Object *mb64_objects_find_nearest_bully(f32 x, f32 y, f32 z);
 struct Object *mb64_objects_find_nearest_thwomp_family(f32 x, f32 y, f32 z);
@@ -60,6 +62,7 @@ struct Object *mb64_objects_stage_conveyor_for_e2e(u8 bparam, f32 x, f32 y, f32 
 struct Object *mb64_objects_stage_bullet_bill_for_e2e(f32 x, f32 y, f32 z, s16 yaw);
 struct Object *mb64_objects_stage_bullet_bill_comparison_for_e2e(f32 x, f32 y, f32 z, s16 yaw);
 struct Object *mb64_objects_stage_green_coin_for_e2e(f32 x, f32 y, f32 z, s16 yaw);
+struct Object *mb64_objects_stage_pokey_loot_coin_for_e2e(struct Object *pokey);
 u32 mb64_objects_stage_static_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing);
 void mb64_objects_set_e2e_visibility(struct Object *visibleObject);
 void mb64_objects_set_e2e_pokey_visibility(struct Object *visiblePokey);

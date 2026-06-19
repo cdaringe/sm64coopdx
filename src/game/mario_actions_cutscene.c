@@ -20,6 +20,7 @@
 #include "mario.h"
 #include "mario_actions_moving.h"
 #include "mario_step.h"
+#include "mb64_integration.h"
 #include "moving_texture.h"
 #include "object_helpers.h"
 #include "object_list_processor.h"
@@ -256,6 +257,11 @@ Determines which (if any) dialog to show when Mario collects a star. Checks mile
 s32 get_star_collection_dialog(struct MarioState *m) {
     if (!m) { return 0; }
     s32 dialogID = 0;
+
+    if (mb64_integration_is_active()) {
+        m->prevNumStarsForDialog = m->numStars;
+        return 0;
+    }
 
     if (smlua_call_event_hooks(HOOK_GET_STAR_COLLECTION_DIALOG, &dialogID)) {
         m->prevNumStarsForDialog = m->numStars;

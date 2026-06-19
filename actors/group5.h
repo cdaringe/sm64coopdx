@@ -74,6 +74,7 @@ extern const Gfx pokey_seg5_dl_05012750[];
 extern const Gfx pokey_seg5_dl_05012798[];
 extern const Gfx pokey_seg5_dl_050127D8[];
 extern const Gfx pokey_seg5_dl_05012808[];
+extern const Texture pokey_seg5_texture_05012878[];
 extern const Gfx pokey_seg5_dl_05013078[];
 extern const Gfx pokey_seg5_dl_050130B0[];
 

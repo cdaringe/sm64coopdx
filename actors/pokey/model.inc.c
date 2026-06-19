@@ -2,7 +2,12 @@
 // Pokey
 
 // 0x05011710
-ROM_ASSET_LOAD_VTX(pokey_seg5_vertex_05011710, 0x00134d20, 26785, 0x0000a560, 64);
+static const Vtx pokey_seg5_vertex_05011710[] = {
+    {{{    26,     26,      0}, 0, {   990,      0}, {0xff, 0xff, 0xff, 0xff}}},
+    {{{   -25,     26,      0}, 0, {     0,      0}, {0xff, 0xff, 0xff, 0xff}}},
+    {{{   -25,    -25,      0}, 0, {     0,    990}, {0xff, 0xff, 0xff, 0xff}}},
+    {{{    26,    -25,      0}, 0, {   990,    990}, {0xff, 0xff, 0xff, 0xff}}},
+};
 
 // 0x05011750
 ALIGNED8 const Texture pokey_seg5_texture_05011750[] = {
@@ -63,7 +68,12 @@ const Gfx pokey_seg5_dl_05012808[] = {
 };
 
 // 0x05012838
-ROM_ASSET_LOAD_VTX(pokey_seg5_vertex_05012838, 0x00134d20, 26785, 0x0000a560, 64);
+static const Vtx pokey_seg5_vertex_05012838[] = {
+    {{{    26,     26,      0}, 0, {   990,      0}, {0xff, 0xff, 0xff, 0xff}}},
+    {{{   -25,     26,      0}, 0, {     0,      0}, {0xff, 0xff, 0xff, 0xff}}},
+    {{{   -25,    -25,      0}, 0, {     0,    990}, {0xff, 0xff, 0xff, 0xff}}},
+    {{{    26,    -25,      0}, 0, {   990,    990}, {0xff, 0xff, 0xff, 0xff}}},
+};
 
 // 0x05012878
 ALIGNED8 const Texture pokey_seg5_texture_05012878[] = {

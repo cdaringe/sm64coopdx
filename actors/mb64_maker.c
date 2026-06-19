@@ -124,34 +124,7 @@
 #define coin_seg3_dl_green_tilt_right mb64_coin_seg3_dl_green_tilt_right
 #define coin_seg3_dl_green_side mb64_coin_seg3_dl_green_side
 #define coin_seg3_dl_green_tilt_left mb64_coin_seg3_dl_green_tilt_left
-#define IA8_30FPS_COINS
 #include "mb64_coin/model.inc.c"
-#undef IA8_30FPS_COINS
-
-const Gfx mb64_coin_texture_setup_0[] = {
-    gsDPSetTextureImage(G_IM_FMT_IA, G_IM_SIZ_8b, 64, coin_seg3_texture_0_ia8),
-    gsSPEndDisplayList(),
-};
-
-const Gfx mb64_coin_texture_setup_22_5[] = {
-    gsDPSetTextureImage(G_IM_FMT_IA, G_IM_SIZ_8b, 64, coin_seg3_texture_22_5_ia8),
-    gsSPEndDisplayList(),
-};
-
-const Gfx mb64_coin_texture_setup_45[] = {
-    gsDPSetTextureImage(G_IM_FMT_IA, G_IM_SIZ_8b, 64, coin_seg3_texture_45_ia8),
-    gsSPEndDisplayList(),
-};
-
-const Gfx mb64_coin_texture_setup_67_5[] = {
-    gsDPSetTextureImage(G_IM_FMT_IA, G_IM_SIZ_8b, 64, coin_seg3_texture_67_5_ia8),
-    gsSPEndDisplayList(),
-};
-
-const Gfx mb64_coin_texture_setup_90[] = {
-    gsDPSetTextureImage(G_IM_FMT_IA, G_IM_SIZ_8b, 64, coin_seg3_texture_90_ia8),
-    gsSPEndDisplayList(),
-};
 
 #undef coin_seg3_dl_green_tilt_left
 #undef coin_seg3_dl_green_side

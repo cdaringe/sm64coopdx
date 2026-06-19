@@ -6,6 +6,7 @@ struct DjuiButton {
     struct DjuiRect* rect;
     struct DjuiText* text;
     u8 style;
+    bool highlighted;
 };
 
 enum DjuiButtonStyle {
@@ -14,6 +15,7 @@ enum DjuiButtonStyle {
 };
 
 void djui_button_set_style(struct DjuiButton* button, enum DjuiButtonStyle style);
+void djui_button_set_highlighted(struct DjuiButton* button, bool highlighted);
 
 struct DjuiButton* djui_button_create(struct DjuiBase* parent, const char* message, enum DjuiButtonStyle style, void (*on_click)(struct DjuiBase*));
 struct DjuiButton* djui_button_left_create(struct DjuiBase* parent, const char* message, enum DjuiButtonStyle style, void (*on_click)(struct DjuiBase*));

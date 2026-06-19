@@ -82,6 +82,7 @@ local gPeerDeathPlaneProbeLastSkipFrame = -9999
 
 local gLevels = {}
 local gSelectedIndex = 1
+local gLevelButtonHooks = {}
 local gCurrentPath = gEnvLevelPath or gPackagedLevelPath or MB64_DEFAULT_PATH
 local gLoadStatus = "not loaded"
 local gLevelInfo = nil
@@ -111,7 +112,6 @@ local gE2eCameraSpinStep = tonumber(gE2eCameraSpinStepEnv or "") or MB64_E2E_CAM
 if gE2eCameraSpinStep == 0 then
     gE2eCameraSpinStep = MB64_E2E_CAMERA_SPIN_DEFAULT_STEP
 end
-local MOD_MENU_LEVEL_BUTTON_LIMIT = 48
 local HUD_STATUS_X = 4
 local HUD_STATUS_Y = 72
 local HUD_SUMMARY_Y = 91
@@ -178,6 +178,37 @@ end
 local function level_label(level)
     local name = level.name or basename(level.path)
     return (name:gsub("%.mb64$", ""))
+end
+
+local function level_matches_path(level, path)
+    if level == nil or path == nil or path == "" then return false end
+    local levelPath = level.path or ""
+    local desiredName = basename(path)
+    if levelPath == path then return true end
+    if basename(levelPath) == desiredName then return true end
+    if level.name == desiredName then return true end
+    return level_label(level) == mb64_level_stem(desiredName)
+end
+
+local function select_level_by_path(path)
+    for i = 1, #gLevels do
+        if level_matches_path(gLevels[i], path) then
+            gSelectedIndex = i
+            return true
+        end
+    end
+    return false
+end
+
+local function sync_level_menu_highlight()
+    if update_mod_menu_element_highlighted == nil then return end
+    local shouldHighlight = gLevelInfo ~= nil
+    for i = 1, #gLevelButtonHooks do
+        local hookIndex = gLevelButtonHooks[i]
+        if hookIndex ~= nil then
+            update_mod_menu_element_highlighted(hookIndex, shouldHighlight and i == gSelectedIndex)
+        end
+    end
 end
 
 local refresh_levels
@@ -299,7 +330,11 @@ function refresh_levels()
     end
     if gSelectedIndex < 1 then gSelectedIndex = 1 end
     if gSelectedIndex > #gLevels then gSelectedIndex = #gLevels end
-    if gPreferredLevelPath ~= nil or gPreferredLevelName ~= nil then
+    local selectedLoadedLevel = false
+    if gLevelInfo ~= nil then
+        selectedLoadedLevel = select_level_by_path(gCurrentPath)
+    end
+    if not selectedLoadedLevel and (gPreferredLevelPath ~= nil or gPreferredLevelName ~= nil) then
         for i = 1, #gLevels do
             local level = gLevels[i]
             if level.path == gPreferredLevelPath
@@ -310,7 +345,7 @@ function refresh_levels()
             end
         end
     end
-    if gEnvLevelPath == nil and gLevels[gSelectedIndex] ~= nil then
+    if gEnvLevelPath == nil and gLevelInfo == nil and gLevels[gSelectedIndex] ~= nil then
         gCurrentPath = gLevels[gSelectedIndex].path
     end
 end
@@ -331,22 +366,15 @@ local function select_level(index)
     end
 end
 
-local function select_delta(delta)
-    select_level(gSelectedIndex + delta)
-end
-
-local function menu_page_count()
-    local count = math.max(1, math.ceil(#gLevels / MOD_MENU_LEVEL_BUTTON_LIMIT))
-    return count
-end
-
-local function selected_page_number()
-    return math.max(1, math.min(menu_page_count(), math.floor((gSelectedIndex - 1) / MOD_MENU_LEVEL_BUTTON_LIMIT) + 1))
-end
-
 local function acknowledge_menu_selector()
     refresh_levels()
+    sync_level_menu_highlight()
     local level = selected_level()
+    if mb64_e2e_open_active_mod_menu ~= nil then
+        mb64_e2e_open_active_mod_menu()
+    elseif djui_open_pause_menu ~= nil then
+        djui_open_pause_menu()
+    end
     if mb64_e2e_mark_selector_visible ~= nil then
         mb64_e2e_mark_selector_visible(#gLevels, level ~= nil and level_label(level) or "")
     end
@@ -470,9 +498,23 @@ load_selected = function()
         gCurrentPath = level.path
     end
     do_load("host")
+    if mb64_close_active_menu ~= nil then
+        mb64_close_active_menu()
+    end
 end
 
 refresh_levels()
+
+hook_mod_menu_text("MB64 levels")
+
+for i = 1, #gLevels do
+    local levelIndex = i
+    gLevelButtonHooks[levelIndex] = hook_mod_menu_button_left(level_label(gLevels[levelIndex]), function()
+        select_level(levelIndex)
+        sync_level_menu_highlight()
+        load_selected()
+    end)
+end
 
 hook_mod_menu_inputbox("Level directory", gLevelDir, 256, function(newDir)
     gLevelDir = newDir
@@ -482,32 +524,6 @@ end)
 hook_mod_menu_inputbox("Level path", gCurrentPath, 256, function(newPath)
     gCurrentPath = newPath
 end)
-
-hook_mod_menu_text("MB64 levels")
-
-hook_mod_menu_button("<", function()
-    select_delta(-MOD_MENU_LEVEL_BUTTON_LIMIT)
-end)
-
-hook_mod_menu_text(string.format("Page %d/%d", selected_page_number(), menu_page_count()))
-
-hook_mod_menu_button(">", function()
-    select_delta(MOD_MENU_LEVEL_BUTTON_LIMIT)
-end)
-
-for i = 1, math.min(#gLevels, MOD_MENU_LEVEL_BUTTON_LIMIT) do
-    local levelIndex = i
-    hook_mod_menu_button("Load " .. level_label(gLevels[levelIndex]), function()
-        select_level(levelIndex)
-        load_selected()
-    end)
-end
-
-if #gLevels > MOD_MENU_LEVEL_BUTTON_LIMIT then
-    hook_mod_menu_text(string.format("%d more levels available via page controls", #gLevels - MOD_MENU_LEVEL_BUTTON_LIMIT))
-end
-
-hook_mod_menu_text("Open the pause menu, choose Mods, then MB64 Level Loader.")
 
 hook_mod_menu_checkbox("Show MB64 debug HUD", gShowDebugHud, function(_, value)
     gShowDebugHud = value
