@@ -124,7 +124,15 @@
 #define coin_seg3_dl_green_tilt_right mb64_coin_seg3_dl_green_tilt_right
 #define coin_seg3_dl_green_side mb64_coin_seg3_dl_green_side
 #define coin_seg3_dl_green_tilt_left mb64_coin_seg3_dl_green_tilt_left
+#ifndef IA8_COINS
+#define MB64_MAKER_DEFINED_IA8_COINS
+#define IA8_COINS
+#endif
 #include "mb64_coin/model.inc.c"
+#ifdef MB64_MAKER_DEFINED_IA8_COINS
+#undef IA8_COINS
+#undef MB64_MAKER_DEFINED_IA8_COINS
+#endif
 
 #undef coin_seg3_dl_green_tilt_left
 #undef coin_seg3_dl_green_side

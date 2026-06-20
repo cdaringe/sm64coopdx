@@ -1141,96 +1141,43 @@ static void mb64_attach_compiled_geo(struct Object *obj, enum ModelExtendedId ex
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
-static const Vtx sMb64YellowCoinDiskVtx[] = {
-    {{{   0,  35, 0}, 0, {0, 0}, {0xff, 0xe8, 0x00, 0xff}}},
-    {{{   0,  70, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-    {{{  13,  67, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-    {{{  25,  60, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-    {{{  32,  48, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-    {{{  35,  35, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-    {{{  32,  22, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-    {{{  25,  10, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-    {{{  13,   3, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-    {{{   0,   0, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-    {{{ -13,   3, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-    {{{ -25,  10, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-    {{{ -32,  22, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-    {{{ -35,  35, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-    {{{ -32,  48, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-    {{{ -25,  60, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-    {{{ -13,  67, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
-};
-
-static const Vtx sMb64RedCoinDiskVtx[] = {
-    {{{   0,  35, 0}, 0, {0, 0}, {0xff, 0x40, 0x30, 0xff}}},
-    {{{   0,  70, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-    {{{  13,  67, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-    {{{  25,  60, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-    {{{  32,  48, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-    {{{  35,  35, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-    {{{  32,  22, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-    {{{  25,  10, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-    {{{  13,   3, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-    {{{   0,   0, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-    {{{ -13,   3, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-    {{{ -25,  10, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-    {{{ -32,  22, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-    {{{ -35,  35, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-    {{{ -32,  48, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-    {{{ -25,  60, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-    {{{ -13,  67, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
-};
-
-static const Vtx sMb64BlueCoinDiskVtx[] = {
-    {{{   0,  35, 0}, 0, {0, 0}, {0x40, 0x90, 0xff, 0xff}}},
-    {{{   0,  70, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-    {{{  13,  67, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-    {{{  25,  60, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-    {{{  32,  48, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-    {{{  35,  35, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-    {{{  32,  22, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-    {{{  25,  10, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-    {{{  13,   3, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-    {{{   0,   0, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-    {{{ -13,   3, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-    {{{ -25,  10, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-    {{{ -32,  22, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-    {{{ -35,  35, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-    {{{ -32,  48, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-    {{{ -25,  60, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-    {{{ -13,  67, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
-};
-
-#define MB64_COIN_DISK_DL(name, vertices) \
-    static const Gfx name[] = { \
-        gsDPPipeSync(), \
-        gsSPClearGeometryMode(G_LIGHTING | G_CULL_BOTH), \
-        gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE), \
-        gsSPVertex(vertices, 17, 0), \
-        gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0), \
-        gsSP2Triangles(0, 3, 4, 0, 0, 4, 5, 0), \
-        gsSP2Triangles(0, 5, 6, 0, 0, 6, 7, 0), \
-        gsSP2Triangles(0, 7, 8, 0, 0, 8, 9, 0), \
-        gsSP2Triangles(0, 9, 10, 0, 0, 10, 11, 0), \
-        gsSP2Triangles(0, 11, 12, 0, 0, 12, 13, 0), \
-        gsSP2Triangles(0, 13, 14, 0, 0, 14, 15, 0), \
-        gsSP2Triangles(0, 15, 16, 0, 0, 16, 1, 0), \
-        gsSPSetGeometryMode(G_LIGHTING), \
-        gsSPEndDisplayList(), \
-    }
-
-MB64_COIN_DISK_DL(sMb64YellowCoinDiskDl, sMb64YellowCoinDiskVtx);
-MB64_COIN_DISK_DL(sMb64RedCoinDiskDl, sMb64RedCoinDiskVtx);
-MB64_COIN_DISK_DL(sMb64BlueCoinDiskDl, sMb64BlueCoinDiskVtx);
-
-#undef MB64_COIN_DISK_DL
-
 static const Gfx *mb64_coin_display_list_for_extended(enum ModelExtendedId extId, s32 animState) {
-    (void) animState;
+    static const Gfx *sYellowFrames[] = {
+        mb64_coin_seg3_dl_yellow_front,
+        mb64_coin_seg3_dl_yellow_front,
+        mb64_coin_seg3_dl_yellow_tilt_right,
+        mb64_coin_seg3_dl_yellow_tilt_right,
+        mb64_coin_seg3_dl_yellow_side,
+        mb64_coin_seg3_dl_yellow_side,
+        mb64_coin_seg3_dl_yellow_tilt_left,
+        mb64_coin_seg3_dl_yellow_tilt_left,
+    };
+    static const Gfx *sRedFrames[] = {
+        mb64_coin_seg3_dl_red_front,
+        mb64_coin_seg3_dl_red_front,
+        mb64_coin_seg3_dl_red_tilt_right,
+        mb64_coin_seg3_dl_red_tilt_right,
+        mb64_coin_seg3_dl_red_side,
+        mb64_coin_seg3_dl_red_side,
+        mb64_coin_seg3_dl_red_tilt_left,
+        mb64_coin_seg3_dl_red_tilt_left,
+    };
+    static const Gfx *sBlueFrames[] = {
+        mb64_coin_seg3_dl_blue_front,
+        mb64_coin_seg3_dl_blue_front,
+        mb64_coin_seg3_dl_blue_tilt_right,
+        mb64_coin_seg3_dl_blue_tilt_right,
+        mb64_coin_seg3_dl_blue_side,
+        mb64_coin_seg3_dl_blue_side,
+        mb64_coin_seg3_dl_blue_tilt_left,
+        mb64_coin_seg3_dl_blue_tilt_left,
+    };
+    u32 frame = (u32)animState & 7;
+
     switch (extId) {
-        case E_MODEL_YELLOW_COIN: return sMb64YellowCoinDiskDl;
-        case E_MODEL_RED_COIN: return sMb64RedCoinDiskDl;
-        case E_MODEL_BLUE_COIN: return sMb64BlueCoinDiskDl;
+        case E_MODEL_YELLOW_COIN: return sYellowFrames[frame];
+        case E_MODEL_RED_COIN: return sRedFrames[frame];
+        case E_MODEL_BLUE_COIN: return sBlueFrames[frame];
         default: return NULL;
     }
 }

@@ -679,6 +679,7 @@ static bool sMb64E2eFocusLiveFireSpinner = false;
 static bool sMb64E2eForceFocusCameraOffset = false;
 static struct Object *sMb64E2eFocusLiveBullyObject = NULL;
 static struct Object *sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+static struct Object *sMb64E2eFocusLiveCoinObject = NULL;
 static struct Object *sMb64E2ePokeyLootCoin = NULL;
 static s32 sMb64E2ePokeyPartCount = 0;
 static s32 sMb64E2ePokeyDrawablePartCount = 0;
@@ -2558,6 +2559,7 @@ void mb64_e2e_reset_focus_for_level_load(void) {
     sMb64E2eForceFocusCameraOffset = false;
     sMb64E2eFocusLiveBullyObject = NULL;
     sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+    sMb64E2eFocusLiveCoinObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
     sMb64E2ePendingFocusAckTarget[0] = '\0';
     sMb64E2ePendingFocusAckSerial = 0;
@@ -3603,6 +3605,7 @@ static void mb64_e2e_release_to_gameplay(void) {
     sMb64E2eFocusLiveFireSpinner = false;
     sMb64E2eFocusLiveBullyObject = NULL;
     sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+    sMb64E2eFocusLiveCoinObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
     mb64_e2e_reset_pokey_probe();
     sMb64E2eFocusMarioPlaced = false;
@@ -3681,6 +3684,7 @@ static bool mb64_e2e_focus_stands_on_block(const char *target) {
     sMb64E2eFocusLiveFireSpinner = false;
     sMb64E2eFocusLiveBullyObject = NULL;
     sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+    sMb64E2eFocusLiveCoinObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
     sMb64E2eFocusActive = true;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
@@ -3810,6 +3814,18 @@ static void mb64_e2e_spin_camera(void) {
             vec3s_set(sMb64E2eFocusLiveRfboxObject->header.gfx.angle, 0, 0, 0);
             sMb64E2eFocusLiveRfboxObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
             mb64_objects_set_e2e_visibility(sMb64E2eFocusLiveRfboxObject);
+        }
+        if (sMb64E2eFocusLiveCoinObject != NULL &&
+            sMb64E2eFocusLiveCoinObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            (strcmp(sMb64E2eActiveTarget, "yellow_coin") == 0 ||
+             strcmp(sMb64E2eActiveTarget, "red_coin") == 0 ||
+             strcmp(sMb64E2eActiveTarget, "green_coin") == 0)) {
+            sMb64E2eFocusLiveCoinObject->oAnimState = 0;
+            sMb64E2eFocusLiveCoinObject->oDrawingDistance = 20000.0f;
+            sMb64E2eFocusLiveCoinObject->activeFlags &= ~ACTIVE_FLAG_FAR_AWAY;
+            sMb64E2eFocusLiveCoinObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            mb64_objects_update_visuals();
+            mb64_objects_set_e2e_visibility(sMb64E2eFocusLiveCoinObject);
         }
         if (sMb64E2eFocusMarioActive && !sMb64E2eFocusMarioPlaced) {
             mb64_e2e_place_mario(sMb64E2eFocusMarioPoint);
@@ -5557,6 +5573,8 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     const mb64_obj_t *highYellowCoin = NULL;
     const mb64_obj_t *firstCoinFormation = NULL;
     const mb64_obj_t *lowCoinFormation = NULL;
+    const mb64_obj_t *firstRedCoin = NULL;
+    const mb64_obj_t *highRedCoin = NULL;
     const mb64_obj_t *firstBlueCoin = NULL;
     const mb64_obj_t *firstBulletBillMaker = NULL;
     const mb64_obj_t *firstPlatformTrack = NULL;
@@ -5628,6 +5646,12 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
         }
         if (obj->type == MB64_OBJECT_TYPE_COIN && obj->y >= 9 && highYellowCoin == NULL) {
             highYellowCoin = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_RED_COIN && firstRedCoin == NULL) {
+            firstRedCoin = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_RED_COIN && obj->y >= 5 && highRedCoin == NULL) {
+            highRedCoin = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_BLUE_COIN && firstBlueCoin == NULL) {
             firstBlueCoin = obj;
@@ -5765,6 +5789,7 @@ static const mb64_obj_t *mb64_e2e_find_focus_object(const char *target) {
     if (target != NULL && strcmp(target, "bullet_bill_projectile") == 0) { return firstBulletBillMaker; }
     if (target != NULL && strcmp(target, "bullet_bill_maker") == 0) { return firstBulletBillMaker; }
     if (target != NULL && strcmp(target, "yellow_coin") == 0) { return highYellowCoin != NULL ? highYellowCoin : firstYellowCoin; }
+    if (target != NULL && strcmp(target, "red_coin") == 0) { return highRedCoin != NULL ? highRedCoin : firstRedCoin; }
     if (target != NULL && strcmp(target, "green_coin") == 0) { return firstGreenCoin; }
     if (target != NULL && strcmp(target, "coin_formation") == 0) {
         return lowCoinFormation != NULL ? lowCoinFormation : firstCoinFormation;
@@ -8008,6 +8033,7 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eForceFocusCameraOffset = false;
         sMb64E2eFocusLiveBullyObject = NULL;
         sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+        sMb64E2eFocusLiveCoinObject = NULL;
         sMb64E2eFocusLiveRfboxObject = NULL;
         mb64_e2e_reset_pokey_probe();
         sMb64E2eFocusMarioPlaced = false;
@@ -8221,6 +8247,7 @@ static void mb64_e2e_focus_object(void) {
     sMb64E2eForceFocusCameraOffset = false;
     sMb64E2eFocusLiveBullyObject = NULL;
     sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+    sMb64E2eFocusLiveCoinObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
 
     if ((focus->type == MB64_OBJECT_TYPE_PLATFORM_TRACK ||
@@ -8515,7 +8542,9 @@ static void mb64_e2e_focus_object(void) {
                (double)focusX, (double)focusY, (double)focusZ);
         return;
     }
-    if (focus->type == MB64_OBJECT_TYPE_COIN || focus->type == MB64_OBJECT_TYPE_GREEN_COIN) {
+    if (focus->type == MB64_OBJECT_TYPE_COIN ||
+        focus->type == MB64_OBJECT_TYPE_RED_COIN ||
+        focus->type == MB64_OBJECT_TYPE_GREEN_COIN) {
         f32 x = focusX - 420.0f;
         f32 y = mb64_e2e_object_y(focus->y) + 120.0f;
         f32 z = focusZ - 780.0f;
@@ -8531,14 +8560,17 @@ static void mb64_e2e_focus_object(void) {
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
         struct Object *liveCoin = mb64_objects_find_nearest_authored_type(focus->type, focusX, focusY, focusZ);
         if (liveCoin != NULL) {
+            liveCoin->oAnimState = 0;
             liveCoin->oDrawingDistance = 20000.0f;
             liveCoin->activeFlags &= ~ACTIVE_FLAG_FAR_AWAY;
             mb64_objects_update_visuals();
             mb64_objects_set_e2e_visibility(liveCoin);
+            sMb64E2eFocusLiveCoinObject = liveCoin;
         }
         mb64_e2e_schedule_focus_ack(target, 2);
         printf("[MB64_E2E] focused %s object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
-               focus->type == MB64_OBJECT_TYPE_GREEN_COIN ? "green coin" : "yellow coin",
+               focus->type == MB64_OBJECT_TYPE_GREEN_COIN ? "green coin" :
+               (focus->type == MB64_OBJECT_TYPE_RED_COIN ? "red coin" : "yellow coin"),
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                (double)x, (double)y, (double)z,
                (double)focusX, (double)focusY, (double)focusZ);
