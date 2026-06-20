@@ -393,9 +393,11 @@ static bool sMb64E2eFocusMarioPlaced = false;
 static s32 sMb64E2eCommandSerial = 0;
 static char sLastCommand[128] = { 0 };
 static s32 sMb64E2eFocusRequestSerial = 0;
+static s32 sMb64E2eAppliedFocusSerial = 0;
 static char sMb64E2eRequestedFocusTarget[32] = { 0 };
 static char sMb64E2eActiveTarget[32] = { 0 };
 static u16 sMb64E2eCameraSpinYaw = 0;
+static struct Object *sMb64E2eFocusLiveRfboxObject = NULL;
 
 static bool mb64_e2e_probe_flat_seam(void);
 static bool mb64_e2e_probe_walk_off_cliff(void);
@@ -1187,7 +1189,7 @@ void mb64_e2e_write_state(void) {
             (double)stateZ,
             (unsigned int)gMarioState->action,
             sMb64E2eActiveTarget,
-            sMb64E2eFocusRequestSerial,
+            sMb64E2eFocusActive ? sMb64E2eAppliedFocusSerial : 0,
             sMb64E2eCommandSerial,
             floor != NULL ? floor->type : -1,
             sMb64E2eFlatSeamProbePassed,
@@ -2508,6 +2510,10 @@ static void mb64_e2e_apply_god_mode(void) {
 
 static void mb64_e2e_ack_focus(const char *target) {
     const char *path = getenv("MB64_E2E_FOCUS_ACK_FILE");
+    if (target != NULL &&
+        strncmp(sMb64E2eActiveTarget, target, sizeof(sMb64E2eActiveTarget)) == 0) {
+        sMb64E2eAppliedFocusSerial = sMb64E2eFocusRequestSerial;
+    }
     if (path == NULL || path[0] == '\0') { return; }
     FILE *fp = fopen(path, "w");
     if (fp == NULL) { return; }
@@ -2528,6 +2534,7 @@ void mb64_e2e_request_focus(const char *target, int serial) {
     if (target == NULL || target[0] == '\0') {
         sMb64E2eRequestedFocusTarget[0] = '\0';
         sMb64E2eFocusRequestSerial = 0;
+        sMb64E2eAppliedFocusSerial = 0;
         sMb64E2ePendingFocusAckTarget[0] = '\0';
         sMb64E2ePendingFocusAckSerial = 0;
         sMb64E2ePendingFocusAckFrames = 0;
@@ -2540,6 +2547,7 @@ void mb64_e2e_request_focus(const char *target, int serial) {
 void mb64_e2e_reset_focus_for_level_load(void) {
     sMb64E2eRequestedFocusTarget[0] = '\0';
     sMb64E2eFocusRequestSerial = 0;
+    sMb64E2eAppliedFocusSerial = 0;
     sMb64E2eFocusActive = false;
     sMb64E2eFocusMarioActive = false;
     sMb64E2eHideMarioForFocus = false;
@@ -2550,6 +2558,7 @@ void mb64_e2e_reset_focus_for_level_load(void) {
     sMb64E2eForceFocusCameraOffset = false;
     sMb64E2eFocusLiveBullyObject = NULL;
     sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+    sMb64E2eFocusLiveRfboxObject = NULL;
     sMb64E2ePendingFocusAckTarget[0] = '\0';
     sMb64E2ePendingFocusAckSerial = 0;
     sMb64E2ePendingFocusAckFrames = 0;
@@ -3594,6 +3603,7 @@ static void mb64_e2e_release_to_gameplay(void) {
     sMb64E2eFocusLiveFireSpinner = false;
     sMb64E2eFocusLiveBullyObject = NULL;
     sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+    sMb64E2eFocusLiveRfboxObject = NULL;
     mb64_e2e_reset_pokey_probe();
     sMb64E2eFocusMarioPlaced = false;
     mb64_objects_restore_e2e_visibility();
@@ -3671,6 +3681,7 @@ static bool mb64_e2e_focus_stands_on_block(const char *target) {
     sMb64E2eFocusLiveFireSpinner = false;
     sMb64E2eFocusLiveBullyObject = NULL;
     sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+    sMb64E2eFocusLiveRfboxObject = NULL;
     sMb64E2eFocusActive = true;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
     mb64_e2e_ack_focus(target);
@@ -3780,6 +3791,26 @@ static void mb64_e2e_spin_camera(void) {
             }
         }
         mb64_e2e_hold_focus_bully();
+        if (sMb64E2eFocusLiveRfboxObject != NULL &&
+            sMb64E2eFocusLiveRfboxObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            strcmp(sMb64E2eActiveTarget, "reinforced_box") == 0) {
+            f32 stageX = sMb64E2eFocusPoint[0];
+            f32 stageY = sMb64E2eFocusPoint[1] - 115.0f;
+            f32 stageZ = sMb64E2eFocusPoint[2];
+            sMb64E2eFocusLiveRfboxObject->oPosX = stageX;
+            sMb64E2eFocusLiveRfboxObject->oPosY = stageY;
+            sMb64E2eFocusLiveRfboxObject->oPosZ = stageZ;
+            sMb64E2eFocusLiveRfboxObject->oHomeX = stageX;
+            sMb64E2eFocusLiveRfboxObject->oHomeY = stageY;
+            sMb64E2eFocusLiveRfboxObject->oHomeZ = stageZ;
+            sMb64E2eFocusLiveRfboxObject->oFaceAngleYaw = 0;
+            sMb64E2eFocusLiveRfboxObject->oMoveAngleYaw = 0;
+            sMb64E2eFocusLiveRfboxObject->oDrawingDistance = 20000.0f;
+            vec3f_set(sMb64E2eFocusLiveRfboxObject->header.gfx.pos, stageX, stageY, stageZ);
+            vec3s_set(sMb64E2eFocusLiveRfboxObject->header.gfx.angle, 0, 0, 0);
+            sMb64E2eFocusLiveRfboxObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            mb64_objects_set_e2e_visibility(sMb64E2eFocusLiveRfboxObject);
+        }
         if (sMb64E2eFocusMarioActive && !sMb64E2eFocusMarioPlaced) {
             mb64_e2e_place_mario(sMb64E2eFocusMarioPoint);
             sMb64E2eFocusMarioPlaced = true;
@@ -7977,8 +8008,10 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eForceFocusCameraOffset = false;
         sMb64E2eFocusLiveBullyObject = NULL;
         sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+        sMb64E2eFocusLiveRfboxObject = NULL;
         mb64_e2e_reset_pokey_probe();
         sMb64E2eFocusMarioPlaced = false;
+        sMb64E2eAppliedFocusSerial = 0;
         mb64_objects_restore_e2e_visibility();
         if (gMarioObject != NULL) {
             gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
@@ -7993,6 +8026,7 @@ static void mb64_e2e_focus_object(void) {
         fflush(stdout);
     }
     if (sMb64E2eFocusActive && target != NULL && target[0] != '\0' &&
+        sMb64E2ePendingFocusAckFrames <= 0 &&
         strncmp(sMb64E2eActiveTarget, target, sizeof(sMb64E2eActiveTarget)) == 0) {
         mb64_e2e_ack_focus(target);
     }
@@ -8187,6 +8221,7 @@ static void mb64_e2e_focus_object(void) {
     sMb64E2eForceFocusCameraOffset = false;
     sMb64E2eFocusLiveBullyObject = NULL;
     sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+    sMb64E2eFocusLiveRfboxObject = NULL;
 
     if ((focus->type == MB64_OBJECT_TYPE_PLATFORM_TRACK ||
          focus->type == MB64_OBJECT_TYPE_PLATFORM_LOOPING) &&
@@ -8358,13 +8393,9 @@ static void mb64_e2e_focus_object(void) {
         struct Object *liveRfbox = mb64_objects_find_nearest_authored_type(
             MB64_OBJECT_TYPE_RFBOX, focusX, mb64_e2e_object_y(focus->y), focusZ);
         if (liveRfbox != NULL) {
-            f32 spawnX = focusX;
-            f32 spawnY = mb64_e2e_object_y(focus->y);
-            f32 spawnZ = focusZ;
-            mb64_collision_last_spawn_pos(&spawnX, &spawnY, &spawnZ);
-            f32 stageX = spawnX;
-            f32 stageY = spawnY + 760.0f;
-            f32 stageZ = spawnZ - 1350.0f;
+            f32 stageX = focusX;
+            f32 stageY = mb64_e2e_object_y(focus->y) + 900.0f;
+            f32 stageZ = focusZ;
             liveRfbox->oPosX = stageX;
             liveRfbox->oPosY = stageY;
             liveRfbox->oPosZ = stageZ;
@@ -8381,6 +8412,7 @@ static void mb64_e2e_focus_object(void) {
             focusZ = liveRfbox->oPosZ;
             liveRfbox->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
             mb64_objects_set_e2e_visibility(liveRfbox);
+            sMb64E2eFocusLiveRfboxObject = liveRfbox;
         } else {
             focusY = mb64_e2e_object_y(focus->y) + 78.0f;
         }
@@ -8391,12 +8423,13 @@ static void mb64_e2e_focus_object(void) {
             gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 210.0f, -920.0f);
+        Vec3f desiredOffset = { 620.0f, 260.0f, 900.0f };
+        mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
         sMb64E2eForceFocusCameraOffset = true;
-        gOverrideFOV = 28.0f;
+        gOverrideFOV = 38.0f;
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
-        mb64_e2e_ack_focus(target);
+        mb64_e2e_schedule_focus_ack(target, 30);
         printf("[MB64_E2E] focused reinforced box type=%u bparam=%u grid=(%u,%u,%u) live=%d camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                liveRfbox != NULL,
