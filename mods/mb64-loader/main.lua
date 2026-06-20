@@ -103,6 +103,7 @@ local gLastHostSyncProbeFrame = -9999
 local gLastE2eCommand = ""
 local gLastE2eFocusTarget = ""
 local gLastE2eFocusSerial = -1
+local gSavedStayInLevelAfterStar = nil
 local MB64_E2E_CAMERA_SPIN_MAX = 0x10000
 local MB64_E2E_CAMERA_SPIN_DEFAULT_STEP = 0x0060
 local gE2eCameraSpinContinuous = gE2eCameraSpinEnv ~= nil
@@ -593,6 +594,20 @@ local function keep_e2e_cheats_enabled()
     gPlayerSyncTable[0].infiniteLives = true
 end
 hook_event(HOOK_UPDATE, keep_e2e_cheats_enabled)
+
+local function suppress_vanilla_star_collection_menus()
+    if gServerSettings == nil then return end
+    if gLevelInfo ~= nil then
+        if gSavedStayInLevelAfterStar == nil then
+            gSavedStayInLevelAfterStar = gServerSettings.stayInLevelAfterStar
+        end
+        gServerSettings.stayInLevelAfterStar = 2
+    elseif gSavedStayInLevelAfterStar ~= nil then
+        gServerSettings.stayInLevelAfterStar = gSavedStayInLevelAfterStar
+        gSavedStayInLevelAfterStar = nil
+    end
+end
+hook_event(HOOK_UPDATE, suppress_vanilla_star_collection_menus)
 
 local function suppress_vanilla_star_collection_dialog()
     if gLevelInfo == nil then return nil end

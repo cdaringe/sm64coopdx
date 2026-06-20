@@ -1138,6 +1138,7 @@ void mb64_e2e_write_state(void) {
             "area %d\n"
             "network_type %d\n"
             "network_players %u\n"
+            "server_stay_in_level_after_star %u\n"
             "mb64_loaded_path %s\n"
             "mb64_objects_active %u\n"
             "mb64_objects_synced %u\n"
@@ -1468,6 +1469,7 @@ void mb64_e2e_write_state(void) {
             (int)gCurrAreaIndex,
             (int)gNetworkType,
             (unsigned int)network_player_connected_count(),
+            (unsigned int)gServerSettings.stayInLevelAfterStar,
             mb64_integration_loaded_path(),
             objectDiag.liveObjectCount,
             objectDiag.syncedObjectCount,
