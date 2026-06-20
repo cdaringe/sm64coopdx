@@ -155,6 +155,7 @@ static int mb64_integration_load_internal(const char *path, bool force) {
         return 1;
     }
 
+    mb64_e2e_reset_focus_for_level_load();
     mb64_render_free();
     mb64_collision_free();
     mb64_objects_free();
@@ -287,6 +288,7 @@ void mb64_integration_before_area_update(void) {
 }
 
 void mb64_integration_after_area_update(void) {
+    mb64_objects_update_visuals();
     mb64_e2e_after_area_update();
 }
 

@@ -89,6 +89,7 @@ local gLevelInfo = nil
 local gQueuedPath = nil
 local gQueuedFrame = 0
 local gQueuedHostSyncFreshSpawn = false
+local gCloseMenuAfterClick = false
 local gModsReady = false
 local gAppliedHostLevelVersion = 0
 local gPendingHostTransfer = nil
@@ -507,9 +508,7 @@ load_selected = function()
         gCurrentPath = level.path
     end
     do_load("host")
-    if mb64_close_active_menu ~= nil then
-        mb64_close_active_menu()
-    end
+    gCloseMenuAfterClick = true
 end
 
 refresh_levels()
@@ -713,6 +712,12 @@ end
 
 local function update_selector()
     gFrameCount = gFrameCount + 1
+    if gCloseMenuAfterClick then
+        gCloseMenuAfterClick = false
+        if mb64_close_active_menu ~= nil then
+            mb64_close_active_menu()
+        end
+    end
     maybe_start_peer_death_plane_probe("update")
     if mb64_e2e_request_focus ~= nil then
         local target, serial = read_e2e_focus_request()
@@ -753,7 +758,7 @@ local function update_selector()
                     end
                 elseif command == "selector" then
                     acknowledge_menu_selector()
-                elseif command == "close-menu" then
+                elseif command == "close-menu" or command:match("^close%-menu:") ~= nil then
                     if mb64_close_active_menu ~= nil then
                         mb64_close_active_menu()
                     end

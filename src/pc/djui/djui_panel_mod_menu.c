@@ -18,7 +18,9 @@ static char* to_uppercase(char* str) {
 void djui_panel_mod_menu_mod_button(struct DjuiBase* caller) {
     struct LuaHookedModMenuElement* hooked = &gHookedModMenuElements[caller->tag];
     smlua_call_mod_menu_element_hook(hooked, caller->tag);
+    if (!djui_panel_is_active()) { return; }
     struct DjuiButton* button = (struct DjuiButton*)caller;
+    if (button->text == NULL) { return; }
     if (gHookedModMenuElementsCount == 1) {
         char buffer[256] = { 0 };
         snprintf(buffer, 256, "%s - %s", hooked->mod->name, hooked->name);

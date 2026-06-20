@@ -92,6 +92,7 @@
 struct Mb64ObjectAdapter;
 
 static struct GraphNodeDisplayList *mb64_native_display_list_node(const Gfx *displayList, u8 layer);
+static void mb64_init_static_display_list_node(struct GraphNodeDisplayList *node, const Gfx *displayList, u8 layer);
 static void mb64_apply_coin_visual_for_extended(struct Object *obj, enum ModelExtendedId extId);
 static void mb64_apply_authored_coin_visual(struct Object *obj, const struct Mb64ObjectAdapter *adapter);
 static void mb64_apply_pokey_part_visual(struct Object *part);
@@ -202,6 +203,7 @@ struct Mb64ObjectAdapter {
     { name, MB64_OBJECT_UNSUPPORTED, MODEL_NONE, MB64_MODEL_LEVEL_SCRIPT, NULL, MB64_Y_OFFSET_NONE, 1.0f, 0 }
 
 static struct Object *sSpawnedObjects[MB64_OBJECT_LIMIT];
+static enum ModelExtendedId sSpawnedObjectVisualModels[MB64_OBJECT_LIMIT];
 static u32 sSpawnedObjectCount = 0;
 static u8 sMb64PlayOnOff = FALSE;
 static u16 sMb64BulletBillModel = MODEL_NONE;
@@ -730,6 +732,7 @@ static u32 mb64_spawn_pole_tile_stacks(const mb64_level_t *lvl, u32 *failed, u32
         pole->oDrawingDistance = 20000.0f;
         pole->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         pole->oMb64AuthoredType = -1;
+        sSpawnedObjectVisualModels[sSpawnedObjectCount] = E_MODEL_NONE;
         sSpawnedObjects[sSpawnedObjectCount++] = pole;
         spawned++;
     }
@@ -799,6 +802,15 @@ static bool mb64_coin_formation_offset(s32 index, s32 shape, Vec3i pos) {
     return spawnCoin;
 }
 
+static enum ModelExtendedId mb64_coin_visual_model_for_type(u8 type) {
+    switch (type) {
+        case MB64_OBJECT_TYPE_COIN: return E_MODEL_YELLOW_COIN;
+        case MB64_OBJECT_TYPE_RED_COIN: return E_MODEL_RED_COIN;
+        case MB64_OBJECT_TYPE_BLUE_COIN: return E_MODEL_BLUE_COIN;
+        default: return E_MODEL_NONE;
+    }
+}
+
 static u32 mb64_expand_coin_formation(const mb64_obj_t *src, u32 *failed, u32 *dropped) {
     const struct Mb64ObjectAdapter *coinAdapter = &sAdapters[MB64_OBJECT_TYPE_COIN];
     u16 model = mb64_resolve_model(src, coinAdapter);
@@ -835,6 +847,7 @@ static u32 mb64_expand_coin_formation(const mb64_obj_t *src, u32 *failed, u32 *d
             obj_set_billboard(coin);
             mb64_apply_authored_coin_visual(coin, coinAdapter);
             coin->oMb64AuthoredType = -1;
+            sSpawnedObjectVisualModels[sSpawnedObjectCount] = E_MODEL_YELLOW_COIN;
             sSpawnedObjects[sSpawnedObjectCount++] = coin;
             spawned++;
         } else if (failed != NULL) {
@@ -1128,45 +1141,139 @@ static void mb64_attach_compiled_geo(struct Object *obj, enum ModelExtendedId ex
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
-static const Gfx *mb64_coin_display_list_for_extended(enum ModelExtendedId extId, s32 animState) {
-    static const Gfx *const sYellowFrames[] = {
-        coin_seg3_dl_03007800,
-        coin_seg3_dl_03007800,
-        coin_seg3_dl_03007828,
-        coin_seg3_dl_03007828,
-        coin_seg3_dl_03007850,
-        coin_seg3_dl_03007850,
-        coin_seg3_dl_03007878,
-        coin_seg3_dl_03007878,
-    };
-    static const Gfx *const sRedFrames[] = {
-        coin_seg3_dl_03007940,
-        coin_seg3_dl_03007940,
-        coin_seg3_dl_03007968,
-        coin_seg3_dl_03007968,
-        coin_seg3_dl_03007990,
-        coin_seg3_dl_03007990,
-        coin_seg3_dl_030079B8,
-        coin_seg3_dl_030079B8,
-    };
-    static const Gfx *const sBlueFrames[] = {
-        coin_seg3_dl_030078A0,
-        coin_seg3_dl_030078A0,
-        coin_seg3_dl_030078C8,
-        coin_seg3_dl_030078C8,
-        coin_seg3_dl_030078F0,
-        coin_seg3_dl_030078F0,
-        coin_seg3_dl_03007918,
-        coin_seg3_dl_03007918,
-    };
-    u32 frame = (u32)animState & 7;
+static const Vtx sMb64YellowCoinDiskVtx[] = {
+    {{{   0,  35, 0}, 0, {0, 0}, {0xff, 0xe8, 0x00, 0xff}}},
+    {{{   0,  70, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+    {{{  13,  67, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+    {{{  25,  60, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+    {{{  32,  48, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+    {{{  35,  35, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+    {{{  32,  22, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+    {{{  25,  10, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+    {{{  13,   3, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+    {{{   0,   0, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+    {{{ -13,   3, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+    {{{ -25,  10, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+    {{{ -32,  22, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+    {{{ -35,  35, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+    {{{ -32,  48, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+    {{{ -25,  60, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+    {{{ -13,  67, 0}, 0, {0, 0}, {0xff, 0xf8, 0x40, 0xff}}},
+};
 
+static const Vtx sMb64RedCoinDiskVtx[] = {
+    {{{   0,  35, 0}, 0, {0, 0}, {0xff, 0x40, 0x30, 0xff}}},
+    {{{   0,  70, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+    {{{  13,  67, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+    {{{  25,  60, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+    {{{  32,  48, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+    {{{  35,  35, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+    {{{  32,  22, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+    {{{  25,  10, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+    {{{  13,   3, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+    {{{   0,   0, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+    {{{ -13,   3, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+    {{{ -25,  10, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+    {{{ -32,  22, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+    {{{ -35,  35, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+    {{{ -32,  48, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+    {{{ -25,  60, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+    {{{ -13,  67, 0}, 0, {0, 0}, {0xff, 0x70, 0x50, 0xff}}},
+};
+
+static const Vtx sMb64BlueCoinDiskVtx[] = {
+    {{{   0,  35, 0}, 0, {0, 0}, {0x40, 0x90, 0xff, 0xff}}},
+    {{{   0,  70, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+    {{{  13,  67, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+    {{{  25,  60, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+    {{{  32,  48, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+    {{{  35,  35, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+    {{{  32,  22, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+    {{{  25,  10, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+    {{{  13,   3, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+    {{{   0,   0, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+    {{{ -13,   3, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+    {{{ -25,  10, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+    {{{ -32,  22, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+    {{{ -35,  35, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+    {{{ -32,  48, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+    {{{ -25,  60, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+    {{{ -13,  67, 0}, 0, {0, 0}, {0x70, 0xb8, 0xff, 0xff}}},
+};
+
+#define MB64_COIN_DISK_DL(name, vertices) \
+    static const Gfx name[] = { \
+        gsDPPipeSync(), \
+        gsSPClearGeometryMode(G_LIGHTING | G_CULL_BOTH), \
+        gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE), \
+        gsSPVertex(vertices, 17, 0), \
+        gsSP2Triangles(0, 1, 2, 0, 0, 2, 3, 0), \
+        gsSP2Triangles(0, 3, 4, 0, 0, 4, 5, 0), \
+        gsSP2Triangles(0, 5, 6, 0, 0, 6, 7, 0), \
+        gsSP2Triangles(0, 7, 8, 0, 0, 8, 9, 0), \
+        gsSP2Triangles(0, 9, 10, 0, 0, 10, 11, 0), \
+        gsSP2Triangles(0, 11, 12, 0, 0, 12, 13, 0), \
+        gsSP2Triangles(0, 13, 14, 0, 0, 14, 15, 0), \
+        gsSP2Triangles(0, 15, 16, 0, 0, 16, 1, 0), \
+        gsSPSetGeometryMode(G_LIGHTING), \
+        gsSPEndDisplayList(), \
+    }
+
+MB64_COIN_DISK_DL(sMb64YellowCoinDiskDl, sMb64YellowCoinDiskVtx);
+MB64_COIN_DISK_DL(sMb64RedCoinDiskDl, sMb64RedCoinDiskVtx);
+MB64_COIN_DISK_DL(sMb64BlueCoinDiskDl, sMb64BlueCoinDiskVtx);
+
+#undef MB64_COIN_DISK_DL
+
+static const Gfx *mb64_coin_display_list_for_extended(enum ModelExtendedId extId, s32 animState) {
+    (void) animState;
     switch (extId) {
-        case E_MODEL_YELLOW_COIN: return sYellowFrames[frame];
-        case E_MODEL_RED_COIN: return sRedFrames[frame];
-        case E_MODEL_BLUE_COIN: return sBlueFrames[frame];
+        case E_MODEL_YELLOW_COIN: return sMb64YellowCoinDiskDl;
+        case E_MODEL_RED_COIN: return sMb64RedCoinDiskDl;
+        case E_MODEL_BLUE_COIN: return sMb64BlueCoinDiskDl;
         default: return NULL;
     }
+}
+
+static struct GraphNodeDisplayList *mb64_coin_display_list_node_for_extended(enum ModelExtendedId extId, s32 animState) {
+    enum {
+        MB64_COIN_NODE_YELLOW,
+        MB64_COIN_NODE_RED,
+        MB64_COIN_NODE_BLUE,
+        MB64_COIN_NODE_COLOR_COUNT,
+        MB64_COIN_NODE_FRAME_COUNT = 8,
+    };
+    static struct GraphNodeDisplayList sNodes[MB64_COIN_NODE_COLOR_COUNT][MB64_COIN_NODE_FRAME_COUNT];
+    static bool sInitialized = false;
+    s32 color = -1;
+    u32 frame = (u32)animState & (MB64_COIN_NODE_FRAME_COUNT - 1);
+
+    if (!sInitialized) {
+        for (u32 colorIndex = 0; colorIndex < MB64_COIN_NODE_COLOR_COUNT; colorIndex++) {
+            enum ModelExtendedId colorModel = E_MODEL_YELLOW_COIN;
+            if (colorIndex == MB64_COIN_NODE_RED) {
+                colorModel = E_MODEL_RED_COIN;
+            } else if (colorIndex == MB64_COIN_NODE_BLUE) {
+                colorModel = E_MODEL_BLUE_COIN;
+            }
+            for (u32 frameIndex = 0; frameIndex < MB64_COIN_NODE_FRAME_COUNT; frameIndex++) {
+                mb64_init_static_display_list_node(
+                    &sNodes[colorIndex][frameIndex],
+                    mb64_coin_display_list_for_extended(colorModel, (s32)frameIndex),
+                    LAYER_ALPHA);
+            }
+        }
+        sInitialized = true;
+    }
+
+    switch (extId) {
+        case E_MODEL_YELLOW_COIN: color = MB64_COIN_NODE_YELLOW; break;
+        case E_MODEL_RED_COIN: color = MB64_COIN_NODE_RED; break;
+        case E_MODEL_BLUE_COIN: color = MB64_COIN_NODE_BLUE; break;
+        default: return NULL;
+    }
+
+    return &sNodes[color][frame];
 }
 
 static void mb64_apply_coin_visual_for_extended(struct Object *obj, enum ModelExtendedId extId) {
@@ -1174,12 +1281,12 @@ static void mb64_apply_coin_visual_for_extended(struct Object *obj, enum ModelEx
         return;
     }
 
-    const Gfx *displayList = mb64_coin_display_list_for_extended(extId, obj->oAnimState);
-    if (displayList == NULL) {
+    struct GraphNodeDisplayList *node = mb64_coin_display_list_node_for_extended(extId, obj->oAnimState);
+    if (node == NULL) {
         return;
     }
 
-    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(displayList, LAYER_ALPHA);
+    obj->header.gfx.sharedChild = (struct GraphNode *) node;
     obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE | GRAPH_RENDER_BILLBOARD;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
@@ -1189,6 +1296,39 @@ static void mb64_apply_authored_coin_visual(struct Object *obj, const struct Mb6
         return;
     }
     mb64_apply_coin_visual_for_extended(obj, (enum ModelExtendedId) adapter->model);
+}
+
+static void mb64_refresh_authored_coin_visual(struct Object *obj) {
+    if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return;
+    }
+
+    switch (obj->oMb64AuthoredType) {
+        case MB64_OBJECT_TYPE_COIN:
+            mb64_apply_coin_visual_for_extended(obj, E_MODEL_YELLOW_COIN);
+            break;
+        case MB64_OBJECT_TYPE_RED_COIN:
+            mb64_apply_coin_visual_for_extended(obj, E_MODEL_RED_COIN);
+            break;
+        case MB64_OBJECT_TYPE_BLUE_COIN:
+            mb64_apply_coin_visual_for_extended(obj, E_MODEL_BLUE_COIN);
+            break;
+        default:
+            if (obj_has_behavior(obj, bhvYellowCoin)) {
+                mb64_apply_coin_visual_for_extended(obj, E_MODEL_YELLOW_COIN);
+            }
+            break;
+    }
+}
+
+void mb64_objects_update_visuals(void) {
+    for (u32 i = 0; i < sSpawnedObjectCount; i++) {
+        if (sSpawnedObjectVisualModels[i] != E_MODEL_NONE) {
+            mb64_apply_coin_visual_for_extended(sSpawnedObjects[i], sSpawnedObjectVisualModels[i]);
+        } else {
+            mb64_refresh_authored_coin_visual(sSpawnedObjects[i]);
+        }
+    }
 }
 
 static u16 mb64_resolve_extended_model(enum ModelExtendedId extId) {
@@ -4840,10 +4980,12 @@ void mb64_objects_free(void) {
             struct Object *obj = sSpawnedObjects[i];
             mb64_objects_unload_active(obj);
             sSpawnedObjects[i] = NULL;
+            sSpawnedObjectVisualModels[i] = E_MODEL_NONE;
         }
     } else {
         for (u32 i = 0; i < sSpawnedObjectCount; i++) {
             sSpawnedObjects[i] = NULL;
+            sSpawnedObjectVisualModels[i] = E_MODEL_NONE;
         }
     }
     sSpawnedObjectCount = 0;
@@ -5454,6 +5596,9 @@ struct Object *mb64_objects_stage_conveyor_for_e2e(u8 bparam, f32 x, f32 y, f32 
 void mb64_objects_set_e2e_visibility(struct Object *visibleObject) {
     for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
         struct ObjectNode *listHead = &gObjectLists[list];
+        if (listHead->next == NULL) {
+            continue;
+        }
         struct Object *obj = (struct Object *) listHead->next;
         while (obj != (struct Object *) listHead) {
             if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj != visibleObject) {
@@ -5489,6 +5634,9 @@ static bool mb64_objects_is_visible_e2e_pokey_part(struct Object *obj, struct Ob
 void mb64_objects_set_e2e_pokey_visibility(struct Object *visiblePokey) {
     for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
         struct ObjectNode *listHead = &gObjectLists[list];
+        if (listHead->next == NULL) {
+            continue;
+        }
         struct Object *obj = (struct Object *) listHead->next;
         while (obj != (struct Object *) listHead) {
             if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
@@ -5510,6 +5658,9 @@ void mb64_objects_set_e2e_pokey_visibility(struct Object *visiblePokey) {
 void mb64_objects_set_e2e_terrain_visibility(void) {
     for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
         struct ObjectNode *listHead = &gObjectLists[list];
+        if (listHead->next == NULL) {
+            continue;
+        }
         struct Object *obj = (struct Object *) listHead->next;
         while (obj != (struct Object *) listHead) {
             if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
@@ -5524,6 +5675,9 @@ void mb64_objects_set_e2e_terrain_visibility(void) {
 void mb64_objects_restore_e2e_visibility(void) {
     for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
         struct ObjectNode *listHead = &gObjectLists[list];
+        if (listHead->next == NULL) {
+            continue;
+        }
         struct Object *obj = (struct Object *) listHead->next;
         while (obj != (struct Object *) listHead) {
             if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
@@ -5977,6 +6131,7 @@ static bool mb64_spawn_hidden_star_trigger_proxy(const mb64_obj_t *src, u32 auth
     trigger->oMb64AuthoredImbue = src->imbue;
     trigger->oImbue = src->imbue;
     mb64_init_authored_object_sync(trigger, authoredIndex, syncCandidates, syncInitialized);
+    sSpawnedObjectVisualModels[sSpawnedObjectCount] = E_MODEL_NONE;
     sSpawnedObjects[sSpawnedObjectCount++] = trigger;
     printf("[MB64_OBJECTS] synthesized_hidden_star_trigger grid=(%u,%u,%u) pos=(%.1f,%.1f,%.1f)\n",
            src->x, src->y, src->z,
@@ -6158,6 +6313,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         obj->oMb64AuthoredImbue = src->imbue;
         obj->oImbue = src->imbue;
         mb64_init_authored_object_sync(obj, i, &syncCandidates, &syncInitialized);
+        sSpawnedObjectVisualModels[sSpawnedObjectCount] = mb64_coin_visual_model_for_type(src->type);
         sSpawnedObjects[sSpawnedObjectCount++] = obj;
         mb64_log_object_binding(src, adapter, "spawned", model, obj);
     }

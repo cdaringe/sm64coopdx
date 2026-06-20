@@ -683,6 +683,9 @@ static s32 sMb64E2ePokeyDrawablePartCount = 0;
 static s32 sMb64E2ePokeyLootCoinSpawned = 0;
 static s32 sMb64E2ePokeyLootCoinDrawable = 0;
 static s32 sMb64E2eGameplayReleaseFrames = 0;
+static char sMb64E2ePendingFocusAckTarget[32] = { 0 };
+static s32 sMb64E2ePendingFocusAckSerial = 0;
+static s32 sMb64E2ePendingFocusAckFrames = 0;
 static Vec3f sMb64E2eFocusPoint = { 0.0f, 0.0f, 0.0f };
 static Vec3f sMb64E2eFocusMarioPoint = { 0.0f, 0.0f, 0.0f };
 static Vec3f sMb64E2eFocusCameraOffset = { 450.0f, 650.0f, 850.0f };
@@ -1576,6 +1579,7 @@ static bool mb64_e2e_space_is_clear(Vec3f pos, f32 radius, f32 height);
 static bool mb64_e2e_place_mario(Vec3f pos);
 static void mb64_e2e_set_valid_camera_offset(Vec3f focus, Vec3f desired);
 static void mb64_e2e_ack_focus(const char *target);
+static void mb64_e2e_schedule_focus_ack(const char *target, s32 frames);
 
 static f32 mb64_e2e_subunit_to_world(s16 value) {
     return (f32)value * (MB64_E2E_TILE_SCALE / MB64_E2E_TILE_SUBUNITS);
@@ -2509,17 +2513,29 @@ static void mb64_e2e_ack_focus(const char *target) {
     fclose(fp);
 }
 
+static void mb64_e2e_schedule_focus_ack(const char *target, s32 frames) {
+    snprintf(sMb64E2ePendingFocusAckTarget,
+             sizeof(sMb64E2ePendingFocusAckTarget),
+             "%s",
+             target != NULL ? target : "");
+    sMb64E2ePendingFocusAckSerial = sMb64E2eFocusRequestSerial;
+    sMb64E2ePendingFocusAckFrames = frames < 1 ? 1 : frames;
+}
+
 void mb64_e2e_request_focus(const char *target, int serial) {
     if (target == NULL || target[0] == '\0') {
         sMb64E2eRequestedFocusTarget[0] = '\0';
         sMb64E2eFocusRequestSerial = 0;
+        sMb64E2ePendingFocusAckTarget[0] = '\0';
+        sMb64E2ePendingFocusAckSerial = 0;
+        sMb64E2ePendingFocusAckFrames = 0;
         return;
     }
     snprintf(sMb64E2eRequestedFocusTarget, sizeof(sMb64E2eRequestedFocusTarget), "%s", target);
     sMb64E2eFocusRequestSerial = serial;
 }
 
-void mb64_e2e_clear_focus(void) {
+void mb64_e2e_reset_focus_for_level_load(void) {
     sMb64E2eRequestedFocusTarget[0] = '\0';
     sMb64E2eFocusRequestSerial = 0;
     sMb64E2eFocusActive = false;
@@ -2532,10 +2548,17 @@ void mb64_e2e_clear_focus(void) {
     sMb64E2eForceFocusCameraOffset = false;
     sMb64E2eFocusLiveBullyObject = NULL;
     sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+    sMb64E2ePendingFocusAckTarget[0] = '\0';
+    sMb64E2ePendingFocusAckSerial = 0;
+    sMb64E2ePendingFocusAckFrames = 0;
     mb64_e2e_reset_pokey_probe();
     sMb64E2eFocusMarioPlaced = false;
     sMb64E2eGameplayReleaseFrames = 0;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "e2e-idle");
+}
+
+void mb64_e2e_clear_focus(void) {
+    mb64_e2e_reset_focus_for_level_load();
     mb64_objects_restore_e2e_visibility();
     if (gMarioObject != NULL) {
         gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
@@ -3818,6 +3841,15 @@ static void mb64_e2e_spin_camera(void) {
     gLakituState.yaw = gCurrentArea->camera->yaw;
     gLakituState.nextYaw = gCurrentArea->camera->nextYaw;
     gLakituState.skipCameraInterpolationTimestamp = gGlobalTimer;
+    if (sMb64E2ePendingFocusAckFrames > 0) {
+        sMb64E2ePendingFocusAckFrames--;
+        if (sMb64E2ePendingFocusAckFrames == 0 &&
+            sMb64E2ePendingFocusAckSerial == sMb64E2eFocusRequestSerial) {
+            mb64_e2e_ack_focus(sMb64E2ePendingFocusAckTarget);
+            sMb64E2ePendingFocusAckTarget[0] = '\0';
+            sMb64E2ePendingFocusAckSerial = 0;
+        }
+    }
 }
 
 static f32 mb64_e2e_grid_x(u8 gridX) {
@@ -8449,18 +8481,27 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
     if (focus->type == MB64_OBJECT_TYPE_COIN || focus->type == MB64_OBJECT_TYPE_GREEN_COIN) {
-        f32 x = focusX + 420.0f;
+        f32 x = focusX - 420.0f;
         f32 y = mb64_e2e_object_y(focus->y) + 120.0f;
-        f32 z = focusZ + 780.0f;
+        f32 z = focusZ - 780.0f;
         vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
-        sMb64E2eFocusMarioActive = false;
-        sMb64E2eHideMarioForFocus = false;
+        sMb64E2eFocusMarioActive = true;
+        sMb64E2eHideMarioForFocus = true;
         focusY = mb64_e2e_object_y(focus->y) + 80.0f;
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        vec3f_set(sMb64E2eFocusCameraOffset, 300.0f, 220.0f, 620.0f);
+        vec3f_set(sMb64E2eFocusCameraOffset, -300.0f, 220.0f, -620.0f);
+        sMb64E2eForceFocusCameraOffset = true;
         sMb64E2eFocusActive = true;
+        sMb64E2eFocusMarioPlaced = false;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
-        mb64_e2e_ack_focus(target);
+        struct Object *liveCoin = mb64_objects_find_nearest_authored_type(focus->type, focusX, focusY, focusZ);
+        if (liveCoin != NULL) {
+            liveCoin->oDrawingDistance = 20000.0f;
+            liveCoin->activeFlags &= ~ACTIVE_FLAG_FAR_AWAY;
+            mb64_objects_update_visuals();
+            mb64_objects_set_e2e_visibility(liveCoin);
+        }
+        mb64_e2e_schedule_focus_ack(target, 2);
         printf("[MB64_E2E] focused %s object type=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
                focus->type == MB64_OBJECT_TYPE_GREEN_COIN ? "green coin" : "yellow coin",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,

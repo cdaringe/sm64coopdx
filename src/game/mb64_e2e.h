@@ -34,6 +34,7 @@ void mb64_e2e_start_seam_audit(int auditId);
 void mb64_e2e_start_spire_spawn_bridge_seam_probe(void);
 void mb64_e2e_start_spire_spawn_bridge_seam_visual(void);
 void mb64_e2e_request_focus(const char *target, int serial);
+void mb64_e2e_reset_focus_for_level_load(void);
 void mb64_e2e_clear_focus(void);
 void mb64_e2e_release_focus_to_gameplay(void);
 void mb64_e2e_set_network_loading(int active, int version,
