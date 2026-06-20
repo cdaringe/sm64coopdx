@@ -1466,7 +1466,7 @@ static const Gfx sMb64PokeyBodyBillboardDl[] = {
     gsDPSetCombineMode(G_CC_DECALRGBA, G_CC_DECALRGBA),
     gsDPSetRenderMode(G_RM_AA_ZB_TEX_EDGE, G_RM_AA_ZB_TEX_EDGE2),
     gsDPSetAlphaCompare(G_AC_THRESHOLD),
-    gsSPClearGeometryMode(G_LIGHTING),
+    gsSPClearGeometryMode(G_LIGHTING | G_CULL_BOTH),
     gsDPSetTile(G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_WRAP | G_TX_NOMIRROR, G_TX_NOMASK, G_TX_NOLOD, G_TX_WRAP | G_TX_NOMIRROR, G_TX_NOMASK, G_TX_NOLOD),
     gsSPTexture(0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_ON),
     gsDPTileSync(),
@@ -1482,7 +1482,7 @@ static const Gfx sMb64PokeyBodyBillboardDl[] = {
     gsDPSetAlphaCompare(G_AC_NONE),
     gsDPSetRenderMode(G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2),
     gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE),
-    gsSPSetGeometryMode(G_LIGHTING),
+    gsSPSetGeometryMode(G_LIGHTING | G_CULL_BACK),
     gsSPEndDisplayList(),
 };
 
@@ -1499,7 +1499,7 @@ static void mb64_apply_pokey_part_visual(struct Object *part) {
             (struct GraphNode *) mb64_pokey_display_list_node(true, part->oAnimState);
     } else {
         part->header.gfx.sharedChild =
-            (struct GraphNode *) mb64_native_display_list_node(sMb64PokeyBodyBillboardDl, LAYER_ALPHA);
+            (struct GraphNode *) mb64_pokey_display_list_node(false, part->oAnimState);
     }
     part->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE | GRAPH_RENDER_BILLBOARD;
     part->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
@@ -2450,7 +2450,10 @@ static struct ObjectHitbox sMb64GreenCoinHitbox = {
 extern s32 bhv_coin_sparkles_init(void);
 
 static void mb64_apply_green_coin_visual(struct Object *obj) {
-    static Gfx *sFrames[] = {
+    enum {
+        MB64_GREEN_COIN_FRAME_COUNT = 8,
+    };
+    static const Gfx *sFrames[MB64_GREEN_COIN_FRAME_COUNT] = {
         (Gfx *) mb64_coin_seg3_dl_green_front,
         (Gfx *) mb64_coin_seg3_dl_green_front,
         (Gfx *) mb64_coin_seg3_dl_green_tilt_right,
@@ -2460,11 +2463,20 @@ static void mb64_apply_green_coin_visual(struct Object *obj) {
         (Gfx *) mb64_coin_seg3_dl_green_tilt_left,
         (Gfx *) mb64_coin_seg3_dl_green_tilt_left,
     };
+    static struct GraphNodeDisplayList sNodes[MB64_GREEN_COIN_FRAME_COUNT];
+    static bool sInitialized = false;
+
     if (obj == NULL) {
         return;
     }
-    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
-        sFrames[obj->oAnimState & (ARRAY_COUNT(sFrames) - 1)], LAYER_ALPHA);
+    if (!sInitialized) {
+        for (s32 i = 0; i < MB64_GREEN_COIN_FRAME_COUNT; i++) {
+            mb64_init_static_display_list_node(&sNodes[i], sFrames[i], LAYER_ALPHA);
+        }
+        sInitialized = true;
+    }
+
+    obj->header.gfx.sharedChild = (struct GraphNode *) &sNodes[obj->oAnimState & (MB64_GREEN_COIN_FRAME_COUNT - 1)];
     obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE | GRAPH_RENDER_BILLBOARD;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
