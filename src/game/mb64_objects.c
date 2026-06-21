@@ -345,6 +345,7 @@ static struct Object *mb64_tracked_object_at(u32 index);
 enum {
     MB64_TRACKED_OBJECT_COIN_FORMATION_PART = -1,
     MB64_TRACKED_OBJECT_POLE_STACK = -2,
+    MB64_TRACKED_OBJECT_EXCLAMATION_BOX_CONTENT = -3,
 };
 
 static const char *mb64_imbue_name(u8 imbue) {
@@ -467,6 +468,23 @@ static const char *mb64_exclamation_box_model_name(u8 model) {
 static const char *mb64_exclamation_box_content_name(u8 bparam) {
     const mb64_exclamation_box_content_t *content = mb64_current_exclamation_box_content(bparam);
     return content != NULL ? mb64_exclamation_box_model_name(content->model) : "unknown";
+}
+
+static bool mb64_exclamation_box_content_spawns_yellow_coins(const mb64_exclamation_box_content_t *content) {
+    return content != NULL &&
+        (content->behavior == MB64_EXCLAMATION_BOX_BEHAVIOR_SINGLE_COIN ||
+         content->behavior == MB64_EXCLAMATION_BOX_BEHAVIOR_THREE_COINS ||
+         content->behavior == MB64_EXCLAMATION_BOX_BEHAVIOR_TEN_COINS);
+}
+
+static u32 mb64_exclamation_box_content_spawn_count(const mb64_exclamation_box_content_t *content) {
+    if (content == NULL) {
+        return 0;
+    }
+    if (mb64_exclamation_box_content_spawns_yellow_coins(content)) {
+        return content->num_coins > 0 ? content->num_coins : 1;
+    }
+    return content->behavior != MB64_EXCLAMATION_BOX_BEHAVIOR_NONE ? 1 : 0;
 }
 
 static const char *mb64_onoff_color_name(u8 bparam) {
@@ -818,7 +836,6 @@ static enum ModelExtendedId mb64_coin_visual_model_for_type(u8 type) {
     switch (type) {
         case MB64_OBJECT_TYPE_COIN: return E_MODEL_YELLOW_COIN;
         case MB64_OBJECT_TYPE_RED_COIN: return E_MODEL_RED_COIN;
-        case MB64_OBJECT_TYPE_BLUE_COIN: return E_MODEL_BLUE_COIN;
         default: return E_MODEL_NONE;
     }
 }
@@ -1283,7 +1300,8 @@ static struct GraphNodeDisplayList *mb64_coin_display_list_node_for_extended(enu
     return &sNodes[color][frame];
 }
 
-static void mb64_apply_coin_visual_for_extended(struct Object *obj, enum ModelExtendedId extId) {
+static void mb64_apply_coin_visual_for_extended_visibility(struct Object *obj, enum ModelExtendedId extId,
+                                                           bool forceVisible) {
     if (obj == NULL) {
         return;
     }
@@ -1294,8 +1312,29 @@ static void mb64_apply_coin_visual_for_extended(struct Object *obj, enum ModelEx
     }
 
     obj->header.gfx.sharedChild = (struct GraphNode *) node;
-    obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE | GRAPH_RENDER_BILLBOARD;
-    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    obj->header.gfx.node.flags |= GRAPH_RENDER_BILLBOARD;
+    if (forceVisible) {
+        obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+        obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    }
+}
+
+static void mb64_apply_coin_visual_for_extended(struct Object *obj, enum ModelExtendedId extId) {
+    mb64_apply_coin_visual_for_extended_visibility(obj, extId, true);
+}
+
+static void mb64_apply_coin_visual_for_hidden_blue_coin(struct Object *obj) {
+    mb64_apply_coin_visual_for_extended_visibility(obj, E_MODEL_BLUE_COIN, false);
+}
+
+static void mb64_refresh_spawned_content_visual(struct Object *obj) {
+    if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+        obj->oMb64AuthoredType != MB64_TRACKED_OBJECT_EXCLAMATION_BOX_CONTENT) {
+        return;
+    }
+    if (obj_has_behavior(obj, bhvYellowCoin) || obj_has_behavior(obj, bhvSingleCoinGetsSpawned)) {
+        mb64_apply_coin_visual_for_extended(obj, E_MODEL_YELLOW_COIN);
+    }
 }
 
 static bool mb64_graph_node_is_coin_visual(const struct GraphNode *node) {
@@ -1371,8 +1410,18 @@ static bool mb64_object_is_hidden_secret_star_holder(struct Object *obj) {
     return obj != NULL && obj_has_behavior(obj, bhvHiddenStar);
 }
 
+static bool mb64_object_has_behavior_owned_visibility(struct Object *obj) {
+    return obj != NULL &&
+           (obj_has_behavior(obj, bhvHiddenBlueCoin) ||
+            obj_has_behavior(obj, bhvBlueCoinNumber));
+}
+
 static void mb64_apply_authored_coin_visual(struct Object *obj, const struct Mb64ObjectAdapter *adapter) {
     if (adapter == NULL || adapter->modelSource != MB64_MODEL_EXTENDED) {
+        return;
+    }
+    if (adapter->model == E_MODEL_BLUE_COIN) {
+        mb64_apply_coin_visual_for_hidden_blue_coin(obj);
         return;
     }
     mb64_apply_coin_visual_for_extended(obj, (enum ModelExtendedId) adapter->model);
@@ -1391,7 +1440,7 @@ static void mb64_refresh_authored_coin_visual(struct Object *obj) {
             mb64_apply_coin_visual_for_extended(obj, E_MODEL_RED_COIN);
             break;
         case MB64_OBJECT_TYPE_BLUE_COIN:
-            mb64_apply_coin_visual_for_extended(obj, E_MODEL_BLUE_COIN);
+            mb64_apply_coin_visual_for_hidden_blue_coin(obj);
             break;
         default:
             if (obj_has_behavior(obj, bhvYellowCoin)) {
@@ -1415,6 +1464,7 @@ void mb64_objects_update_visuals(void) {
             mb64_apply_coin_visual_for_extended(obj, sSpawnedObjectVisualModels[i]);
         } else {
             mb64_refresh_authored_coin_visual(obj);
+            mb64_refresh_spawned_content_visual(obj);
         }
     }
 }
@@ -1829,6 +1879,90 @@ static s32 mb64_exclamation_box_player_cap_model(struct MarioState *m, s32 model
     }
 }
 
+static const BehaviorScript *mb64_exclamation_box_tracking_behavior(const mb64_exclamation_box_content_t *content) {
+    if (mb64_exclamation_box_content_spawns_yellow_coins(content)) {
+        return bhvYellowCoin;
+    }
+    return content != NULL ? mb64_exclamation_box_behavior_token(content->behavior) : NULL;
+}
+
+static enum ModelExtendedId mb64_exclamation_box_visual_model(const mb64_exclamation_box_content_t *content) {
+    return mb64_exclamation_box_content_spawns_yellow_coins(content)
+        ? E_MODEL_YELLOW_COIN
+        : E_MODEL_NONE;
+}
+
+static void mb64_exclamation_box_register_spawned_content(
+    struct Object *spawned,
+    enum ModelExtendedId modelToken,
+    enum ModelExtendedId visualModel,
+    const BehaviorScript *expectedBehavior,
+    s32 model,
+    struct Object *player
+) {
+    if (spawned == NULL) {
+        return;
+    }
+
+    sMb64ExclamationBoxContentSpawns++;
+    spawned->oMb64AuthoredType = MB64_TRACKED_OBJECT_EXCLAMATION_BOX_CONTENT;
+    spawned->oMb64AuthoredImbue = MB64_IMBUE_NONE;
+    spawned->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    spawned->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    spawned->oVelY = 20.0f;
+    spawned->oForwardVel = 3.0f;
+    if (player != NULL) {
+        spawned->oMoveAngleYaw = player->oMoveAngleYaw;
+        spawned->globalPlayerIndex = player->globalPlayerIndex;
+    }
+    if (visualModel != E_MODEL_NONE) {
+        mb64_apply_coin_visual_for_extended(spawned, visualModel);
+    }
+    mb64_track_spawned_object(
+        spawned,
+        visualModel,
+        expectedBehavior,
+        MB64_TRACKED_OBJECT_EXCLAMATION_BOX_CONTENT);
+
+    enum BehaviorId behaviorId = expectedBehavior != NULL
+        ? get_id_from_behavior(expectedBehavior)
+        : id_bhvSpawnedStar;
+    if (behaviorId != id_bhvSpawnedStar) {
+        sync_object_set_id(spawned);
+        struct SyncObject *syncObject = sync_object_get(spawned->oSyncID);
+        if (syncObject != NULL) {
+            syncObject->extendedModelId = modelToken;
+        }
+
+        struct Object *spawnObjects[] = { spawned };
+        u32 models[] = { model };
+        network_send_spawn_objects(spawnObjects, models, 1);
+    }
+}
+
+static void mb64_exclamation_box_spawn_yellow_coin_contents(
+    const mb64_exclamation_box_content_t *content,
+    struct Object *player
+) {
+    const u32 spawnCount = mb64_exclamation_box_content_spawn_count(content);
+    const enum ModelExtendedId modelToken = E_MODEL_YELLOW_COIN;
+    const s32 model = mb64_resolve_extended_model(modelToken);
+
+    for (u32 i = 0; i < spawnCount; i++) {
+        struct Object *spawned = spawn_object(o, model, bhvSingleCoinGetsSpawned);
+        if (spawned != NULL) {
+            spawned->oPosX += ((f32)i - ((f32)spawnCount - 1.0f) * 0.5f) * 24.0f;
+            mb64_exclamation_box_register_spawned_content(
+                spawned,
+                modelToken,
+                E_MODEL_YELLOW_COIN,
+                bhvYellowCoin,
+                model,
+                player);
+        }
+    }
+}
+
 static void mb64_exclamation_box_spawn_contents(void) {
     const mb64_exclamation_box_content_t *content =
         mb64_current_exclamation_box_content(o->oBehParams2ndByte);
@@ -1847,31 +1981,25 @@ static void mb64_exclamation_box_spawn_contents(void) {
 
     struct MarioState *marioState = nearest_mario_state_to_object(o);
     struct Object *player = marioState != NULL ? marioState->marioObj : NULL;
+    if (mb64_exclamation_box_content_spawns_yellow_coins(content)) {
+        mb64_exclamation_box_spawn_yellow_coin_contents(content, player);
+        o->oBehParams &= 0x00FFFFFF;
+        o->oBehParams |= (u32) content->beh_params << 24;
+        return;
+    }
+
     s32 model = mb64_exclamation_box_player_cap_model(
         marioState,
-        smlua_model_util_load(modelToken));
+        mb64_resolve_extended_model(modelToken));
     struct Object *spawned = spawn_object(o, model, behavior);
     if (spawned != NULL) {
-        sMb64ExclamationBoxContentSpawns++;
-        spawned->oVelY = 20.0f;
-        spawned->oForwardVel = 3.0f;
-        if (player != NULL) {
-            spawned->oMoveAngleYaw = player->oMoveAngleYaw;
-            spawned->globalPlayerIndex = player->globalPlayerIndex;
-        }
-
-        enum BehaviorId behaviorId = get_id_from_behavior(behavior);
-        if (behaviorId != id_bhvSpawnedStar) {
-            sync_object_set_id(spawned);
-            struct SyncObject *syncObject = sync_object_get(spawned->oSyncID);
-            if (syncObject != NULL) {
-                syncObject->extendedModelId = modelToken;
-            }
-
-            struct Object *spawnObjects[] = { spawned };
-            u32 models[] = { model };
-            network_send_spawn_objects(spawnObjects, models, 1);
-        }
+        mb64_exclamation_box_register_spawned_content(
+            spawned,
+            modelToken,
+            mb64_exclamation_box_visual_model(content),
+            mb64_exclamation_box_tracking_behavior(content),
+            model,
+            player);
     }
 
     o->oBehParams &= 0x00FFFFFF;
@@ -1883,6 +2011,15 @@ static void mb64_exclamation_box_spawn_contents(void) {
 
 u32 mb64_objects_e2e_exclamation_box_content_spawns(void) {
     return sMb64ExclamationBoxContentSpawns;
+}
+
+u32 mb64_objects_e2e_exclamation_box_content_expected_items(void) {
+    u32 expected = 0;
+    for (u8 bparam = 0; bparam < MB64_EXCLAMATION_BOX_TYPE_COUNT; bparam++) {
+        expected += mb64_exclamation_box_content_spawn_count(
+            mb64_current_exclamation_box_content(bparam));
+    }
+    return expected;
 }
 
 static void mb64_exclamation_box_act_init(void) {
@@ -5113,6 +5250,9 @@ int mb64_objects_is_spawned(const struct Object *obj) {
     if (obj == NULL) {
         return FALSE;
     }
+    if (obj->oMb64AuthoredType == MB64_TRACKED_OBJECT_EXCLAMATION_BOX_CONTENT) {
+        return TRUE;
+    }
     if (obj == sMb64E2eBulletBillDisplay || obj == sMb64E2eBigChillBully || obj == sMb64E2eConveyor ||
         obj == sMb64E2eGreenCoinFocus ||
         mb64_e2e_compare_contains((struct Object *)obj)) {
@@ -5712,7 +5852,8 @@ void mb64_objects_set_e2e_visibility(struct Object *visibleObject) {
         if (obj == NULL) {
             continue;
         }
-        if (mb64_object_is_hidden_secret_star_holder(obj)) {
+        if (mb64_object_is_hidden_secret_star_holder(obj) ||
+            (obj != visibleObject && mb64_object_has_behavior_owned_visibility(obj))) {
             obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         } else if (visibleObject == NULL || obj == visibleObject) {
             obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
@@ -5785,6 +5926,8 @@ void mb64_objects_restore_e2e_visibility(void) {
                 !mb64_object_is_player_object(obj)) {
                 if (mb64_object_is_hidden_secret_star_holder(obj)) {
                     obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+                } else if (mb64_object_has_behavior_owned_visibility(obj)) {
+                    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
                 } else {
                     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
                 }
@@ -6407,6 +6550,10 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
             mb64_attach_compiled_geo(obj, (enum ModelExtendedId)adapter->model);
         }
         mb64_attach_native_geo(obj, src, adapter);
+        if (src->type == MB64_OBJECT_TYPE_BLUE_COIN) {
+            obj->header.gfx.node.flags &= ~GRAPH_RENDER_ACTIVE;
+            obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        }
         mb64_apply_authored_coin_visual(obj, adapter);
 
         if ((adapter->flags & MB64_OBJ_BILLBOARD) != 0) {

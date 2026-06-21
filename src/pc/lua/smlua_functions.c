@@ -1671,6 +1671,12 @@ int smlua_func_mb64_e2e_start_water_behavior_probe(lua_State* L) {
     return 0;
 }
 
+int smlua_func_mb64_e2e_start_blue_coin_switch_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_blue_coin_switch_probe();
+    return 0;
+}
+
 int smlua_func_mb64_e2e_start_red_coin_star_probe(lua_State* L) {
     if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
     mb64_e2e_start_red_coin_star_probe();
@@ -2285,6 +2291,7 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_start_fence_barrier_probe", smlua_func_mb64_e2e_start_fence_barrier_probe);
     smlua_bind_function(L, "mb64_e2e_start_bottom_collision_probe", smlua_func_mb64_e2e_start_bottom_collision_probe);
     smlua_bind_function(L, "mb64_e2e_start_water_behavior_probe", smlua_func_mb64_e2e_start_water_behavior_probe);
+    smlua_bind_function(L, "mb64_e2e_start_blue_coin_switch_probe", smlua_func_mb64_e2e_start_blue_coin_switch_probe);
     smlua_bind_function(L, "mb64_e2e_start_red_coin_star_probe", smlua_func_mb64_e2e_start_red_coin_star_probe);
     smlua_bind_function(L, "mb64_e2e_start_secret_star_probe", smlua_func_mb64_e2e_start_secret_star_probe);
     smlua_bind_function(L, "mb64_e2e_start_purple_switch_hidden_box_probe", smlua_func_mb64_e2e_start_purple_switch_hidden_box_probe);

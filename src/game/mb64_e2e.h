@@ -17,6 +17,7 @@ void mb64_e2e_start_fence_ground_probe(void);
 void mb64_e2e_start_fence_barrier_probe(void);
 void mb64_e2e_start_bottom_collision_probe(void);
 void mb64_e2e_start_water_behavior_probe(void);
+void mb64_e2e_start_blue_coin_switch_probe(void);
 void mb64_e2e_start_red_coin_star_probe(void);
 void mb64_e2e_start_secret_star_probe(void);
 void mb64_e2e_start_purple_switch_hidden_box_probe(void);
