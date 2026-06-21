@@ -7944,6 +7944,55 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
         }
         return fallback;
     }
+    if (strcmp(target, "chateau_corner_faces") == 0) {
+        enum {
+            CHATEAU_CORNER_FACES_TARGET_X = 55,
+            CHATEAU_CORNER_FACES_TARGET_Y = 40,
+            CHATEAU_CORNER_FACES_TARGET_Z = 32,
+            CHATEAU_CORNER_FACES_EXACT_X = 54,
+            CHATEAU_CORNER_FACES_EXACT_Y = 40,
+            CHATEAU_CORNER_FACES_EXACT_Z = 33,
+            CHATEAU_CORNER_FACES_SEARCH_XZ = 3,
+            CHATEAU_CORNER_FACES_SEARCH_Y = 3,
+        };
+        const mb64_tile_t *best = NULL;
+        s32 bestScore = 0x7fffffff;
+        for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+            const mb64_tile_t *tile = &gMb64Level->tiles[i];
+            bool isCornerShellTile =
+                tile->type == TILE_TYPE_SSLOPE ||
+                tile->type == TILE_TYPE_DCORNER ||
+                tile->type == TILE_TYPE_DSCORNER ||
+                tile->type == TILE_TYPE_DSLOPE ||
+                tile->type == TILE_TYPE_BLOCK;
+            if (!mb64_tile_has_collision(tile) || !isCornerShellTile ||
+                ABS((s32)tile->x - CHATEAU_CORNER_FACES_TARGET_X) > CHATEAU_CORNER_FACES_SEARCH_XZ ||
+                ABS((s32)tile->y - CHATEAU_CORNER_FACES_TARGET_Y) > CHATEAU_CORNER_FACES_SEARCH_Y ||
+                ABS((s32)tile->z - CHATEAU_CORNER_FACES_TARGET_Z) > CHATEAU_CORNER_FACES_SEARCH_XZ) {
+                continue;
+            }
+            if (tile->x == CHATEAU_CORNER_FACES_EXACT_X &&
+                tile->y == CHATEAU_CORNER_FACES_EXACT_Y &&
+                tile->z == CHATEAU_CORNER_FACES_EXACT_Z &&
+                tile->type == TILE_TYPE_SSLOPE) {
+                return tile;
+            }
+            s32 typePenalty = tile->type == TILE_TYPE_SSLOPE ? 0
+                : (tile->type == TILE_TYPE_DCORNER || tile->type == TILE_TYPE_DSCORNER) ? 4
+                : tile->type == TILE_TYPE_DSLOPE ? 8
+                : 16;
+            s32 score =
+                ABS((s32)tile->x - CHATEAU_CORNER_FACES_TARGET_X) * 4 +
+                ABS((s32)tile->z - CHATEAU_CORNER_FACES_TARGET_Z) * 4 +
+                ABS((s32)tile->y - CHATEAU_CORNER_FACES_TARGET_Y) +
+                typePenalty;
+            if (best == NULL || score < bestScore) {
+                best = tile;
+                bestScore = score;
+            }
+        }
+        return best;
+    }
     if (strcmp(target, "quicksand") == 0) {
         return mb64_e2e_find_material_patch(MB64_MAT_QUICKSAND);
     }
@@ -8217,6 +8266,17 @@ static void mb64_e2e_focus_object(void) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 330.0f, -840.0f);
             } else if (target != NULL && strcmp(target, "chateau_slope_gap") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 950.0f, 560.0f, 1020.0f);
+            } else if (target != NULL && strcmp(target, "chateau_corner_faces") == 0) {
+                enum {
+                    CHATEAU_CORNER_FACES_FOCUS_X = 55,
+                    CHATEAU_CORNER_FACES_FOCUS_Y = 40,
+                    CHATEAU_CORNER_FACES_FOCUS_Z = 32,
+                };
+                focusX = mb64_e2e_grid_x(CHATEAU_CORNER_FACES_FOCUS_X) + MB64_E2E_TILE_HALF_SCALE * 0.4f;
+                focusY = mb64_e2e_grid_y(CHATEAU_CORNER_FACES_FOCUS_Y) + MB64_E2E_TILE_SCALE;
+                focusZ = mb64_e2e_grid_z(CHATEAU_CORNER_FACES_FOCUS_Z) + MB64_E2E_TILE_HALF_SCALE;
+                vec3f_set(sMb64E2eFocusCameraOffset, 980.0f, 420.0f, 260.0f);
+                sMb64E2eForceFocusCameraOffset = true;
             } else if (target != NULL && strcmp(target, "chateau_ground") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 950.0f, 620.0f, 1150.0f);
             } else if (target != NULL && strcmp(target, "slope") == 0) {
