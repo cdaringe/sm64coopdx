@@ -119,57 +119,30 @@ static int  sMb64Injected    = 0;  /* 1 once node is in current area tree */
 static struct GraphNode *find_node_by_type(struct GraphNode *node, u16 type,
                                             int depth);
 static int mb64_render_geo_node_linked_to_current_camera(void);
+static int mb64_render_mesh_begin(const mb64_mesh_info_t *info, void *user);
+static int mb64_render_mesh_face(const mb64_mesh_face_t *face, void *user);
+static int mb64_render_mesh_end(const mb64_mesh_info_t *info, void *user);
 static void mb64_update_animated_materials(void);
 static void mb64_copy_frame_buffers(Vtx **frameVtx, Gfx **frameGfx);
 static void mb64_rebind_vertex_commands(Vtx *frameVtx, Gfx *frameGfx);
 static void mb64_update_water_vertices(Vtx *frameVtx);
 static Gfx *mb64_render_collision_debug_overlay(void);
 
+struct Mb64RenderBuildContext {
+    const mb64_level_t *lvl;
+    Gfx *dl;
+    Vtx *vtx;
+    u32 gfxCapacity;
+    u32 emittedFaces;
+    u8 cullBackEnabled;
+    u8 waterStarted;
+    u8 started;
+    u8 waterColor[4];
+    mb64_material_texture_animation_t waterAnimation;
+};
+
 u32 mb64_render_last_duplicate_face_count(void) {
     return sMb64DuplicateFaceCount;
-}
-
-static bool mb64_mesh_vertices_match_unordered(const mb64_mesh_face_t *a, const mb64_mesh_face_t *b) {
-    if (a->vertex_count != b->vertex_count) {
-        return false;
-    }
-
-    for (u8 i = 0; i < a->vertex_count; i++) {
-        bool matched = false;
-        for (u8 j = 0; j < b->vertex_count; j++) {
-            if (a->v[i][0] == b->v[j][0] &&
-                a->v[i][1] == b->v[j][1] &&
-                a->v[i][2] == b->v[j][2]) {
-                matched = true;
-                break;
-            }
-        }
-        if (!matched) {
-            return false;
-        }
-    }
-    return true;
-}
-
-static u32 mb64_count_duplicate_render_faces(const mb64_mesh_t *mesh) {
-    u32 duplicates = 0;
-    if (mesh == NULL || mesh->faces == NULL) {
-        return 0;
-    }
-
-    for (u32 i = 0; i < mesh->face_count; i++) {
-        const mb64_mesh_face_t *a = &mesh->faces[i];
-        for (u32 j = i + 1; j < mesh->face_count; j++) {
-            const mb64_mesh_face_t *b = &mesh->faces[j];
-            if (a->direction == b->direction &&
-                a->is_water == b->is_water &&
-                a->resolved_material == b->resolved_material &&
-                mb64_mesh_vertices_match_unordered(a, b)) {
-                duplicates++;
-            }
-        }
-    }
-    return duplicates;
 }
 
 /* ── Geo callback ─────────────────────────────────────────────────────── */
@@ -912,11 +885,11 @@ static const struct Mb64MaterialDisplayLists sMb64MaterialDisplayLists[] = {
     MB64_MAT_ENTRY(MCGlass),
 };
 
-/* Select the fence material variant for the loaded MB64 theme. libmb64 provides
- * the stable MB64 fence id; CoopDx binds that id to imported actors/maker Gfx
+/* Select the fence material variant for a libmb64-resolved MB64 fence token.
+ * CoopDx binds that token to imported actors/maker Gfx
  * symbols because libmb64 is a parser/mesh library and cannot link game assets. */
-static struct Mb64MaterialDisplayLists mb64_fence_display_lists(const mb64_level_t *lvl) {
-    switch (mb64_theme_specials_for_level(lvl)->fence) {
+static struct Mb64MaterialDisplayLists mb64_fence_display_lists(u8 fence) {
+    switch (fence) {
         case MB64_FENCE_WOOD2: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerWoodenFence, mat_revert_maker_MakerWoodenFence };
         case MB64_FENCE_DESERT: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerDFence, mat_revert_maker_MakerDFence };
         case MB64_FENCE_BARBED: return (struct Mb64MaterialDisplayLists) { mat_maker_MakerBarbedWire, mat_revert_maker_MakerBarbedWire };
@@ -934,10 +907,9 @@ static struct Mb64MaterialDisplayLists mb64_fence_display_lists(const mb64_level
     }
 }
 
-/* Select the bars/mesh material variant for the loaded MB64 theme. libmb64 owns
- * the stable bars ids; CoopDx maps them to concrete top/side GBI display lists. */
-static struct Mb64MaterialDisplayLists mb64_bars_display_lists(const mb64_level_t *lvl, u8 top) {
-    switch (mb64_theme_specials_for_level(lvl)->bars) {
+/* Select the bars/mesh material variant for a libmb64-resolved MB64 bars token. */
+static struct Mb64MaterialDisplayLists mb64_bars_display_lists(u8 bars, u8 top) {
+    switch (bars) {
         case MB64_BAR_RHR:
             return top
                 ? (struct Mb64MaterialDisplayLists) { mat_maker_MakerChainTop, mat_revert_maker_MakerChainTop }
@@ -985,49 +957,35 @@ static struct Mb64MaterialDisplayLists mb64_bars_display_lists(const mb64_level_
     }
 }
 
-/* Map a libmb64-resolved material id to the required CoopDx setup/revert GBI
- * display lists. Missing entries are invariant violations and abort the build. */
-static struct Mb64MaterialDisplayLists mb64_material_display_lists(const mb64_level_t *lvl, u8 resolvedMaterial) {
-    switch (resolvedMaterial) {
-        case MB64_RENDER_MATERIAL_FENCE: return mb64_fence_display_lists(lvl);
-        case MB64_RENDER_MATERIAL_BARS: return mb64_bars_display_lists(lvl, FALSE);
-        case MB64_RENDER_MATERIAL_BARS_TOP: return mb64_bars_display_lists(lvl, TRUE);
-        case MB64_RENDER_MATERIAL_TTC_GRATE_TOP:
-            return (struct Mb64MaterialDisplayLists) { mat_maker_MakerTTCGrateTop, mat_revert_maker_MakerTTCGrateTop };
-        default:
-            break;
+/* Map a libmb64 render binding to the required CoopDx setup/revert GBI display
+ * lists. Missing entries are invariant violations and abort the build. */
+static struct Mb64MaterialDisplayLists mb64_material_display_lists(const mb64_render_binding_t *binding) {
+    if (binding == NULL) {
+        return (struct Mb64MaterialDisplayLists) { NULL, NULL };
     }
-    if (resolvedMaterial < (u8)(sizeof(sMb64MaterialDisplayLists) / sizeof(sMb64MaterialDisplayLists[0]))) {
-        return sMb64MaterialDisplayLists[resolvedMaterial];
+    switch (binding->kind) {
+        case MB64_RENDER_BINDING_FENCE:
+            return mb64_fence_display_lists(binding->token);
+        case MB64_RENDER_BINDING_BARS:
+            return mb64_bars_display_lists(binding->token, FALSE);
+        case MB64_RENDER_BINDING_BARS_TOP:
+            return mb64_bars_display_lists(binding->token, TRUE);
+        case MB64_RENDER_BINDING_TTC_GRATE_TOP:
+            return (struct Mb64MaterialDisplayLists) { mat_maker_MakerTTCGrateTop, mat_revert_maker_MakerTTCGrateTop };
+        case MB64_RENDER_BINDING_MATERIAL:
+            break;
+        default:
+            return (struct Mb64MaterialDisplayLists) { NULL, NULL };
+    }
+    if (binding->token < (u8)(sizeof(sMb64MaterialDisplayLists) / sizeof(sMb64MaterialDisplayLists[0]))) {
+        return sMb64MaterialDisplayLists[binding->token];
     }
     return (struct Mb64MaterialDisplayLists) { NULL, NULL };
 }
 
-/* Cutout materials need the edge render mode while their triangles are emitted. */
-static u8 mb64_material_is_cutout(u8 resolvedMaterial) {
-    return resolvedMaterial == MB64_RENDER_MATERIAL_FENCE ||
-           resolvedMaterial == MB64_RENDER_MATERIAL_BARS ||
-           resolvedMaterial == MB64_RENDER_MATERIAL_BARS_TOP ||
-           resolvedMaterial == MB64_MAT_RHR_MESH ||
-           resolvedMaterial == MB64_MAT_VP_MESH ||
-           resolvedMaterial == MB64_MAT_HMC_MESH ||
-           resolvedMaterial == MB64_MAT_BBH_MESH ||
-           resolvedMaterial == MB64_MAT_PINK_MESH ||
-           resolvedMaterial == MB64_MAT_TTC_MESH ||
-           resolvedMaterial == MB64_MAT_MC_OAK_LEAVES ||
-           resolvedMaterial == MB64_MAT_MC_GLASS;
-}
-
-static u8 mb64_material_uses_backface_culling(u8 resolvedMaterial) {
-    return resolvedMaterial == MB64_RENDER_MATERIAL_FENCE ||
-           resolvedMaterial == MB64_RENDER_MATERIAL_BARS;
-}
-
-/* Select water material for the MB64 theme. libmb64 provides the stable water
- * id; CoopDx maps that id to imported actors/maker Gfx symbols because those
- * symbols cannot live in the parser-only libmb64 archive. */
-static Gfx *mb64_water_display_list(const mb64_level_t *lvl) {
-    switch (mb64_theme_specials_for_level(lvl)->water) {
+/* Select water material for a libmb64-resolved MB64 water token. */
+static Gfx *mb64_water_display_list(u8 water) {
+    switch (water) {
         case MB64_WATER_GREEN: return mat_maker_MakerGreenWater;
         case MB64_WATER_RETRO: return mat_maker_MakerRetroWater;
         case MB64_WATER_MC: return mat_maker_MakerMCWater;
@@ -1117,6 +1075,182 @@ static u32 emit_face(Gfx **dl, Vtx **vtx, const mb64_mesh_face_t *face,
     return 1;
 }
 
+static int mb64_render_mesh_begin(const mb64_mesh_info_t *info, void *user) {
+    struct Mb64RenderBuildContext *ctx = (struct Mb64RenderBuildContext *) user;
+    if (ctx == NULL || info == NULL) {
+        return 0;
+    }
+
+    ctx->started = TRUE;
+    ctx->gfxCapacity = 64 + info->face_count * 10 + 1;
+    sMb64DuplicateFaceCount = info->duplicate_face_count;
+
+    sMb64Vtx = (Vtx *) malloc(info->face_count * 4 * sizeof(Vtx));
+    sMb64Gfx = (Gfx *) malloc(ctx->gfxCapacity * sizeof(Gfx));
+    sMb64AnimatedFaces = (struct Mb64AnimatedFace *) malloc(info->face_count * sizeof(struct Mb64AnimatedFace));
+    sMb64AnimatedFaceCapacity = info->face_count;
+    sMb64VertexCommands = (struct Mb64VertexCommand *) malloc(info->face_count * sizeof(struct Mb64VertexCommand));
+    sMb64VertexCommandCapacity = info->face_count;
+
+    if (sMb64Vtx == NULL || sMb64Gfx == NULL || sMb64AnimatedFaces == NULL || sMb64VertexCommands == NULL) {
+        printf("[MB64_RENDER] ERROR: malloc failed (faces=%u gfxCount=%u)\n",
+               info->face_count, ctx->gfxCapacity);
+        return 0;
+    }
+
+    ctx->dl = sMb64Gfx;
+    ctx->vtx = sMb64Vtx;
+    ctx->emittedFaces = 0;
+    ctx->cullBackEnabled = FALSE;
+    ctx->waterStarted = FALSE;
+    sMb64AnimatedMaterialCount = 0;
+    sMb64AnimatedFaceCount = 0;
+    sMb64VertexCommandCount = 0;
+
+    gDPPipeSync(ctx->dl++);
+    gSPClearGeometryMode(ctx->dl++, G_LIGHTING | G_CULL_BACK);
+    gSPSetGeometryMode(ctx->dl++, G_SHADE | G_SHADING_SMOOTH | G_ZBUFFER);
+    gDPSetCombineMode(ctx->dl++, G_CC_SHADE, G_CC_SHADE);
+    gSPTexture(ctx->dl++, 0, 0, 0, 0, FALSE);
+    return 1;
+}
+
+static int mb64_render_emit_solid_face(struct Mb64RenderBuildContext *ctx,
+                                       const mb64_mesh_face_t *face) {
+    mb64_render_binding_t binding;
+    if (!mb64_render_binding_for_face(ctx->lvl, face, &binding)) {
+        printf("[MB64_RENDER] ERROR: libmb64 could not resolve render binding material=%u theme=%u\n",
+               face->resolved_material, ctx->lvl->header.theme);
+        return 0;
+    }
+
+    struct Mb64MaterialDisplayLists materialDls = mb64_material_display_lists(&binding);
+    u8 cutoutMaterial = binding.render_class == MB64_RENDER_CLASS_CUTOUT ||
+                        binding.render_class == MB64_RENDER_CLASS_CUTOUT_NOCULL;
+    u8 wantsCullBack = binding.cull_backfaces;
+    if (materialDls.setup == NULL) {
+        printf("[MB64_RENDER] ERROR: missing material mapping kind=%u token=%u resolved=%u raw=%u theme=%u\n",
+               binding.kind, binding.token, face->resolved_material, face->material, ctx->lvl->header.theme);
+        return 0;
+    }
+
+    mb64_register_animated_material(materialDls.setup, binding.animation);
+    s16 uvSeed = (s16)(((face->v[0][0] * 17 + face->v[0][1] * 5 +
+                          face->v[0][2] * 11 + face->resolved_material * 23) & 0x1F) << 5);
+    if (cutoutMaterial) {
+        gDPPipeSync(ctx->dl++);
+        gDPSetRenderMode(ctx->dl++, G_RM_AA_ZB_TEX_EDGE, G_RM_AA_ZB_TEX_EDGE2);
+    }
+    if (wantsCullBack != ctx->cullBackEnabled) {
+        if (wantsCullBack) {
+            gSPSetGeometryMode(ctx->dl++, G_CULL_BACK);
+        } else {
+            gSPClearGeometryMode(ctx->dl++, G_CULL_BACK);
+        }
+        ctx->cullBackEnabled = wantsCullBack;
+    }
+    gSPDisplayList(ctx->dl++, materialDls.setup);
+    ctx->emittedFaces += emit_face(&ctx->dl, &ctx->vtx, face, sTextureShadeBase, 255, uvSeed, binding.animation);
+    if (materialDls.revert != NULL) {
+        gSPDisplayList(ctx->dl++, materialDls.revert);
+    }
+    if (cutoutMaterial) {
+        gDPPipeSync(ctx->dl++);
+        gDPSetRenderMode(ctx->dl++, G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2);
+    }
+    return 1;
+}
+
+static int mb64_render_begin_water(struct Mb64RenderBuildContext *ctx,
+                                   const mb64_mesh_face_t *face) {
+    mb64_render_binding_t binding;
+    if (!mb64_render_binding_for_face(ctx->lvl, face, &binding)) {
+        printf("[MB64_RENDER] ERROR: libmb64 could not resolve water binding theme=%u\n",
+               ctx->lvl->header.theme);
+        return 0;
+    }
+    Gfx *waterDl = mb64_water_display_list(binding.token);
+    if (waterDl == NULL) {
+        printf("[MB64_RENDER] ERROR: missing water material mapping theme=%u water=%u\n",
+               ctx->lvl->header.theme, binding.token);
+        return 0;
+    }
+
+    mb64_water_vertex_color(ctx->lvl, 0, ctx->waterColor);
+    ctx->waterAnimation = binding.animation;
+    mb64_register_animated_material(waterDl, ctx->waterAnimation);
+    sMb64WaterVtxOffset = (u32)(ctx->vtx - sMb64Vtx);
+    gDPPipeSync(ctx->dl++);
+    gDPSetRenderMode(ctx->dl++, G_RM_AA_ZB_XLU_SURF, G_RM_AA_ZB_XLU_SURF2);
+    gSPDisplayList(ctx->dl++, waterDl);
+    ctx->waterStarted = TRUE;
+    return 1;
+}
+
+static int mb64_render_emit_water_face(struct Mb64RenderBuildContext *ctx,
+                                       const mb64_mesh_face_t *face) {
+    if (!ctx->waterStarted && !mb64_render_begin_water(ctx, face)) {
+        return 0;
+    }
+
+    s16 uvSeed = (s16)(((face->v[0][0] * 13 + face->v[0][2] * 19) & 0x1F) << 5);
+    ctx->emittedFaces += emit_face(&ctx->dl, &ctx->vtx, face,
+                                   ctx->waterColor, ctx->waterColor[3],
+                                   uvSeed, ctx->waterAnimation);
+    sMb64WaterVtxCount = (u32)((ctx->vtx - sMb64Vtx) - sMb64WaterVtxOffset);
+    return 1;
+}
+
+static int mb64_render_mesh_face(const mb64_mesh_face_t *face, void *user) {
+    struct Mb64RenderBuildContext *ctx = (struct Mb64RenderBuildContext *) user;
+    if (ctx == NULL || face == NULL) {
+        return 0;
+    }
+    if (face->is_water) {
+        return mb64_render_emit_water_face(ctx, face);
+    }
+    if (ctx->waterStarted) {
+        printf("[MB64_RENDER] ERROR: libmb64 emitted solid render face after water faces\n");
+        return 0;
+    }
+    return mb64_render_emit_solid_face(ctx, face);
+}
+
+static int mb64_render_mesh_end(const mb64_mesh_info_t *info, void *user) {
+    struct Mb64RenderBuildContext *ctx = (struct Mb64RenderBuildContext *) user;
+    if (ctx == NULL || info == NULL) {
+        return 0;
+    }
+
+    gDPPipeSync(ctx->dl++);
+    gSPClearGeometryMode(ctx->dl++, G_TEXTURE_GEN | G_TEXTURE_GEN_LINEAR | G_CULL_BOTH | G_FOG);
+    gSPSetGeometryMode(ctx->dl++, G_SHADE | G_SHADING_SMOOTH | G_CULL_BACK | G_LIGHTING | G_ZBUFFER);
+    gDPSetCombineMode(ctx->dl++, G_CC_SHADE, G_CC_SHADE);
+    gSPTexture(ctx->dl++, 0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_OFF);
+    gDPSetEnvColor(ctx->dl++, 0xFF, 0xFF, 0xFF, 0xFF);
+    gDPSetPrimColor(ctx->dl++, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF);
+    gSPEndDisplayList(ctx->dl++);
+    sMb64GfxCmdCount = (u32)(ctx->dl - sMb64Gfx);
+    sMb64VtxCount = (u32)(ctx->vtx - sMb64Vtx);
+
+    for (int i = 0; i < 2; i++) {
+        sMb64FrameVtx[i] = (Vtx *) malloc(sMb64VtxCount * sizeof(Vtx));
+        sMb64FrameGfx[i] = (Gfx *) malloc(sMb64GfxCmdCount * sizeof(Gfx));
+        if (sMb64FrameVtx[i] == NULL || sMb64FrameGfx[i] == NULL) {
+            printf("[MB64_RENDER] ERROR: frame buffer malloc failed (vtx=%u gfx=%u)\n",
+                   sMb64VtxCount, sMb64GfxCmdCount);
+            return 0;
+        }
+    }
+
+    gMb64RenderReady = 1;
+    printf("[MB64_RENDER] built display list: solid_tiles=%u water_tiles=%u faces=%u emitted_faces=%u duplicate_faces=%u gfx_cmds=%u/%u vtx=%u animated_materials=%u animated_faces=%u vertex_cmds=%u\n",
+           info->solid_tile_count, info->water_tile_count, info->face_count, ctx->emittedFaces,
+           sMb64DuplicateFaceCount, sMb64GfxCmdCount, ctx->gfxCapacity, sMb64VtxCount,
+           sMb64AnimatedMaterialCount, sMb64AnimatedFaceCount, sMb64VertexCommandCount);
+    return 1;
+}
+
 /* ── Build ────────────────────────────────────────────────────────────── */
 
 void mb64_render_build(const mb64_level_t *lvl) {
@@ -1127,157 +1261,22 @@ void mb64_render_build(const mb64_level_t *lvl) {
         return;
     }
 
-    mb64_mesh_t mesh;
-    if (!mb64_build_render_mesh(lvl, &mesh)) {
-        printf("[MB64_RENDER] build skipped: libmb64 produced no render mesh\n");
-        return;
-    }
-    sMb64DuplicateFaceCount = mb64_count_duplicate_render_faces(&mesh);
+    struct Mb64RenderBuildContext ctx;
+    memset(&ctx, 0, sizeof(ctx));
+    ctx.lvl = lvl;
+    const mb64_mesh_visitor_t visitor = {
+        mb64_render_mesh_begin,
+        mb64_render_mesh_face,
+        mb64_render_mesh_end,
+    };
 
-    /* One quad owns four verts; one draw pair emits two triangles. */
-    sMb64Vtx = (Vtx *) malloc(mesh.face_count * 4 * sizeof(Vtx));
-    u32 gfxCount = 64 + mesh.face_count * 10 + 1;
-    sMb64Gfx = (Gfx *) malloc(gfxCount * sizeof(Gfx));
-    sMb64AnimatedFaces = (struct Mb64AnimatedFace *) malloc(mesh.face_count * sizeof(struct Mb64AnimatedFace));
-    sMb64AnimatedFaceCapacity = mesh.face_count;
-    sMb64VertexCommands = (struct Mb64VertexCommand *) malloc(mesh.face_count * sizeof(struct Mb64VertexCommand));
-    sMb64VertexCommandCapacity = mesh.face_count;
-
-    if (sMb64Vtx == NULL || sMb64Gfx == NULL || sMb64AnimatedFaces == NULL || sMb64VertexCommands == NULL) {
-        printf("[MB64_RENDER] ERROR: malloc failed (faces=%u gfxCount=%u)\n",
-               mesh.face_count, gfxCount);
-        mb64_free_render_mesh(&mesh);
+    if (!mb64_visit_render_mesh(lvl, &visitor, &ctx)) {
+        if (!ctx.started) {
+            printf("[MB64_RENDER] build skipped: libmb64 produced no render mesh\n");
+        }
         mb64_render_free();
         return;
     }
-
-    /* Build GBI display list. */
-    Gfx *dl = sMb64Gfx;
-    Vtx *vtx = sMb64Vtx;
-    u32 emittedFaces = 0;
-    sMb64AnimatedMaterialCount = 0;
-    sMb64AnimatedFaceCount = 0;
-    sMb64VertexCommandCount = 0;
-
-    /* Setup: material display lists enable their own texture state per face. */
-    gDPPipeSync(dl++);
-    gSPClearGeometryMode(dl++, G_LIGHTING | G_CULL_BACK);
-    gSPSetGeometryMode(dl++, G_SHADE | G_SHADING_SMOOTH | G_ZBUFFER);
-    gDPSetCombineMode(dl++, G_CC_SHADE, G_CC_SHADE);
-    gSPTexture(dl++, 0, 0, 0, 0, FALSE);
-
-    u8 cullBackEnabled = FALSE;
-    for (u32 i = 0; i < mesh.face_count; i++) {
-        const mb64_mesh_face_t *face = &mesh.faces[i];
-        if (face->is_water) { continue; }
-        struct Mb64MaterialDisplayLists materialDls = mb64_material_display_lists(lvl, face->resolved_material);
-        u8 cutoutMaterial = mb64_material_is_cutout(face->resolved_material);
-        u8 wantsCullBack = mb64_material_uses_backface_culling(face->resolved_material);
-        mb64_material_texture_animation_t animation =
-            mb64_texture_animation_for_material(face->resolved_material);
-        if (materialDls.setup == NULL) {
-            printf("[MB64_RENDER] ERROR: missing material mapping resolved=%u raw=%u theme=%u\n",
-                   face->resolved_material, face->material, lvl->header.theme);
-            mb64_free_render_mesh(&mesh);
-            mb64_render_free();
-            return;
-        }
-        mb64_register_animated_material(
-            materialDls.setup,
-            animation
-        );
-        s16 uvSeed = (s16)(((face->v[0][0] * 17 + face->v[0][1] * 5 +
-                              face->v[0][2] * 11 + face->resolved_material * 23) & 0x1F) << 5);
-        if (cutoutMaterial) {
-            gDPPipeSync(dl++);
-            gDPSetRenderMode(dl++, G_RM_AA_ZB_TEX_EDGE, G_RM_AA_ZB_TEX_EDGE2);
-        }
-        if (wantsCullBack != cullBackEnabled) {
-            if (wantsCullBack) {
-                gSPSetGeometryMode(dl++, G_CULL_BACK);
-            } else {
-                gSPClearGeometryMode(dl++, G_CULL_BACK);
-            }
-            cullBackEnabled = wantsCullBack;
-        }
-        gSPDisplayList(dl++, materialDls.setup);
-        switch (face->direction) {
-            case MB64_MESH_FACE_TOP:
-                emittedFaces += emit_face(&dl, &vtx, face, sTextureShadeBase, 255, uvSeed, animation);
-                break;
-            case MB64_MESH_FACE_BOTTOM:
-                emittedFaces += emit_face(&dl, &vtx, face, sTextureShadeBase, 255, uvSeed, animation);
-                break;
-            case MB64_MESH_FACE_NEG_X:
-            case MB64_MESH_FACE_POS_X:
-                emittedFaces += emit_face(&dl, &vtx, face, sTextureShadeBase, 255, uvSeed, animation);
-                break;
-            default:
-                emittedFaces += emit_face(&dl, &vtx, face, sTextureShadeBase, 255, uvSeed, animation);
-                break;
-        }
-        if (materialDls.revert != NULL) {
-            gSPDisplayList(dl++, materialDls.revert);
-        }
-        if (cutoutMaterial) {
-            gDPPipeSync(dl++);
-            gDPSetRenderMode(dl++, G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2);
-        }
-    }
-
-    if (mesh.water_tile_count > 0) {
-        u8 waterColor[4];
-        mb64_water_vertex_color(lvl, 0, waterColor);
-        Gfx *waterDl = mb64_water_display_list(lvl);
-        if (waterDl == NULL) {
-            printf("[MB64_RENDER] ERROR: missing water material mapping theme=%u water=%u\n",
-                   lvl->header.theme, mb64_theme_specials_for_level(lvl)->water);
-            mb64_free_render_mesh(&mesh);
-            mb64_render_free();
-            return;
-        }
-        mb64_material_texture_animation_t waterAnimation = mb64_texture_animation_for_water(lvl);
-        mb64_register_animated_material(waterDl, waterAnimation);
-        sMb64WaterVtxOffset = (u32)(vtx - sMb64Vtx);
-        gDPPipeSync(dl++);
-        gDPSetRenderMode(dl++, G_RM_AA_ZB_XLU_SURF, G_RM_AA_ZB_XLU_SURF2);
-        gSPDisplayList(dl++, waterDl);
-        for (u32 i = 0; i < mesh.face_count; i++) {
-            const mb64_mesh_face_t *face = &mesh.faces[i];
-            if (!face->is_water) { continue; }
-            s16 uvSeed = (s16)(((face->v[0][0] * 13 + face->v[0][2] * 19) & 0x1F) << 5);
-            emittedFaces += emit_face(&dl, &vtx, face, waterColor, waterColor[3], uvSeed, waterAnimation);
-        }
-        sMb64WaterVtxCount = (u32)((vtx - sMb64Vtx) - sMb64WaterVtxOffset);
-    }
-    gDPPipeSync(dl++);
-    gSPClearGeometryMode(dl++, G_TEXTURE_GEN | G_TEXTURE_GEN_LINEAR | G_CULL_BOTH | G_FOG);
-    gSPSetGeometryMode(dl++, G_SHADE | G_SHADING_SMOOTH | G_CULL_BACK | G_LIGHTING | G_ZBUFFER);
-    gDPSetCombineMode(dl++, G_CC_SHADE, G_CC_SHADE);
-    gSPTexture(dl++, 0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_OFF);
-    gDPSetEnvColor(dl++, 0xFF, 0xFF, 0xFF, 0xFF);
-    gDPSetPrimColor(dl++, 0, 0, 0xFF, 0xFF, 0xFF, 0xFF);
-    gSPEndDisplayList(dl++);
-    sMb64GfxCmdCount = (u32)(dl - sMb64Gfx);
-    sMb64VtxCount = (u32)(vtx - sMb64Vtx);
-    for (int i = 0; i < 2; i++) {
-        sMb64FrameVtx[i] = (Vtx *) malloc(sMb64VtxCount * sizeof(Vtx));
-        sMb64FrameGfx[i] = (Gfx *) malloc(sMb64GfxCmdCount * sizeof(Gfx));
-        if (sMb64FrameVtx[i] == NULL || sMb64FrameGfx[i] == NULL) {
-            printf("[MB64_RENDER] ERROR: frame buffer malloc failed (vtx=%u gfx=%u)\n",
-                   sMb64VtxCount, sMb64GfxCmdCount);
-            mb64_free_render_mesh(&mesh);
-            mb64_render_free();
-            return;
-        }
-    }
-
-    gMb64RenderReady = 1;
-    printf("[MB64_RENDER] built display list: solid_tiles=%u water_tiles=%u faces=%u emitted_faces=%u duplicate_faces=%u gfx_cmds=%u/%u vtx=%u animated_materials=%u animated_faces=%u vertex_cmds=%u\n",
-           mesh.solid_tile_count, mesh.water_tile_count, mesh.face_count, emittedFaces,
-           sMb64DuplicateFaceCount, sMb64GfxCmdCount, gfxCount, sMb64VtxCount,
-           sMb64AnimatedMaterialCount, sMb64AnimatedFaceCount, sMb64VertexCommandCount);
-    mb64_free_render_mesh(&mesh);
 }
 
 /* ── Free ─────────────────────────────────────────────────────────────── */
