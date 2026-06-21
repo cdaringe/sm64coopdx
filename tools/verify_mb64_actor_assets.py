@@ -37,6 +37,13 @@ class ActorRoot:
     mode: str = "verbatim"
 
 
+@dataclass(frozen=True)
+class ActorManifest:
+    path: Path
+    actor_roots: tuple[ActorRoot, ...]
+    extra_asset_rules: tuple[AssetRule, ...]
+
+
 MB64_BINDING_FILES: tuple[str, ...] = (
     "actors/group2.c",
     "actors/group2_geo.c",
@@ -44,37 +51,7 @@ MB64_BINDING_FILES: tuple[str, ...] = (
     "actors/mb64_maker.c",
 )
 
-MB64_ACTOR_ROOTS: tuple[ActorRoot, ...] = (
-    ActorRoot("actors/Rex"),
-    ActorRoot("actors/badge"),
-    ActorRoot("actors/Hammerbro"),
-    ActorRoot("actors/billmask"),
-    ActorRoot("actors/blaster"),
-    ActorRoot("actors/chicken"),
-    ActorRoot("actors/cobie2"),
-    ActorRoot("actors/crab"),
-    ActorRoot("actors/crowbar"),
-    ActorRoot("actors/gooner"),
-    ActorRoot("actors/hammer"),
-    ActorRoot("actors/imbuet"),
-    ActorRoot("actors/maker"),
-    ActorRoot("actors/mb64_coin", "actors/coin", "renamed-root"),
-    ActorRoot("actors/mb64_penguin", "actors/penguin", "renamed-root"),
-    ActorRoot("actors/mb64_toad", "actors/toad", "renamed-root"),
-    ActorRoot("actors/mb64_ukiki", "actors/ukiki", "renamed-root"),
-    ActorRoot("actors/moleman3"),
-    ActorRoot("actors/motos"),
-    ActorRoot("actors/onoffblock"),
-    ActorRoot("actors/onoffblock1"),
-    ActorRoot("actors/onoffblock2"),
-    ActorRoot("actors/onoffbutton"),
-    ActorRoot("actors/onoffswitch"),
-    ActorRoot("actors/showrunner"),
-    ActorRoot("actors/srball_1"),
-    ActorRoot("actors/srball_2"),
-    ActorRoot("actors/srspike"),
-    ActorRoot("actors/metalstar"),
-)
+MB64_ACTOR_MANIFEST = Path("libmb64/mb64_coopdx_actor_assets.tsv")
 
 ADAPTATION_MODES: dict[str, str] = {
     "actors/chicken/anims/anim_ArmatureAction.inc.c": "coopdx-animation-abi",
@@ -88,13 +65,6 @@ ADAPTATION_MODES: dict[str, str] = {
     "actors/onoffswitch/geo_header.h": "const-gfx-header",
     "actors/onoffswitch/model.inc.c": "strip-trailing-blank-lines",
 }
-
-EXTRA_ASSET_RULES: tuple[AssetRule, ...] = (
-    AssetRule(
-        "actors/metalstar/custom_metalstartex.rgba16.png",
-        "actors/star/custom_metalstartex.rgba16.png",
-    ),
-)
 
 ACTOR_ASSET_SUFFIXES = (
     ".c",
@@ -146,10 +116,49 @@ def parse_bound_actor_dirs(coop_root: Path) -> set[str]:
     return dirs
 
 
-def discover_asset_rules(mb64_root: Path, coop_root: Path) -> list[AssetRule]:
+def parse_manifest_path(value: str, manifest_path: Path, line_number: int, field: str) -> str | None:
+    if value == "":
+        return None
+    path = Path(value)
+    if path.is_absolute() or ".." in path.parts:
+        raise SystemExit(f"{manifest_path}:{line_number}: invalid {field}: {value}")
+    return value
+
+
+def read_actor_manifest(mb64_root: Path) -> ActorManifest:
+    path = mb64_root / MB64_ACTOR_MANIFEST
+    actor_roots: list[ActorRoot] = []
+    extra_asset_rules: list[AssetRule] = []
+    for line_number, raw_line in enumerate(read_text(path).splitlines(), start=1):
+        line = raw_line.strip()
+        if line == "" or line.startswith("#"):
+            continue
+        fields = raw_line.split("\t")
+        if len(fields) != 4:
+            raise SystemExit(f"{path}:{line_number}: expected 4 tab-separated fields")
+        record_type, coop_path_field, mb64_path_field, mode_field = fields
+        coop_path = parse_manifest_path(coop_path_field, path, line_number, "coop_path")
+        mb64_path = parse_manifest_path(mb64_path_field, path, line_number, "mb64_path")
+        mode = mode_field or "verbatim"
+        if coop_path is None:
+            raise SystemExit(f"{path}:{line_number}: coop_path is required")
+        if record_type == "actor-root":
+            actor_roots.append(ActorRoot(coop_path, mb64_path, mode))
+        elif record_type == "extra-asset":
+            if mb64_path is None:
+                raise SystemExit(f"{path}:{line_number}: extra-asset requires mb64_path")
+            extra_asset_rules.append(AssetRule(coop_path, mb64_path, mode))
+        else:
+            raise SystemExit(f"{path}:{line_number}: unknown record type: {record_type}")
+    if not actor_roots:
+        raise SystemExit(f"{path}: no actor-root records found")
+    return ActorManifest(path, tuple(actor_roots), tuple(extra_asset_rules))
+
+
+def discover_asset_rules(mb64_root: Path, coop_root: Path, actor_roots: tuple[ActorRoot, ...]) -> list[AssetRule]:
     rules: list[AssetRule] = []
     bound_dirs = parse_bound_actor_dirs(coop_root)
-    for actor_root in MB64_ACTOR_ROOTS:
+    for actor_root in actor_roots:
         actor_dir = actor_root.coop_path
         if actor_dir not in bound_dirs:
             raise SystemExit(f"configured MB64 actor root is not bound by CoopDx actor sources: {actor_dir}")
@@ -254,10 +263,12 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    rules = discover_asset_rules(args.mb64_root, args.coop_root)
-    rules.extend(EXTRA_ASSET_RULES)
+    manifest = read_actor_manifest(args.mb64_root)
+    rules = discover_asset_rules(args.mb64_root, args.coop_root, manifest.actor_roots)
+    rules.extend(manifest.extra_asset_rules)
     if args.print_deps:
-        deps = [args.coop_root / path for path in MB64_BINDING_FILES]
+        deps = [manifest.path]
+        deps.extend(args.coop_root / path for path in MB64_BINDING_FILES)
         for rule in rules:
             deps.append(args.mb64_root / (rule.source_path or rule.path))
             if not is_external_mb64_texture(rule):

@@ -70,5 +70,8 @@ void mb64_objects_set_e2e_pokey_visibility(struct Object *visiblePokey);
 void mb64_objects_set_e2e_terrain_visibility(void);
 void mb64_objects_restore_e2e_visibility(void);
 u32 mb64_objects_e2e_exclamation_box_content_spawns(void);
+u32 mb64_objects_e2e_unowned_coin_visuals(void);
+u32 mb64_objects_e2e_visible_hidden_secret_star_holders(void);
+u32 mb64_objects_e2e_stale_track_prunes(void);
 
 #endif /* MB64_OBJECTS_H */

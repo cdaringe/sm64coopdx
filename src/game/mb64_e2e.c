@@ -809,6 +809,9 @@ void mb64_e2e_write_state(void) {
     const s32 nearHiddenStars = mb64_e2e_count_near_mario(bhvHiddenStar);
     const s32 nearHiddenStarTriggers = mb64_e2e_count_near_mario(bhvHiddenStarTrigger);
     const s32 errorModelObjects = mb64_e2e_count_error_model_objects();
+    const u32 unownedCoinVisuals = mb64_objects_e2e_unowned_coin_visuals();
+    const u32 visibleHiddenSecretStarHolders = mb64_objects_e2e_visible_hidden_secret_star_holders();
+    const u32 staleTrackedObjectPrunes = mb64_objects_e2e_stale_track_prunes();
     s16 spawnGridX = -1;
     s16 spawnGridY = -1;
     s16 spawnGridZ = -1;
@@ -1184,7 +1187,10 @@ void mb64_e2e_write_state(void) {
             "mb64_live_hidden_star_triggers %d\n"
             "mb64_near_stars %d\n"
             "mb64_near_hidden_stars %d\n"
-            "mb64_near_hidden_star_triggers %d\n",
+            "mb64_near_hidden_star_triggers %d\n"
+            "mb64_unowned_coin_visuals %u\n"
+            "mb64_visible_hidden_secret_star_holders %u\n"
+            "mb64_stale_tracked_object_prunes %u\n",
             (double)stateX,
             (double)stateY,
             (double)stateZ,
@@ -1515,7 +1521,10 @@ void mb64_e2e_write_state(void) {
             liveHiddenStarTriggers,
             nearStars,
             nearHiddenStars,
-            nearHiddenStarTriggers);
+            nearHiddenStarTriggers,
+            unownedCoinVisuals,
+            visibleHiddenSecretStarHolders,
+            staleTrackedObjectPrunes);
     fprintf(fp,
             "focus_active %d\n"
             "focus_applied_target %s\n"
