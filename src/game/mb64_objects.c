@@ -1217,87 +1217,39 @@ static void mb64_attach_compiled_geo(struct Object *obj, enum ModelExtendedId ex
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
-static const Gfx *mb64_coin_display_list_for_extended(enum ModelExtendedId extId, s32 animState) {
-    static const Gfx *sYellowFrames[] = {
-        mb64_coin_seg3_dl_yellow_front,
-        mb64_coin_seg3_dl_yellow_front,
-        mb64_coin_seg3_dl_yellow_tilt_right,
-        mb64_coin_seg3_dl_yellow_tilt_right,
-        mb64_coin_seg3_dl_yellow_side,
-        mb64_coin_seg3_dl_yellow_side,
-        mb64_coin_seg3_dl_yellow_tilt_left,
-        mb64_coin_seg3_dl_yellow_tilt_left,
-    };
-    static const Gfx *sRedFrames[] = {
-        mb64_coin_seg3_dl_red_front,
-        mb64_coin_seg3_dl_red_front,
-        mb64_coin_seg3_dl_red_tilt_right,
-        mb64_coin_seg3_dl_red_tilt_right,
-        mb64_coin_seg3_dl_red_side,
-        mb64_coin_seg3_dl_red_side,
-        mb64_coin_seg3_dl_red_tilt_left,
-        mb64_coin_seg3_dl_red_tilt_left,
-    };
-    static const Gfx *sBlueFrames[] = {
-        mb64_coin_seg3_dl_blue_front,
-        mb64_coin_seg3_dl_blue_front,
-        mb64_coin_seg3_dl_blue_tilt_right,
-        mb64_coin_seg3_dl_blue_tilt_right,
-        mb64_coin_seg3_dl_blue_side,
-        mb64_coin_seg3_dl_blue_side,
-        mb64_coin_seg3_dl_blue_tilt_left,
-        mb64_coin_seg3_dl_blue_tilt_left,
-    };
-    u32 frame = (u32)animState & 7;
+static bool mb64_coin_model_for_extended(enum ModelExtendedId extId, u16 *model) {
+    if (model == NULL) {
+        return false;
+    }
 
     switch (extId) {
-        case E_MODEL_YELLOW_COIN: return sYellowFrames[frame];
-        case E_MODEL_RED_COIN: return sRedFrames[frame];
-        case E_MODEL_BLUE_COIN: return sBlueFrames[frame];
-        default: return NULL;
+        case E_MODEL_YELLOW_COIN: *model = MODEL_YELLOW_COIN; return true;
+        case E_MODEL_RED_COIN: *model = MODEL_RED_COIN; return true;
+        case E_MODEL_BLUE_COIN: *model = MODEL_BLUE_COIN; return true;
+        default: return false;
     }
 }
 
-enum {
-    MB64_COIN_NODE_YELLOW,
-    MB64_COIN_NODE_RED,
-    MB64_COIN_NODE_BLUE,
-    MB64_COIN_NODE_COLOR_COUNT,
-    MB64_COIN_NODE_FRAME_COUNT = 8,
-};
+static bool mb64_graph_node_matches_model(const struct GraphNode *node, u16 model) {
+    struct GraphNode *modelNode = dynos_model_get_geo(model);
+    return node != NULL && modelNode != NULL &&
+        (node == modelNode || node->georef == modelNode->georef);
+}
 
-static struct GraphNodeDisplayList *mb64_coin_display_list_node_for_extended(enum ModelExtendedId extId, s32 animState) {
-    static struct GraphNodeDisplayList sNodes[MB64_COIN_NODE_COLOR_COUNT][MB64_COIN_NODE_FRAME_COUNT];
-    static bool sInitialized = false;
-    s32 color = -1;
-    u32 frame = (u32)animState & (MB64_COIN_NODE_FRAME_COUNT - 1);
-
-    if (!sInitialized) {
-        for (u32 colorIndex = 0; colorIndex < MB64_COIN_NODE_COLOR_COUNT; colorIndex++) {
-            enum ModelExtendedId colorModel = E_MODEL_YELLOW_COIN;
-            if (colorIndex == MB64_COIN_NODE_RED) {
-                colorModel = E_MODEL_RED_COIN;
-            } else if (colorIndex == MB64_COIN_NODE_BLUE) {
-                colorModel = E_MODEL_BLUE_COIN;
-            }
-            for (u32 frameIndex = 0; frameIndex < MB64_COIN_NODE_FRAME_COUNT; frameIndex++) {
-                mb64_init_static_display_list_node(
-                    &sNodes[colorIndex][frameIndex],
-                    mb64_coin_display_list_for_extended(colorModel, (s32)frameIndex),
-                    LAYER_ALPHA);
-            }
-        }
-        sInitialized = true;
-    }
-
+static bool mb64_graph_node_matches_coin_model(const struct GraphNode *node, enum ModelExtendedId extId) {
     switch (extId) {
-        case E_MODEL_YELLOW_COIN: color = MB64_COIN_NODE_YELLOW; break;
-        case E_MODEL_RED_COIN: color = MB64_COIN_NODE_RED; break;
-        case E_MODEL_BLUE_COIN: color = MB64_COIN_NODE_BLUE; break;
-        default: return NULL;
+        case E_MODEL_YELLOW_COIN:
+            return mb64_graph_node_matches_model(node, MODEL_YELLOW_COIN) ||
+                   mb64_graph_node_matches_model(node, MODEL_YELLOW_COIN_NO_SHADOW);
+        case E_MODEL_RED_COIN:
+            return mb64_graph_node_matches_model(node, MODEL_RED_COIN) ||
+                   mb64_graph_node_matches_model(node, MODEL_RED_COIN_NO_SHADOW);
+        case E_MODEL_BLUE_COIN:
+            return mb64_graph_node_matches_model(node, MODEL_BLUE_COIN) ||
+                   mb64_graph_node_matches_model(node, MODEL_BLUE_COIN_NO_SHADOW);
+        default:
+            return false;
     }
-
-    return &sNodes[color][frame];
 }
 
 static void mb64_apply_coin_visual_for_extended_visibility(struct Object *obj, enum ModelExtendedId extId,
@@ -1306,12 +1258,14 @@ static void mb64_apply_coin_visual_for_extended_visibility(struct Object *obj, e
         return;
     }
 
-    struct GraphNodeDisplayList *node = mb64_coin_display_list_node_for_extended(extId, obj->oAnimState);
-    if (node == NULL) {
+    u16 model = MODEL_NONE;
+    if (!mb64_coin_model_for_extended(extId, &model)) {
         return;
     }
 
-    obj->header.gfx.sharedChild = (struct GraphNode *) node;
+    if (!mb64_graph_node_matches_coin_model(obj->header.gfx.sharedChild, extId)) {
+        obj_set_model(obj, model);
+    }
     obj->header.gfx.node.flags |= GRAPH_RENDER_BILLBOARD;
     if (forceVisible) {
         obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
@@ -1338,22 +1292,9 @@ static void mb64_refresh_spawned_content_visual(struct Object *obj) {
 }
 
 static bool mb64_graph_node_is_coin_visual(const struct GraphNode *node) {
-    if (node == NULL) {
-        return false;
-    }
-    const enum ModelExtendedId coinModels[] = {
-        E_MODEL_YELLOW_COIN,
-        E_MODEL_RED_COIN,
-        E_MODEL_BLUE_COIN,
-    };
-    for (u32 modelIndex = 0; modelIndex < ARRAY_COUNT(coinModels); modelIndex++) {
-        for (u32 frame = 0; frame < MB64_COIN_NODE_FRAME_COUNT; frame++) {
-            if (node == (const struct GraphNode *)mb64_coin_display_list_node_for_extended(coinModels[modelIndex], frame)) {
-                return true;
-            }
-        }
-    }
-    return false;
+    return mb64_graph_node_matches_coin_model(node, E_MODEL_YELLOW_COIN) ||
+           mb64_graph_node_matches_coin_model(node, E_MODEL_RED_COIN) ||
+           mb64_graph_node_matches_coin_model(node, E_MODEL_BLUE_COIN);
 }
 
 static bool mb64_object_is_coin_behavior(struct Object *obj) {
@@ -1569,6 +1510,25 @@ static void mb64_init_static_display_list_node(struct GraphNodeDisplayList *node
     node->displayList = (Gfx *) displayList;
 }
 
+static u16 mb64_pokey_head_model(void) {
+    if (sMb64PokeyHeadModel == MODEL_NONE) {
+        sMb64PokeyHeadModel = smlua_model_util_load(E_MODEL_MAKER_POKEY_HEAD);
+    }
+    return sMb64PokeyHeadModel;
+}
+
+static u16 mb64_pokey_body_model(void) {
+    if (sMb64PokeyBodyModel == MODEL_NONE) {
+        sMb64PokeyBodyModel = smlua_model_util_load(E_MODEL_MAKER_POKEY_BODY);
+    }
+    return sMb64PokeyBodyModel;
+}
+
+static u16 mb64_pokey_part_model_for_index(s32 partIndex) {
+    const mb64_pokey_config_t *config = mb64_pokey_config();
+    return partIndex == config->head_part_index ? mb64_pokey_head_model() : mb64_pokey_body_model();
+}
+
 static struct GraphNodeDisplayList *mb64_pokey_display_list_node(bool head, s32 animState) {
     enum {
         MB64_POKEY_NODE_HEAD_NORMAL,
@@ -1632,7 +1592,10 @@ static void mb64_apply_pokey_part_visual(struct Object *part) {
         return;
     }
 
-    if (isHead) {
+    u16 model = mb64_pokey_part_model_for_index(part->oBehParams2ndByte);
+    if (model != MODEL_NONE) {
+        obj_set_model(part, model);
+    } else if (isHead) {
         part->header.gfx.sharedChild =
             (struct GraphNode *) mb64_pokey_display_list_node(true, part->oAnimState);
     } else {
@@ -2284,16 +2247,10 @@ static u16 mb64_model_for_token(const char *token) {
         return MODEL_NONE;
     }
     if (strcmp(token, "MODEL_MAKER_POKEY_HEAD") == 0) {
-        if (sMb64PokeyHeadModel == MODEL_NONE) {
-            sMb64PokeyHeadModel = smlua_model_util_load(E_MODEL_MAKER_POKEY_HEAD);
-        }
-        return sMb64PokeyHeadModel;
+        return mb64_pokey_head_model();
     }
     if (strcmp(token, "MODEL_MAKER_POKEY_BODY") == 0) {
-        if (sMb64PokeyBodyModel == MODEL_NONE) {
-            sMb64PokeyBodyModel = smlua_model_util_load(E_MODEL_MAKER_POKEY_BODY);
-        }
-        return sMb64PokeyBodyModel;
+        return mb64_pokey_body_model();
     }
     if (strcmp(token, "MODEL_MAKER_WOODPLAT") == 0) {
         if (sMb64WoodPlatModel == MODEL_NONE) {
@@ -4749,18 +4706,20 @@ static void mb64_pokey_act_uninitialized(void) {
     if (mb64_e2e_debug_pokey()) {
         printf("[MB64_POKEY] init parent=%p pos=(%.1f,%.1f,%.1f) dist=%.1f draw=%.1f head_model=%u body_model=%u\n",
                (void *)o, (double)o->oPosX, (double)o->oPosY, (double)o->oPosZ,
-               (double)o->oDistanceToMario, (double)o->oDrawingDistance, MODEL_NONE, MODEL_NONE);
+               (double)o->oDistanceToMario, (double)o->oDrawingDistance,
+               mb64_pokey_head_model(), mb64_pokey_body_model());
     }
 
     for (i = 0; i < config->segment_count; i++) {
-        bodyPart = spawn_object_relative(i, 0, mb64_pokey_part_spawn_y(i), 0, o, MODEL_NONE, bhvMb64PokeyBodyPart);
+        u16 partModel = mb64_pokey_part_model_for_index(i);
+        bodyPart = spawn_object_relative(i, 0, mb64_pokey_part_spawn_y(i), 0, o, partModel, bhvMb64PokeyBodyPart);
 
         if (bodyPart != NULL) {
             obj_scale(bodyPart, config->scale);
             mb64_apply_pokey_part_visual(bodyPart);
             if (mb64_e2e_debug_pokey()) {
                 printf("[MB64_POKEY] spawned part=%d model=%u node=%p pos=(%.1f,%.1f,%.1f) scale=%.2f\n",
-                       i, MODEL_NONE, (void *)bodyPart->header.gfx.sharedChild,
+                       i, partModel, (void *)bodyPart->header.gfx.sharedChild,
                        (double)bodyPart->oPosX, (double)bodyPart->oPosY, (double)bodyPart->oPosZ,
                        (double)config->scale);
             }
@@ -4801,8 +4760,9 @@ static void mb64_pokey_act_wander(void) {
             floorIsInstantQuicksand = o->oFloor != NULL && o->oFloor->type == SURFACE_INSTANT_QUICKSAND;
             if (o->oPokeyNumAliveBodyParts < config->segment_count) {
                 if (mb64_pokey_should_regrow(o->oPokeyNumAliveBodyParts, o->oTimer, floorIsInstantQuicksand)) {
+                    u16 partModel = mb64_pokey_part_model_for_index(o->oPokeyNumAliveBodyParts);
                     bodyPart = spawn_object_relative(o->oPokeyNumAliveBodyParts, 0, 0, 0, o,
-                                                     MODEL_NONE, bhvMb64PokeyBodyPart);
+                                                     partModel, bhvMb64PokeyBodyPart);
 
                     if (bodyPart != NULL) {
                         o->oPokeyAliveBodyPartFlags =
@@ -5246,6 +5206,40 @@ void mb64_objects_free(void) {
     }
 }
 
+static bool mb64_objects_is_tracked_spawned_object(const struct Object *obj) {
+    for (u32 i = 0; i < sSpawnedObjectCount; i++) {
+        if (sSpawnedObjects[i] == obj && mb64_tracked_object_matches(i)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool mb64_object_has_tracked_mb64_ancestor(const struct Object *obj) {
+    const struct Object *parent = obj != NULL ? obj->parentObj : NULL;
+
+    for (u32 depth = 0; depth < 4; depth++) {
+        if (parent == NULL || parent->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+            return false;
+        }
+        if (mb64_objects_is_tracked_spawned_object(parent)) {
+            return true;
+        }
+        parent = parent->parentObj;
+    }
+
+    return false;
+}
+
+static bool mb64_object_is_owned_dynamic_child(const struct Object *obj) {
+    if (!mb64_object_has_tracked_mb64_ancestor(obj)) {
+        return false;
+    }
+    return obj_has_behavior((struct Object *)obj, bhvMb64PokeyBodyPart) ||
+           obj_has_behavior((struct Object *)obj, bhvMb64BulletBill) ||
+           mb64_object_is_coin_behavior((struct Object *)obj);
+}
+
 int mb64_objects_is_spawned(const struct Object *obj) {
     if (obj == NULL) {
         return FALSE;
@@ -5258,13 +5252,12 @@ int mb64_objects_is_spawned(const struct Object *obj) {
         mb64_e2e_compare_contains((struct Object *)obj)) {
         return TRUE;
     }
-    if (obj_has_behavior((struct Object *)obj, bhvMb64BulletBill)) {
+    if (obj_has_behavior((struct Object *)obj, bhvMb64BulletBill) ||
+        mb64_object_is_owned_dynamic_child(obj)) {
         return TRUE;
     }
-    for (u32 i = 0; i < sSpawnedObjectCount; i++) {
-        if (sSpawnedObjects[i] == obj && mb64_tracked_object_matches(i)) {
-            return TRUE;
-        }
+    if (mb64_objects_is_tracked_spawned_object(obj)) {
+        return TRUE;
     }
     return FALSE;
 }
@@ -5473,7 +5466,8 @@ void mb64_objects_count_pokey_parts(struct Object *pokey, s32 *activeParts, s32 
                 active++;
                 if (obj->header.gfx.sharedChild != NULL &&
                     (obj->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
-                    (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0) {
+                    (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0 &&
+                    mb64_objects_is_spawned(obj)) {
                     drawable++;
                 }
             }
@@ -5508,9 +5502,9 @@ void mb64_objects_stage_e2e_pokey_stack(struct Object *pokey) {
             } else if (visualIndex >= config->segment_count) {
                 visualIndex = config->segment_count - 1;
             }
-            const f32 explodedOffsetX = ((f32) visualIndex - 2.0f) * 260.0f;
-            obj->oPosX = pokey->oPosX + explodedOffsetX;
-            obj->oPosY = pokey->oPosY + 920.0f;
+            const f32 stackJitterX = (visualIndex & 1) != 0 ? 22.0f : -22.0f;
+            obj->oPosX = pokey->oPosX + stackJitterX;
+            obj->oPosY = pokey->oPosY + 160.0f + (f32)visualIndex * 150.0f;
             obj->oPosZ = pokey->oPosZ + 80.0f;
             obj->oVelY = 0.0f;
             obj->oForwardVel = 0.0f;
@@ -5828,6 +5822,60 @@ struct Object *mb64_objects_stage_conveyor_for_e2e(u8 bparam, f32 x, f32 y, f32 
     obj->header.gfx.angle[0] = 0;
     obj->header.gfx.angle[1] = yaw;
     obj->header.gfx.angle[2] = 0;
+    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    return obj;
+}
+
+struct Object *mb64_objects_stage_exclamation_box_for_e2e(u8 bparam, f32 x, f32 y, f32 z, s16 yaw) {
+    const struct Mb64ObjectAdapter *adapter = &sAdapters[MB64_OBJECT_TYPE_EXCL_BOX];
+    if (gMarioObject == NULL || adapter->behavior == NULL) {
+        return NULL;
+    }
+
+    mb64_obj_t src = { 0 };
+    src.type = MB64_OBJECT_TYPE_EXCL_BOX;
+    src.bparam = bparam;
+
+    const u16 model = mb64_resolve_model(&src, adapter);
+    if (adapter->support != MB64_OBJECT_SPAWN || model == MODEL_ERROR_MODEL) {
+        return NULL;
+    }
+
+    struct Object *obj = spawn_object(gMarioObject, model, adapter->behavior);
+    if (obj == NULL) {
+        return NULL;
+    }
+
+    obj->activeFlags = ACTIVE_FLAG_ACTIVE | ACTIVE_FLAG_UNK8;
+    obj->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    obj->oDrawingDistance = 20000.0f;
+    obj->oPosX = x;
+    obj->oPosY = y + adapter->yOffset;
+    obj->oPosZ = z;
+    obj->oHomeX = obj->oPosX;
+    obj->oHomeY = obj->oPosY;
+    obj->oHomeZ = obj->oPosZ;
+    obj->oFaceAngleYaw = yaw;
+    obj->oMoveAngleYaw = yaw;
+    obj->oBehParams2ndByte = bparam;
+    obj->oBehParams = ((u32)bparam << 16);
+    obj->oMb64AuthoredType = MB64_OBJECT_TYPE_EXCL_BOX;
+    mb64_track_spawned_object(obj, E_MODEL_NONE, adapter->behavior, MB64_OBJECT_TYPE_EXCL_BOX);
+    obj->oAction = MB64_EXCLAMATION_BOX_ACT_ACTIVE;
+    obj->oTimer = 0;
+
+    f32 scale = adapter->scale;
+    if ((adapter->flags & MB64_OBJ_MAKER_SCALE) != 0) {
+        scale *= MB64_MAKER_MODEL_SCALE;
+    }
+    obj_scale(obj, scale);
+    mb64_attach_native_geo(obj, &src, adapter);
+    mb64_apply_exclamation_box_visual(obj);
+    vec3f_set(obj->header.gfx.pos, obj->oPosX, obj->oPosY, obj->oPosZ);
+    obj->header.gfx.angle[0] = 0;
+    obj->header.gfx.angle[1] = yaw;
+    obj->header.gfx.angle[2] = 0;
+    obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     return obj;
 }
