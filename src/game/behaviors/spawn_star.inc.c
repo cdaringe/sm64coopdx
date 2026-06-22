@@ -63,6 +63,13 @@ void bhv_collect_star_init(void) {
     u8 currentLevelStarFlags;
 
     starId = o->oBehParams >> 24;
+    if (mb64_integration_is_active()) {
+        cur_obj_set_model(mb64_integration_star_is_collected((u8)starId) ? MODEL_TRANSPARENT_STAR : MODEL_STAR);
+        obj_set_hitbox(o, &sCollectStarHitbox);
+        spawn_star_number();
+        return;
+    }
+
     currentLevelStarFlags = save_file_get_star_flags(gCurrSaveFileNum - 1, (gLevelValues.useGlobalStarIds ? (starId / 7) - 1 : gCurrCourseNum - 1));
     if (currentLevelStarFlags & (1 << (gLevelValues.useGlobalStarIds ? starId % 7 : starId))) {
         cur_obj_set_model(MODEL_TRANSPARENT_STAR);

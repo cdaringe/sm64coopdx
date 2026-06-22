@@ -324,10 +324,18 @@ static s16 mb64_collision_surface_for_face(const mb64_mesh_face_t *face) {
     if (face == NULL) {
         return SURFACE_DEFAULT;
     }
-    if (face->tile_type == TILE_TYPE_FENCE) {
-        return SURFACE_NO_CAM_COLLISION;
+    switch (face->resolved_material) {
+        case MB64_MAT_LAVA:
+        case MB64_MAT_VANILLA_LAVA:
+        case MB64_MAT_SERVER_ACID:
+        case MB64_MAT_BURNING_ICE:
+        case MB64_MAT_RETRO_LAVA:
+        case MB64_MAT_MC_LAVA:
+        case MB64_MAT_MC_FLOWING_LAVA:
+            return SURFACE_BURNING;
+        default:
+            return mb64_surface_for_mesh_face(face);
     }
-    return mb64_collision_surface_for_material(face->resolved_material);
 }
 
 static int mb64_mesh_face_has_collision(const mb64_mesh_face_t *face) {

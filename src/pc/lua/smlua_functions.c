@@ -1600,6 +1600,19 @@ int smlua_func_mb64_e2e_start_death_state_reset_probe(lua_State* L) {
 }
 
 /**
+ * mb64_e2e_start_level_fresh_spawn_probe() -> nil
+ *
+ * Narrow E2E level-load hook. Lua owns command dispatch; C owns the transient
+ * probe because it dirties Mario state, queues an MB64 reload, and samples the
+ * post-load spawn condition.
+ */
+int smlua_func_mb64_e2e_start_level_fresh_spawn_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_level_fresh_spawn_probe();
+    return 0;
+}
+
+/**
  * mb64_e2e_start_quicksand_death_probe() -> nil
  *
  * Narrow E2E quicksand hook. Lua owns command dispatch; C only owns the
@@ -1659,6 +1672,12 @@ int smlua_func_mb64_e2e_start_fence_barrier_probe(lua_State* L) {
     return 0;
 }
 
+int smlua_func_mb64_e2e_start_bars_vanish_cap_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_bars_vanish_cap_probe();
+    return 0;
+}
+
 int smlua_func_mb64_e2e_start_bottom_collision_probe(lua_State* L) {
     if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
     mb64_e2e_start_bottom_collision_probe();
@@ -1686,6 +1705,12 @@ int smlua_func_mb64_e2e_start_red_coin_star_probe(lua_State* L) {
 int smlua_func_mb64_e2e_start_secret_star_probe(lua_State* L) {
     if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
     mb64_e2e_start_secret_star_probe();
+    return 0;
+}
+
+int smlua_func_mb64_e2e_start_star_collection_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_star_collection_probe();
     return 0;
 }
 
@@ -2283,17 +2308,20 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_start_traversal_nudge", smlua_func_mb64_e2e_start_traversal_nudge);
     smlua_bind_function(L, "mb64_e2e_start_death_respawn_probe", smlua_func_mb64_e2e_start_death_respawn_probe);
     smlua_bind_function(L, "mb64_e2e_start_death_state_reset_probe", smlua_func_mb64_e2e_start_death_state_reset_probe);
+    smlua_bind_function(L, "mb64_e2e_start_level_fresh_spawn_probe", smlua_func_mb64_e2e_start_level_fresh_spawn_probe);
     smlua_bind_function(L, "mb64_e2e_start_quicksand_death_probe", smlua_func_mb64_e2e_start_quicksand_death_probe);
     smlua_bind_function(L, "mb64_e2e_start_material_surfaces_probe", smlua_func_mb64_e2e_start_material_surfaces_probe);
     smlua_bind_function(L, "mb64_e2e_start_death_plane_probe", smlua_func_mb64_e2e_start_death_plane_probe);
     smlua_bind_function(L, "mb64_e2e_start_death_bubble_probe", smlua_func_mb64_e2e_start_death_bubble_probe);
     smlua_bind_function(L, "mb64_e2e_start_fence_ground_probe", smlua_func_mb64_e2e_start_fence_ground_probe);
     smlua_bind_function(L, "mb64_e2e_start_fence_barrier_probe", smlua_func_mb64_e2e_start_fence_barrier_probe);
+    smlua_bind_function(L, "mb64_e2e_start_bars_vanish_cap_probe", smlua_func_mb64_e2e_start_bars_vanish_cap_probe);
     smlua_bind_function(L, "mb64_e2e_start_bottom_collision_probe", smlua_func_mb64_e2e_start_bottom_collision_probe);
     smlua_bind_function(L, "mb64_e2e_start_water_behavior_probe", smlua_func_mb64_e2e_start_water_behavior_probe);
     smlua_bind_function(L, "mb64_e2e_start_blue_coin_switch_probe", smlua_func_mb64_e2e_start_blue_coin_switch_probe);
     smlua_bind_function(L, "mb64_e2e_start_red_coin_star_probe", smlua_func_mb64_e2e_start_red_coin_star_probe);
     smlua_bind_function(L, "mb64_e2e_start_secret_star_probe", smlua_func_mb64_e2e_start_secret_star_probe);
+    smlua_bind_function(L, "mb64_e2e_start_star_collection_probe", smlua_func_mb64_e2e_start_star_collection_probe);
     smlua_bind_function(L, "mb64_e2e_start_purple_switch_hidden_box_probe", smlua_func_mb64_e2e_start_purple_switch_hidden_box_probe);
     smlua_bind_function(L, "mb64_e2e_start_exclamation_box_content_probe", smlua_func_mb64_e2e_start_exclamation_box_content_probe);
     smlua_bind_function(L, "mb64_e2e_start_noteblock_bounce_probe", smlua_func_mb64_e2e_start_noteblock_bounce_probe);

@@ -136,6 +136,14 @@ static const u16 sSkyboxTileNumY = 3; // Shouldn't need to change this
 
 struct GrowingArray *gBackgroundSkyboxVerts = NULL;
 
+static s32 wrap_skybox_col(s32 col) {
+    col %= SKYBOX_COLS;
+    if (col < 0) {
+        col += SKYBOX_COLS;
+    }
+    return col;
+}
+
 /**
  * Convert the camera's yaw into an x position into the scaled skybox image.
  *
@@ -231,9 +239,7 @@ void draw_skybox_tile_grid(Gfx **dlist, s8 background, s8 player, s8 colorIndex)
         for (col = 0; col < sSkyboxTileNumX; col++) {
             s32 tileRow = (s32) (((SKYBOX_HEIGHT - sSkyBoxInfo[player].scaledY) / SKYBOX_TILE_HEIGHT) + row) * SKYBOX_COLS;
             s32 tileColTmp = ((floor(sSkyBoxInfo[player].scaledX / SKYBOX_TILE_WIDTH) + col) - colOffset);
-            s32 tileCol = tileColTmp;
-            if (tileCol >= SKYBOX_ROWS) { tileCol -= SKYBOX_ROWS; }
-            if (tileCol < 0) { tileCol += SKYBOX_ROWS; }
+            s32 tileCol = wrap_skybox_col(tileColTmp);
             s32 tileIndex = tileRow + tileCol;
 
             // UGLY HACK: if the camera moves weird after a level transition this can go too high

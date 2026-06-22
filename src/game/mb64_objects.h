@@ -37,6 +37,16 @@ struct Mb64ObjectSpawnDiagnostics {
     u32 vanillaRemainingObjectCount;
 };
 
+struct Mb64HiddenStarGateDiagnostics {
+    u32 triggerStarTrackedSlots;
+    u32 hiddenHolders;
+    u32 visibleHolders;
+    u32 inactiveHolders;
+    u32 wrongBehaviorHolders;
+    u32 wrongTypeHolders;
+    u32 wrongVisualHolders;
+};
+
 void mb64_objects_spawn(const mb64_level_t *lvl);
 void mb64_objects_free(void);
 void mb64_objects_update_visuals(void);
@@ -74,6 +84,7 @@ u32 mb64_objects_e2e_exclamation_box_content_spawns(void);
 u32 mb64_objects_e2e_exclamation_box_content_expected_items(void);
 u32 mb64_objects_e2e_unowned_coin_visuals(void);
 u32 mb64_objects_e2e_visible_hidden_secret_star_holders(void);
+void mb64_objects_get_hidden_star_gate_diagnostics(struct Mb64HiddenStarGateDiagnostics *diag);
 u32 mb64_objects_e2e_stale_track_prunes(void);
 
 #endif /* MB64_OBJECTS_H */

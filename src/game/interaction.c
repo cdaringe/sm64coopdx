@@ -982,7 +982,8 @@ u32 interact_star_or_key(struct MarioState *m, UNUSED u32 interactType, struct O
         m->interactObj = o;
         m->usedObj = o;
 
-        starIndex = (o->oBehParams >> 24) & (gLevelValues.useGlobalStarIds ? 0xFF : 0x1F);
+        starIndex = (o->oBehParams >> 24) &
+            (mb64_integration_is_active() || gLevelValues.useGlobalStarIds ? 0xFF : 0x1F);
 
         if (m == &gMarioStates[0]) {
             // sync the star collection
@@ -990,7 +991,9 @@ u32 interact_star_or_key(struct MarioState *m, UNUSED u32 interactType, struct O
         }
         save_file_collect_star_or_key(m->numCoins, starIndex, 0);
 
-        s32 numStars = save_file_get_total_star_count(gCurrSaveFileNum - 1, COURSE_MIN - 1, COURSE_MAX - 1);
+        s32 numStars = mb64_integration_is_active()
+            ? mb64_integration_collected_star_count()
+            : save_file_get_total_star_count(gCurrSaveFileNum - 1, COURSE_MIN - 1, COURSE_MAX - 1);
         for (s32 i = 0; i < MAX_PLAYERS; i++) {
             gMarioStates[i].numStars = numStars;
         }

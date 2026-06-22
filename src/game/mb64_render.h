@@ -28,6 +28,10 @@ extern int gMb64RenderReady;
 /** Number of duplicate coplanar render faces found in the last built MB64 mesh. */
 u32 mb64_render_last_duplicate_face_count(void);
 
+/** Number of terrain faces emitted to each render layer by the last build. */
+u32 mb64_render_last_opaque_face_count(void);
+u32 mb64_render_last_transparent_face_count(void);
+
 /** Build static Vtx+Gfx buffers from parsed level tiles.  Call after a
  *  successful mb64_integration_load().  Safe to call with NULL (no-op). */
 void mb64_render_build(const mb64_level_t *lvl);

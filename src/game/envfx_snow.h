@@ -26,7 +26,17 @@ extern struct EnvFxParticle *gEnvFxBuffer;
 extern Vec3i gSnowCylinderLastPos;
 extern s16 gSnowParticleCount;
 
+struct EnvFxRenderDiagnostics {
+    s32 mode;
+    s32 particleCount;
+    s32 particleMaxCount;
+    s32 batchCount;
+    s32 frameCount;
+    s32 gfxNonnull;
+};
+
 Gfx *envfx_update_particles(s32 snowMode, Vec3s marioPos, Vec3s camTo, Vec3s camFrom);
+void envfx_get_render_diagnostics(struct EnvFxRenderDiagnostics *diag);
 void orbit_from_positions(Vec3s from, Vec3s to, s16 *radius, s16 *pitch, s16 *yaw);
 void rotate_triangle_vertices(Vec3s vertex1, Vec3s vertex2, Vec3s vertex3, s16 pitch, s16 yaw);
 

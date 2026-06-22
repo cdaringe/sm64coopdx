@@ -9,6 +9,7 @@
 #include "sound_init.h"
 #include "level_table.h"
 #include "course_table.h"
+#include "mb64_integration.h"
 #include "rumble_init.h"
 #include "hardcoded.h"
 #include "macros.h"
@@ -545,6 +546,11 @@ void save_file_collect_star_or_key(s16 coinScore, s16 starIndex, u8 fromNetwork)
         gLastCompletedStarNum = starIndex + 1;
         sUnusedGotGlobalCoinHiScore = 0;
         gGotFileCoinHiScore = FALSE;
+    }
+
+    if (mb64_integration_is_active()) {
+        mb64_integration_collect_star((u8)starIndex);
+        return;
     }
 
     if (!INVALID_COURSE_COIN_INDEX(courseIndex) && !fromNetwork) {

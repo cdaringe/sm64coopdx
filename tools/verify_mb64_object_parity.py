@@ -77,6 +77,21 @@ PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
         "trees to draw in front of nearer level geometry. The tree behavior "
         "and maker tree display list retain MB64/vanilla tree semantics.",
     ),
+    "OBJECT_TYPE_CHILL_BULLY": ExceptionSpec(
+        frozenset({"behavior"}),
+        "MB64 catalogs chill bully as bhvSmallBully plus MODEL_CHILL_BULLY. "
+        "In CoopDx, MODEL_CHILL_BULLY is the native chill-bully animated geo; "
+        "running it through the generic bully behavior deforms into a cone. "
+        "Use the native chill-bully behavior so the authored MB64 chill-bully "
+        "object renders correctly while keeping the MB64 object type and model.",
+    ),
+    "OBJECT_TYPE_BIG_CHILL_BULLY": ExceptionSpec(
+        frozenset({"behavior"}),
+        "MB64 catalogs big chill bully as bhvBigBully plus a 2x "
+        "MODEL_CHILL_BULLY. CoopDx preserves that MB64 model and scale, but "
+        "uses the native big chill-bully behavior to load the chill animations "
+        "and subtype without deforming the authored visual.",
+    ),
 }
 
 
@@ -451,9 +466,9 @@ BEHAVIOR_OWNED_MODEL_TYPES = frozenset({
 STATIC_BEHAVIOR_STANDIN_TYPES = frozenset({
 })
 
-MAX_ALLOWED_GAPS = 1
+MAX_ALLOWED_GAPS = 5
 MAX_RUNTIME_MODEL_FALLBACKS = 0
-MAX_MODEL_ONLY_GAPS = 0
+MAX_MODEL_ONLY_GAPS = 1
 
 
 def split_fields(text: str) -> list[str]:

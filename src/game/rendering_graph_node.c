@@ -1030,7 +1030,10 @@ static void geo_process_display_list(struct GraphNodeDisplayList *node) {
  * the list is generated on the fly by a function.
  */
 static void geo_process_generated_list(struct GraphNodeGenerated *node) {
-    if (gMb64RenderReady && node->fnNode.func != geo_mb64_main && !mb64_is_allowed_render_object()) {
+    if (gMb64RenderReady &&
+        gCurGraphNodeProcessingObject != NULL &&
+        node->fnNode.func != geo_mb64_main &&
+        !mb64_is_allowed_render_object()) {
         return;
     }
 

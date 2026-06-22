@@ -77,6 +77,7 @@
 #include "mb64_objects.h"
 #include "mb64_collision.h"
 #include "mb64_e2e.h"
+#include "mb64_integration.h"
 #include "mb64_tile_types.h"
 #include "mb64_units.h"
 
@@ -93,9 +94,11 @@ struct Mb64ObjectAdapter;
 
 static struct GraphNodeDisplayList *mb64_native_display_list_node(const Gfx *displayList, u8 layer);
 static void mb64_init_static_display_list_node(struct GraphNodeDisplayList *node, const Gfx *displayList, u8 layer);
+static struct GraphNodeDisplayList *mb64_woodplat_display_list_node_for_param(u8 bparam);
 static void mb64_apply_coin_visual_for_extended(struct Object *obj, enum ModelExtendedId extId);
 static void mb64_apply_authored_coin_visual(struct Object *obj, const struct Mb64ObjectAdapter *adapter);
 static void mb64_apply_pokey_part_visual(struct Object *part);
+static bool mb64_object_has_behavior_owned_visibility(struct Object *obj);
 
 Gfx *geo_set_color_env(s32 callContext, struct GraphNode *node, UNUSED void *context) {
     Gfx *dlStart;
@@ -179,6 +182,11 @@ enum Mb64ModelSource {
 
 extern struct ObjectHitbox sExclamationBoxHitbox;
 
+static bool mb64_extended_model_uses_compiled_geo(enum ModelExtendedId extId);
+static void mb64_attach_compiled_geo(struct Object *obj, enum ModelExtendedId extId);
+static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *model);
+static bool mb64_loaded_native_model_for_extended(enum ModelExtendedId extId, u16 *model);
+
 struct Mb64ObjectAdapter {
     const char *name;
     enum Mb64ObjectSupport support;
@@ -226,6 +234,8 @@ static u32 sMb64ExclamationBoxContentSpawns = 0;
 static u8 sMb64ExclamationBoxGame = MB64_GAME_VANILLA;
 static struct Mb64ObjectSpawnDiagnostics sLastSpawnDiagnostics = { 0 };
 
+static bool mb64_extended_model_requires_dynamic_load(enum ModelExtendedId extId);
+
 static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_SETTINGS] = MB64_SKIP_OBJECT("settings"),
     [MB64_OBJECT_TYPE_1] = MB64_SKIP_OBJECT("empty"),
@@ -247,7 +257,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_BOBOMB] = MB64_EXT_MODEL("bobomb", MB64_EXPECTED_BOBOMB_MODEL, bhvBobomb, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CHUCKYA] = MB64_EXT_MODEL("chuckya", E_MODEL_CHUCKYA, bhvChuckya, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [MB64_OBJECT_TYPE_BULLY] = MB64_EXT_MODEL("bully", E_MODEL_BULLY, bhvSmallBully, MB64_Y_OFFSET_NONE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_CHILL_BULLY] = MB64_EXT_MODEL("chill_bully", E_MODEL_CHILL_BULLY, bhvSmallBully, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_CHILL_BULLY] = MB64_EXT_MODEL("chill_bully", E_MODEL_CHILL_BULLY, bhvSmallChillBully, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_BULLET_BILL] = MB64_EXT_MODEL("bullet_bill_cannon", E_MODEL_MB64_BILL_MAKER, bhvMb64BulletBillCannon, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_HEAVE_HO] = MB64_EXT_MODEL("heave_ho", E_MODEL_HEAVE_HO, bhvHeaveHo, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [MB64_OBJECT_TYPE_MOTOS] = MB64_EXT_MODEL("motos", E_MODEL_MAKER_MOTOS, bhvMb64Motos, MB64_Y_OFFSET_NONE, 2.0f, 0),
@@ -267,7 +277,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_KING_WHOMP] = MB64_EXT_MODEL("king_whomp", E_MODEL_WHOMP, bhvWhompKingBoss, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [MB64_OBJECT_TYPE_BIG_BOO] = MB64_EXT_MODEL("big_boo", E_MODEL_BOO, bhvBalconyBigBoo, MB64_Y_OFFSET_TILE, 3.0f, 0),
     [MB64_OBJECT_TYPE_BIG_BULLY] = MB64_EXT_MODEL("big_bully", E_MODEL_BULLY, bhvBigBully, MB64_Y_OFFSET_NONE, 2.0f, 0),
-    [MB64_OBJECT_TYPE_BIG_CHILL_BULLY] = MB64_EXT_MODEL("big_chill_bully", E_MODEL_CHILL_BULLY, bhvBigBully, MB64_Y_OFFSET_NONE, 2.0f, 0),
+    [MB64_OBJECT_TYPE_BIG_CHILL_BULLY] = MB64_EXT_MODEL("big_chill_bully", E_MODEL_CHILL_BULLY, bhvBigChillBully, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [MB64_OBJECT_TYPE_WIGGLER] = MB64_EXT_MODEL("wiggler", E_MODEL_WIGGLER_HEAD, bhvWigglerHead, MB64_Y_OFFSET_NONE, 4.0f, 0),
     [MB64_OBJECT_TYPE_BOWSER] = MB64_EXT_MODEL("bowser", E_MODEL_BOWSER, bhvBowser, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_PLATFORM_TRACK] = MB64_EXT_MODEL("platform_track", E_MODEL_CHECKERBOARD_PLATFORM, bhvPlatformOnTrack, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
@@ -387,15 +397,101 @@ static bool mb64_object_type_is_koopa_variant(u8 type) {
     return type == MB64_OBJECT_TYPE_KOOPA;
 }
 
+static bool mb64_object_type_is_bully_variant(u8 type) {
+    return type == MB64_OBJECT_TYPE_BULLY ||
+        type == MB64_OBJECT_TYPE_CHILL_BULLY ||
+        type == MB64_OBJECT_TYPE_BIG_BULLY ||
+        type == MB64_OBJECT_TYPE_BIG_CHILL_BULLY;
+}
+
+static bool mb64_object_type_is_chill_bully_variant(u8 type) {
+    return type == MB64_OBJECT_TYPE_CHILL_BULLY ||
+        type == MB64_OBJECT_TYPE_BIG_CHILL_BULLY;
+}
+
+static bool mb64_object_type_is_big_bully_variant(u8 type) {
+    return type == MB64_OBJECT_TYPE_BIG_BULLY ||
+        type == MB64_OBJECT_TYPE_BIG_CHILL_BULLY;
+}
+
+static enum ModelExtendedId mb64_bully_model_for_type(u8 type) {
+    switch (type) {
+        case MB64_OBJECT_TYPE_CHILL_BULLY:
+            return E_MODEL_CHILL_BULLY;
+        case MB64_OBJECT_TYPE_BIG_CHILL_BULLY:
+            return E_MODEL_CHILL_BULLY;
+        case MB64_OBJECT_TYPE_BULLY:
+        case MB64_OBJECT_TYPE_BIG_BULLY:
+            return E_MODEL_BULLY;
+        default:
+            return E_MODEL_NONE;
+    }
+}
+
+static void mb64_set_object_extended_model(struct Object *obj, enum ModelExtendedId extId) {
+    if (obj == NULL || extId == E_MODEL_NONE) {
+        return;
+    }
+
+    if (mb64_extended_model_requires_dynamic_load(extId)) {
+        obj_set_model(obj, smlua_model_util_load(extId));
+        return;
+    }
+
+    u16 nativeModel = MODEL_NONE;
+    if (mb64_loaded_native_model_for_extended(extId, &nativeModel)) {
+        obj_set_model(obj, nativeModel);
+        return;
+    }
+
+    if (mb64_extended_model_uses_compiled_geo(extId)) {
+        mb64_attach_compiled_geo(obj, extId);
+        return;
+    }
+
+    obj_set_model(obj, smlua_model_util_load(extId));
+}
+
+static void mb64_apply_bully_variant_semantics(struct Object *obj, u8 type) {
+    if (obj == NULL || !mb64_object_type_is_bully_variant(type)) {
+        return;
+    }
+
+    enum ModelExtendedId model = mb64_bully_model_for_type(type);
+    if (model != E_MODEL_NONE) {
+        mb64_set_object_extended_model(obj, model);
+    }
+    obj->oBullySubtype = mb64_object_type_is_chill_bully_variant(type)
+        ? BULLY_STYPE_CHILL
+        : BULLY_STYPE_GENERIC;
+    obj->oBehParams2ndByte = mb64_object_type_is_big_bully_variant(type)
+        ? BULLY_BP_SIZE_BIG
+        : BULLY_BP_SIZE_SMALL;
+}
+
 static bool mb64_object_type_uses_hidden_star_dedup(u8 type) {
     return type == MB64_OBJECT_TYPE_RED_COIN_STAR ||
         type == MB64_OBJECT_TYPE_TRIGGER_STAR;
 }
 
-static u32 mb64_hidden_star_beh_params(const mb64_obj_t *src, u32 objectIndex) {
+static bool mb64_object_counts_as_star(const mb64_obj_t *src) {
+    if (src == NULL) {
+        return false;
+    }
+    return src->imbue == MB64_IMBUE_STAR ||
+        src->type == MB64_OBJECT_TYPE_STAR ||
+        src->type == MB64_OBJECT_TYPE_RED_COIN_STAR ||
+        src->type == MB64_OBJECT_TYPE_KOOPA_THE_QUICK ||
+        src->type == MB64_OBJECT_TYPE_TRIGGER_STAR;
+}
+
+static u32 mb64_hidden_star_beh_params(const mb64_obj_t *src, u32 objectIndex, u8 starIndex) {
     const u32 bparam = src != NULL ? src->bparam : 0;
     const u32 type = src != NULL ? src->type : 0;
-    return (bparam << 16) | (type << 8) | (objectIndex & MB64_STAR_PARAM_INSTANCE_MASK);
+    return ((u32)starIndex << 24) |
+        (bparam << 16) |
+        (type << 8) |
+        (objectIndex & MB64_STAR_PARAM_INSTANCE_MASK);
 }
 
 static const mb64_exclamation_box_content_t *mb64_current_exclamation_box_content(u8 bparam) {
@@ -1104,6 +1200,18 @@ static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *mode
     }
 }
 
+static bool mb64_loaded_native_model_for_extended(enum ModelExtendedId extId, u16 *model) {
+    u16 nativeModel = MODEL_NONE;
+    if (!mb64_native_model_for_extended(extId, &nativeModel)) {
+        return false;
+    }
+    if (dynos_model_get_geo(nativeModel) == NULL) {
+        return false;
+    }
+    *model = nativeModel;
+    return true;
+}
+
 static bool mb64_same_geo_model_alias_for_extended(enum ModelExtendedId extId, enum ModelExtendedId *aliasExtId) {
     switch (extId) {
         // MB64 levels/scripts.c binds these MODEL_MAKER_* ids to the same geo
@@ -1121,6 +1229,8 @@ static bool mb64_extended_model_requires_dynamic_load(enum ModelExtendedId extId
         case E_MODEL_HEAVE_HO:
         case E_MODEL_BULLY:
         case E_MODEL_BULLY_BOSS:
+        case E_MODEL_CHILL_BULLY:
+        case E_MODEL_BIG_CHILL_BULLY:
         case E_MODEL_WHOMP:
         case E_MODEL_THWOMP:
         case E_MODEL_KING_BOBOMB:
@@ -1207,6 +1317,12 @@ static void mb64_attach_compiled_geo(struct Object *obj, enum ModelExtendedId ex
         return;
     }
 
+    if (obj->header.gfx.sharedChild != NULL && obj->header.gfx.sharedChild->georef == geo) {
+        obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+        obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        return;
+    }
+
     struct GraphNode *node = process_geo_layout(gGraphNodePool, (void *)geo);
     if (node == NULL) {
         return;
@@ -1217,35 +1333,112 @@ static void mb64_attach_compiled_geo(struct Object *obj, enum ModelExtendedId ex
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
-static bool mb64_coin_model_for_extended(enum ModelExtendedId extId, u16 *model) {
-    if (model == NULL) {
-        return false;
-    }
-
-    switch (extId) {
-        case E_MODEL_YELLOW_COIN: *model = MODEL_YELLOW_COIN; return true;
-        case E_MODEL_RED_COIN: *model = MODEL_RED_COIN; return true;
-        case E_MODEL_BLUE_COIN: *model = MODEL_BLUE_COIN; return true;
-        default: return false;
-    }
-}
-
 static bool mb64_graph_node_matches_model(const struct GraphNode *node, u16 model) {
     struct GraphNode *modelNode = dynos_model_get_geo(model);
     return node != NULL && modelNode != NULL &&
         (node == modelNode || node->georef == modelNode->georef);
 }
 
+enum Mb64CoinVisualColor {
+    MB64_COIN_VISUAL_YELLOW,
+    MB64_COIN_VISUAL_RED,
+    MB64_COIN_VISUAL_BLUE,
+    MB64_COIN_VISUAL_COUNT,
+};
+
+enum {
+    MB64_COIN_VISUAL_FRAME_COUNT = 8,
+};
+
+static s32 mb64_coin_visual_color_for_extended(enum ModelExtendedId extId) {
+    switch (extId) {
+        case E_MODEL_YELLOW_COIN: return MB64_COIN_VISUAL_YELLOW;
+        case E_MODEL_RED_COIN: return MB64_COIN_VISUAL_RED;
+        case E_MODEL_BLUE_COIN: return MB64_COIN_VISUAL_BLUE;
+        default: return -1;
+    }
+}
+
+static struct GraphNodeDisplayList *mb64_coin_display_list_node_for_extended(enum ModelExtendedId extId,
+                                                                             s32 animState) {
+    static const Gfx *const sFrames[MB64_COIN_VISUAL_COUNT][MB64_COIN_VISUAL_FRAME_COUNT] = {
+        [MB64_COIN_VISUAL_YELLOW] = {
+            mb64_coin_seg3_dl_yellow_front,
+            mb64_coin_seg3_dl_yellow_front,
+            mb64_coin_seg3_dl_yellow_tilt_right,
+            mb64_coin_seg3_dl_yellow_tilt_right,
+            mb64_coin_seg3_dl_yellow_side,
+            mb64_coin_seg3_dl_yellow_side,
+            mb64_coin_seg3_dl_yellow_tilt_left,
+            mb64_coin_seg3_dl_yellow_tilt_left,
+        },
+        [MB64_COIN_VISUAL_RED] = {
+            mb64_coin_seg3_dl_red_front,
+            mb64_coin_seg3_dl_red_front,
+            mb64_coin_seg3_dl_red_tilt_right,
+            mb64_coin_seg3_dl_red_tilt_right,
+            mb64_coin_seg3_dl_red_side,
+            mb64_coin_seg3_dl_red_side,
+            mb64_coin_seg3_dl_red_tilt_left,
+            mb64_coin_seg3_dl_red_tilt_left,
+        },
+        [MB64_COIN_VISUAL_BLUE] = {
+            mb64_coin_seg3_dl_blue_front,
+            mb64_coin_seg3_dl_blue_front,
+            mb64_coin_seg3_dl_blue_tilt_right,
+            mb64_coin_seg3_dl_blue_tilt_right,
+            mb64_coin_seg3_dl_blue_side,
+            mb64_coin_seg3_dl_blue_side,
+            mb64_coin_seg3_dl_blue_tilt_left,
+            mb64_coin_seg3_dl_blue_tilt_left,
+        },
+    };
+    static struct GraphNodeDisplayList sNodes[MB64_COIN_VISUAL_COUNT][MB64_COIN_VISUAL_FRAME_COUNT];
+    static bool sInitialized = false;
+
+    const s32 color = mb64_coin_visual_color_for_extended(extId);
+    if (color < 0) {
+        return NULL;
+    }
+
+    if (!sInitialized) {
+        for (s32 colorIndex = 0; colorIndex < MB64_COIN_VISUAL_COUNT; colorIndex++) {
+            for (s32 frame = 0; frame < MB64_COIN_VISUAL_FRAME_COUNT; frame++) {
+                mb64_init_static_display_list_node(&sNodes[colorIndex][frame], sFrames[colorIndex][frame], LAYER_ALPHA);
+            }
+        }
+        sInitialized = true;
+    }
+
+    return &sNodes[color][animState & (MB64_COIN_VISUAL_FRAME_COUNT - 1)];
+}
+
+static bool mb64_graph_node_matches_mb64_coin_model(const struct GraphNode *node, enum ModelExtendedId extId) {
+    const s32 color = mb64_coin_visual_color_for_extended(extId);
+    if (node == NULL || color < 0) {
+        return false;
+    }
+    for (s32 frame = 0; frame < MB64_COIN_VISUAL_FRAME_COUNT; frame++) {
+        if (node == (struct GraphNode *)mb64_coin_display_list_node_for_extended(extId, frame)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool mb64_graph_node_matches_coin_model(const struct GraphNode *node, enum ModelExtendedId extId) {
     switch (extId) {
         case E_MODEL_YELLOW_COIN:
-            return mb64_graph_node_matches_model(node, MODEL_YELLOW_COIN) ||
+            return mb64_graph_node_matches_mb64_coin_model(node, extId) ||
+                   mb64_graph_node_matches_model(node, MODEL_YELLOW_COIN) ||
                    mb64_graph_node_matches_model(node, MODEL_YELLOW_COIN_NO_SHADOW);
         case E_MODEL_RED_COIN:
-            return mb64_graph_node_matches_model(node, MODEL_RED_COIN) ||
+            return mb64_graph_node_matches_mb64_coin_model(node, extId) ||
+                   mb64_graph_node_matches_model(node, MODEL_RED_COIN) ||
                    mb64_graph_node_matches_model(node, MODEL_RED_COIN_NO_SHADOW);
         case E_MODEL_BLUE_COIN:
-            return mb64_graph_node_matches_model(node, MODEL_BLUE_COIN) ||
+            return mb64_graph_node_matches_mb64_coin_model(node, extId) ||
+                   mb64_graph_node_matches_model(node, MODEL_BLUE_COIN) ||
                    mb64_graph_node_matches_model(node, MODEL_BLUE_COIN_NO_SHADOW);
         default:
             return false;
@@ -1258,14 +1451,13 @@ static void mb64_apply_coin_visual_for_extended_visibility(struct Object *obj, e
         return;
     }
 
-    u16 model = MODEL_NONE;
-    if (!mb64_coin_model_for_extended(extId, &model)) {
+    struct GraphNodeDisplayList *node = mb64_coin_display_list_node_for_extended(extId, obj->oAnimState);
+    if (node == NULL) {
         return;
     }
 
-    if (!mb64_graph_node_matches_coin_model(obj->header.gfx.sharedChild, extId)) {
-        obj_set_model(obj, model);
-    }
+    obj->header.gfx.sharedChild = (struct GraphNode *)node;
+    obj->header.gfx.sharedChild->extraFlags &= ~GRAPH_EXTRA_FORCE_3D;
     obj->header.gfx.node.flags |= GRAPH_RENDER_BILLBOARD;
     if (forceVisible) {
         obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
@@ -1305,12 +1497,58 @@ static bool mb64_object_is_coin_behavior(struct Object *obj) {
            obj_has_behavior(obj, bhvTemporaryYellowCoin) ||
            obj_has_behavior(obj, bhvSingleCoinGetsSpawned) ||
            obj_has_behavior(obj, bhvMovingYellowCoin) ||
+           obj_has_behavior(obj, bhvMoneybagHidden) ||
            obj_has_behavior(obj, bhvMovingBlueCoin) ||
            obj_has_behavior(obj, bhvBlueCoinSliding) ||
            obj_has_behavior(obj, bhvBlueCoinJumping) ||
            obj_has_behavior(obj, bhvHiddenBlueCoin) ||
            obj_has_behavior(obj, bhvMrIBlueCoin) ||
            obj_has_behavior(obj, bhvRedCoin);
+}
+
+static enum ModelExtendedId mb64_runtime_coin_visual_model(struct Object *obj) {
+    if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return E_MODEL_NONE;
+    }
+    if (obj_has_behavior(obj, bhvRedCoin)) {
+        return E_MODEL_RED_COIN;
+    }
+    if (obj_has_behavior(obj, bhvMovingBlueCoin) ||
+        obj_has_behavior(obj, bhvBlueCoinSliding) ||
+        obj_has_behavior(obj, bhvBlueCoinJumping) ||
+        obj_has_behavior(obj, bhvHiddenBlueCoin) ||
+        obj_has_behavior(obj, bhvMrIBlueCoin)) {
+        return E_MODEL_BLUE_COIN;
+    }
+    if (obj_has_behavior(obj, bhvYellowCoin) ||
+        obj_has_behavior(obj, bhvTemporaryYellowCoin) ||
+        obj_has_behavior(obj, bhvSingleCoinGetsSpawned) ||
+        obj_has_behavior(obj, bhvMovingYellowCoin) ||
+        obj_has_behavior(obj, bhvMoneybagHidden)) {
+        return E_MODEL_YELLOW_COIN;
+    }
+    return E_MODEL_NONE;
+}
+
+static void mb64_apply_runtime_coin_visual(struct Object *obj) {
+    enum ModelExtendedId visualModel = mb64_runtime_coin_visual_model(obj);
+    if (visualModel == E_MODEL_NONE) {
+        return;
+    }
+    if (visualModel == E_MODEL_BLUE_COIN && mb64_object_has_behavior_owned_visibility(obj)) {
+        mb64_apply_coin_visual_for_hidden_blue_coin(obj);
+        return;
+    }
+    mb64_apply_coin_visual_for_extended(obj, visualModel);
+}
+
+static void mb64_refresh_runtime_coin_visuals(void) {
+    if (!mb64_integration_is_active()) {
+        return;
+    }
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        mb64_apply_runtime_coin_visual(&gObjectPool[i]);
+    }
 }
 
 u32 mb64_objects_e2e_unowned_coin_visuals(void) {
@@ -1341,6 +1579,55 @@ u32 mb64_objects_e2e_visible_hidden_secret_star_holders(void) {
         }
     }
     return count;
+}
+
+void mb64_objects_get_hidden_star_gate_diagnostics(struct Mb64HiddenStarGateDiagnostics *diag) {
+    if (diag == NULL) {
+        return;
+    }
+    memset(diag, 0, sizeof(*diag));
+
+    struct GraphNode *thinWoodPlat =
+        (struct GraphNode *) mb64_woodplat_display_list_node_for_param(0);
+    struct GraphNode *fatWoodPlat =
+        (struct GraphNode *) mb64_woodplat_display_list_node_for_param(1);
+
+    for (u32 i = 0; i < sSpawnedObjectCount; i++) {
+        if (sSpawnedObjectExpectedTypes[i] != MB64_OBJECT_TYPE_TRIGGER_STAR) {
+            continue;
+        }
+        diag->triggerStarTrackedSlots++;
+
+        struct Object *obj = sSpawnedObjects[i];
+        if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+            diag->inactiveHolders++;
+            continue;
+        }
+
+        const bool correctType = obj->oMb64AuthoredType == MB64_OBJECT_TYPE_TRIGGER_STAR;
+        const bool correctBehavior = obj_has_behavior(obj, bhvHiddenStar);
+        const bool visible = (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0;
+        const bool woodplatVisual =
+            obj_has_behavior(obj, bhvMb64WoodPlat) ||
+            obj->header.gfx.sharedChild == thinWoodPlat ||
+            obj->header.gfx.sharedChild == fatWoodPlat;
+
+        if (!correctType) {
+            diag->wrongTypeHolders++;
+        }
+        if (!correctBehavior) {
+            diag->wrongBehaviorHolders++;
+        }
+        if (visible) {
+            diag->visibleHolders++;
+        }
+        if (woodplatVisual) {
+            diag->wrongVisualHolders++;
+        }
+        if (correctType && correctBehavior && !visible && !woodplatVisual) {
+            diag->hiddenHolders++;
+        }
+    }
 }
 
 u32 mb64_objects_e2e_stale_track_prunes(void) {
@@ -1391,6 +1678,15 @@ static void mb64_refresh_authored_coin_visual(struct Object *obj) {
     }
 }
 
+static void mb64_refresh_authored_bully_visual(struct Object *obj) {
+    if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+        !mb64_object_type_is_bully_variant((u8)obj->oMb64AuthoredType)) {
+        return;
+    }
+
+    mb64_apply_bully_variant_semantics(obj, (u8)obj->oMb64AuthoredType);
+}
+
 void mb64_objects_update_visuals(void) {
     for (u32 i = 0; i < sSpawnedObjectCount; i++) {
         if (!mb64_tracked_object_matches(i)) {
@@ -1405,9 +1701,11 @@ void mb64_objects_update_visuals(void) {
             mb64_apply_coin_visual_for_extended(obj, sSpawnedObjectVisualModels[i]);
         } else {
             mb64_refresh_authored_coin_visual(obj);
+            mb64_refresh_authored_bully_visual(obj);
             mb64_refresh_spawned_content_visual(obj);
         }
     }
+    mb64_refresh_runtime_coin_visuals();
 }
 
 static u16 mb64_resolve_extended_model(enum ModelExtendedId extId) {
@@ -1426,7 +1724,7 @@ static u16 mb64_resolve_extended_model(enum ModelExtendedId extId) {
         return smlua_model_util_load(extId);
     }
     u16 model = MODEL_NONE;
-    return mb64_native_model_for_extended(extId, &model) ? model : smlua_model_util_load(extId);
+    return mb64_loaded_native_model_for_extended(extId, &model) ? model : smlua_model_util_load(extId);
 }
 
 static u16 mb64_resolve_model(const mb64_obj_t *src, const struct Mb64ObjectAdapter *adapter) {
@@ -5718,14 +6016,7 @@ void mb64_objects_stage_bully_for_e2e(struct Object *obj, f32 x, f32 y, f32 z, s
         return;
     }
 
-    if (obj->oMb64AuthoredType == MB64_OBJECT_TYPE_BIG_CHILL_BULLY) {
-        obj_set_model(obj, smlua_model_util_load(E_MODEL_CHILL_BULLY));
-    } else if (obj->oMb64AuthoredType == MB64_OBJECT_TYPE_CHILL_BULLY) {
-        obj_set_model(obj, smlua_model_util_load(E_MODEL_CHILL_BULLY));
-    } else if (obj->oMb64AuthoredType == MB64_OBJECT_TYPE_BULLY ||
-               obj->oMb64AuthoredType == MB64_OBJECT_TYPE_BIG_BULLY) {
-        obj_set_model(obj, smlua_model_util_load(E_MODEL_BULLY));
-    }
+    mb64_apply_bully_variant_semantics(obj, obj->oMb64AuthoredType);
 
     obj->activeFlags = ACTIVE_FLAG_ACTIVE | ACTIVE_FLAG_UNK8;
     obj->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
@@ -5748,10 +6039,10 @@ void mb64_objects_stage_bully_for_e2e(struct Object *obj, f32 x, f32 y, f32 z, s
     obj->oAction = BULLY_ACT_PATROL;
     obj->oInteractStatus = 0;
     obj->oIntangibleTimer = 0;
-    if (obj->oMb64AuthoredType == MB64_OBJECT_TYPE_BIG_BULLY ||
-        obj->oMb64AuthoredType == MB64_OBJECT_TYPE_BIG_CHILL_BULLY ||
-        obj->oBehParams2ndByte == BULLY_BP_SIZE_BIG) {
+    if (mb64_object_type_is_big_bully_variant((u8)obj->oMb64AuthoredType)) {
         obj->oBehParams2ndByte = BULLY_BP_SIZE_BIG;
+        obj_scale(obj, 2.0f);
+    } else if (obj->oBehParams2ndByte == BULLY_BP_SIZE_BIG) {
         obj_scale(obj, 2.0f);
     }
     if (obj->header.gfx.scale[0] <= 0.0f) {
@@ -5770,7 +6061,7 @@ struct Object *mb64_objects_stage_big_chill_bully_for_e2e(f32 x, f32 y, f32 z, s
     }
 
     if (sMb64E2eBigChillBully == NULL || sMb64E2eBigChillBully->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
-        sMb64E2eBigChillBully = spawn_object(gMarioObject, smlua_model_util_load(E_MODEL_CHILL_BULLY), bhvBigBully);
+        sMb64E2eBigChillBully = spawn_object(gMarioObject, mb64_resolve_extended_model(E_MODEL_CHILL_BULLY), bhvBigChillBully);
     }
     struct Object *obj = sMb64E2eBigChillBully;
     if (obj == NULL) {
@@ -5893,6 +6184,15 @@ void mb64_objects_set_e2e_visibility(struct Object *visibleObject) {
                 obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
             }
             obj = (struct Object *) obj->header.next;
+        }
+    }
+
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj != visibleObject &&
+            mb64_object_is_owned_dynamic_child(obj)) {
+            obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
     }
 
@@ -6494,6 +6794,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         }
     }
 
+    u8 playStarIndex = 0;
     for (u32 i = 0; lvl->objects != NULL && i < lvl->header.object_count; i++) {
         const mb64_obj_t *src = &lvl->objects[i];
         if (src->type >= MB64_OBJECT_TYPE_COUNT) {
@@ -6566,14 +6867,22 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         if (mb64_object_type_is_koopa_variant(src->type)) {
             obj->oBehParams2ndByte = mb64_koopa_behavior_param_for_type(src->type, src->bparam);
         }
-        obj->oBehParams = ((u32)src->bparam << 16);
-        if (mb64_object_type_uses_hidden_star_dedup(src->type)) {
-            obj->oBehParams = mb64_hidden_star_beh_params(src, i);
+        const bool countsAsStar = mb64_object_counts_as_star(src);
+        const bool hasMb64StarIndex = countsAsStar && playStarIndex < 63;
+        const u8 starIndex = playStarIndex;
+        if (hasMb64StarIndex) {
+            playStarIndex++;
         }
-        if (mb64_object_type_is_goomba_variant(src->type)) {
+        obj->oBehParams = hasMb64StarIndex
+            ? (((u32)starIndex << 24) | ((u32)obj->oBehParams2ndByte << 16))
+            : ((u32)obj->oBehParams2ndByte << 16);
+        if (mb64_object_type_uses_hidden_star_dedup(src->type)) {
+            obj->oBehParams = mb64_hidden_star_beh_params(src, i, hasMb64StarIndex ? starIndex : 0);
+        }
+        if (!countsAsStar && mb64_object_type_is_goomba_variant(src->type)) {
             obj->oBehParams = ((u32)obj->oBehParams2ndByte << 16);
         }
-        if (mb64_object_type_is_koopa_variant(src->type)) {
+        if (!countsAsStar && mb64_object_type_is_koopa_variant(src->type)) {
             obj->oBehParams = ((u32)obj->oBehParams2ndByte << 16);
         }
         f32 scale = adapter->scale;
@@ -6615,6 +6924,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         obj->oMb64AuthoredType = src->type;
         obj->oMb64AuthoredImbue = src->imbue;
         obj->oImbue = src->imbue;
+        mb64_apply_bully_variant_semantics(obj, src->type);
         mb64_init_authored_object_sync(obj, i, &syncCandidates, &syncInitialized);
         mb64_track_spawned_object(obj, mb64_coin_visual_model_for_type(src->type), adapter->behavior, src->type);
         mb64_log_object_binding(src, adapter, "spawned", model, obj);

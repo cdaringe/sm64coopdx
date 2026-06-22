@@ -59,16 +59,17 @@ struct ModelUtilsInfo {
     enum ModelExtendedId extId;
     u8 layer;
     u16 loadedId;
+    bool isPermanent;
     bool isDisplayList;
     const void* asset;
 };
 
 #define UNLOADED_ID 0
 
-#define MODEL_UTIL_GEO(x, y)           [x] = { .extId = x, .asset = y, .layer = LAYER_OPAQUE, .isDisplayList = false, .loadedId = UNLOADED_ID, }
-#define MODEL_UTIL_DL(x, y, z)         [x] = { .extId = x, .asset = y, .layer = z,            .isDisplayList = true,  .loadedId = UNLOADED_ID, }
-#define MODEL_UTIL_GEO_PERM(x, y, w)   [x] = { .extId = x, .asset = y, .layer = LAYER_OPAQUE, .isDisplayList = false, .loadedId = w,           }
-#define MODEL_UTIL_DL_PERM(x, y, z, w) [x] = { .extId = x, .asset = y, .layer = z,            .isDisplayList = true,  .loadedId = w,           }
+#define MODEL_UTIL_GEO(x, y)           [x] = { .extId = x, .asset = y, .layer = LAYER_OPAQUE, .isPermanent = false, .isDisplayList = false, .loadedId = UNLOADED_ID, }
+#define MODEL_UTIL_DL(x, y, z)         [x] = { .extId = x, .asset = y, .layer = z,            .isPermanent = false, .isDisplayList = true,  .loadedId = UNLOADED_ID, }
+#define MODEL_UTIL_GEO_PERM(x, y, w)   [x] = { .extId = x, .asset = y, .layer = LAYER_OPAQUE, .isPermanent = true,  .isDisplayList = false, .loadedId = w,           }
+#define MODEL_UTIL_DL_PERM(x, y, z, w) [x] = { .extId = x, .asset = y, .layer = z,            .isPermanent = true,  .isDisplayList = true,  .loadedId = w,           }
 
 struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO(E_MODEL_NONE, NULL),
@@ -507,12 +508,22 @@ static u16 sCustomModelsCount = 0;
 static u16 sMaxCustomModelsCount = CUSTOM_MODEL_CHUNK_SIZE;
 struct ModelUtilsInfo *sCustomModels = NULL;
 
+static void smlua_model_util_clear_builtin_session_model_ids(void) {
+    for (u32 i = 0; i < E_MODEL_MAX; i++) {
+        struct ModelUtilsInfo *m = &sModels[i];
+        if (!m->isPermanent) {
+            m->loadedId = UNLOADED_ID;
+        }
+    }
+}
+
 void smlua_model_util_initialize(void) {
     // Allocate the custom models array. We start off with a maximum of 256 custom models.
     sCustomModels = (struct ModelUtilsInfo *)calloc(sMaxCustomModelsCount, sizeof(struct ModelUtilsInfo));
 }
 
 void smlua_model_util_clear(void) {
+    smlua_model_util_clear_builtin_session_model_ids();
     sCustomModelsCount = 0;
     sMaxCustomModelsCount = CUSTOM_MODEL_CHUNK_SIZE;
     if (sCustomModels) { free(sCustomModels); }
@@ -667,6 +678,7 @@ enum ModelExtendedId smlua_model_util_get_id(const char* name) {
     info->asset = asset;
     info->loadedId = UNLOADED_ID;
     info->extId = E_MODEL_MAX + customIndex;
+    info->isPermanent = false;
     info->isDisplayList = false;
     info->layer = LAYER_OPAQUE;
 

@@ -52,6 +52,7 @@ static struct Object sMb64TilePoleObject;
 static struct Mb64IntegrationTiming sMb64IntegrationTiming = { 0 };
 static bool sMb64SavedFixCollisionBugsValid = false;
 static u8 sMb64SavedFixCollisionBugs = 0;
+static u64 sMb64CollectedStarMask = 0;
 
 static u32 mb64_integration_now_ms(void) {
     return (u32)((clock() * 1000) / CLOCKS_PER_SEC);
@@ -71,6 +72,39 @@ static void mb64_integration_restore_collision_selection(void) {
     }
     gLevelValues.fixCollisionBugs = sMb64SavedFixCollisionBugs;
     sMb64SavedFixCollisionBugsValid = false;
+}
+
+static void mb64_integration_reset_star_collection(void) {
+    sMb64CollectedStarMask = 0;
+}
+
+static u64 mb64_integration_star_mask(u8 starIndex) {
+    if (starIndex >= 64) {
+        return 0;
+    }
+    return 1ULL << starIndex;
+}
+
+bool mb64_integration_star_is_collected(u8 starIndex) {
+    const u64 mask = mb64_integration_star_mask(starIndex);
+    return mask != 0 && (sMb64CollectedStarMask & mask) != 0;
+}
+
+void mb64_integration_collect_star(u8 starIndex) {
+    const u64 mask = mb64_integration_star_mask(starIndex);
+    if (mask != 0) {
+        sMb64CollectedStarMask |= mask;
+    }
+}
+
+s32 mb64_integration_collected_star_count(void) {
+    s32 count = 0;
+    u64 mask = sMb64CollectedStarMask;
+    while (mask != 0) {
+        count += (s32)(mask & 1ULL);
+        mask >>= 1;
+    }
+    return count;
 }
 
 static const s8 sMb64SkyboxMap[] = {
@@ -163,6 +197,7 @@ static int mb64_integration_load_internal(const char *path, bool force) {
     gMb64Level = NULL;
     sMb64LoadedPath[0] = '\0';
     sMb64IntegrationTiming = (struct Mb64IntegrationTiming) { 0 };
+    mb64_integration_reset_star_collection();
 
     const u32 loadStartMs = mb64_integration_now_ms();
     gMb64Level = mb64_load(path);
@@ -265,6 +300,9 @@ int mb64_integration_update(void) {
     const bool moveMario = sMb64ApplyMoveMario != 0;
     sMb64ApplyMoveMario = 1;
     mb64_collision_set_spawn(gMb64Level, moveMario);
+    if (moveMario) {
+        mb64_integration_restore_mario_for_fresh_spawn();
+    }
     const u32 objectsStartMs = mb64_integration_now_ms();
     mb64_objects_spawn(gMb64Level);
     const u32 objectsMs = mb64_integration_now_ms() - objectsStartMs;
@@ -326,7 +364,7 @@ static void mb64_integration_reset_spawned_star_state(void) {
     gSpawnedStarHiddenCount = 0;
 }
 
-static void mb64_integration_restore_mario_after_death_reset(void) {
+void mb64_integration_restore_mario_for_fresh_spawn(void) {
     if (gMarioState == NULL) {
         return;
     }
@@ -334,6 +372,17 @@ static void mb64_integration_restore_mario_after_death_reset(void) {
     gMarioState->health = 0x880;
     gMarioState->hurtCounter = 0;
     gMarioState->healCounter = 0;
+    gMarioState->freeze = 0;
+    gMarioState->invincTimer = 0;
+    gMarioState->squishTimer = 0;
+    gMarioState->bounceSquishTimer = 0;
+    gMarioState->knockbackTimer = 0;
+    gMarioState->quicksandDepth = 0.0f;
+    gMarioState->forwardVel = 0.0f;
+    gMarioState->vel[0] = 0.0f;
+    gMarioState->vel[1] = 0.0f;
+    gMarioState->vel[2] = 0.0f;
+    gMarioState->capTimer = 0;
     gHudDisplay.coins = 0;
 }
 
@@ -345,7 +394,7 @@ bool mb64_integration_reset_after_death_warp(void) {
     mb64_integration_reset_spawned_star_state();
     mb64_objects_spawn(gMb64Level);
     mb64_collision_reapply_last_spawn(false);
-    mb64_integration_restore_mario_after_death_reset();
+    mb64_integration_restore_mario_for_fresh_spawn();
     printf("[MB64_INTEGRATION] death reset applied objs=%u reds=%d\n",
            gMb64Level->header.object_count,
            gCurrentArea != NULL ? gCurrentArea->numRedCoins : -1);
@@ -487,4 +536,5 @@ void mb64_integration_free(void) {
     gMb64TileCount   = 0;
     gMb64ObjectCount = 0;
     gMb64LevelName[0] = '\0';
+    mb64_integration_reset_star_collection();
 }

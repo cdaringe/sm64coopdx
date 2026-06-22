@@ -46,8 +46,16 @@ bool mb64_integration_reapply_spawn_after_warp(bool moveMario);
 /* Reset MB64-authored gameplay state after a same-level death respawn. */
 bool mb64_integration_reset_after_death_warp(void);
 
+/* Restore Mario's level-entry condition after MB64 load/respawn paths. */
+void mb64_integration_restore_mario_for_fresh_spawn(void);
+
 /* True when an MB64 level is currently active in the CoopDx area. */
 bool mb64_integration_is_active(void);
+
+/* Transient per-loaded-level MB64 star state. */
+bool mb64_integration_star_is_collected(u8 starIndex);
+void mb64_integration_collect_star(u8 starIndex);
+s32 mb64_integration_collected_star_count(void);
 
 /* Apply MB64 tile-stack pole interactions before generic wall pushback wins. */
 bool mb64_integration_check_pole_interaction(struct MarioState *m);

@@ -16,6 +16,9 @@ local MB64_SEQ_VOLUME_MK8_RAINBOW_ROAD = 75
 local MB64_PACKET_LEVEL_REQUEST = 6401
 local MB64_PACKET_LEVEL_CHUNK = 6402
 local MB64_TRANSFER_CHUNK_SIZE = 1700
+local MB64_SELECTOR_SHORTCUT_PRESSES = 4
+local MB64_SELECTOR_SHORTCUT_WINDOW_FRAMES = 45
+local MB64_SELECTOR_SHORTCUT_COOLDOWN_FRAMES = 60
 
 gGlobalSyncTable.mb64ActiveLevelPath = gGlobalSyncTable.mb64ActiveLevelPath or ""
 gGlobalSyncTable.mb64ActiveLevelName = gGlobalSyncTable.mb64ActiveLevelName or ""
@@ -104,6 +107,10 @@ local gLastE2eCommand = ""
 local gLastE2eFocusTarget = ""
 local gLastE2eFocusSerial = -1
 local gSavedStayInLevelAfterStar = nil
+local gSavedShowStarDialog = nil
+local gSelectorShortcutPresses = 0
+local gSelectorShortcutFirstFrame = 0
+local gSelectorShortcutCooldownUntil = 0
 local MB64_E2E_CAMERA_SPIN_MAX = 0x10000
 local MB64_E2E_CAMERA_SPIN_DEFAULT_STEP = 0x0060
 local gE2eCameraSpinContinuous = gE2eCameraSpinEnv ~= nil
@@ -206,8 +213,10 @@ local function select_level_by_path(path)
     return false
 end
 
-local function selector_e2e_summary(selected)
+local function selector_e2e_summary(selected, source)
     local lines = { selected or "" }
+    table.insert(lines, "open_source=" .. tostring(source or "unknown"))
+    table.insert(lines, "shortcut_required_presses=" .. tostring(MB64_SELECTOR_SHORTCUT_PRESSES))
     for i = 1, #gLevels do
         table.insert(lines, string.format("row_%d=%s", i, level_label(gLevels[i])))
         table.insert(lines, string.format("row_%d_left_aligned=1", i))
@@ -381,7 +390,7 @@ local function select_level(index)
     end
 end
 
-local function acknowledge_menu_selector()
+local function acknowledge_menu_selector(source)
     refresh_levels()
     sync_level_menu_highlight()
     local level = selected_level()
@@ -391,12 +400,46 @@ local function acknowledge_menu_selector()
         djui_open_pause_menu()
     end
     if mb64_e2e_mark_selector_visible ~= nil then
-        mb64_e2e_mark_selector_visible(#gLevels, selector_e2e_summary(level ~= nil and level_label(level) or ""))
+        mb64_e2e_mark_selector_visible(#gLevels, selector_e2e_summary(level ~= nil and level_label(level) or "", source))
     end
     gLoadStatus = "use mod menu"
     if gSelectorAutoPlay then
         gSelectorAutoPlay = false
         load_selected()
+    end
+end
+
+local function reset_selector_shortcut()
+    gSelectorShortcutPresses = 0
+    gSelectorShortcutFirstFrame = 0
+end
+
+local function update_selector_shortcut()
+    local m = gMarioStates[0]
+    if m == nil or m.controller == nil then return end
+    if is_game_paused ~= nil and is_game_paused() then
+        reset_selector_shortcut()
+        return
+    end
+
+    local frame = gFrameCount
+    if frame < gSelectorShortcutCooldownUntil then return end
+
+    local pressed = tonumber(m.controller.buttonPressed) or 0
+    if (pressed & L_TRIG) == 0 then return end
+
+    if gSelectorShortcutPresses == 0
+        or frame - gSelectorShortcutFirstFrame > MB64_SELECTOR_SHORTCUT_WINDOW_FRAMES then
+        gSelectorShortcutPresses = 1
+        gSelectorShortcutFirstFrame = frame
+    else
+        gSelectorShortcutPresses = gSelectorShortcutPresses + 1
+    end
+
+    if gSelectorShortcutPresses >= MB64_SELECTOR_SHORTCUT_PRESSES then
+        reset_selector_shortcut()
+        gSelectorShortcutCooldownUntil = frame + MB64_SELECTOR_SHORTCUT_COOLDOWN_FRAMES
+        acknowledge_menu_selector("shortcut_l_bumper")
     end
 end
 
@@ -601,10 +644,20 @@ local function suppress_vanilla_star_collection_menus()
         if gSavedStayInLevelAfterStar == nil then
             gSavedStayInLevelAfterStar = gServerSettings.stayInLevelAfterStar
         end
-        gServerSettings.stayInLevelAfterStar = 2
+        gServerSettings.stayInLevelAfterStar = 1
+        if gBehaviorValues ~= nil then
+            if gSavedShowStarDialog == nil then
+                gSavedShowStarDialog = gBehaviorValues.ShowStarDialog
+            end
+            gBehaviorValues.ShowStarDialog = 0
+        end
     elseif gSavedStayInLevelAfterStar ~= nil then
         gServerSettings.stayInLevelAfterStar = gSavedStayInLevelAfterStar
         gSavedStayInLevelAfterStar = nil
+        if gBehaviorValues ~= nil and gSavedShowStarDialog ~= nil then
+            gBehaviorValues.ShowStarDialog = gSavedShowStarDialog
+            gSavedShowStarDialog = nil
+        end
     end
 end
 hook_event(HOOK_UPDATE, suppress_vanilla_star_collection_menus)
@@ -737,6 +790,7 @@ local function update_selector()
             mb64_close_active_menu()
         end
     end
+    update_selector_shortcut()
     maybe_start_peer_death_plane_probe("update")
     if mb64_e2e_request_focus ~= nil then
         local target, serial = read_e2e_focus_request()
@@ -776,7 +830,7 @@ local function update_selector()
                         do_load("host")
                     end
                 elseif command == "selector" then
-                    acknowledge_menu_selector()
+                    acknowledge_menu_selector("command")
                 elseif command == "close-menu" or command:match("^close%-menu:") ~= nil then
                     if mb64_close_active_menu ~= nil then
                         mb64_close_active_menu()
@@ -789,6 +843,8 @@ local function update_selector()
                     mb64_e2e_start_death_respawn_probe()
                 elseif command:match("^death%-state%-reset%-probe") ~= nil and mb64_e2e_start_death_state_reset_probe ~= nil then
                     mb64_e2e_start_death_state_reset_probe()
+                elseif command:match("^level%-fresh%-spawn%-probe") ~= nil and mb64_e2e_start_level_fresh_spawn_probe ~= nil then
+                    mb64_e2e_start_level_fresh_spawn_probe()
                 elseif command:match("^quicksand%-death%-probe") ~= nil and mb64_e2e_start_quicksand_death_probe ~= nil then
                     mb64_e2e_start_quicksand_death_probe()
                 elseif command:match("^material%-surfaces%-probe") ~= nil and mb64_e2e_start_material_surfaces_probe ~= nil then
@@ -801,6 +857,8 @@ local function update_selector()
                     mb64_e2e_start_fence_ground_probe()
                 elseif command:match("^fence%-barrier%-probe") ~= nil and mb64_e2e_start_fence_barrier_probe ~= nil then
                     mb64_e2e_start_fence_barrier_probe()
+                elseif command:match("^bars%-vanish%-cap%-probe") ~= nil and mb64_e2e_start_bars_vanish_cap_probe ~= nil then
+                    mb64_e2e_start_bars_vanish_cap_probe()
                 elseif command:match("^bottom%-collision%-probe") ~= nil and mb64_e2e_start_bottom_collision_probe ~= nil then
                     mb64_e2e_start_bottom_collision_probe()
                 elseif command:match("^water%-behavior%-probe") ~= nil and mb64_e2e_start_water_behavior_probe ~= nil then
@@ -811,6 +869,8 @@ local function update_selector()
                     mb64_e2e_start_red_coin_star_probe()
                 elseif command:match("^secret%-star%-probe") ~= nil and mb64_e2e_start_secret_star_probe ~= nil then
                     mb64_e2e_start_secret_star_probe()
+                elseif command:match("^star%-collection%-probe") ~= nil and mb64_e2e_start_star_collection_probe ~= nil then
+                    mb64_e2e_start_star_collection_probe()
                 elseif command:match("^purple%-switch%-hidden%-box%-probe") ~= nil and mb64_e2e_start_purple_switch_hidden_box_probe ~= nil then
                     mb64_e2e_start_purple_switch_hidden_box_probe()
                 elseif command:match("^exclamation%-box%-content%-probe") ~= nil and mb64_e2e_start_exclamation_box_content_probe ~= nil then

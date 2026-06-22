@@ -30,6 +30,7 @@
 #include "mario.h"
 #include "mario_actions_cutscene.h"
 #include "mario_step.h"
+#include "mb64_integration.h"
 #include "obj_behaviors.h"
 #include "obj_behaviors_2.h"
 #include "object_constants.h"

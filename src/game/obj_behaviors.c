@@ -33,6 +33,7 @@
 #include "spawn_sound.h"
 #include "hardcoded.h"
 #include "engine/surface_load.h"
+#include "mb64_integration.h"
 #include "pc/network/network.h"
 #include "pc/network/network_player.h"
 #include "pc/lua/smlua.h"

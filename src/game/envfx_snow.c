@@ -38,6 +38,11 @@ s16 gSnowParticleCount;
 s16 gSnowParticleMaxCount;
 static u8 sEnvFxParticleColor[4] = { 0xFF, 0xFF, 0xFF, 0xFF };
 
+#define ENVFX_PARTICLE_BATCH_SIZE 5
+#define ENVFX_MAX_WEATHER_PARTICLE_COUNT 360
+#define ENVFX_MAX_WEATHER_BATCH_COUNT \
+    ((ENVFX_MAX_WEATHER_PARTICLE_COUNT + ENVFX_PARTICLE_BATCH_SIZE - 1) / ENVFX_PARTICLE_BATCH_SIZE)
+
 static void envfx_apply_particle_color(Vtx *vtx) {
     vtx->v.cn[0] = sEnvFxParticleColor[0];
     vtx->v.cn[1] = sEnvFxParticleColor[1];
@@ -74,10 +79,27 @@ Gfx *envfx_update_snow_internal(s32 snowMode, Vec3s marioPos, Vec3s camFrom, Vec
 
 static s32   sSnowGfxMode;
 static Gfx*  sSnowGfxPos;
-static Vtx*  sSnowInternalGfxPos[140 / 5];
+static Vtx*  sSnowInternalGfxPos[ENVFX_MAX_WEATHER_BATCH_COUNT];
 static Vec3s sSnowGfxCamFrom;
 static Vec3s sSnowGfxCamTo;
 static Vec3s sSnowGfxMarioPos;
+static struct EnvFxRenderDiagnostics sEnvFxRenderDiagnostics;
+
+void envfx_get_render_diagnostics(struct EnvFxRenderDiagnostics *diag) {
+    if (diag == NULL) {
+        return;
+    }
+    *diag = sEnvFxRenderDiagnostics;
+}
+
+static void envfx_reset_render_diagnostics(s32 mode) {
+    sEnvFxRenderDiagnostics.mode = mode;
+    sEnvFxRenderDiagnostics.particleCount = 0;
+    sEnvFxRenderDiagnostics.particleMaxCount = 0;
+    sEnvFxRenderDiagnostics.batchCount = 0;
+    sEnvFxRenderDiagnostics.frameCount = 0;
+    sEnvFxRenderDiagnostics.gfxNonnull = FALSE;
+}
 
 void patch_snow_particles_before(void) {
     if (sSnowGfxPos) {
@@ -140,6 +162,9 @@ s32 envfx_init_snow(s32 mode) {
     bzero(gEnvFxBuffer, gSnowParticleMaxCount * sizeof(struct EnvFxParticle));
 
     gEnvFxMode = mode;
+    envfx_reset_render_diagnostics(mode);
+    sEnvFxRenderDiagnostics.particleCount = gSnowParticleCount;
+    sEnvFxRenderDiagnostics.particleMaxCount = gSnowParticleMaxCount;
     return 1;
 }
 
@@ -200,6 +225,7 @@ void envfx_cleanup_snow(UNUSED void *snowParticleArray) {
     if (gEnvFxMode) {
         gEnvFxMode = ENVFX_MODE_NONE;
     }
+    envfx_reset_render_diagnostics(ENVFX_MODE_NONE);
 }
 
 /**
@@ -439,12 +465,17 @@ void rotate_triangle_vertices(Vec3s vertex1, Vec3s vertex2, Vec3s vertex3, s16 p
 void append_snowflake_vertex_buffer(Gfx *gfx, s32 index, Vec3s vertex1, Vec3s vertex2, Vec3s vertex3, u8 interpolated) {
     s32 i = 0;
     Vtx *vertBuf;
+    s32 batchIndex = index / ENVFX_PARTICLE_BATCH_SIZE;
+
+    if (batchIndex < 0 || batchIndex >= ENVFX_MAX_WEATHER_BATCH_COUNT) {
+        return;
+    }
 
     if (interpolated) {
-        vertBuf = sSnowInternalGfxPos[index/5];
+        vertBuf = sSnowInternalGfxPos[batchIndex];
     } else {
         vertBuf = (Vtx *) alloc_display_list(15 * sizeof(Vtx));
-        sSnowInternalGfxPos[index/5] = vertBuf;
+        sSnowInternalGfxPos[batchIndex] = vertBuf;
     }
 
     if (vertBuf == NULL) {
@@ -524,6 +555,7 @@ Gfx *envfx_update_snow_internal(s32 snowMode, Vec3s marioPos, Vec3s camFrom, Vec
     gfx = gfxStart;
 
     if (gfxStart == NULL) {
+        sEnvFxRenderDiagnostics.gfxNonnull = FALSE;
         return NULL;
     }
 
@@ -601,7 +633,7 @@ Gfx *envfx_update_snow_internal(s32 snowMode, Vec3s marioPos, Vec3s camFrom, Vec
         gSPDisplayList(gfx++, &tiny_bubble_dl_0B006A50);
     }
 
-    for (i = 0; i < gSnowParticleCount; i += 5) {
+    for (i = 0; i < gSnowParticleCount; i += ENVFX_PARTICLE_BATCH_SIZE) {
         append_snowflake_vertex_buffer(gfx++, i, (s16 *) &vertex1, (s16 *) &vertex2, (s16 *) &vertex3, interpolated);
 
         gSP1Triangle(gfx++, 0, 1, 2, 0);
@@ -612,6 +644,16 @@ Gfx *envfx_update_snow_internal(s32 snowMode, Vec3s marioPos, Vec3s camFrom, Vec
     }
 
     gSPDisplayList(gfx++, &tiny_bubble_dl_0B006AB0) gSPEndDisplayList(gfx++);
+
+    if (!interpolated) {
+        sEnvFxRenderDiagnostics.mode = snowMode;
+        sEnvFxRenderDiagnostics.particleCount = gSnowParticleCount;
+        sEnvFxRenderDiagnostics.particleMaxCount = gSnowParticleMaxCount;
+        sEnvFxRenderDiagnostics.batchCount =
+            (gSnowParticleCount + ENVFX_PARTICLE_BATCH_SIZE - 1) / ENVFX_PARTICLE_BATCH_SIZE;
+        sEnvFxRenderDiagnostics.frameCount++;
+        sEnvFxRenderDiagnostics.gfxNonnull = TRUE;
+    }
 
     return gfxStart;
 }
