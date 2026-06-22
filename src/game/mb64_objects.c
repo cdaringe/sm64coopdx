@@ -5236,6 +5236,7 @@ static bool mb64_object_is_owned_dynamic_child(const struct Object *obj) {
         return false;
     }
     return obj_has_behavior((struct Object *)obj, bhvMb64PokeyBodyPart) ||
+           obj_has_behavior((struct Object *)obj, bhvMrIBody) ||
            obj_has_behavior((struct Object *)obj, bhvMb64BulletBill) ||
            mb64_object_is_coin_behavior((struct Object *)obj);
 }
