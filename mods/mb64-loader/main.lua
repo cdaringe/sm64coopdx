@@ -111,6 +111,7 @@ local gSavedShowStarDialog = nil
 local gSelectorShortcutPresses = 0
 local gSelectorShortcutFirstFrame = 0
 local gSelectorShortcutCooldownUntil = 0
+local gSelectorShortcutLWasDown = false
 local MB64_E2E_CAMERA_SPIN_MAX = 0x10000
 local MB64_E2E_CAMERA_SPIN_DEFAULT_STEP = 0x0060
 local gE2eCameraSpinContinuous = gE2eCameraSpinEnv ~= nil
@@ -412,6 +413,7 @@ end
 local function reset_selector_shortcut()
     gSelectorShortcutPresses = 0
     gSelectorShortcutFirstFrame = 0
+    gSelectorShortcutLWasDown = false
 end
 
 local function update_selector_shortcut()
@@ -423,10 +425,19 @@ local function update_selector_shortcut()
     end
 
     local frame = gFrameCount
-    if frame < gSelectorShortcutCooldownUntil then return end
+    local down = tonumber(m.controller.buttonDown) or 0
+    local lBumperDown = (down & L_TRIG) ~= 0
+    if frame < gSelectorShortcutCooldownUntil then
+        gSelectorShortcutLWasDown = lBumperDown
+        return
+    end
 
-    local pressed = tonumber(m.controller.buttonPressed) or 0
-    if (pressed & L_TRIG) == 0 then return end
+    if not lBumperDown then
+        gSelectorShortcutLWasDown = false
+        return
+    end
+    if gSelectorShortcutLWasDown then return end
+    gSelectorShortcutLWasDown = true
 
     if gSelectorShortcutPresses == 0
         or frame - gSelectorShortcutFirstFrame > MB64_SELECTOR_SHORTCUT_WINDOW_FRAMES then

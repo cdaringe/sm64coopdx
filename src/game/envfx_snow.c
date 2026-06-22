@@ -39,7 +39,7 @@ s16 gSnowParticleMaxCount;
 static u8 sEnvFxParticleColor[4] = { 0xFF, 0xFF, 0xFF, 0xFF };
 
 #define ENVFX_PARTICLE_BATCH_SIZE 5
-#define ENVFX_MAX_WEATHER_PARTICLE_COUNT 360
+#define ENVFX_MAX_WEATHER_PARTICLE_COUNT 200
 #define ENVFX_MAX_WEATHER_BATCH_COUNT \
     ((ENVFX_MAX_WEATHER_PARTICLE_COUNT + ENVFX_PARTICLE_BATCH_SIZE - 1) / ENVFX_PARTICLE_BATCH_SIZE)
 
@@ -146,8 +146,8 @@ s32 envfx_init_snow(s32 mode) {
             break;
 
         case ENVFX_SANDSTORM:
-            gSnowParticleMaxCount = 360;
-            gSnowParticleCount = 360;
+            gSnowParticleMaxCount = 200;
+            gSnowParticleCount = 200;
             break;
 
         case ENVFX_RAIN:
@@ -535,12 +535,6 @@ Gfx *envfx_update_snow_internal(s32 snowMode, Vec3s marioPos, Vec3s camFrom, Vec
     vertex1 = gSnowFlakeVertex1;
     vertex2 = gSnowFlakeVertex2;
     vertex3 = gSnowFlakeVertex3;
-    if (snowMode == ENVFX_SANDSTORM) {
-        vertex1.x = -9; vertex1.y = 9;
-        vertex2.x = -9; vertex2.y = -9;
-        vertex3.x = 9; vertex3.y = 9;
-    }
-
     if (interpolated && sSnowGfxPos) {
         gfxStart = sSnowGfxPos;
     } else {

@@ -242,6 +242,8 @@ static s32 sMb64E2eLevelFreshSpawnProbeHurtCounter = -1;
 static s32 sMb64E2eLevelFreshSpawnProbeHealCounter = -1;
 static s32 sMb64E2eLevelFreshSpawnProbeCoins = -1;
 static s32 sMb64E2eLevelFreshSpawnProbeHudCoins = -1;
+static s32 sMb64E2eLevelFreshSpawnProbeStars = -1;
+static s32 sMb64E2eLevelFreshSpawnProbeHudStars = -1;
 static s32 sMb64E2eLevelFreshSpawnProbeSquishTimer = -1;
 static s32 sMb64E2eLevelFreshSpawnProbeCapTimer = -1;
 static s32 sMb64E2eLevelFreshSpawnProbeAction = -1;
@@ -459,6 +461,9 @@ static s32 sMb64E2eFocusRequestSerial = 0;
 static s32 sMb64E2eAppliedFocusSerial = 0;
 static char sMb64E2eRequestedFocusTarget[32] = { 0 };
 static char sMb64E2eActiveTarget[32] = { 0 };
+static char sMb64E2ePendingFocusAckTarget[32] = { 0 };
+static s32 sMb64E2ePendingFocusAckSerial = 0;
+static s32 sMb64E2ePendingFocusAckFrames = 0;
 static u16 sMb64E2eCameraSpinYaw = 0;
 static struct Object *sMb64E2eFocusLiveRfboxObject = NULL;
 static s32 sMb64E2eFocusTileType = -1;
@@ -561,6 +566,12 @@ static void mb64_e2e_record_lua_command(const char *command) {
 }
 
 static void mb64_e2e_mark_runtime_proof_target(const char *target) {
+    sMb64E2eRequestedFocusTarget[0] = '\0';
+    sMb64E2eFocusRequestSerial = 0;
+    sMb64E2eAppliedFocusSerial = 0;
+    sMb64E2ePendingFocusAckTarget[0] = '\0';
+    sMb64E2ePendingFocusAckSerial = 0;
+    sMb64E2ePendingFocusAckFrames = 0;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
 }
 
@@ -815,9 +826,6 @@ static s32 sMb64E2ePokeyDrawablePartCount = 0;
 static s32 sMb64E2ePokeyLootCoinSpawned = 0;
 static s32 sMb64E2ePokeyLootCoinDrawable = 0;
 static s32 sMb64E2eGameplayReleaseFrames = 0;
-static char sMb64E2ePendingFocusAckTarget[32] = { 0 };
-static s32 sMb64E2ePendingFocusAckSerial = 0;
-static s32 sMb64E2ePendingFocusAckFrames = 0;
 static Vec3f sMb64E2eFocusPoint = { 0.0f, 0.0f, 0.0f };
 static Vec3f sMb64E2eFocusMarioPoint = { 0.0f, 0.0f, 0.0f };
 static Vec3f sMb64E2eFocusCameraOffset = { 450.0f, 650.0f, 850.0f };
@@ -1121,6 +1129,8 @@ void mb64_e2e_write_state(void) {
             "level_fresh_spawn_probe_heal_counter %d\n"
             "level_fresh_spawn_probe_coins %d\n"
             "level_fresh_spawn_probe_hud_coins %d\n"
+            "level_fresh_spawn_probe_stars %d\n"
+            "level_fresh_spawn_probe_hud_stars %d\n"
             "level_fresh_spawn_probe_squish_timer %d\n"
             "level_fresh_spawn_probe_cap_timer %d\n"
             "level_fresh_spawn_probe_action %d\n"
@@ -1518,6 +1528,8 @@ void mb64_e2e_write_state(void) {
             sMb64E2eLevelFreshSpawnProbeHealCounter,
             sMb64E2eLevelFreshSpawnProbeCoins,
             sMb64E2eLevelFreshSpawnProbeHudCoins,
+            sMb64E2eLevelFreshSpawnProbeStars,
+            sMb64E2eLevelFreshSpawnProbeHudStars,
             sMb64E2eLevelFreshSpawnProbeSquishTimer,
             sMb64E2eLevelFreshSpawnProbeCapTimer,
             sMb64E2eLevelFreshSpawnProbeAction,
@@ -5141,6 +5153,20 @@ static bool mb64_e2e_probe_star_collection(void) {
         mb64_integration_star_is_collected((u8)sMb64E2eStarCollectionProbeStarIndex) ? 1 : 0;
 
     mb64_e2e_restore_mario_state();
+    vec3f_set(gMarioState->pos, focusX - 110.0f, focusY, focusZ + 110.0f);
+    vec3f_copy(gMarioObject->header.gfx.pos, gMarioState->pos);
+    gMarioObject->oPosX = gMarioState->pos[0];
+    gMarioObject->oPosY = gMarioState->pos[1];
+    gMarioObject->oPosZ = gMarioState->pos[2];
+    vec3f_set(sMb64E2eFocusPoint, focusX, focusY + 130.0f, focusZ);
+    vec3f_set(sMb64E2eFocusMarioPoint, gMarioState->pos[0], gMarioState->pos[1], gMarioState->pos[2]);
+    vec3f_set(sMb64E2eFocusCameraOffset, 520.0f, 260.0f, 720.0f);
+    sMb64E2eForceFocusCameraOffset = true;
+    gOverrideFOV = 40.0f;
+    sMb64E2eFocusMarioActive = true;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "star_collection");
     sMb64E2eStarCollectionProbeInteractResult =
         interact_star_or_key(gMarioState, INTERACT_STAR_OR_KEY, liveStar) != FALSE ? 1 : 0;
     sMb64E2eStarCollectionProbeMarioAction = gMarioState->action;
@@ -5174,7 +5200,7 @@ static void mb64_e2e_update_star_collection(void) {
         sMb64E2eStarCollectionProbeVanillaFlagsBefore ? 1 : 0;
     sMb64E2eStarCollectionProbeMarioAction = gMarioState != NULL ? gMarioState->action : 0;
 
-    if (sMb64E2eStarCollectionProbeFrames < 3) {
+    if (sMb64E2eStarCollectionProbeFrames < 28) {
         return;
     }
 
@@ -5328,8 +5354,8 @@ static bool mb64_e2e_spawn_exclamation_box_content_fixture(void) {
     Vec3f marioPos;
     vec3f_set(marioPos, gMarioState->pos[0], gMarioState->pos[1], gMarioState->pos[2]);
     const f32 stageX = marioPos[0] + 7000.0f;
-    const f32 stageY = marioPos[1] + 2500.0f;
-    const f32 stageZ = marioPos[2] + 7000.0f;
+    const f32 stageY = marioPos[1] + 950.0f;
+    const f32 stageZ = marioPos[2] + 1700.0f;
 
     sMb64E2eExclamationBoxContentProbeContentTypesTested = 0;
     sMb64E2eExclamationBoxContentProbeExpectedItems = 0;
@@ -5537,7 +5563,7 @@ static bool mb64_e2e_probe_exclamation_box_contents(void) {
         vec3f_set(sMb64E2eFocusPoint, marioPos[0], marioPos[1] + 260.0f, marioPos[2] + 760.0f);
     }
     vec3f_set(sMb64E2eFocusMarioPoint, marioPos[0], marioPos[1], marioPos[2]);
-    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 220.0f, 1150.0f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 210.0f, 880.0f);
     sMb64E2eForceFocusCameraOffset = true;
     sMb64E2eFocusMarioActive = false;
     sMb64E2eHideMarioForFocus = true;
@@ -5557,12 +5583,12 @@ static bool mb64_e2e_probe_exclamation_box_contents(void) {
 
 static bool mb64_e2e_exclamation_box_content_probe_active(void) {
     return sMb64E2eExclamationBoxContentProbeFrames > 0 &&
-        sMb64E2eExclamationBoxContentProbePassed < 0 &&
-        strcmp(sMb64E2eActiveTarget, "exclamation_box_content") == 0;
+        sMb64E2eExclamationBoxContentProbePassed < 0;
 }
 
 static void mb64_e2e_update_exclamation_box_contents(void) {
     if (!mb64_e2e_exclamation_box_content_probe_active()) { return; }
+    mb64_e2e_mark_runtime_proof_target("exclamation_box_content");
 
     if (sMb64E2eExclamationBoxContentProbePreHitFrames > 0) {
         mb64_e2e_hold_exclamation_box_content_box();
@@ -5659,19 +5685,15 @@ static void mb64_e2e_hold_exclamation_box_content_cap(void) {
         }
         const s32 fixtureIndex = mb64_e2e_exclamation_box_content_fixture_index(cap);
         if (fixtureIndex >= 0 && fixtureIndex < MB64_EXCLAMATION_BOX_TYPE_COUNT) {
-            const f32 spacing = 170.0f;
+            const f32 spacing = 145.0f;
             const f32 stackOffset = (f32)heldByType[fixtureIndex] * 18.0f;
-            if (fixtureIndex == sMb64E2eExclamationBoxContentProbeFocusBparam) {
-                cap->oPosX = sMb64E2eFocusPoint[0] + stackOffset;
-                cap->oPosY = sMb64E2eFocusPoint[1] + 60.0f;
-                cap->oPosZ = sMb64E2eFocusPoint[2] - 45.0f;
-            } else {
-                const f32 relativeIndex =
-                    (f32)(fixtureIndex - sMb64E2eExclamationBoxContentProbeFocusBparam);
-                cap->oPosX = sMb64E2eFocusPoint[0] + relativeIndex * spacing + stackOffset;
-                cap->oPosY = sMb64E2eFocusPoint[1] - 40.0f + (f32)(heldByType[fixtureIndex] / 4) * 30.0f;
-                cap->oPosZ = sMb64E2eFocusPoint[2] - 180.0f - (f32)(heldByType[fixtureIndex] % 4) * 12.0f;
-            }
+            const f32 relativeIndex =
+                (f32)(fixtureIndex - sMb64E2eExclamationBoxContentProbeFocusBparam);
+            cap->oPosX = sMb64E2eFocusPoint[0] + relativeIndex * spacing + stackOffset;
+            cap->oPosY = sMb64E2eFocusPoint[1] + 40.0f +
+                (f32)(heldByType[fixtureIndex] / 4) * 34.0f;
+            cap->oPosZ = sMb64E2eFocusPoint[2] - 35.0f -
+                (f32)(heldByType[fixtureIndex] % 4) * 16.0f;
             heldByType[fixtureIndex]++;
             cap->oVelY = 0.0f;
             cap->oForwardVel = 0.0f;
@@ -5691,7 +5713,7 @@ static void mb64_e2e_hold_exclamation_box_content_cap(void) {
         }
     }
 
-    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 220.0f, 1150.0f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 210.0f, 880.0f);
     sMb64E2eForceFocusCameraOffset = true;
     sMb64E2eFocusMarioActive = false;
     sMb64E2eHideMarioForFocus = true;
@@ -8197,6 +8219,8 @@ static void mb64_e2e_sample_level_fresh_spawn_probe(void) {
     sMb64E2eLevelFreshSpawnProbeHealCounter = gMarioState->healCounter;
     sMb64E2eLevelFreshSpawnProbeCoins = gMarioState->numCoins;
     sMb64E2eLevelFreshSpawnProbeHudCoins = gHudDisplay.coins;
+    sMb64E2eLevelFreshSpawnProbeStars = gMarioState->numStars;
+    sMb64E2eLevelFreshSpawnProbeHudStars = gHudDisplay.stars;
     sMb64E2eLevelFreshSpawnProbeSquishTimer = gMarioState->squishTimer;
     sMb64E2eLevelFreshSpawnProbeCapTimer = gMarioState->capTimer;
     sMb64E2eLevelFreshSpawnProbeAction = gMarioState->action;
@@ -8211,6 +8235,8 @@ static bool mb64_e2e_probe_level_fresh_spawn(void) {
     sMb64E2eLevelFreshSpawnProbeHealCounter = -1;
     sMb64E2eLevelFreshSpawnProbeCoins = -1;
     sMb64E2eLevelFreshSpawnProbeHudCoins = -1;
+    sMb64E2eLevelFreshSpawnProbeStars = -1;
+    sMb64E2eLevelFreshSpawnProbeHudStars = -1;
     sMb64E2eLevelFreshSpawnProbeSquishTimer = -1;
     sMb64E2eLevelFreshSpawnProbeCapTimer = -1;
     sMb64E2eLevelFreshSpawnProbeAction = -1;
@@ -8228,6 +8254,7 @@ static bool mb64_e2e_probe_level_fresh_spawn(void) {
     gMarioState->hurtCounter = 9;
     gMarioState->healCounter = 7;
     gMarioState->numCoins = 37;
+    gMarioState->numStars = 9;
     gMarioState->squishTimer = 12;
     gMarioState->capTimer = 90;
     gMarioState->forwardVel = 28.0f;
@@ -8235,17 +8262,20 @@ static bool mb64_e2e_probe_level_fresh_spawn(void) {
     gMarioState->vel[1] = -18.0f;
     gMarioState->vel[2] = -12.0f;
     gHudDisplay.coins = 37;
+    gHudDisplay.stars = 9;
     set_mario_action(gMarioState, ACT_FREEFALL, 0);
 
     sMb64E2eLevelFreshSpawnProbeRequested = mb64_integration_request_load(path);
     mb64_e2e_sample_level_fresh_spawn_probe();
-    printf("[MB64_E2E] level fresh spawn probe started requested=%d dirty health=%d hurt=%d heal=%d coins=%d hud=%d squish=%d cap=%d action=0x%x path=%s\n",
+    printf("[MB64_E2E] level fresh spawn probe started requested=%d dirty health=%d hurt=%d heal=%d coins=%d hud=%d stars=%d hud_stars=%d squish=%d cap=%d action=0x%x path=%s\n",
            sMb64E2eLevelFreshSpawnProbeRequested,
            sMb64E2eLevelFreshSpawnProbeHealth,
            sMb64E2eLevelFreshSpawnProbeHurtCounter,
            sMb64E2eLevelFreshSpawnProbeHealCounter,
            sMb64E2eLevelFreshSpawnProbeCoins,
            sMb64E2eLevelFreshSpawnProbeHudCoins,
+           sMb64E2eLevelFreshSpawnProbeStars,
+           sMb64E2eLevelFreshSpawnProbeHudStars,
            sMb64E2eLevelFreshSpawnProbeSquishTimer,
            sMb64E2eLevelFreshSpawnProbeCapTimer,
            sMb64E2eLevelFreshSpawnProbeAction,
@@ -8270,10 +8300,12 @@ static void mb64_e2e_update_level_fresh_spawn_probe(void) {
             sMb64E2eLevelFreshSpawnProbeHealCounter == 0 &&
             sMb64E2eLevelFreshSpawnProbeCoins == 0 &&
             sMb64E2eLevelFreshSpawnProbeHudCoins == 0 &&
+            sMb64E2eLevelFreshSpawnProbeStars == 0 &&
+            sMb64E2eLevelFreshSpawnProbeHudStars == 0 &&
             sMb64E2eLevelFreshSpawnProbeSquishTimer == 0 &&
             sMb64E2eLevelFreshSpawnProbeCapTimer == 0;
         sMb64E2eLevelFreshSpawnProbeFrames = 0;
-        printf("[MB64_E2E] level fresh spawn probe passed=%d distance=%.3f health=%d hurt=%d heal=%d coins=%d hud=%d squish=%d cap=%d action=0x%x\n",
+        printf("[MB64_E2E] level fresh spawn probe passed=%d distance=%.3f health=%d hurt=%d heal=%d coins=%d hud=%d stars=%d hud_stars=%d squish=%d cap=%d action=0x%x\n",
                sMb64E2eLevelFreshSpawnProbePassed,
                (double)sMb64E2eLevelFreshSpawnProbeDistance,
                sMb64E2eLevelFreshSpawnProbeHealth,
@@ -8281,6 +8313,8 @@ static void mb64_e2e_update_level_fresh_spawn_probe(void) {
                sMb64E2eLevelFreshSpawnProbeHealCounter,
                sMb64E2eLevelFreshSpawnProbeCoins,
                sMb64E2eLevelFreshSpawnProbeHudCoins,
+               sMb64E2eLevelFreshSpawnProbeStars,
+               sMb64E2eLevelFreshSpawnProbeHudStars,
                sMb64E2eLevelFreshSpawnProbeSquishTimer,
                sMb64E2eLevelFreshSpawnProbeCapTimer,
                sMb64E2eLevelFreshSpawnProbeAction);
@@ -8290,7 +8324,7 @@ static void mb64_e2e_update_level_fresh_spawn_probe(void) {
     sMb64E2eLevelFreshSpawnProbeFrames--;
     if (sMb64E2eLevelFreshSpawnProbeFrames == 0) {
         sMb64E2eLevelFreshSpawnProbePassed = 0;
-        printf("[MB64_E2E] level fresh spawn probe failed requested=%d distance=%.3f health=%d hurt=%d heal=%d coins=%d hud=%d squish=%d cap=%d action=0x%x\n",
+        printf("[MB64_E2E] level fresh spawn probe failed requested=%d distance=%.3f health=%d hurt=%d heal=%d coins=%d hud=%d stars=%d hud_stars=%d squish=%d cap=%d action=0x%x\n",
                sMb64E2eLevelFreshSpawnProbeRequested,
                (double)sMb64E2eLevelFreshSpawnProbeDistance,
                sMb64E2eLevelFreshSpawnProbeHealth,
@@ -8298,6 +8332,8 @@ static void mb64_e2e_update_level_fresh_spawn_probe(void) {
                sMb64E2eLevelFreshSpawnProbeHealCounter,
                sMb64E2eLevelFreshSpawnProbeCoins,
                sMb64E2eLevelFreshSpawnProbeHudCoins,
+               sMb64E2eLevelFreshSpawnProbeStars,
+               sMb64E2eLevelFreshSpawnProbeHudStars,
                sMb64E2eLevelFreshSpawnProbeSquishTimer,
                sMb64E2eLevelFreshSpawnProbeCapTimer,
                sMb64E2eLevelFreshSpawnProbeAction);
@@ -9171,6 +9207,143 @@ static bool mb64_e2e_focus_collision_debug_wall(const char *target) {
     return false;
 }
 
+static bool mb64_e2e_focus_chateau_skybox(const char *target) {
+    if (target == NULL || strcmp(target, "chateau_skybox") != 0 ||
+        gMb64Level == NULL || gMb64Level->tiles == NULL ||
+        gMarioState == NULL || gMarioObject == NULL) {
+        return false;
+    }
+
+    s32 minX = MB64_E2E_GRID_SIZE;
+    s32 maxX = 0;
+    s32 minZ = MB64_E2E_GRID_SIZE;
+    s32 maxY = 0;
+    bool any = false;
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (!mb64_tile_has_collision(tile) || tile->type == 0) {
+            continue;
+        }
+        if (tile->x < minX) { minX = tile->x; }
+        if (tile->x > maxX) { maxX = tile->x; }
+        if (tile->z < minZ) { minZ = tile->z; }
+        if (tile->y > maxY) { maxY = tile->y; }
+        any = true;
+    }
+    if (!any) {
+        printf("[MB64_E2E] chateau skybox focus failed: no collision bounds\n");
+        return false;
+    }
+
+    const s32 midX = (minX + maxX) / 2;
+    const f32 edgeZ = mb64_e2e_grid_z((u8)minZ);
+    const f32 focusX = mb64_e2e_grid_x((u8)midX) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 focusY = mb64_e2e_grid_y((u8)maxY) + 900.0f;
+    const f32 focusZ = edgeZ - 1800.0f;
+    vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+    vec3f_set(sMb64E2eFocusMarioPoint,
+              focusX,
+              mb64_e2e_grid_y((u8)maxY) + 180.0f,
+              edgeZ + MB64_E2E_TILE_HALF_SCALE);
+    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 320.0f, 2200.0f);
+    sMb64E2eForceFocusCameraOffset = true;
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = true;
+    sMb64E2eFocusLivePokey = false;
+    sMb64E2eFocusLiveBulletBill = false;
+    sMb64E2eFocusLiveBully = false;
+    sMb64E2eFocusLiveFireSpinner = false;
+    sMb64E2eFocusLiveBullyObject = NULL;
+    sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+    sMb64E2eFocusLiveCoinObject = NULL;
+    sMb64E2eFocusLiveStarObject = NULL;
+    sMb64E2eFocusLiveRfboxObject = NULL;
+    sMb64E2eFocusLiveMrIObject = NULL;
+    sMb64E2eFocusLiveMrIIris = NULL;
+    mb64_e2e_clear_focus_tile();
+    gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+    gOverrideFOV = 48.0f;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+    mb64_e2e_ack_focus(target);
+    printf("[MB64_E2E] focused chateau skybox bounds x=%d..%d minZ=%d maxY=%d camera_focus=(%.1f,%.1f,%.1f) offset=(%.1f,%.1f,%.1f)\n",
+           minX, maxX, minZ, maxY,
+           (double)sMb64E2eFocusPoint[0],
+           (double)sMb64E2eFocusPoint[1],
+           (double)sMb64E2eFocusPoint[2],
+           (double)sMb64E2eFocusCameraOffset[0],
+           (double)sMb64E2eFocusCameraOffset[1],
+           (double)sMb64E2eFocusCameraOffset[2]);
+    return true;
+}
+
+static bool mb64_e2e_is_hidden_star_trigger_source(const mb64_obj_t *obj) {
+    return obj != NULL &&
+        (obj->type == MB64_OBJECT_TYPE_TRIGGER || obj->imbue == MB64_IMBUE_TRIGGER);
+}
+
+static const mb64_obj_t *mb64_e2e_find_hidden_star_gate_focus_spawn(void) {
+    if (gMb64Level == NULL || gMb64Level->objects == NULL) { return NULL; }
+
+    const mb64_obj_t *firstTrigger = NULL;
+    for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
+        const mb64_obj_t *obj = &gMb64Level->objects[i];
+        if (obj->type == MB64_OBJECT_TYPE_TRIGGER_STAR) {
+            return obj;
+        }
+        if (mb64_e2e_is_hidden_star_trigger_source(obj) && firstTrigger == NULL) {
+            firstTrigger = obj;
+        }
+    }
+    return firstTrigger;
+}
+
+static bool mb64_e2e_focus_hidden_star_gate(const char *target) {
+    if (target == NULL || strcmp(target, "chateau_spawn_hidden_star_gate") != 0 ||
+        gMarioState == NULL || gMarioObject == NULL) {
+        return false;
+    }
+
+    const mb64_obj_t *spawn = mb64_e2e_find_hidden_star_gate_focus_spawn();
+    if (spawn == NULL) {
+        printf("[MB64_E2E] hidden star gate focus failed: no trigger source or trigger star\n");
+        return false;
+    }
+
+    const f32 focusX = mb64_e2e_grid_x(spawn->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 objectY = mb64_e2e_object_y(spawn->y);
+    const f32 focusY = objectY + 115.0f;
+    const f32 focusZ = mb64_e2e_grid_z(spawn->z) + MB64_E2E_TILE_HALF_SCALE;
+    Vec3f marioPos;
+    vec3f_set(marioPos, focusX, objectY, focusZ);
+    struct Surface *floor = NULL;
+    const f32 floorY = find_floor(focusX, objectY + 260.0f, focusZ, &floor);
+    if (floor != NULL && floorY > -10000.0f) {
+        marioPos[1] = floorY + 5.0f;
+    }
+    mb64_e2e_place_mario(marioPos);
+    gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+
+    vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+    vec3f_copy(sMb64E2eFocusMarioPoint, marioPos);
+    Vec3f desiredOffset = { 300.0f, 220.0f, 360.0f };
+    mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+    sMb64E2eForceFocusCameraOffset = false;
+    gOverrideFOV = 38.0f;
+    sMb64E2eFocusMarioActive = true;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+    mb64_e2e_ack_focus(target);
+    printf("[MB64_E2E] focused hidden star gate spawn type=%u imbue=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
+           spawn->type, spawn->imbue, spawn->bparam, spawn->x, spawn->y, spawn->z,
+           (double)marioPos[0], (double)marioPos[1], (double)marioPos[2],
+           (double)sMb64E2eFocusPoint[0],
+           (double)sMb64E2eFocusPoint[1],
+           (double)sMb64E2eFocusPoint[2]);
+    return true;
+}
+
 static bool mb64_e2e_find_open_focus_floor(Vec3f outPos, const mb64_tile_t **outTile) {
     if (gMb64Level == NULL || gMb64Level->tiles == NULL || outPos == NULL) {
         return false;
@@ -9709,6 +9882,14 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
 
+    if (mb64_e2e_focus_chateau_skybox(target)) {
+        return;
+    }
+
+    if (mb64_e2e_focus_hidden_star_gate(target)) {
+        return;
+    }
+
     if (mb64_e2e_focus_hill_sand_clipping(target)) {
         return;
     }
@@ -9859,12 +10040,12 @@ static void mb64_e2e_focus_object(void) {
             } else if (target != NULL && strcmp(target, "chateau_ground") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 950.0f, 620.0f, 1150.0f);
             } else if (iceTransparencyTarget) {
-                focusY = mb64_e2e_grid_y(tile->y) + 135.0f;
-                x = focusX + 520.0f;
-                y = mb64_e2e_grid_y(tile->y) + 15.0f;
-                z = focusZ;
-                vec3f_set(sMb64E2eFocusCameraOffset, -1700.0f, 320.0f, 0.0f);
-                sMb64E2eForceFocusCameraOffset = true;
+                focusY = mb64_e2e_grid_y(tile->y) + 180.0f;
+                x = focusX + 420.0f;
+                y = mb64_e2e_grid_y(tile->y) + 260.0f;
+                z = focusZ + 420.0f;
+                vec3f_set(sMb64E2eFocusCameraOffset, 650.0f, 430.0f, 820.0f);
+                sMb64E2eForceFocusCameraOffset = false;
             } else if (target != NULL && strcmp(target, "slope") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 700.0f, 420.0f, 900.0f);
             } else if (target != NULL && strcmp(target, "quicksand") == 0) {

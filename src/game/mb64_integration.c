@@ -76,6 +76,10 @@ static void mb64_integration_restore_collision_selection(void) {
 
 static void mb64_integration_reset_star_collection(void) {
     sMb64CollectedStarMask = 0;
+    for (s32 i = 0; i < MAX_PLAYERS; i++) {
+        gMarioStates[i].numStars = 0;
+    }
+    gHudDisplay.stars = 0;
 }
 
 static u64 mb64_integration_star_mask(u8 starIndex) {
@@ -107,17 +111,33 @@ s32 mb64_integration_collected_star_count(void) {
     return count;
 }
 
-static const s8 sMb64SkyboxMap[] = {
-    BACKGROUND_OCEAN_SKY,       /* Ocean Hills */
-    BACKGROUND_BELOW_CLOUDS,    /* Cloudy Sky */
-    BACKGROUND_FLAMING_SKY,     /* Fiery Sky */
-    BACKGROUND_GREEN_SKY,       /* Green Cave */
-    BACKGROUND_HAUNTED,         /* Haunted Forest */
-    BACKGROUND_SNOW_MOUNTAINS,  /* Ice Mountains */
-    BACKGROUND_DESERT,          /* Desert Pyramids */
-    BACKGROUND_UNDERWATER_CITY, /* Underwater City */
-    BACKGROUND_PURPLE_SKY,      /* Pink Sky */
-    BACKGROUND_OVERRIDE_BLACK,   /* None */
+enum Mb64BackgroundSlot {
+    MB64_BACKGROUND_OCEAN_HILLS,
+    MB64_BACKGROUND_CLOUDY_SKY,
+    MB64_BACKGROUND_FIERY_SKY,
+    MB64_BACKGROUND_GREEN_CAVE,
+    MB64_BACKGROUND_HAUNTED_FOREST,
+    MB64_BACKGROUND_ICE_MOUNTAINS,
+    MB64_BACKGROUND_DESERT_PYRAMIDS,
+    MB64_BACKGROUND_UNDERWATER_CITY,
+    MB64_BACKGROUND_PINK_SKY,
+    MB64_BACKGROUND_NONE,
+    MB64_BACKGROUND_COUNT,
+};
+
+static const s8 sMb64SkyboxMap[MB64_BACKGROUND_COUNT] = {
+    [MB64_BACKGROUND_OCEAN_HILLS] = BACKGROUND_OCEAN_SKY,
+    [MB64_BACKGROUND_CLOUDY_SKY] = BACKGROUND_BELOW_CLOUDS,
+    [MB64_BACKGROUND_FIERY_SKY] = BACKGROUND_FLAMING_SKY,
+    [MB64_BACKGROUND_GREEN_CAVE] = BACKGROUND_GREEN_SKY,
+    [MB64_BACKGROUND_HAUNTED_FOREST] = BACKGROUND_HAUNTED,
+    [MB64_BACKGROUND_ICE_MOUNTAINS] = BACKGROUND_SNOW_MOUNTAINS,
+    [MB64_BACKGROUND_DESERT_PYRAMIDS] = BACKGROUND_DESERT,
+    [MB64_BACKGROUND_UNDERWATER_CITY] = BACKGROUND_UNDERWATER_CITY,
+    [MB64_BACKGROUND_PINK_SKY] = BACKGROUND_PURPLE_SKY,
+    /* MB64's final source-table slot is called None, but Chilled Chateau authors
+     * it as the dark repeating sky backdrop; CoopDx's black override erases it. */
+    [MB64_BACKGROUND_NONE] = BACKGROUND_PURPLE_SKY,
 };
 
 static const s32 sMb64EnvFxMap[MB64_ENVFX_COUNT] = {
@@ -383,7 +403,9 @@ void mb64_integration_restore_mario_for_fresh_spawn(void) {
     gMarioState->vel[1] = 0.0f;
     gMarioState->vel[2] = 0.0f;
     gMarioState->capTimer = 0;
+    gMarioState->numStars = mb64_integration_collected_star_count();
     gHudDisplay.coins = 0;
+    gHudDisplay.stars = gMarioState->numStars;
 }
 
 bool mb64_integration_reset_after_death_warp(void) {
