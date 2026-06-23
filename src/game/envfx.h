@@ -17,6 +17,7 @@
 #define ENVFX_ASHES         4  /* MB64 ashes rendered by weather particles */
 #define ENVFX_SANDSTORM     5  /* MB64 sandstorm rendered by weather particles */
 #define ENVFX_RAIN          6  /* MB64 rain rendered by weather particles */
+#define ENVFX_MB64_SNOW     7  /* MB64 snow uses MB64 particle counts without changing vanilla snow */
 
 #define ENVFX_BUBBLE_START      10 /* separates weather and bubble effects */
 

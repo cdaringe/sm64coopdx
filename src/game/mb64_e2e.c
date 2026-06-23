@@ -373,6 +373,9 @@ static s32 sMb64E2eExclamationBoxContentProbeStartCaps = 0;
 static s32 sMb64E2eExclamationBoxContentProbePreHitFrames = 0;
 static s32 sMb64E2eExclamationBoxContentProbeHitFrames = 0;
 static s32 sMb64E2eExclamationBoxContentProbeFocusBparam = -1;
+static s32 sMb64E2eExclamationBoxContentProbePreviousEnvFx = ENVFX_MODE_NO_OVERRIDE;
+static s32 sMb64E2eExclamationBoxContentProbeEnvFxRestoreFrames = 0;
+static bool sMb64E2eExclamationBoxContentProbeEnvFxDisabled = false;
 static struct Object *sMb64E2eExclamationBoxContentProbeBox = NULL;
 static struct Object *sMb64E2eExclamationBoxContentProbeCap = NULL;
 static struct Object *sMb64E2eExclamationBoxContentProbeBoxes[MB64_EXCLAMATION_BOX_TYPE_COUNT] = { NULL };
@@ -523,6 +526,9 @@ static void mb64_e2e_update_death_state_reset_probe(void);
 static void mb64_e2e_update_level_fresh_spawn_probe(void);
 static void mb64_e2e_update_purple_switch_hidden_boxes(void);
 static void mb64_e2e_update_exclamation_box_contents(void);
+static bool mb64_e2e_exclamation_box_content_probe_active(void);
+static bool mb64_e2e_exclamation_box_content_visual_hold_active(void);
+static void mb64_e2e_update_exclamation_box_content_envfx_restore(void);
 static void mb64_e2e_hold_exclamation_box_content_box(void);
 static void mb64_e2e_hold_exclamation_box_content_cap(void);
 static void mb64_e2e_update_noteblock_bounce(void);
@@ -794,6 +800,7 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_level_fresh_spawn_probe();
     mb64_e2e_update_purple_switch_hidden_boxes();
     mb64_e2e_update_exclamation_box_contents();
+    mb64_e2e_update_exclamation_box_content_envfx_restore();
     mb64_e2e_update_noteblock_bounce();
     mb64_e2e_update_onoff_block_collision();
     mb64_e2e_update_woodplat_collision_child();
@@ -4339,7 +4346,7 @@ static const mb64_tile_t *mb64_e2e_find_pole_stack_bottom(s32 *outTopY) {
 }
 
 static bool mb64_e2e_tile_is_water(const mb64_tile_t *tile) {
-    return tile != NULL && (tile->type == TILE_TYPE_WATER || tile->waterlogged);
+    return mb64_tile_renders_water(gMb64Level, tile) != 0;
 }
 
 static f32 mb64_e2e_expected_water_level_for_tile(const mb64_tile_t *tile) {
@@ -5342,6 +5349,17 @@ static s32 mb64_e2e_exclamation_box_content_fixture_index(struct Object *obj) {
     return mb64_e2e_exclamation_box_fixture_index(obj->parentObj);
 }
 
+static void mb64_e2e_exclamation_box_content_slot(Vec3f center, s32 fixtureIndex,
+                                                   f32 *x, f32 *y, f32 *z) {
+    const f32 spacingX = 155.0f;
+    const f32 spacingZ = 130.0f;
+    const s32 col = fixtureIndex % 4;
+    const s32 row = fixtureIndex / 4;
+    if (x != NULL) { *x = center[0] + ((f32)col - 1.5f) * spacingX; }
+    if (y != NULL) { *y = center[1] + (f32)row * 22.0f; }
+    if (z != NULL) { *z = center[2] + ((f32)row - 0.5f) * spacingZ; }
+}
+
 static bool mb64_e2e_spawn_exclamation_box_content_fixture(void) {
     if (gMarioState == NULL || gMarioObject == NULL) {
         return false;
@@ -5350,12 +5368,14 @@ static bool mb64_e2e_spawn_exclamation_box_content_fixture(void) {
     u8 focusBparam = 0;
     sMb64E2eExclamationBoxContentProbeFocusBparam =
         mb64_e2e_exclamation_box_focus_bparam(&focusBparam) ? focusBparam : 0;
-    const f32 spacing = 260.0f;
     Vec3f marioPos;
     vec3f_set(marioPos, gMarioState->pos[0], gMarioState->pos[1], gMarioState->pos[2]);
-    const f32 stageX = marioPos[0] + 7000.0f;
-    const f32 stageY = marioPos[1] + 950.0f;
-    const f32 stageZ = marioPos[2] + 1700.0f;
+    Vec3f stageCenter;
+    vec3f_set(stageCenter,
+              marioPos[0] + 7000.0f,
+              marioPos[1] + 1010.0f,
+              marioPos[2] + 1700.0f);
+    vec3f_set(sMb64E2eFocusPoint, stageCenter[0], stageCenter[1] + 70.0f, stageCenter[2]);
 
     sMb64E2eExclamationBoxContentProbeContentTypesTested = 0;
     sMb64E2eExclamationBoxContentProbeExpectedItems = 0;
@@ -5366,10 +5386,10 @@ static bool mb64_e2e_spawn_exclamation_box_content_fixture(void) {
             continue;
         }
 
-        const f32 x = stageX +
-            ((f32)bparam - (f32)sMb64E2eExclamationBoxContentProbeFocusBparam) * spacing;
-        const f32 y = stageY;
-        const f32 z = stageZ;
+        f32 x;
+        f32 y;
+        f32 z;
+        mb64_e2e_exclamation_box_content_slot(stageCenter, (s32)bparam, &x, &y, &z);
         struct Object *box = mb64_objects_stage_exclamation_box_for_e2e(
             (u8)bparam,
             x,
@@ -5496,6 +5516,39 @@ static bool mb64_e2e_all_exclamation_box_fixtures_hidden(void) {
     return true;
 }
 
+static void mb64_e2e_disable_exclamation_box_content_envfx(void) {
+    if (!sMb64E2eExclamationBoxContentProbeEnvFxDisabled) {
+        sMb64E2eExclamationBoxContentProbePreviousEnvFx = gOverrideEnvFx;
+        sMb64E2eExclamationBoxContentProbeEnvFxDisabled = true;
+    }
+    sMb64E2eExclamationBoxContentProbeEnvFxRestoreFrames = 0;
+    gOverrideEnvFx = ENVFX_MODE_NONE;
+}
+
+static void mb64_e2e_restore_exclamation_box_content_envfx(void) {
+    if (!sMb64E2eExclamationBoxContentProbeEnvFxDisabled) {
+        return;
+    }
+    gOverrideEnvFx = sMb64E2eExclamationBoxContentProbePreviousEnvFx;
+    sMb64E2eExclamationBoxContentProbeEnvFxDisabled = false;
+}
+
+static void mb64_e2e_update_exclamation_box_content_envfx_restore(void) {
+    if (!sMb64E2eExclamationBoxContentProbeEnvFxDisabled) {
+        return;
+    }
+    if (mb64_e2e_exclamation_box_content_probe_active()) {
+        gOverrideEnvFx = ENVFX_MODE_NONE;
+        return;
+    }
+    if (sMb64E2eExclamationBoxContentProbeEnvFxRestoreFrames > 0) {
+        gOverrideEnvFx = ENVFX_MODE_NONE;
+        sMb64E2eExclamationBoxContentProbeEnvFxRestoreFrames--;
+        return;
+    }
+    mb64_e2e_restore_exclamation_box_content_envfx();
+}
+
 static bool mb64_e2e_probe_exclamation_box_contents(void) {
     sMb64E2eExclamationBoxContentProbePassed = -1;
     sMb64E2eExclamationBoxContentProbeFrames = MB64_E2E_EXCLAMATION_BOX_PROBE_FRAMES;
@@ -5525,6 +5578,9 @@ static bool mb64_e2e_probe_exclamation_box_contents(void) {
     sMb64E2eExclamationBoxContentProbeHitFrames = 0;
     sMb64E2eExclamationBoxContentProbeFocusBparam = -1;
     sMb64E2eExclamationBoxContentProbeBox = NULL;
+    sMb64E2eExclamationBoxContentProbePreviousEnvFx = gOverrideEnvFx;
+    sMb64E2eExclamationBoxContentProbeEnvFxRestoreFrames = 0;
+    sMb64E2eExclamationBoxContentProbeEnvFxDisabled = false;
     for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eExclamationBoxContentProbeBoxes); i++) {
         sMb64E2eExclamationBoxContentProbeBoxes[i] = NULL;
     }
@@ -5553,18 +5609,15 @@ static bool mb64_e2e_probe_exclamation_box_contents(void) {
         sMb64E2eExclamationBoxContentProbeBoxes[sMb64E2eExclamationBoxContentProbeFocusBparam];
     sMb64E2eExclamationBoxContentProbePreHitFrames = MB64_E2E_EXCLAMATION_BOX_PRE_HIT_FRAMES;
     sMb64E2eExclamationBoxContentProbeHitFrames = MB64_E2E_EXCLAMATION_BOX_HIT_FRAMES;
+    mb64_e2e_disable_exclamation_box_content_envfx();
 
-    if (sMb64E2eExclamationBoxContentProbeBox != NULL) {
-        vec3f_set(sMb64E2eFocusPoint,
-                  sMb64E2eExclamationBoxContentProbeBox->oPosX,
-                  sMb64E2eExclamationBoxContentProbeBox->oPosY + 70.0f,
-                  sMb64E2eExclamationBoxContentProbeBox->oPosZ);
-    } else {
+    if (sMb64E2eExclamationBoxContentProbeBox == NULL) {
         vec3f_set(sMb64E2eFocusPoint, marioPos[0], marioPos[1] + 260.0f, marioPos[2] + 760.0f);
     }
     vec3f_set(sMb64E2eFocusMarioPoint, marioPos[0], marioPos[1], marioPos[2]);
-    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 210.0f, 880.0f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 220.0f, 760.0f);
     sMb64E2eForceFocusCameraOffset = true;
+    gOverrideFOV = 38.0f;
     sMb64E2eFocusMarioActive = false;
     sMb64E2eHideMarioForFocus = true;
     sMb64E2eFocusActive = true;
@@ -5586,9 +5639,16 @@ static bool mb64_e2e_exclamation_box_content_probe_active(void) {
         sMb64E2eExclamationBoxContentProbePassed < 0;
 }
 
+static bool mb64_e2e_exclamation_box_content_visual_hold_active(void) {
+    return mb64_e2e_exclamation_box_content_probe_active() ||
+        (sMb64E2eExclamationBoxContentProbePassed == 1 &&
+         sMb64E2eExclamationBoxContentProbeEnvFxRestoreFrames > 0);
+}
+
 static void mb64_e2e_update_exclamation_box_contents(void) {
     if (!mb64_e2e_exclamation_box_content_probe_active()) { return; }
     mb64_e2e_mark_runtime_proof_target("exclamation_box_content");
+    mb64_e2e_disable_exclamation_box_content_envfx();
 
     if (sMb64E2eExclamationBoxContentProbePreHitFrames > 0) {
         mb64_e2e_hold_exclamation_box_content_box();
@@ -5641,6 +5701,7 @@ static void mb64_e2e_update_exclamation_box_contents(void) {
                sMb64E2eExclamationBoxContentProbeSharedChildType,
                sMb64E2eExclamationBoxContentProbeBoxHidden,
                sMb64E2eExclamationBoxContentProbeStartCaps);
+        sMb64E2eExclamationBoxContentProbeEnvFxRestoreFrames = 120;
     }
 }
 
@@ -5675,7 +5736,7 @@ static void mb64_e2e_hold_exclamation_box_content_box(void) {
 }
 
 static void mb64_e2e_hold_exclamation_box_content_cap(void) {
-    if (!mb64_e2e_exclamation_box_content_probe_active()) { return; }
+    if (!mb64_e2e_exclamation_box_content_visual_hold_active()) { return; }
 
     s32 heldByType[MB64_EXCLAMATION_BOX_TYPE_COUNT] = { 0 };
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
@@ -5685,22 +5746,36 @@ static void mb64_e2e_hold_exclamation_box_content_cap(void) {
         }
         const s32 fixtureIndex = mb64_e2e_exclamation_box_content_fixture_index(cap);
         if (fixtureIndex >= 0 && fixtureIndex < MB64_EXCLAMATION_BOX_TYPE_COUNT) {
-            const f32 spacing = 145.0f;
-            const f32 stackOffset = (f32)heldByType[fixtureIndex] * 18.0f;
-            const f32 relativeIndex =
-                (f32)(fixtureIndex - sMb64E2eExclamationBoxContentProbeFocusBparam);
-            cap->oPosX = sMb64E2eFocusPoint[0] + relativeIndex * spacing + stackOffset;
-            cap->oPosY = sMb64E2eFocusPoint[1] + 40.0f +
-                (f32)(heldByType[fixtureIndex] / 4) * 34.0f;
-            cap->oPosZ = sMb64E2eFocusPoint[2] - 35.0f -
-                (f32)(heldByType[fixtureIndex] % 4) * 16.0f;
+            f32 slotX;
+            f32 slotY;
+            f32 slotZ;
+            const s32 heldIndex = heldByType[fixtureIndex];
+            const s32 expectedItems =
+                mb64_e2e_exclamation_box_content_expected_items((u8)fixtureIndex);
+            Vec3f stageCenter;
+            vec3f_set(stageCenter,
+                      sMb64E2eFocusPoint[0],
+                      sMb64E2eFocusPoint[1] - 70.0f,
+                      sMb64E2eFocusPoint[2]);
+            mb64_e2e_exclamation_box_content_slot(stageCenter, fixtureIndex, &slotX, &slotY, &slotZ);
+            if (expectedItems > 1) {
+                cap->oPosX = slotX + ((f32)(heldIndex % 5) - 2.0f) * 24.0f;
+                cap->oPosY = slotY + 65.0f + (f32)(heldIndex / 5) * 34.0f;
+                cap->oPosZ = slotZ - 34.0f - (f32)(heldIndex % 2) * 18.0f;
+            } else {
+                cap->oPosX = slotX;
+                cap->oPosY = slotY + 70.0f;
+                cap->oPosZ = slotZ - 40.0f;
+            }
             heldByType[fixtureIndex]++;
             cap->oVelY = 0.0f;
             cap->oForwardVel = 0.0f;
             cap->oIntangibleTimer = 10;
-            cap->oDrawingDistance = 20000.0f;
+            cap->oDrawingDistance = 100000.0f;
             cap->activeFlags &= ~ACTIVE_FLAG_FAR_AWAY;
+            vec3f_set(cap->header.gfx.pos, cap->oPosX, cap->oPosY, cap->oPosZ);
             cap->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            cap->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
             if (cap == sMb64E2eExclamationBoxContentProbeCap) {
                 sMb64E2eExclamationBoxContentProbeCapX = cap->oPosX;
                 sMb64E2eExclamationBoxContentProbeCapY = cap->oPosY;
@@ -5713,8 +5788,9 @@ static void mb64_e2e_hold_exclamation_box_content_cap(void) {
         }
     }
 
-    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 210.0f, 880.0f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 220.0f, 760.0f);
     sMb64E2eForceFocusCameraOffset = true;
+    gOverrideFOV = 38.0f;
     sMb64E2eFocusMarioActive = false;
     sMb64E2eHideMarioForFocus = true;
     if (gMarioObject != NULL) {
@@ -9214,38 +9290,105 @@ static bool mb64_e2e_focus_chateau_skybox(const char *target) {
         return false;
     }
 
-    s32 minX = MB64_E2E_GRID_SIZE;
-    s32 maxX = 0;
-    s32 minZ = MB64_E2E_GRID_SIZE;
-    s32 maxY = 0;
-    bool any = false;
+    const s32 gridMin = mb64_level_grid_min(gMb64Level);
+    const s32 gridMax = gridMin + mb64_level_grid_size(gMb64Level) - 1;
+    const mb64_tile_t *bestTile = NULL;
+    u8 bestFace = MB64_MESH_FACE_TOP;
+    u8 bestSideMaterial = 0;
+    u8 bestTopMaterial = 0;
+    s32 bestScore = -0x7fffffff;
     for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
         const mb64_tile_t *tile = &gMb64Level->tiles[i];
         if (!mb64_tile_has_collision(tile) || tile->type == 0) {
             continue;
         }
-        if (tile->x < minX) { minX = tile->x; }
-        if (tile->x > maxX) { maxX = tile->x; }
-        if (tile->z < minZ) { minZ = tile->z; }
-        if (tile->y > maxY) { maxY = tile->y; }
-        any = true;
+        const u8 sideMaterial = mb64_resolve_tile_material(gMb64Level, tile, FALSE);
+        const u8 topMaterial = mb64_resolve_tile_material(gMb64Level, tile, TRUE);
+        if (sideMaterial != MB64_MAT_SERVER_ACID && topMaterial != MB64_MAT_SERVER_ACID) {
+            continue;
+        }
+
+        u8 face = MB64_MESH_FACE_TOP;
+        s32 edgeScore = 0;
+        if (sideMaterial == MB64_MAT_SERVER_ACID) {
+            if (tile->z == gridMax) {
+                face = MB64_MESH_FACE_POS_Z;
+                edgeScore = 400000;
+            } else if (tile->z == gridMin) {
+                face = MB64_MESH_FACE_NEG_Z;
+                edgeScore = 390000;
+            } else if (tile->x == gridMax) {
+                face = MB64_MESH_FACE_POS_X;
+                edgeScore = 380000;
+            } else if (tile->x == gridMin) {
+                face = MB64_MESH_FACE_NEG_X;
+                edgeScore = 370000;
+            } else {
+                face = MB64_MESH_FACE_TOP;
+                edgeScore = 100000;
+            }
+        } else if (topMaterial == MB64_MAT_SERVER_ACID) {
+            face = MB64_MESH_FACE_TOP;
+            edgeScore = 50000;
+        }
+
+        const s32 centerX = gridMin + mb64_level_grid_size(gMb64Level) / 2;
+        const s32 centerZ = gridMin + mb64_level_grid_size(gMb64Level) / 2;
+        const s32 centrality =
+            ABS((s32)tile->x - centerX) + ABS((s32)tile->z - centerZ);
+        const s32 score = edgeScore + ((s32)tile->y * 512) - centrality;
+        if (score > bestScore) {
+            bestScore = score;
+            bestTile = tile;
+            bestFace = face;
+            bestSideMaterial = sideMaterial;
+            bestTopMaterial = topMaterial;
+        }
     }
-    if (!any) {
-        printf("[MB64_E2E] chateau skybox focus failed: no collision bounds\n");
+    if (bestTile == NULL) {
+        printf("[MB64_E2E] chateau skybox focus failed: no Server Acid material tile\n");
         return false;
     }
 
-    const s32 midX = (minX + maxX) / 2;
-    const f32 edgeZ = mb64_e2e_grid_z((u8)minZ);
-    const f32 focusX = mb64_e2e_grid_x((u8)midX) + MB64_E2E_TILE_HALF_SCALE;
-    const f32 focusY = mb64_e2e_grid_y((u8)maxY) + 900.0f;
-    const f32 focusZ = edgeZ - 1800.0f;
+    const u8 boundaryMat = gMb64Level->header.boundary_mat;
+    mb64_tile_t boundaryTile;
+    memset(&boundaryTile, 0, sizeof(boundaryTile));
+    boundaryTile.mat = boundaryMat;
+    const u8 boundaryMaterial = mb64_resolve_tile_material(gMb64Level, &boundaryTile, FALSE);
+
+    f32 focusX = mb64_e2e_grid_x(bestTile->x) + MB64_E2E_TILE_HALF_SCALE;
+    f32 focusY = mb64_e2e_grid_y(bestTile->y) + MB64_E2E_TILE_HALF_SCALE;
+    f32 focusZ = mb64_e2e_grid_z(bestTile->z) + MB64_E2E_TILE_HALF_SCALE;
+    Vec3f cameraOffset;
+    switch (bestFace) {
+        case MB64_MESH_FACE_POS_Z:
+            focusZ = mb64_e2e_grid_z(bestTile->z) + MB64_E2E_TILE_SCALE;
+            vec3f_set(cameraOffset, 0.0f, 170.0f, 760.0f);
+            break;
+        case MB64_MESH_FACE_NEG_Z:
+            focusZ = mb64_e2e_grid_z(bestTile->z);
+            vec3f_set(cameraOffset, 0.0f, 170.0f, -760.0f);
+            break;
+        case MB64_MESH_FACE_POS_X:
+            focusX = mb64_e2e_grid_x(bestTile->x) + MB64_E2E_TILE_SCALE;
+            vec3f_set(cameraOffset, 760.0f, 170.0f, 0.0f);
+            break;
+        case MB64_MESH_FACE_NEG_X:
+            focusX = mb64_e2e_grid_x(bestTile->x);
+            vec3f_set(cameraOffset, -760.0f, 170.0f, 0.0f);
+            break;
+        default:
+            focusY = mb64_e2e_grid_y(bestTile->y) + MB64_E2E_TILE_SCALE + 20.0f;
+            vec3f_set(cameraOffset, 520.0f, 460.0f, 640.0f);
+            break;
+    }
+
     vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
     vec3f_set(sMb64E2eFocusMarioPoint,
               focusX,
-              mb64_e2e_grid_y((u8)maxY) + 180.0f,
-              edgeZ + MB64_E2E_TILE_HALF_SCALE);
-    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 320.0f, 2200.0f);
+              mb64_e2e_grid_y(bestTile->y) + MB64_E2E_TILE_SCALE,
+              focusZ);
+    vec3f_copy(sMb64E2eFocusCameraOffset, cameraOffset);
     sMb64E2eForceFocusCameraOffset = true;
     sMb64E2eFocusMarioActive = false;
     sMb64E2eHideMarioForFocus = true;
@@ -9262,12 +9405,13 @@ static bool mb64_e2e_focus_chateau_skybox(const char *target) {
     sMb64E2eFocusLiveMrIIris = NULL;
     mb64_e2e_clear_focus_tile();
     gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
-    gOverrideFOV = 48.0f;
+    gOverrideFOV = 34.0f;
     sMb64E2eFocusActive = true;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
     mb64_e2e_ack_focus(target);
-    printf("[MB64_E2E] focused chateau skybox bounds x=%d..%d minZ=%d maxY=%d camera_focus=(%.1f,%.1f,%.1f) offset=(%.1f,%.1f,%.1f)\n",
-           minX, maxX, minZ, maxY,
+    printf("[MB64_E2E] focused chateau skybox material tile=(%u,%u,%u) face=%u side_material=%u top_material=%u boundary_mat=%u resolved_material=%u camera_focus=(%.1f,%.1f,%.1f) offset=(%.1f,%.1f,%.1f)\n",
+           bestTile->x, bestTile->y, bestTile->z, bestFace,
+           bestSideMaterial, bestTopMaterial, boundaryMat, boundaryMaterial,
            (double)sMb64E2eFocusPoint[0],
            (double)sMb64E2eFocusPoint[1],
            (double)sMb64E2eFocusPoint[2],
@@ -9310,37 +9454,59 @@ static bool mb64_e2e_focus_hidden_star_gate(const char *target) {
         return false;
     }
 
-    const f32 focusX = mb64_e2e_grid_x(spawn->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 spawnX = mb64_e2e_grid_x(spawn->x) + MB64_E2E_TILE_HALF_SCALE;
     const f32 objectY = mb64_e2e_object_y(spawn->y);
-    const f32 focusY = objectY + 115.0f;
-    const f32 focusZ = mb64_e2e_grid_z(spawn->z) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 spawnZ = mb64_e2e_grid_z(spawn->z) + MB64_E2E_TILE_HALF_SCALE;
     Vec3f marioPos;
-    vec3f_set(marioPos, focusX, objectY, focusZ);
-    struct Surface *floor = NULL;
-    const f32 floorY = find_floor(focusX, objectY + 260.0f, focusZ, &floor);
-    if (floor != NULL && floorY > -10000.0f) {
-        marioPos[1] = floorY + 5.0f;
+    vec3f_set(marioPos, spawnX, objectY, spawnZ);
+    static const Vec3f kHiddenStarGateOffsets[] = {
+        { -300.0f, 0.0f, -220.0f },
+        { -340.0f, 0.0f, 0.0f },
+        { 0.0f, 0.0f, -320.0f },
+        { 300.0f, 0.0f, -220.0f },
+        { 0.0f, 0.0f, 0.0f },
+    };
+    for (u32 i = 0; i < sizeof(kHiddenStarGateOffsets) / sizeof(kHiddenStarGateOffsets[0]); i++) {
+        const f32 x = spawnX + kHiddenStarGateOffsets[i][0];
+        const f32 z = spawnZ + kHiddenStarGateOffsets[i][2];
+        struct Surface *floor = NULL;
+        const f32 floorY = find_floor(x, objectY + 360.0f, z, &floor);
+        if (floor == NULL || floorY <= -10000.0f) {
+            continue;
+        }
+        Vec3f candidate;
+        vec3f_set(candidate, x, floorY + 5.0f, z);
+        if (!mb64_e2e_space_is_clear(candidate, MB64_E2E_MARIO_CLEAR_RADIUS, 260.0f)) {
+            continue;
+        }
+        vec3f_copy(marioPos, candidate);
+        break;
     }
     mb64_e2e_place_mario(marioPos);
     gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 
-    vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+    vec3f_set(sMb64E2eFocusPoint,
+              (marioPos[0] * 0.72f) + (spawnX * 0.28f),
+              marioPos[1] + 105.0f,
+              (marioPos[2] * 0.72f) + (spawnZ * 0.28f));
     vec3f_copy(sMb64E2eFocusMarioPoint, marioPos);
-    Vec3f desiredOffset = { 300.0f, 220.0f, 360.0f };
-    mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
-    sMb64E2eForceFocusCameraOffset = false;
-    gOverrideFOV = 38.0f;
+    vec3f_set(sMb64E2eFocusCameraOffset, 80.0f, 230.0f, -720.0f);
+    sMb64E2eForceFocusCameraOffset = true;
+    gOverrideFOV = 34.0f;
     sMb64E2eFocusMarioActive = true;
     sMb64E2eHideMarioForFocus = false;
     sMb64E2eFocusActive = true;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
     mb64_e2e_ack_focus(target);
-    printf("[MB64_E2E] focused hidden star gate spawn type=%u imbue=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f)\n",
+    printf("[MB64_E2E] focused hidden star gate spawn type=%u imbue=%u bparam=%u grid=(%u,%u,%u) mario=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
            spawn->type, spawn->imbue, spawn->bparam, spawn->x, spawn->y, spawn->z,
            (double)marioPos[0], (double)marioPos[1], (double)marioPos[2],
            (double)sMb64E2eFocusPoint[0],
            (double)sMb64E2eFocusPoint[1],
-           (double)sMb64E2eFocusPoint[2]);
+           (double)sMb64E2eFocusPoint[2],
+           (double)sMb64E2eFocusCameraOffset[0],
+           (double)sMb64E2eFocusCameraOffset[1],
+           (double)sMb64E2eFocusCameraOffset[2]);
     return true;
 }
 

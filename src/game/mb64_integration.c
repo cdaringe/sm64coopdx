@@ -135,15 +135,16 @@ static const s8 sMb64SkyboxMap[MB64_BACKGROUND_COUNT] = {
     [MB64_BACKGROUND_DESERT_PYRAMIDS] = BACKGROUND_DESERT,
     [MB64_BACKGROUND_UNDERWATER_CITY] = BACKGROUND_UNDERWATER_CITY,
     [MB64_BACKGROUND_PINK_SKY] = BACKGROUND_PURPLE_SKY,
-    /* MB64's final source-table slot is called None, but Chilled Chateau authors
-     * it as the dark repeating sky backdrop; CoopDx's black override erases it. */
-    [MB64_BACKGROUND_NONE] = BACKGROUND_PURPLE_SKY,
+    /* MB64's final source-table slot is NULL/None. Levels such as Chilled
+     * Chateau show their dark authored edge through boundary geometry instead
+     * of a vanilla skybox, so do not substitute an unrelated CoopDx backdrop. */
+    [MB64_BACKGROUND_NONE] = BACKGROUND_OVERRIDE_BLACK,
 };
 
 static const s32 sMb64EnvFxMap[MB64_ENVFX_COUNT] = {
     [MB64_ENVFX_NONE] = ENVFX_MODE_NONE,
     [MB64_ENVFX_ASHES] = ENVFX_ASHES,
-    [MB64_ENVFX_SNOW] = ENVFX_SNOW_NORMAL,
+    [MB64_ENVFX_SNOW] = ENVFX_MB64_SNOW,
     [MB64_ENVFX_RAIN] = ENVFX_RAIN,
     [MB64_ENVFX_SANDSTORM] = ENVFX_SANDSTORM,
 };
