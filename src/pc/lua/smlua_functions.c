@@ -1438,13 +1438,17 @@ int smlua_func_mb64_e2e_mark_selector_visible(lua_State* L) {
     return 0;
 }
 
-int smlua_func_mb64_e2e_open_active_mod_menu(lua_State* L) {
+int smlua_func_mb64_open_active_mod_menu(lua_State* L) {
     if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
     if (gLuaActiveMod == NULL) { return 0; }
 
     djui_open_pause_menu();
     djui_panel_mod_menu_mod_create_for_index(gLuaActiveMod->index);
     return 0;
+}
+
+int smlua_func_mb64_e2e_open_active_mod_menu(lua_State* L) {
+    return smlua_func_mb64_open_active_mod_menu(L);
 }
 
 int smlua_func_mb64_close_active_menu(lua_State* L) {
@@ -2298,6 +2302,7 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_level_cache_path", smlua_func_mb64_level_cache_path);
     smlua_bind_function(L, "mb64_level_write_chunk", smlua_func_mb64_level_write_chunk);
     smlua_bind_function(L, "mb64_e2e_mark_selector_visible", smlua_func_mb64_e2e_mark_selector_visible);
+    smlua_bind_function(L, "mb64_open_active_mod_menu", smlua_func_mb64_open_active_mod_menu);
     smlua_bind_function(L, "mb64_e2e_open_active_mod_menu", smlua_func_mb64_e2e_open_active_mod_menu);
     smlua_bind_function(L, "mb64_close_active_menu", smlua_func_mb64_close_active_menu);
     smlua_bind_function(L, "mb64_e2e_read_command", smlua_func_mb64_e2e_read_command);

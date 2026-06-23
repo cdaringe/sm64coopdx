@@ -17,7 +17,7 @@ local MB64_PACKET_LEVEL_REQUEST = 6401
 local MB64_PACKET_LEVEL_CHUNK = 6402
 local MB64_TRANSFER_CHUNK_SIZE = 1700
 local MB64_SELECTOR_SHORTCUT_PRESSES = 4
-local MB64_SELECTOR_SHORTCUT_WINDOW_FRAMES = 45
+local MB64_SELECTOR_SHORTCUT_WINDOW_FRAMES = 150
 local MB64_SELECTOR_SHORTCUT_COOLDOWN_FRAMES = 60
 
 gGlobalSyncTable.mb64ActiveLevelPath = gGlobalSyncTable.mb64ActiveLevelPath or ""
@@ -395,7 +395,9 @@ local function acknowledge_menu_selector(source)
     refresh_levels()
     sync_level_menu_highlight()
     local level = selected_level()
-    if mb64_e2e_open_active_mod_menu ~= nil then
+    if mb64_open_active_mod_menu ~= nil then
+        mb64_open_active_mod_menu()
+    elseif mb64_e2e_open_active_mod_menu ~= nil then
         mb64_e2e_open_active_mod_menu()
     elseif djui_open_pause_menu ~= nil then
         djui_open_pause_menu()
@@ -425,19 +427,23 @@ local function update_selector_shortcut()
     end
 
     local frame = gFrameCount
+    local pressed = tonumber(m.controller.buttonPressed) or 0
     local down = tonumber(m.controller.buttonDown) or 0
+    local lBumperPressed = (pressed & L_TRIG) ~= 0
     local lBumperDown = (down & L_TRIG) ~= 0
     if frame < gSelectorShortcutCooldownUntil then
         gSelectorShortcutLWasDown = lBumperDown
         return
     end
 
-    if not lBumperDown then
-        gSelectorShortcutLWasDown = false
+    if not lBumperPressed and lBumperDown and not gSelectorShortcutLWasDown then
+        lBumperPressed = true
+    end
+    gSelectorShortcutLWasDown = lBumperDown
+
+    if not lBumperPressed then
         return
     end
-    if gSelectorShortcutLWasDown then return end
-    gSelectorShortcutLWasDown = true
 
     if gSelectorShortcutPresses == 0
         or frame - gSelectorShortcutFirstFrame > MB64_SELECTOR_SHORTCUT_WINDOW_FRAMES then
