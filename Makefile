@@ -1308,6 +1308,7 @@ $(MB64_ARCHITECTURE_STAMP): Makefile \
 	src/game/mb64_render.c \
 	src/game/object_helpers.c \
 	src/pc/lua/smlua_functions.c \
+	src/pc/lua/smlua_mb64_collision_probe.c \
 	include/behavior_data.h \
 	include/object_constants.h \
 	data/behavior_data.c \
