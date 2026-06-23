@@ -874,6 +874,8 @@ local function update_selector()
                     mb64_e2e_start_fence_ground_probe()
                 elseif command:match("^fence%-barrier%-probe") ~= nil and mb64_e2e_start_fence_barrier_probe ~= nil then
                     mb64_e2e_start_fence_barrier_probe()
+                elseif command:match("^level%-bounds%-probe") ~= nil and mb64_e2e_start_level_bounds_probe ~= nil then
+                    mb64_e2e_start_level_bounds_probe()
                 elseif command:match("^bars%-vanish%-cap%-probe") ~= nil and mb64_e2e_start_bars_vanish_cap_probe ~= nil then
                     mb64_e2e_start_bars_vanish_cap_probe()
                 elseif command:match("^bottom%-collision%-probe") ~= nil and mb64_e2e_start_bottom_collision_probe ~= nil then

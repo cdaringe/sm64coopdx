@@ -60,6 +60,12 @@ s32 mb64_integration_collected_star_count(void);
 /* Apply MB64 tile-stack pole interactions before generic wall pushback wins. */
 bool mb64_integration_check_pole_interaction(struct MarioState *m);
 
+/* Active MB64 playable X/Z bounds in CoopDx world units. */
+bool mb64_integration_level_bounds(f32 *min, f32 *max);
+
+/* Clamp an X/Z position to the active MB64 playable bounds. */
+bool mb64_integration_clamp_level_bounds(f32 *x, f32 *z);
+
 /* True when MB64 proof harness is intentionally holding Mario in death bubble. */
 bool mb64_integration_holding_death_bubble_probe(void);
 

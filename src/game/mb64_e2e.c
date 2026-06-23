@@ -20,6 +20,7 @@
 #include "model_ids.h"
 #include "camera.h"
 #include "mario.h"
+#include "mario_step.h"
 #include "interaction.h"
 #include "object_list_processor.h"
 #include "object_fields.h"
@@ -274,6 +275,19 @@ static s32 sMb64E2eFenceBarrierProbeFailed = 0;
 static s32 sMb64E2eFenceBarrierProbeWorstX = -1;
 static s32 sMb64E2eFenceBarrierProbeWorstY = -1;
 static s32 sMb64E2eFenceBarrierProbeWorstZ = -1;
+static s32 sMb64E2eLevelBoundsProbePassed = -1;
+static s32 sMb64E2eLevelBoundsProbeClamped = 0;
+static s32 sMb64E2eLevelBoundsProbeGroundStep = -1;
+static f32 sMb64E2eLevelBoundsProbeMin = 0.0f;
+static f32 sMb64E2eLevelBoundsProbeMax = 0.0f;
+static f32 sMb64E2eLevelBoundsProbeStartX = 0.0f;
+static f32 sMb64E2eLevelBoundsProbeStartZ = 0.0f;
+static f32 sMb64E2eLevelBoundsProbeAttemptX = 0.0f;
+static f32 sMb64E2eLevelBoundsProbeAttemptZ = 0.0f;
+static f32 sMb64E2eLevelBoundsProbeFinalX = 0.0f;
+static f32 sMb64E2eLevelBoundsProbeFinalZ = 0.0f;
+static f32 sMb64E2eLevelBoundsProbeDirectX = 0.0f;
+static f32 sMb64E2eLevelBoundsProbeDirectZ = 0.0f;
 static s32 sMb64E2eBarsVanishProbePassed = -1;
 static s32 sMb64E2eBarsVanishProbeTested = 0;
 static s32 sMb64E2eBarsVanishProbeFailed = 0;
@@ -491,6 +505,7 @@ static bool mb64_e2e_probe_death_state_reset(void);
 static bool mb64_e2e_probe_level_fresh_spawn(void);
 static bool mb64_e2e_probe_fence_ground(void);
 static bool mb64_e2e_probe_fence_barrier(void);
+static bool mb64_e2e_probe_level_bounds(void);
 static bool mb64_e2e_probe_bars_vanish_cap(void);
 static bool mb64_e2e_probe_bottom_collision(void);
 static bool mb64_e2e_probe_water_behavior(void);
@@ -647,6 +662,12 @@ void mb64_e2e_start_fence_barrier_probe(void) {
     mb64_e2e_record_lua_command("fence-barrier-probe");
     mb64_e2e_mark_runtime_proof_target("fence_barrier");
     mb64_e2e_probe_fence_barrier();
+}
+
+void mb64_e2e_start_level_bounds_probe(void) {
+    mb64_e2e_record_lua_command("level-bounds-probe");
+    mb64_e2e_mark_runtime_proof_target("level_bounds");
+    mb64_e2e_probe_level_bounds();
 }
 
 void mb64_e2e_start_bars_vanish_cap_probe(void) {
@@ -1164,6 +1185,19 @@ void mb64_e2e_write_state(void) {
             "fence_barrier_probe_worst_x %d\n"
             "fence_barrier_probe_worst_y %d\n"
             "fence_barrier_probe_worst_z %d\n"
+            "level_bounds_probe_passed %d\n"
+            "level_bounds_probe_clamped %d\n"
+            "level_bounds_probe_ground_step %d\n"
+            "level_bounds_probe_min %.3f\n"
+            "level_bounds_probe_max %.3f\n"
+            "level_bounds_probe_start_x %.3f\n"
+            "level_bounds_probe_start_z %.3f\n"
+            "level_bounds_probe_attempt_x %.3f\n"
+            "level_bounds_probe_attempt_z %.3f\n"
+            "level_bounds_probe_final_x %.3f\n"
+            "level_bounds_probe_final_z %.3f\n"
+            "level_bounds_probe_direct_x %.3f\n"
+            "level_bounds_probe_direct_z %.3f\n"
             "bars_vanish_probe_passed %d\n"
             "bars_vanish_probe_tested %d\n"
             "bars_vanish_probe_failed %d\n"
@@ -1563,6 +1597,19 @@ void mb64_e2e_write_state(void) {
             sMb64E2eFenceBarrierProbeWorstX,
             sMb64E2eFenceBarrierProbeWorstY,
             sMb64E2eFenceBarrierProbeWorstZ,
+            sMb64E2eLevelBoundsProbePassed,
+            sMb64E2eLevelBoundsProbeClamped,
+            sMb64E2eLevelBoundsProbeGroundStep,
+            (double)sMb64E2eLevelBoundsProbeMin,
+            (double)sMb64E2eLevelBoundsProbeMax,
+            (double)sMb64E2eLevelBoundsProbeStartX,
+            (double)sMb64E2eLevelBoundsProbeStartZ,
+            (double)sMb64E2eLevelBoundsProbeAttemptX,
+            (double)sMb64E2eLevelBoundsProbeAttemptZ,
+            (double)sMb64E2eLevelBoundsProbeFinalX,
+            (double)sMb64E2eLevelBoundsProbeFinalZ,
+            (double)sMb64E2eLevelBoundsProbeDirectX,
+            (double)sMb64E2eLevelBoundsProbeDirectZ,
             sMb64E2eBarsVanishProbePassed,
             sMb64E2eBarsVanishProbeTested,
             sMb64E2eBarsVanishProbeFailed,
@@ -8745,6 +8792,219 @@ static bool mb64_e2e_probe_fence_ground(void) {
            sMb64E2eFenceGroundProbeWorstZ);
     fflush(stdout);
     return sMb64E2eFenceGroundProbePassed == 1;
+}
+
+static bool mb64_e2e_in_level_bounds(f32 x, f32 z, f32 min, f32 max) {
+    return x > min && x < max && z > min && z < max;
+}
+
+static bool mb64_e2e_find_level_bounds_walk_start(Vec3f out,
+                                                  s32 *outDx,
+                                                  s32 *outDz,
+                                                  f32 *outDist) {
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) {
+        return false;
+    }
+
+    f32 min = 0.0f;
+    f32 max = 0.0f;
+    if (!mb64_integration_level_bounds(&min, &max)) {
+        return false;
+    }
+
+    mb64_mesh_t mesh = { 0 };
+    if (!mb64_build_collision_mesh(gMb64Level, &mesh)) {
+        return false;
+    }
+
+    bool found = false;
+    f32 bestDist = 1000000.0f;
+    Vec3f best = { 0.0f, 0.0f, 0.0f };
+    s32 bestDx = 1;
+    s32 bestDz = 0;
+    for (u32 i = 0; i < mesh.face_count; i++) {
+        const mb64_mesh_face_t *face = &mesh.faces[i];
+        if (face->direction != MB64_MESH_FACE_TOP ||
+            !mb64_mesh_face_has_terrain_collision(face) ||
+            face->vertex_count < 3) {
+            continue;
+        }
+
+        f32 cx = 0.0f;
+        f32 cy = 0.0f;
+        f32 cz = 0.0f;
+        for (u8 v = 0; v < face->vertex_count; v++) {
+            cx += (f32)face->v[v][0];
+            cy += (f32)face->v[v][1];
+            cz += (f32)face->v[v][2];
+        }
+        cx = mb64_e2e_subunit_to_world((s16)(cx / (f32)face->vertex_count));
+        cy = mb64_e2e_subunit_to_world((s16)(cy / (f32)face->vertex_count));
+        cz = mb64_e2e_subunit_to_world((s16)(cz / (f32)face->vertex_count));
+        if (!mb64_e2e_in_level_bounds(cx, cz, min, max)) {
+            continue;
+        }
+
+        struct Surface *floor = NULL;
+        const f32 floorY = find_floor(cx, cy + 220.0f, cz, &floor);
+        if (floor == NULL || floorY < -10000.0f || floorY > cy + 80.0f) {
+            continue;
+        }
+
+        f32 dist = cx - min;
+        s32 dx = -1;
+        s32 dz = 0;
+        if (max - cx < dist) {
+            dist = max - cx;
+            dx = 1;
+            dz = 0;
+        }
+        if (cz - min < dist) {
+            dist = cz - min;
+            dx = 0;
+            dz = -1;
+        }
+        if (max - cz < dist) {
+            dist = max - cz;
+            dx = 0;
+            dz = 1;
+        }
+        if (dist < 32.0f) {
+            continue;
+        }
+        if (!found || dist < bestDist) {
+            found = true;
+            bestDist = dist;
+            vec3f_set(best, cx, floorY, cz);
+            bestDx = dx;
+            bestDz = dz;
+        }
+    }
+
+    mb64_free_render_mesh(&mesh);
+    if (!found) {
+        return false;
+    }
+    vec3f_copy(out, best);
+    if (outDx != NULL) { *outDx = bestDx; }
+    if (outDz != NULL) { *outDz = bestDz; }
+    if (outDist != NULL) { *outDist = bestDist; }
+    return true;
+}
+
+static bool mb64_e2e_probe_level_bounds(void) {
+    sMb64E2eLevelBoundsProbePassed = 0;
+    sMb64E2eLevelBoundsProbeClamped = 0;
+    sMb64E2eLevelBoundsProbeGroundStep = -1;
+    sMb64E2eLevelBoundsProbeMin = 0.0f;
+    sMb64E2eLevelBoundsProbeMax = 0.0f;
+    sMb64E2eLevelBoundsProbeStartX = 0.0f;
+    sMb64E2eLevelBoundsProbeStartZ = 0.0f;
+    sMb64E2eLevelBoundsProbeAttemptX = 0.0f;
+    sMb64E2eLevelBoundsProbeAttemptZ = 0.0f;
+    sMb64E2eLevelBoundsProbeFinalX = 0.0f;
+    sMb64E2eLevelBoundsProbeFinalZ = 0.0f;
+    sMb64E2eLevelBoundsProbeDirectX = 0.0f;
+    sMb64E2eLevelBoundsProbeDirectZ = 0.0f;
+
+    if (gMarioState == NULL || gMarioObject == NULL ||
+        !mb64_integration_level_bounds(&sMb64E2eLevelBoundsProbeMin,
+                                       &sMb64E2eLevelBoundsProbeMax)) {
+        printf("[MB64_E2E] level bounds probe failed: no active MB64 bounds\n");
+        return false;
+    }
+
+    f32 directX = sMb64E2eLevelBoundsProbeMax + 512.0f;
+    f32 directZ = sMb64E2eLevelBoundsProbeMax + 512.0f;
+    const bool directClamped = mb64_integration_clamp_level_bounds(&directX, &directZ);
+    sMb64E2eLevelBoundsProbeDirectX = directX;
+    sMb64E2eLevelBoundsProbeDirectZ = directZ;
+    sMb64E2eLevelBoundsProbeClamped = directClamped ? 1 : 0;
+
+    Vec3f start;
+    s32 dx = 1;
+    s32 dz = 0;
+    f32 dist = 0.0f;
+    bool walked = false;
+    if (mb64_e2e_find_level_bounds_walk_start(start, &dx, &dz, &dist) &&
+        mb64_e2e_place_mario_for_walk(start)) {
+        const s16 yaw = mb64_e2e_yaw_for_dir(dx, dz);
+        const f32 speed = MAX(dist + 768.0f, 512.0f);
+        set_mario_action(gMarioState, ACT_WALKING, 0);
+        gMarioState->faceAngle[1] = yaw;
+        gMarioState->intendedYaw = yaw;
+        gMarioObject->oFaceAngleYaw = yaw;
+        gMarioObject->oMoveAngleYaw = yaw;
+        gMarioState->forwardVel = speed;
+        gMarioState->vel[0] = (f32)dx * speed;
+        gMarioState->vel[1] = 0.0f;
+        gMarioState->vel[2] = (f32)dz * speed;
+        sMb64E2eLevelBoundsProbeStartX = gMarioState->pos[0];
+        sMb64E2eLevelBoundsProbeStartZ = gMarioState->pos[2];
+        sMb64E2eLevelBoundsProbeAttemptX = gMarioState->pos[0] + gMarioState->vel[0];
+        sMb64E2eLevelBoundsProbeAttemptZ = gMarioState->pos[2] + gMarioState->vel[2];
+        sMb64E2eLevelBoundsProbeGroundStep = perform_ground_step(gMarioState);
+        sMb64E2eLevelBoundsProbeFinalX = gMarioState->pos[0];
+        sMb64E2eLevelBoundsProbeFinalZ = gMarioState->pos[2];
+        walked = true;
+
+        vec3f_set(sMb64E2eFocusPoint,
+                  gMarioState->pos[0],
+                  gMarioState->pos[1] + 110.0f,
+                  gMarioState->pos[2]);
+        vec3f_set(sMb64E2eFocusMarioPoint,
+                  gMarioState->pos[0],
+                  gMarioState->pos[1],
+                  gMarioState->pos[2]);
+        vec3f_set(sMb64E2eFocusCameraOffset,
+                  (f32)-dx * 760.0f + (dz != 0 ? 360.0f : 0.0f),
+                  380.0f,
+                  (f32)-dz * 760.0f + (dx != 0 ? 360.0f : 0.0f));
+        sMb64E2eFocusMarioActive = true;
+        sMb64E2eHideMarioForFocus = false;
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "level_bounds");
+    }
+
+    const bool directInside = mb64_e2e_in_level_bounds(
+        sMb64E2eLevelBoundsProbeDirectX,
+        sMb64E2eLevelBoundsProbeDirectZ,
+        sMb64E2eLevelBoundsProbeMin,
+        sMb64E2eLevelBoundsProbeMax);
+    const bool walkAttemptedOutside = walked && !mb64_e2e_in_level_bounds(
+        sMb64E2eLevelBoundsProbeAttemptX,
+        sMb64E2eLevelBoundsProbeAttemptZ,
+        sMb64E2eLevelBoundsProbeMin,
+        sMb64E2eLevelBoundsProbeMax);
+    const bool walkEndedInside = walked && mb64_e2e_in_level_bounds(
+        sMb64E2eLevelBoundsProbeFinalX,
+        sMb64E2eLevelBoundsProbeFinalZ,
+        sMb64E2eLevelBoundsProbeMin,
+        sMb64E2eLevelBoundsProbeMax);
+    sMb64E2eLevelBoundsProbePassed =
+        sMb64E2eLevelBoundsProbeMax > sMb64E2eLevelBoundsProbeMin &&
+        directClamped &&
+        directInside &&
+        walkAttemptedOutside &&
+        walkEndedInside ? 1 : 0;
+
+    printf("[MB64_E2E] level bounds probe passed=%d min=%.1f max=%.1f direct=(%.1f,%.1f) clamped=%d walked=%d start=(%.1f,%.1f) attempt=(%.1f,%.1f) final=(%.1f,%.1f) step=%d\n",
+           sMb64E2eLevelBoundsProbePassed,
+           (double)sMb64E2eLevelBoundsProbeMin,
+           (double)sMb64E2eLevelBoundsProbeMax,
+           (double)sMb64E2eLevelBoundsProbeDirectX,
+           (double)sMb64E2eLevelBoundsProbeDirectZ,
+           sMb64E2eLevelBoundsProbeClamped,
+           walked ? 1 : 0,
+           (double)sMb64E2eLevelBoundsProbeStartX,
+           (double)sMb64E2eLevelBoundsProbeStartZ,
+           (double)sMb64E2eLevelBoundsProbeAttemptX,
+           (double)sMb64E2eLevelBoundsProbeAttemptZ,
+           (double)sMb64E2eLevelBoundsProbeFinalX,
+           (double)sMb64E2eLevelBoundsProbeFinalZ,
+           sMb64E2eLevelBoundsProbeGroundStep);
+    fflush(stdout);
+    return sMb64E2eLevelBoundsProbePassed == 1;
 }
 
 static s32 mb64_e2e_fence_wall_hits(f32 x, f32 y, f32 z) {

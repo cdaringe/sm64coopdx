@@ -104,6 +104,55 @@ static s16 mb64_world_z(u8 gridZ) {
     return (s16)(((s32)gridZ - MB64_GRID_CENTRE) * MB64_TILE_SCALE + (MB64_TILE_SCALE / 2));
 }
 
+static f32 mb64_bound_subunits_to_world(int16_t subunits) {
+    return (f32)subunits * MB64_TILE_SCALE_F / (f32)MB64_TILE_SUBUNITS;
+}
+
+bool mb64_collision_world_bounds(f32 *min, f32 *max) {
+    if (sLastLevel == NULL) {
+        return false;
+    }
+    const mb64_level_bounds_t bounds = mb64_level_playable_bounds(sLastLevel);
+    if (min != NULL) {
+        *min = mb64_bound_subunits_to_world(bounds.min);
+    }
+    if (max != NULL) {
+        *max = mb64_bound_subunits_to_world(bounds.max);
+    }
+    return true;
+}
+
+bool mb64_collision_clamp_world_xz(f32 *x, f32 *z) {
+    f32 min = 0.0f;
+    f32 max = 0.0f;
+    if ((x == NULL && z == NULL) || !mb64_collision_world_bounds(&min, &max)) {
+        return false;
+    }
+
+    const f32 lower = min + 1.0f;
+    const f32 upper = max - 1.0f;
+    bool clamped = false;
+    if (x != NULL) {
+        if (*x <= min) {
+            *x = lower;
+            clamped = true;
+        } else if (*x >= max) {
+            *x = upper;
+            clamped = true;
+        }
+    }
+    if (z != NULL) {
+        if (*z <= min) {
+            *z = lower;
+            clamped = true;
+        } else if (*z >= max) {
+            *z = upper;
+            clamped = true;
+        }
+    }
+    return clamped;
+}
+
 static int solid_at(int x, int y, int z);
 static s16 mb64_water_plane_y(u8 waterlevel);
 

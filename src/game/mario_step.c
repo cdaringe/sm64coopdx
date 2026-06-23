@@ -411,6 +411,7 @@ s32 perform_ground_step(struct MarioState *m) {
         intendedPos[0] = m->pos[0] + step[0];
         intendedPos[1] = m->pos[1];
         intendedPos[2] = m->pos[2] + step[2];
+        bool hitMb64Bounds = mb64_integration_clamp_level_bounds(&intendedPos[0], &intendedPos[2]);
 
         vec3f_normalize(step);
 
@@ -419,6 +420,14 @@ s32 perform_ground_step(struct MarioState *m) {
         gFindWallDirectionActive = true;
         stepResult = perform_ground_quarter_step(m, intendedPos);
         gFindWallDirectionActive = false;
+        if (hitMb64Bounds && stepResult == GROUND_STEP_NONE) {
+            if (gServerSettings.bouncyLevelBounds != BOUNCY_LEVEL_BOUNDS_OFF) {
+                m->faceAngle[1] += 0x8000;
+                mario_set_forward_vel(m, gServerSettings.bouncyLevelBounds == BOUNCY_LEVEL_BOUNDS_ON_CAP ? clamp(1.5f * m->forwardVel, -500, 500) : 1.5f * m->forwardVel);
+            }
+            smlua_call_event_hooks(HOOK_ON_COLLIDE_LEVEL_BOUNDS, m);
+            stepResult = GROUND_STEP_HIT_WALL_STOP_QSTEPS;
+        }
 
         if (stepResult == GROUND_STEP_LEFT_GROUND || stepResult == GROUND_STEP_HIT_WALL_STOP_QSTEPS) {
             break;
@@ -792,6 +801,7 @@ s32 perform_air_step(struct MarioState *m, u32 stepArg) {
         intendedPos[0] = m->pos[0] + step[0];
         intendedPos[1] = m->pos[1] + step[1];
         intendedPos[2] = m->pos[2] + step[2];
+        bool hitMb64Bounds = mb64_integration_clamp_level_bounds(&intendedPos[0], &intendedPos[2]);
 
         vec3f_normalize(step);
         vec3f_copy(gFindWallDirection, step);
@@ -801,6 +811,14 @@ s32 perform_air_step(struct MarioState *m, u32 stepArg) {
         quarterStepResult = perform_air_quarter_step(m, intendedPos, stepArg);
         gFindWallDirectionAirborne = false;
         gFindWallDirectionActive = false;
+        if (hitMb64Bounds && quarterStepResult == AIR_STEP_NONE) {
+            if (gServerSettings.bouncyLevelBounds != BOUNCY_LEVEL_BOUNDS_OFF) {
+                m->faceAngle[1] += 0x8000;
+                mario_set_forward_vel(m, gServerSettings.bouncyLevelBounds == BOUNCY_LEVEL_BOUNDS_ON_CAP ? clamp(1.5f * m->forwardVel, -500, 500) : 1.5f * m->forwardVel);
+            }
+            smlua_call_event_hooks(HOOK_ON_COLLIDE_LEVEL_BOUNDS, m);
+            quarterStepResult = AIR_STEP_HIT_WALL;
+        }
 
         //! On one qf, hit OOB/ceil/wall to store the 2 return value, and continue
         // getting 0s until your last qf. Graze a wall on your last qf, and it will

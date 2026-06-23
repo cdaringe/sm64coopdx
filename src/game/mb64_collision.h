@@ -86,4 +86,16 @@ s16 mb64_collision_surface_for_material(u8 material);
  */
 f32 mb64_collision_find_water_level(f32 x, f32 y, f32 z);
 
+/**
+ * Active MB64 level playable X/Z bounds in CoopDx world units. The minimum is
+ * inclusive in MB64's source contract and the maximum is exclusive.
+ */
+bool mb64_collision_world_bounds(f32 *min, f32 *max);
+
+/**
+ * Clamp an X/Z position into MB64's authored playable bounds for the active
+ * level. Returns true when either coordinate was changed.
+ */
+bool mb64_collision_clamp_world_xz(f32 *x, f32 *z);
+
 #endif /* MB64_COLLISION_H */

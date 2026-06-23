@@ -1676,6 +1676,12 @@ int smlua_func_mb64_e2e_start_fence_barrier_probe(lua_State* L) {
     return 0;
 }
 
+int smlua_func_mb64_e2e_start_level_bounds_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_level_bounds_probe();
+    return 0;
+}
+
 int smlua_func_mb64_e2e_start_bars_vanish_cap_probe(lua_State* L) {
     if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
     mb64_e2e_start_bars_vanish_cap_probe();
@@ -2320,6 +2326,7 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_start_death_bubble_probe", smlua_func_mb64_e2e_start_death_bubble_probe);
     smlua_bind_function(L, "mb64_e2e_start_fence_ground_probe", smlua_func_mb64_e2e_start_fence_ground_probe);
     smlua_bind_function(L, "mb64_e2e_start_fence_barrier_probe", smlua_func_mb64_e2e_start_fence_barrier_probe);
+    smlua_bind_function(L, "mb64_e2e_start_level_bounds_probe", smlua_func_mb64_e2e_start_level_bounds_probe);
     smlua_bind_function(L, "mb64_e2e_start_bars_vanish_cap_probe", smlua_func_mb64_e2e_start_bars_vanish_cap_probe);
     smlua_bind_function(L, "mb64_e2e_start_bottom_collision_probe", smlua_func_mb64_e2e_start_bottom_collision_probe);
     smlua_bind_function(L, "mb64_e2e_start_water_behavior_probe", smlua_func_mb64_e2e_start_water_behavior_probe);

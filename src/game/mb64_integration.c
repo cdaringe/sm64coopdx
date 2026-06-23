@@ -428,6 +428,20 @@ bool mb64_integration_is_active(void) {
     return gMb64Level != NULL;
 }
 
+bool mb64_integration_level_bounds(f32 *min, f32 *max) {
+    if (!mb64_integration_is_active()) {
+        return false;
+    }
+    return mb64_collision_world_bounds(min, max);
+}
+
+bool mb64_integration_clamp_level_bounds(f32 *x, f32 *z) {
+    if (!mb64_integration_is_active()) {
+        return false;
+    }
+    return mb64_collision_clamp_world_xz(x, z);
+}
+
 bool mb64_integration_holding_death_bubble_probe(void) {
     return mb64_e2e_holding_death_bubble_probe();
 }
