@@ -1303,6 +1303,7 @@ $(MB64_ARCHITECTURE_STAMP): Makefile \
 	src/game/level_update.c \
 	src/game/mb64_collision.c \
 	src/game/mb64_e2e.c \
+	src/game/mb64_e2e_targets.c \
 	src/game/mb64_integration.c \
 	src/game/mb64_objects.c \
 	src/game/mb64_render.c \
