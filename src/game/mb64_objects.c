@@ -338,6 +338,10 @@ STATIC_ASSERT(MB64_EXPECTED_BOBOMB_MODEL == E_MODEL_BLACK_BOBOMB, "MB64 bob-omb 
 STATIC_ASSERT(MB64_EXPECTED_KING_BOBOMB_MODEL == E_MODEL_KING_BOBOMB, "MB64 King Bob-omb must use the King Bob-omb model asset");
 STATIC_ASSERT(MB64_EXPECTED_BOWSER_BOMB_MODEL == E_MODEL_BOWSER_BOMB, "MB64 Bowser bomb must use the Bowser bomb model asset");
 STATIC_ASSERT(MB64_EXPECTED_BOBOMB_BUDDY_MODEL == E_MODEL_BOBOMB_BUDDY, "MB64 Bob-omb buddy must use the Bob-omb buddy model asset");
+STATIC_ASSERT(MB64_BULLY_SIZE_SMALL == BULLY_BP_SIZE_SMALL, "MB64 small bully size must match CoopDx bully behavior param");
+STATIC_ASSERT(MB64_BULLY_SIZE_BIG == BULLY_BP_SIZE_BIG, "MB64 big bully size must match CoopDx bully behavior param");
+STATIC_ASSERT(MB64_BULLY_SUBTYPE_GENERIC == BULLY_STYPE_GENERIC, "MB64 generic bully subtype must match CoopDx bully subtype");
+STATIC_ASSERT(MB64_BULLY_SUBTYPE_CHILL == BULLY_STYPE_CHILL, "MB64 chill bully subtype must match CoopDx bully subtype");
 
 static u16 mb64_resolve_model(const mb64_obj_t *src, const struct Mb64ObjectAdapter *adapter);
 static f32 mb64_object_x(u8 gridX);
@@ -397,35 +401,11 @@ static bool mb64_object_type_is_koopa_variant(u8 type) {
     return type == MB64_OBJECT_TYPE_KOOPA;
 }
 
-static bool mb64_object_type_is_bully_variant(u8 type) {
-    return type == MB64_OBJECT_TYPE_BULLY ||
-        type == MB64_OBJECT_TYPE_CHILL_BULLY ||
-        type == MB64_OBJECT_TYPE_BIG_BULLY ||
-        type == MB64_OBJECT_TYPE_BIG_CHILL_BULLY;
-}
-
-static bool mb64_object_type_is_chill_bully_variant(u8 type) {
-    return type == MB64_OBJECT_TYPE_CHILL_BULLY ||
-        type == MB64_OBJECT_TYPE_BIG_CHILL_BULLY;
-}
-
-static bool mb64_object_type_is_big_bully_variant(u8 type) {
-    return type == MB64_OBJECT_TYPE_BIG_BULLY ||
-        type == MB64_OBJECT_TYPE_BIG_CHILL_BULLY;
-}
-
-static enum ModelExtendedId mb64_bully_model_for_type(u8 type) {
-    switch (type) {
-        case MB64_OBJECT_TYPE_CHILL_BULLY:
-            return E_MODEL_CHILL_BULLY;
-        case MB64_OBJECT_TYPE_BIG_CHILL_BULLY:
-            return E_MODEL_CHILL_BULLY;
-        case MB64_OBJECT_TYPE_BULLY:
-        case MB64_OBJECT_TYPE_BIG_BULLY:
-            return E_MODEL_BULLY;
-        default:
-            return E_MODEL_NONE;
+static enum ModelExtendedId mb64_bully_model_for_variant(const mb64_bully_variant_t *variant) {
+    if (variant == NULL) {
+        return E_MODEL_NONE;
     }
+    return variant->is_chill ? E_MODEL_CHILL_BULLY : E_MODEL_BULLY;
 }
 
 static void mb64_set_object_extended_model(struct Object *obj, enum ModelExtendedId extId) {
@@ -453,20 +433,17 @@ static void mb64_set_object_extended_model(struct Object *obj, enum ModelExtende
 }
 
 static void mb64_apply_bully_variant_semantics(struct Object *obj, u8 type) {
-    if (obj == NULL || !mb64_object_type_is_bully_variant(type)) {
+    const mb64_bully_variant_t *variant = mb64_bully_variant_for_type(type);
+    if (obj == NULL || variant == NULL) {
         return;
     }
 
-    enum ModelExtendedId model = mb64_bully_model_for_type(type);
+    enum ModelExtendedId model = mb64_bully_model_for_variant(variant);
     if (model != E_MODEL_NONE) {
         mb64_set_object_extended_model(obj, model);
     }
-    obj->oBullySubtype = mb64_object_type_is_chill_bully_variant(type)
-        ? BULLY_STYPE_CHILL
-        : BULLY_STYPE_GENERIC;
-    obj->oBehParams2ndByte = mb64_object_type_is_big_bully_variant(type)
-        ? BULLY_BP_SIZE_BIG
-        : BULLY_BP_SIZE_SMALL;
+    obj->oBullySubtype = variant->subtype;
+    obj->oBehParams2ndByte = variant->size_param;
 }
 
 static bool mb64_object_type_uses_hidden_star_dedup(u8 type) {
@@ -6033,10 +6010,11 @@ void mb64_objects_stage_bully_for_e2e(struct Object *obj, f32 x, f32 y, f32 z, s
     obj->oAction = BULLY_ACT_PATROL;
     obj->oInteractStatus = 0;
     obj->oIntangibleTimer = 0;
-    if (mb64_object_type_is_big_bully_variant((u8)obj->oMb64AuthoredType)) {
-        obj->oBehParams2ndByte = BULLY_BP_SIZE_BIG;
+    const mb64_bully_variant_t *variant = mb64_bully_variant_for_type((u8)obj->oMb64AuthoredType);
+    if (variant != NULL && variant->is_big) {
+        obj->oBehParams2ndByte = variant->size_param;
         obj_scale(obj, 2.0f);
-    } else if (obj->oBehParams2ndByte == BULLY_BP_SIZE_BIG) {
+    } else if (obj->oBehParams2ndByte == MB64_BULLY_SIZE_BIG) {
         obj_scale(obj, 2.0f);
     }
     if (obj->header.gfx.scale[0] <= 0.0f) {
@@ -6063,8 +6041,11 @@ struct Object *mb64_objects_stage_big_chill_bully_for_e2e(f32 x, f32 y, f32 z, s
     }
 
     obj->oMb64AuthoredType = MB64_OBJECT_TYPE_BIG_CHILL_BULLY;
-    obj->oBehParams2ndByte = BULLY_BP_SIZE_BIG;
-    obj->oBehParams = ((u32)BULLY_BP_SIZE_BIG << 16);
+    const mb64_bully_variant_t *variant = mb64_bully_variant_for_type((u8)obj->oMb64AuthoredType);
+    if (variant != NULL) {
+        obj->oBehParams2ndByte = variant->size_param;
+        obj->oBehParams = ((u32)variant->size_param << 16);
+    }
     mb64_objects_stage_bully_for_e2e(obj, x, y, z, yaw);
     return obj;
 }
