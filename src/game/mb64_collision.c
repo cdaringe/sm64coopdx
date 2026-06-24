@@ -40,7 +40,6 @@
 #include "mb64_units.h"
 
 /* ── Coordinate constants (must match mb64_render.c) ─────────────────── */
-#define MB64_TILE_TROLL    22
 #define MB64_BAD_FLOOR_Y   (-10000.0f)
 #define MB64_SPAWN_FLOOR_PROBE 300.0f
 #define MB64_SPAWN_MAX_FLOOR_GAP 25.0f

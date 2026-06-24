@@ -19,6 +19,13 @@ local MB64_TRANSFER_CHUNK_SIZE = 1700
 local MB64_SELECTOR_SHORTCUT_PRESSES = 4
 local MB64_SELECTOR_SHORTCUT_WINDOW_FRAMES = 150
 local MB64_SELECTOR_SHORTCUT_COOLDOWN_FRAMES = 60
+local MB64_EXCLAMATION_BOX_WING_CAP = 0
+local MB64_EXCLAMATION_BOX_METAL_CAP = 1
+local MB64_EXCLAMATION_BOX_VANISH_CAP = 2
+local MB64_EXCLAMATION_BOX_KOOPA_SHELL = 3
+local MB64_EXCLAMATION_BOX_SINGLE_COIN = 4
+local MB64_EXCLAMATION_BOX_THREE_COINS = 5
+local MB64_EXCLAMATION_BOX_TEN_COINS = 6
 
 gGlobalSyncTable.mb64ActiveLevelPath = gGlobalSyncTable.mb64ActiveLevelPath or ""
 gGlobalSyncTable.mb64ActiveLevelName = gGlobalSyncTable.mb64ActiveLevelName or ""
@@ -152,13 +159,13 @@ end
 local function register_mb64_box_contents()
     if set_exclamation_box_contents == nil then return end
     set_exclamation_box_contents({
-        { id = 0, unused = 0, firstByte = 0, model = E_MODEL_MARIOS_WING_CAP, behavior = id_bhvWingCap },
-        { id = 1, unused = 0, firstByte = 0, model = E_MODEL_MARIOS_METAL_CAP, behavior = id_bhvMetalCap },
-        { id = 2, unused = 0, firstByte = 0, model = E_MODEL_MARIOS_CAP, behavior = id_bhvVanishCap },
-        { id = 3, unused = 0, firstByte = 0, model = E_MODEL_KOOPA_SHELL, behavior = id_bhvKoopaShell },
-        { id = 4, unused = 0, firstByte = 0, model = E_MODEL_YELLOW_COIN, behavior = id_bhvSingleCoinGetsSpawned },
-        { id = 5, unused = 0, firstByte = 0, model = E_MODEL_NONE, behavior = id_bhvThreeCoinsSpawn },
-        { id = 6, unused = 0, firstByte = 0, model = E_MODEL_NONE, behavior = id_bhvTenCoinsSpawn },
+        { id = MB64_EXCLAMATION_BOX_WING_CAP, unused = 0, firstByte = 0, model = E_MODEL_MARIOS_WING_CAP, behavior = id_bhvWingCap },
+        { id = MB64_EXCLAMATION_BOX_METAL_CAP, unused = 0, firstByte = 0, model = E_MODEL_MARIOS_METAL_CAP, behavior = id_bhvMetalCap },
+        { id = MB64_EXCLAMATION_BOX_VANISH_CAP, unused = 0, firstByte = 0, model = E_MODEL_MARIOS_CAP, behavior = id_bhvVanishCap },
+        { id = MB64_EXCLAMATION_BOX_KOOPA_SHELL, unused = 0, firstByte = 0, model = E_MODEL_KOOPA_SHELL, behavior = id_bhvKoopaShell },
+        { id = MB64_EXCLAMATION_BOX_SINGLE_COIN, unused = 0, firstByte = 0, model = E_MODEL_YELLOW_COIN, behavior = id_bhvSingleCoinGetsSpawned },
+        { id = MB64_EXCLAMATION_BOX_THREE_COINS, unused = 0, firstByte = 0, model = E_MODEL_NONE, behavior = id_bhvThreeCoinsSpawn },
+        { id = MB64_EXCLAMATION_BOX_TEN_COINS, unused = 0, firstByte = 0, model = E_MODEL_NONE, behavior = id_bhvTenCoinsSpawn },
     })
 end
 

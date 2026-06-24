@@ -144,10 +144,8 @@ Gfx *geo_badge_material(s32 callContext, struct GraphNode *node, UNUSED void *co
 #define MB64_Y_OFFSET_90        ((90.0f / 256.0f) * MB64_TILE_SCALE_F)
 #define MB64_Y_OFFSET_65        ((65.0f / 256.0f) * MB64_TILE_SCALE_F)
 #define MB64_MAKER_MODEL_SCALE  (MB64_TILE_SCALE_F / 256.0f)
-#define MB64_ONOFF_COLOR_RED 0
-#define MB64_ONOFF_COLOR_BLUE 1
-#define MB64_ONOFF_COLOR_YELLOW 2
-#define MB64_ONOFF_COLOR_COUNT 3
+#define MB64_ONOFF_RENDER_COLOR_YELLOW MB64_ONOFF_COLOR_COUNT
+#define MB64_ONOFF_RENDER_COLOR_COUNT (MB64_ONOFF_COLOR_COUNT + 1)
 #define MB64_ONOFF_INACTIVE_INDEX 0
 #define MB64_ONOFF_ACTIVE_INDEX 1
 #define MB64_ONOFF_STATE_COUNT 2
@@ -379,10 +377,12 @@ static const char *mb64_imbue_name(u8 imbue) {
 
 static const char *mb64_tree_variant_name(u8 bparam) {
     switch (bparam) {
-        case 0: return "bubbly";
-        case 1: return "palm";
-        case 2: return "spiky";
-        case 3: return "snow";
+        case MB64_TREE_TYPE_BUBBLY: return "bubbly";
+        case MB64_TREE_TYPE_PALM: return "palm";
+        case MB64_TREE_TYPE_SPIKY: return "spiky";
+        case MB64_TREE_TYPE_SNOWY: return "snow";
+        case MB64_TREE_TYPE_FARM: return "farm";
+        case MB64_TREE_TYPE_DEAD: return "dead";
         default: return "unknown";
     }
 }
@@ -587,19 +587,19 @@ static const char *mb64_onoff_color_name(u8 bparam) {
     switch (bparam) {
         case MB64_ONOFF_COLOR_RED: return "red";
         case MB64_ONOFF_COLOR_BLUE: return "blue";
-        case MB64_ONOFF_COLOR_YELLOW: return "yellow";
+        case MB64_ONOFF_RENDER_COLOR_YELLOW: return "yellow";
         default: return "unknown";
     }
 }
 
 static const char *mb64_coin_formation_shape_name(u8 bparam) {
-    switch (bparam & 0x07) {
-        case 0: return "horizontal_line";
-        case COIN_FORMATION_FLAG_VERTICAL: return "vertical_line";
-        case COIN_FORMATION_FLAG_RING: return "horizontal_ring";
-        case COIN_FORMATION_FLAG_RING | COIN_FORMATION_FLAG_VERTICAL: return "vertical_ring";
-        case COIN_FORMATION_FLAG_ARROW: return "arrow";
-        case 5: return "reservoir";
+    switch (bparam & MB64_COIN_FORMATION_SHAPE_MASK) {
+        case MB64_COIN_FORMATION_SHAPE_HORIZONTAL_LINE: return "horizontal_line";
+        case MB64_COIN_FORMATION_SHAPE_VERTICAL_LINE: return "vertical_line";
+        case MB64_COIN_FORMATION_SHAPE_HORIZONTAL_RING: return "horizontal_ring";
+        case MB64_COIN_FORMATION_SHAPE_VERTICAL_RING: return "vertical_ring";
+        case MB64_COIN_FORMATION_SHAPE_ARROW: return "arrow";
+        case MB64_COIN_FORMATION_SHAPE_RESERVOIR: return "reservoir";
         default: return "unknown";
     }
 }
@@ -666,7 +666,7 @@ static void mb64_object_semantic_summary(const mb64_obj_t *src, char *out, size_
             return;
         case MB64_OBJECT_TYPE_WOODPLAT:
             snprintf(out, outSize, "semantic=woodplat_variant:%s height=%.1f imbue_semantic=%s",
-                     src->bparam == 1 ? "fat" : "thin",
+                     src->bparam == MB64_WOODPLAT_FULL ? "full" : "thin",
                      mb64_woodplat_piece_height(src->bparam), mb64_imbue_name(src->imbue));
             return;
         case MB64_OBJECT_TYPE_CONVEYOR:
@@ -897,28 +897,28 @@ static bool mb64_coin_formation_offset(s32 index, s32 shape, Vec3i pos) {
     pos[2] = 0;
     bool spawnCoin = true;
 
-    switch (shape & 0x07) {
-        case COIN_FORMATION_FLAG_VERTICAL:
+    switch (shape & MB64_COIN_FORMATION_SHAPE_MASK) {
+        case MB64_COIN_FORMATION_SHAPE_VERTICAL_LINE:
             pos[1] = mb64_coin_offset(index << 7);
             if (index > 4) { spawnCoin = false; }
             break;
-        case COIN_FORMATION_FLAG_RING:
+        case MB64_COIN_FORMATION_SHAPE_HORIZONTAL_RING:
             pos[0] = mb64_coin_offset(sins(index << 13) * 300.0f);
             pos[2] = mb64_coin_offset(coss(index << 13) * 300.0f);
             break;
-        case COIN_FORMATION_FLAG_RING | COIN_FORMATION_FLAG_VERTICAL:
+        case MB64_COIN_FORMATION_SHAPE_VERTICAL_RING:
             pos[0] = mb64_coin_offset(coss(index << 13) * 200.0f);
             pos[1] = mb64_coin_offset(sins(index << 13) * 200.0f + 256.0f);
             break;
-        case COIN_FORMATION_FLAG_ARROW:
+        case MB64_COIN_FORMATION_SHAPE_ARROW:
             pos[0] = mb64_coin_offset(sMb64CoinArrowPositions[index][0]);
             pos[2] = mb64_coin_offset(sMb64CoinArrowPositions[index][1]);
             break;
-        case 5:
+        case MB64_COIN_FORMATION_SHAPE_RESERVOIR:
             pos[0] = mb64_coin_offset(sMb64CoinReservoirPositions[index][0]);
             pos[2] = mb64_coin_offset(sMb64CoinReservoirPositions[index][1]);
             break;
-        case 0:
+        case MB64_COIN_FORMATION_SHAPE_HORIZONTAL_LINE:
         default:
             pos[2] = mb64_coin_offset(160.0f * (index - 2));
             if (index > 4) { spawnCoin = false; }
@@ -1101,23 +1101,14 @@ static void mb64_init_platform_trajectory(struct Object *obj, const mb64_obj_t *
     obj->oMoveAngleYaw = obj->oFaceAngleYaw;
 }
 
-enum Mb64TreeType {
-    MB64_TREE_TYPE_BUBBLY = 0,
-    MB64_TREE_TYPE_PALM = 1,
-    MB64_TREE_TYPE_SPIKY = 2,
-    MB64_TREE_TYPE_SNOW = 3,
-    MB64_TREE_TYPE_BUBBLY_1 = 4,
-    MB64_TREE_TYPE_SPIKY_1 = 5,
-};
-
 static enum ModelExtendedId mb64_tree_model_for_param(u8 bparam) {
     switch (bparam) {
         case MB64_TREE_TYPE_BUBBLY: return E_MODEL_MAKER_TREE_1;
         case MB64_TREE_TYPE_PALM: return E_MODEL_MAKER_TREE_2;
         case MB64_TREE_TYPE_SPIKY: return E_MODEL_MAKER_TREE_3;
-        case MB64_TREE_TYPE_SNOW: return E_MODEL_MAKER_TREE_4;
-        case MB64_TREE_TYPE_BUBBLY_1: return E_MODEL_MAKER_TREE_5;
-        case MB64_TREE_TYPE_SPIKY_1: return E_MODEL_MAKER_TREE_6;
+        case MB64_TREE_TYPE_SNOWY: return E_MODEL_MAKER_TREE_4;
+        case MB64_TREE_TYPE_FARM: return E_MODEL_MAKER_TREE_5;
+        case MB64_TREE_TYPE_DEAD: return E_MODEL_MAKER_TREE_6;
         default: return E_MODEL_ERROR_MODEL;
     }
 }
@@ -1588,9 +1579,9 @@ void mb64_objects_get_hidden_star_gate_diagnostics(struct Mb64HiddenStarGateDiag
     memset(diag, 0, sizeof(*diag));
 
     struct GraphNode *thinWoodPlat =
-        (struct GraphNode *) mb64_woodplat_display_list_node_for_param(0);
-    struct GraphNode *fatWoodPlat =
-        (struct GraphNode *) mb64_woodplat_display_list_node_for_param(1);
+        (struct GraphNode *) mb64_woodplat_display_list_node_for_param(MB64_WOODPLAT_THIN);
+    struct GraphNode *fullWoodPlat =
+        (struct GraphNode *) mb64_woodplat_display_list_node_for_param(MB64_WOODPLAT_FULL);
 
     for (u32 i = 0; i < sSpawnedObjectCount; i++) {
         if (sSpawnedObjectExpectedTypes[i] != MB64_OBJECT_TYPE_TRIGGER_STAR) {
@@ -1610,7 +1601,7 @@ void mb64_objects_get_hidden_star_gate_diagnostics(struct Mb64HiddenStarGateDiag
         const bool woodplatVisual =
             obj_has_behavior(obj, bhvMb64WoodPlat) ||
             obj->header.gfx.sharedChild == thinWoodPlat ||
-            obj->header.gfx.sharedChild == fatWoodPlat;
+            obj->header.gfx.sharedChild == fullWoodPlat;
 
         if (!correctType) {
             diag->wrongTypeHolders++;
@@ -1960,7 +1951,7 @@ static struct GraphNodeDisplayList *mb64_woodplat_display_list_node_for_param(u8
         sFatNode.displayList = fatplat_thickwood_mesh_layer_1;
         sInitialized = true;
     }
-    return bparam == 1 ? &sFatNode : &sWoodNode;
+    return bparam == MB64_WOODPLAT_FULL ? &sFatNode : &sWoodNode;
 }
 
 static Gfx *mb64_conveyor_display_list_for_param(u8 bparam) {
@@ -1987,27 +1978,27 @@ static Gfx *mb64_conveyor_display_list_for_param(u8 bparam) {
 }
 
 static Gfx *mb64_onoff_block_display_list(u8 bparam, bool active) {
-    const u8 color = bparam < MB64_ONOFF_COLOR_COUNT ? bparam : MB64_ONOFF_COLOR_YELLOW;
+    const u8 color = bparam < MB64_ONOFF_COLOR_COUNT ? bparam : MB64_ONOFF_RENDER_COLOR_YELLOW;
     if (active) {
         switch (color) {
             case MB64_ONOFF_COLOR_BLUE: return (Gfx *) onoffblock2_000_displaylist_mesh_layer_1_mat_override_blueblock_0;
-            case MB64_ONOFF_COLOR_YELLOW: return (Gfx *) onoffblock2_000_displaylist_mesh_layer_1_mat_override_yellowblock_1;
+            case MB64_ONOFF_RENDER_COLOR_YELLOW: return (Gfx *) onoffblock2_000_displaylist_mesh_layer_1_mat_override_yellowblock_1;
             default: return (Gfx *) onoffblock2_000_displaylist_mesh_layer_1;
         }
     }
     switch (color) {
         case MB64_ONOFF_COLOR_BLUE: return (Gfx *) onoffblock1_000_displaylist_mesh_layer_1_mat_override_blueblock_0;
-        case MB64_ONOFF_COLOR_YELLOW: return (Gfx *) onoffblock1_000_displaylist_mesh_layer_1_mat_override_yellowblock_1;
+        case MB64_ONOFF_RENDER_COLOR_YELLOW: return (Gfx *) onoffblock1_000_displaylist_mesh_layer_1_mat_override_yellowblock_1;
         default: return (Gfx *) onoffblock1_000_displaylist_mesh_layer_1;
     }
 }
 
 static struct GraphNodeDisplayList *mb64_onoff_block_display_list_node(u8 bparam, bool active) {
-    static struct GraphNodeDisplayList sNodes[MB64_ONOFF_STATE_COUNT][MB64_ONOFF_COLOR_COUNT];
+    static struct GraphNodeDisplayList sNodes[MB64_ONOFF_STATE_COUNT][MB64_ONOFF_RENDER_COLOR_COUNT];
     static bool sInitialized = false;
     if (!sInitialized) {
         for (u8 activeIndex = 0; activeIndex < MB64_ONOFF_STATE_COUNT; activeIndex++) {
-            for (u8 color = 0; color < MB64_ONOFF_COLOR_COUNT; color++) {
+            for (u8 color = 0; color < MB64_ONOFF_RENDER_COLOR_COUNT; color++) {
                 init_scene_graph_node_links(&sNodes[activeIndex][color].node, GRAPH_NODE_TYPE_DISPLAY_LIST);
                 sNodes[activeIndex][color].node.flags =
                     (LAYER_OPAQUE << 8) | (sNodes[activeIndex][color].node.flags & 0xFF);
@@ -2017,7 +2008,7 @@ static struct GraphNodeDisplayList *mb64_onoff_block_display_list_node(u8 bparam
         }
         sInitialized = true;
     }
-    const u8 color = bparam < MB64_ONOFF_COLOR_COUNT ? bparam : MB64_ONOFF_COLOR_YELLOW;
+    const u8 color = bparam < MB64_ONOFF_COLOR_COUNT ? bparam : MB64_ONOFF_RENDER_COLOR_YELLOW;
     return &sNodes[active ? MB64_ONOFF_ACTIVE_INDEX : MB64_ONOFF_INACTIVE_INDEX][color];
 }
 
@@ -2053,7 +2044,7 @@ static void mb64_apply_onoff_block_visual(struct Object *obj, bool active) {
     obj->collisionData = (Collision *) segmented_to_virtual(onoffblock_collision);
     obj->oAnimState = obj->oBehParams2ndByte < MB64_ONOFF_COLOR_COUNT
         ? obj->oBehParams2ndByte
-        : MB64_ONOFF_COLOR_YELLOW;
+        : MB64_ONOFF_RENDER_COLOR_YELLOW;
     obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
@@ -2413,15 +2404,16 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
 
         case MB64_OBJECT_TYPE_BUTTON:
             obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
-                src->bparam != 0 ? onoffbutton_000_displaylist_mesh_layer_1_mat_override_blueswitch_0
-                                 : onoffbutton_000_displaylist_mesh_layer_1,
+                mb64_onoff_state_from_bparam(src->bparam) == MB64_ONOFF_COLOR_BLUE
+                    ? onoffbutton_000_displaylist_mesh_layer_1_mat_override_blueswitch_0
+                    : onoffbutton_000_displaylist_mesh_layer_1,
                 LAYER_OPAQUE);
             obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
             obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
             break;
 
         case MB64_OBJECT_TYPE_ON_OFF_BLOCK:
-            mb64_apply_onoff_block_visual(obj, src->bparam != 0 ? sMb64PlayOnOff : !sMb64PlayOnOff);
+            mb64_apply_onoff_block_visual(obj, mb64_onoff_block_is_active(src->bparam, sMb64PlayOnOff));
             break;
 
         case MB64_OBJECT_TYPE_PLATFORM_LOOPING:
@@ -2795,7 +2787,7 @@ static void mb64_woodplat_check_above(void) {
     struct Object *platform;
     f32 dist;
 
-    if (o->oBehParams2ndByte != 1) {
+    if (o->oBehParams2ndByte != MB64_WOODPLAT_FULL) {
         return;
     }
 
@@ -3095,22 +3087,22 @@ void bhv_mb64_fire_spinner_loop(void) {
     }
 
     switch (o->oAction) {
-        case 0:
-            o->oAction = 1;
+        case MB64_FIRE_SPINNER_ACT_INIT:
+            o->oAction = MB64_FIRE_SPINNER_ACT_SPAWN_ARMS;
             break;
-        case 1:
+        case MB64_FIRE_SPINNER_ACT_SPAWN_ARMS:
             mb64_fire_spinner_spawn_arm(config, 0);
             mb64_fire_spinner_spawn_arm(config, -0x8000);
             o->oAngleVelYaw = 0;
             o->oMoveAngleYaw = 0;
-            o->oAction = 2;
+            o->oAction = MB64_FIRE_SPINNER_ACT_ROTATE;
             break;
-        case 2:
+        case MB64_FIRE_SPINNER_ACT_ROTATE:
             o->oAngleVelYaw = config->rotation_speed;
             o->oMoveAngleYaw += o->oAngleVelYaw;
             break;
-        case 3:
-            o->oAction = 0;
+        case MB64_FIRE_SPINNER_ACT_RESET:
+            o->oAction = MB64_FIRE_SPINNER_ACT_INIT;
             break;
     }
 }
@@ -4584,12 +4576,12 @@ void bhv_mb64_badge_loop(void) {
     const u8 marioLevelupDance = mb64_badge_mario_is_collecting();
 
     switch (o->oAction) {
-        case 0:
+        case MB64_BADGE_ACT_WAIT:
             if (!mb64_badge_should_collect(equipped, overlapsMario, marioLevelupDance)) {
                 break;
             }
 
-            o->oAction = 1;
+            o->oAction = MB64_BADGE_ACT_COLLECT;
             o->oHomeY = 1.0f;
             if (!equipped && badgeId < 32) {
                 sMb64BadgeSessionEquipped |= (1u << badgeId);
@@ -4600,7 +4592,7 @@ void bhv_mb64_badge_loop(void) {
             }
             break;
 
-        case 1:
+        case MB64_BADGE_ACT_COLLECT:
             o->oAngleVelYaw += config->spin_accel;
             o->oFaceAngleYaw += o->oAngleVelYaw;
             cur_obj_scale(o->oHomeY);
@@ -4630,7 +4622,7 @@ void bhv_mb64_powerup_init(void) {
 
     obj_set_hitbox(o, &hitbox);
     o->oDrawingDistance = config->drawing_distance;
-    if (o->oBehParams2ndByte != 0) {
+    if (o->oBehParams2ndByte != MB64_POWERUP_TYPE_CROWBAR) {
         o->oGraphYOffset = config->mask_graph_y_offset;
     }
 }
@@ -4638,7 +4630,7 @@ void bhv_mb64_powerup_init(void) {
 void bhv_mb64_powerup_loop(void) {
     const mb64_powerup_config_t *config = mb64_powerup_config();
 
-    if (o->oAction == 0) {
+    if (o->oAction == MB64_POWERUP_ACT_AVAILABLE) {
         if (mb64_powerup_should_sparkle(o->oDistanceToMario, gGlobalTimer)) {
             spawn_object(o, MODEL_NONE, bhvSparkleSpawn);
         }
@@ -4651,10 +4643,11 @@ void bhv_mb64_powerup_loop(void) {
             (void) power;
             play_sound(SOUND_MENU_EXIT_PIPE, gGlobalSoundSource);
             o->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
-            o->oAction = 1;
+            o->oAction = MB64_POWERUP_ACT_RESPAWN_WAIT;
         }
-    } else if (o->oAction == 1 && mb64_powerup_should_respawn(o->oTimer)) {
-        o->oAction = 0;
+    } else if (o->oAction == MB64_POWERUP_ACT_RESPAWN_WAIT &&
+               mb64_powerup_should_respawn(o->oTimer)) {
+        o->oAction = MB64_POWERUP_ACT_AVAILABLE;
         o->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     }
 }
@@ -5143,16 +5136,16 @@ void bhv_mb64_onoff_button_loop(void) {
     }
 
     switch (cur->oAction) {
-        case 0:
+        case MB64_ONOFF_BUTTON_ACT_INIT:
             cur->oAnimState = mb64_onoff_button_initial_anim_state(cur->oBehParams2ndByte);
-            cur->oAction = 1;
+            cur->oAction = MB64_ONOFF_BUTTON_ACT_RISE;
             if (mb64_onoff_button_is_pressed(cur->oAnimState, sMb64PlayOnOff)) {
                 cur->header.gfx.scale[1] = pressedScale;
-                cur->oAction = 2;
+                cur->oAction = MB64_ONOFF_BUTTON_ACT_PRESSED;
             }
             break;
 
-        case 1:
+        case MB64_ONOFF_BUTTON_ACT_RISE:
             cur->header.gfx.scale[1] = approach_f32_symmetric(cur->header.gfx.scale[1], baseScale, scaleStep);
             for (u8 i = 0; i < MAX_PLAYERS; i++) {
                 if (!is_player_active(&gMarioStates[i])) {
@@ -5165,14 +5158,14 @@ void bhv_mb64_onoff_button_loop(void) {
                 }
             }
             if (mb64_onoff_button_is_pressed(cur->oAnimState, sMb64PlayOnOff)) {
-                cur->oAction = 2;
+                cur->oAction = MB64_ONOFF_BUTTON_ACT_PRESSED;
             }
             break;
 
-        case 2:
+        case MB64_ONOFF_BUTTON_ACT_PRESSED:
             cur->header.gfx.scale[1] = approach_f32_symmetric(cur->header.gfx.scale[1], pressedScale, scaleStep);
             if (mb64_onoff_button_should_rise(cur->oBehParams2ndByte, sMb64PlayOnOff)) {
-                cur->oAction = 1;
+                cur->oAction = MB64_ONOFF_BUTTON_ACT_RISE;
             }
             break;
     }
@@ -5242,8 +5235,9 @@ void bhv_mb64_floor_switch_hidden_objects_loop(void) {
             break;
 
         case PURPLE_SWITCH_TICKING:
-            if (cur->oBehParams2ndByte != 0) {
-                if (cur->oBehParams2ndByte == 1 && !anyPlayerOnPlatform) {
+            if (cur->oBehParams2ndByte != MB64_FLOOR_SWITCH_TIMER_PERMANENT) {
+                if (cur->oBehParams2ndByte == MB64_FLOOR_SWITCH_TIMER_PRESSURE &&
+                    !anyPlayerOnPlatform) {
                     cur->oAction++;
                 } else {
                     if (cur->oTimer < mb64_floor_switch_fast_tick_threshold(doubleTime)) {

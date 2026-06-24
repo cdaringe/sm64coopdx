@@ -7,6 +7,17 @@
 #include "mb64_tile_types.h"
 #include "mb64_units.h"
 
+#define MB64_E2E_TARGET_LOW_BULLY_MAX_GRID_Y 5
+#define MB64_E2E_TARGET_HIGH_POKEY_MIN_GRID_Y 9
+#define MB64_E2E_TARGET_HIGH_YELLOW_COIN_MIN_GRID_Y 9
+#define MB64_E2E_TARGET_HIGH_RED_COIN_MIN_GRID_Y 5
+#define MB64_E2E_TARGET_LOW_COIN_FORMATION_MAX_GRID_Y 5
+#define MB64_E2E_TARGET_DISTANT_TREE_MIN_GRID_Y 15
+#define MB64_E2E_TARGET_NEAR_SPAWN_PALM_GRID_Y 9
+#define MB64_E2E_TARGET_NEAR_SPAWN_PALM_MAX_GRID_Z 20
+#define MB64_E2E_TARGET_CHATEAU_TIMED_BOX_MIN_GRID_Y 40
+#define MB64_E2E_TARGET_CHATEAU_TIMED_BOX_MAX_GRID_Z 8
+
 static const mb64_tile_t *mb64_e2e_targets_tile_at(const mb64_level_t *level, u8 x, int y, u8 z) {
     if (level == NULL || level->tiles == NULL) { return NULL; }
     if ((u32)x >= MB64_GRID_SIZE || y < 0 || (u32)y >= MB64_GRID_SIZE || (u32)z >= MB64_GRID_SIZE) {
@@ -25,6 +36,19 @@ bool mb64_e2e_target_is_big_chill_bully(const char *target) {
     return target != NULL &&
            (strcmp(target, "big_chill_bully") == 0 ||
             strcmp(target, "chateau_big_chill_bully") == 0);
+}
+
+static bool mb64_e2e_targets_box_spawns_yellow_coins(const mb64_level_t *level,
+                                                     const mb64_obj_t *obj) {
+    if (level == NULL || obj == NULL || obj->type != MB64_OBJECT_TYPE_EXCL_BOX) {
+        return false;
+    }
+    const mb64_exclamation_box_content_t *content =
+        mb64_exclamation_box_content(level->header.game, obj->bparam);
+    return content != NULL &&
+           (content->behavior == MB64_EXCLAMATION_BOX_BEHAVIOR_SINGLE_COIN ||
+            content->behavior == MB64_EXCLAMATION_BOX_BEHAVIOR_THREE_COINS ||
+            content->behavior == MB64_EXCLAMATION_BOX_BEHAVIOR_TEN_COINS);
 }
 
 const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
@@ -87,7 +111,7 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         if (isBully && firstBully == NULL) {
             firstBully = obj;
         }
-        if (isBully && obj->y <= 5 && lowBully == NULL) {
+        if (isBully && obj->y <= MB64_E2E_TARGET_LOW_BULLY_MAX_GRID_Y && lowBully == NULL) {
             lowBully = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_BIG_CHILL_BULLY && firstBigChillBully == NULL) {
@@ -119,7 +143,8 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         if (obj->type == MB64_OBJECT_TYPE_POKEY && firstPokey == NULL) {
             firstPokey = obj;
         }
-        if (obj->type == MB64_OBJECT_TYPE_POKEY && obj->y >= 9 && highPokey == NULL) {
+        if (obj->type == MB64_OBJECT_TYPE_POKEY &&
+            obj->y >= MB64_E2E_TARGET_HIGH_POKEY_MIN_GRID_Y && highPokey == NULL) {
             highPokey = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_STAR && firstStar == NULL) {
@@ -131,13 +156,15 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         if (obj->type == MB64_OBJECT_TYPE_COIN && firstYellowCoin == NULL) {
             firstYellowCoin = obj;
         }
-        if (obj->type == MB64_OBJECT_TYPE_COIN && obj->y >= 9 && highYellowCoin == NULL) {
+        if (obj->type == MB64_OBJECT_TYPE_COIN &&
+            obj->y >= MB64_E2E_TARGET_HIGH_YELLOW_COIN_MIN_GRID_Y && highYellowCoin == NULL) {
             highYellowCoin = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_RED_COIN && firstRedCoin == NULL) {
             firstRedCoin = obj;
         }
-        if (obj->type == MB64_OBJECT_TYPE_RED_COIN && obj->y >= 5 && highRedCoin == NULL) {
+        if (obj->type == MB64_OBJECT_TYPE_RED_COIN &&
+            obj->y >= MB64_E2E_TARGET_HIGH_RED_COIN_MIN_GRID_Y && highRedCoin == NULL) {
             highRedCoin = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_BLUE_COIN && firstBlueCoin == NULL) {
@@ -149,7 +176,8 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         if (obj->type == MB64_OBJECT_TYPE_COIN_FORMATION && firstCoinFormation == NULL) {
             firstCoinFormation = obj;
         }
-        if (obj->type == MB64_OBJECT_TYPE_COIN_FORMATION && obj->y <= 5 && lowCoinFormation == NULL) {
+        if (obj->type == MB64_OBJECT_TYPE_COIN_FORMATION &&
+            obj->y <= MB64_E2E_TARGET_LOW_COIN_FORMATION_MAX_GRID_Y && lowCoinFormation == NULL) {
             lowCoinFormation = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_PLATFORM_TRACK && firstPlatformTrack == NULL) {
@@ -169,7 +197,8 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         if (obj->type == MB64_OBJECT_TYPE_WOODPLAT && firstWoodPlat == NULL) {
             firstWoodPlat = obj;
         }
-        if (obj->type == MB64_OBJECT_TYPE_WOODPLAT && obj->bparam == 1 && firstFatWoodPlat == NULL) {
+        if (obj->type == MB64_OBJECT_TYPE_WOODPLAT &&
+            obj->bparam == MB64_WOODPLAT_FULL && firstFatWoodPlat == NULL) {
             firstFatWoodPlat = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_ON_OFF_BLOCK && firstOnOffBlock == NULL) {
@@ -188,7 +217,8 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
             firstTimedBox = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_TIMED_BOX && chateauNearTimedBox == NULL &&
-            obj->y >= 40 && obj->z <= 8) {
+            obj->y >= MB64_E2E_TARGET_CHATEAU_TIMED_BOX_MIN_GRID_Y &&
+            obj->z <= MB64_E2E_TARGET_CHATEAU_TIMED_BOX_MAX_GRID_Z) {
             chateauNearTimedBox = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_RFBOX && firstRfbox == NULL) {
@@ -203,7 +233,8 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         if (obj->type == MB64_OBJECT_TYPE_PURPLE_SWITCH && firstPurpleSwitch == NULL) {
             firstPurpleSwitch = obj;
         }
-        if (obj->type == MB64_OBJECT_TYPE_ON_OFF_BLOCK && obj->bparam == 0 && chateauPurpleSwitchBlock == NULL) {
+        if (obj->type == MB64_OBJECT_TYPE_ON_OFF_BLOCK &&
+            obj->bparam == MB64_ONOFF_COLOR_RED && chateauPurpleSwitchBlock == NULL) {
             for (u32 j = 0; j < level->header.object_count; j++) {
                 const mb64_obj_t *other = &level->objects[j];
                 if (other->type == MB64_OBJECT_TYPE_PURPLE_SWITCH &&
@@ -226,7 +257,7 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         if (obj->type == MB64_OBJECT_TYPE_ON_OFF_BLOCK && chateauOnOffCoinBox == NULL) {
             for (u32 j = 0; j < level->header.object_count; j++) {
                 const mb64_obj_t *other = &level->objects[j];
-                if (other->type == MB64_OBJECT_TYPE_EXCL_BOX && other->bparam >= 4 &&
+                if (mb64_e2e_targets_box_spawns_yellow_coins(level, other) &&
                     other->x == obj->x && other->y == obj->y && other->z == obj->z) {
                     chateauOnOffCoinBox = other;
                     break;
@@ -236,7 +267,8 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         if (obj->type == MB64_OBJECT_TYPE_TREE && firstTree == NULL) {
             firstTree = obj;
         }
-        if (obj->type == MB64_OBJECT_TYPE_TREE && obj->y >= 15 && distantTree == NULL) {
+        if (obj->type == MB64_OBJECT_TYPE_TREE &&
+            obj->y >= MB64_E2E_TARGET_DISTANT_TREE_MIN_GRID_Y && distantTree == NULL) {
             distantTree = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_TREE && stoneTree == NULL) {
@@ -244,15 +276,17 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
             if (under == NULL) {
                 under = mb64_e2e_targets_tile_at(level, obj->x, obj->y, obj->z);
             }
-            if (under != NULL && under->mat == 2) {
+            if (under != NULL && under->mat == MB64_THEME_MATERIAL_SLOT_ROCK) {
                 stoneTree = obj;
             }
         }
-        if (obj->type == MB64_OBJECT_TYPE_TREE && obj->bparam == 1 && obj->y == 9 && obj->z <= 20) {
+        if (obj->type == MB64_OBJECT_TYPE_TREE && obj->bparam == MB64_TREE_TYPE_PALM &&
+            obj->y == MB64_E2E_TARGET_NEAR_SPAWN_PALM_GRID_Y &&
+            obj->z <= MB64_E2E_TARGET_NEAR_SPAWN_PALM_MAX_GRID_Z) {
             nearSpawnPalm = obj;
         } else if (obj->type == MB64_OBJECT_TYPE_BUTTON) {
             if (firstSwitch == NULL) { firstSwitch = obj; }
-            if (obj->bparam == 1) { blueSwitch = obj; }
+            if (obj->bparam == MB64_ONOFF_COLOR_BLUE) { blueSwitch = obj; }
         }
     }
     if (target != NULL && strcmp(target, "bully") == 0) {

@@ -6023,7 +6023,7 @@ static f32 mb64_e2e_woodplat_expected_height(struct Object *controller) {
     f32 height = 0.0f;
     struct Object *cur = controller;
     while (cur != NULL) {
-        height += cur->oBehParams2ndByte == 1 ? 256.0f : 96.0f;
+        height += mb64_woodplat_piece_height(cur->oBehParams2ndByte);
         cur = cur->oWoodPlatAbovePlatform;
     }
     return height;
@@ -6140,7 +6140,7 @@ static struct Object *mb64_e2e_find_red_onoff_block_object(void) {
         struct Object *obj = &gObjectPool[i];
         if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
             obj->behavior != behavior ||
-            obj->oBehParams2ndByte != 0) {
+            obj->oBehParams2ndByte != MB64_ONOFF_COLOR_RED) {
             continue;
         }
         return obj;
@@ -9115,7 +9115,7 @@ static bool mb64_e2e_focus_basic_ground(const char *target) {
     if (gMb64Level->tiles != NULL) {
         for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
             const mb64_tile_t *tile = &gMb64Level->tiles[i];
-            if (tile->type == 0) {
+            if (tile->type == TILE_TYPE_EMPTY) {
                 continue;
             }
             if (!any || tile->x < minX) { minX = tile->x; }
@@ -9162,7 +9162,7 @@ static bool mb64_e2e_focus_collision_debug_wall(const char *target) {
 
     for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
         const mb64_tile_t *floorTile = &gMb64Level->tiles[i];
-        if (!mb64_tile_has_collision(floorTile) || floorTile->type == 0 ||
+        if (!mb64_tile_has_collision(floorTile) || floorTile->type == TILE_TYPE_EMPTY ||
             mb64_e2e_collision_tile_at(floorTile->x, floorTile->y + 1, floorTile->z)) {
             continue;
         }
@@ -9248,7 +9248,7 @@ static bool mb64_e2e_focus_chateau_skybox(const char *target) {
     s32 bestScore = -0x7fffffff;
     for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
         const mb64_tile_t *tile = &gMb64Level->tiles[i];
-        if (!mb64_tile_has_collision(tile) || tile->type == 0) {
+        if (!mb64_tile_has_collision(tile) || tile->type == TILE_TYPE_EMPTY) {
             continue;
         }
         const u8 sideMaterial = mb64_resolve_tile_material(gMb64Level, tile, FALSE);
@@ -9524,7 +9524,7 @@ static bool mb64_e2e_focus_mario_visibility(const char *target) {
         Vec3f candidatePos;
         for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
             const mb64_tile_t *tile = &gMb64Level->tiles[i];
-            if (!mb64_tile_has_collision(tile) || tile->type == 0 ||
+            if (!mb64_tile_has_collision(tile) || tile->type == TILE_TYPE_EMPTY ||
                 tile->y >= MB64_E2E_GRID_SIZE - 2 ||
                 mb64_e2e_tile_at(tile->x, tile->y + 1, tile->z) != NULL) {
                 continue;
@@ -9633,7 +9633,7 @@ static const mb64_tile_t *mb64_e2e_find_section_tile(const char *target) {
     bool any = false;
     for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
         const mb64_tile_t *tile = &gMb64Level->tiles[i];
-        if (!mb64_tile_has_collision(tile) || tile->type == 0) {
+        if (!mb64_tile_has_collision(tile) || tile->type == TILE_TYPE_EMPTY) {
             continue;
         }
         if (tile->x < minX) { minX = tile->x; }
@@ -9661,7 +9661,7 @@ static const mb64_tile_t *mb64_e2e_find_section_tile(const char *target) {
     s32 bestScore = 0x7fffffff;
     for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
         const mb64_tile_t *tile = &gMb64Level->tiles[i];
-        if (!mb64_tile_has_collision(tile) || tile->type == 0) {
+        if (!mb64_tile_has_collision(tile) || tile->type == TILE_TYPE_EMPTY) {
             continue;
         }
         s32 dx = (s32)tile->x - targetX;
@@ -9689,27 +9689,27 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
         u8 rot;
     };
     static const struct Mb64E2eTileTarget shapedTargets[] = {
-        { "shaped_slope_rot1", TILE_TYPE_SLOPE, 1 },
-        { "shaped_slope_rot2", TILE_TYPE_SLOPE, 2 },
-        { "shaped_slope_rot3", TILE_TYPE_SLOPE, 3 },
-        { "shaped_dslope_rot1", TILE_TYPE_DSLOPE, 1 },
-        { "shaped_dslope_rot2", TILE_TYPE_DSLOPE, 2 },
-        { "shaped_dslope_rot3", TILE_TYPE_DSLOPE, 3 },
-        { "shaped_slab_rot1", TILE_TYPE_SLAB, 1 },
-        { "shaped_slab_rot2", TILE_TYPE_SLAB, 2 },
-        { "shaped_slab_rot3", TILE_TYPE_SLAB, 3 },
-        { "shaped_corner_rot1", TILE_TYPE_CORNER, 1 },
-        { "shaped_corner_rot2", TILE_TYPE_CORNER, 2 },
-        { "shaped_corner_rot3", TILE_TYPE_CORNER, 3 },
-        { "shaped_ugentle_rot1", TILE_TYPE_UGENTLE, 1 },
-        { "shaped_ugentle_rot2", TILE_TYPE_UGENTLE, 2 },
-        { "shaped_ugentle_rot3", TILE_TYPE_UGENTLE, 3 },
-        { "shaped_sslope_rot1", TILE_TYPE_SSLOPE, 1 },
-        { "shaped_sslope_rot2", TILE_TYPE_SSLOPE, 2 },
-        { "shaped_sslope_rot3", TILE_TYPE_SSLOPE, 3 },
-        { "shaped_sslab_rot1", TILE_TYPE_SSLAB, 1 },
-        { "shaped_sslab_rot2", TILE_TYPE_SSLAB, 2 },
-        { "shaped_sslab_rot3", TILE_TYPE_SSLAB, 3 },
+        { "shaped_slope_rot1", TILE_TYPE_SLOPE, MB64_TILE_ROT_90 },
+        { "shaped_slope_rot2", TILE_TYPE_SLOPE, MB64_TILE_ROT_180 },
+        { "shaped_slope_rot3", TILE_TYPE_SLOPE, MB64_TILE_ROT_270 },
+        { "shaped_dslope_rot1", TILE_TYPE_DSLOPE, MB64_TILE_ROT_90 },
+        { "shaped_dslope_rot2", TILE_TYPE_DSLOPE, MB64_TILE_ROT_180 },
+        { "shaped_dslope_rot3", TILE_TYPE_DSLOPE, MB64_TILE_ROT_270 },
+        { "shaped_slab_rot1", TILE_TYPE_SLAB, MB64_TILE_ROT_90 },
+        { "shaped_slab_rot2", TILE_TYPE_SLAB, MB64_TILE_ROT_180 },
+        { "shaped_slab_rot3", TILE_TYPE_SLAB, MB64_TILE_ROT_270 },
+        { "shaped_corner_rot1", TILE_TYPE_CORNER, MB64_TILE_ROT_90 },
+        { "shaped_corner_rot2", TILE_TYPE_CORNER, MB64_TILE_ROT_180 },
+        { "shaped_corner_rot3", TILE_TYPE_CORNER, MB64_TILE_ROT_270 },
+        { "shaped_ugentle_rot1", TILE_TYPE_UGENTLE, MB64_TILE_ROT_90 },
+        { "shaped_ugentle_rot2", TILE_TYPE_UGENTLE, MB64_TILE_ROT_180 },
+        { "shaped_ugentle_rot3", TILE_TYPE_UGENTLE, MB64_TILE_ROT_270 },
+        { "shaped_sslope_rot1", TILE_TYPE_SSLOPE, MB64_TILE_ROT_90 },
+        { "shaped_sslope_rot2", TILE_TYPE_SSLOPE, MB64_TILE_ROT_180 },
+        { "shaped_sslope_rot3", TILE_TYPE_SSLOPE, MB64_TILE_ROT_270 },
+        { "shaped_sslab_rot1", TILE_TYPE_SSLAB, MB64_TILE_ROT_90 },
+        { "shaped_sslab_rot2", TILE_TYPE_SSLAB, MB64_TILE_ROT_180 },
+        { "shaped_sslab_rot3", TILE_TYPE_SSLAB, MB64_TILE_ROT_270 },
     };
     for (u32 targetIndex = 0; targetIndex < ARRAY_COUNT(shapedTargets); targetIndex++) {
         const struct Mb64E2eTileTarget *spec = &shapedTargets[targetIndex];
@@ -9744,7 +9744,7 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
         s32 bestScore = 0x7fffffff;
         for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
             const mb64_tile_t *tile = &gMb64Level->tiles[i];
-            if (!mb64_tile_has_collision(tile) || tile->type == 0 || tile->y < 35) {
+            if (!mb64_tile_has_collision(tile) || tile->type == TILE_TYPE_EMPTY || tile->y < 35) {
                 continue;
             }
             s32 score = ABS((s32)tile->x - 25) * 4 + ABS((s32)tile->z - 32) * 4 + ABS((s32)tile->y - 39);
@@ -9789,11 +9789,14 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
         const mb64_tile_t *fallback = NULL;
         for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
             const mb64_tile_t *tile = &gMb64Level->tiles[i];
-            if (tile->x == 22 && tile->y == 36 && tile->z == 32 && tile->type == 17) {
+            if (tile->x == 22 && tile->y == 36 && tile->z == 32 &&
+                tile->type == TILE_TYPE_DLGENTLE) {
                 return tile;
             }
-            if (fallback == NULL && tile->mat == 7 &&
-                (tile->type == 17 || tile->type == 20 || tile->type == 5) &&
+            if (fallback == NULL && tile->mat == MB64_THEME_MATERIAL_SLOT_SNOW &&
+                (tile->type == TILE_TYPE_DLGENTLE ||
+                 tile->type == TILE_TYPE_SSLAB ||
+                 tile->type == TILE_TYPE_DSLAB) &&
                 tile->x >= 20 && tile->x <= 25 && tile->y >= 34 && tile->y <= 38 &&
                 tile->z >= 30 && tile->z <= 34) {
                 fallback = tile;
@@ -9899,10 +9902,11 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
         const mb64_tile_t *tile = &gMb64Level->tiles[i];
         if (strcmp(target, "slope_rot2") == 0 &&
             (tile->type == TILE_TYPE_SLOPE || tile->type == TILE_TYPE_UGENTLE || tile->type == TILE_TYPE_LGENTLE) &&
-            tile->rot == 2) {
+            tile->rot == MB64_TILE_ROT_180) {
             return tile;
         }
-        if (strcmp(target, "fence_rotated") == 0 && tile->type == TILE_TYPE_FENCE && tile->rot != 0) {
+        if (strcmp(target, "fence_rotated") == 0 && tile->type == TILE_TYPE_FENCE &&
+            tile->rot != MB64_TILE_ROT_0) {
             return tile;
         }
         if (targetFenceRot >= 0 && tile->type == TILE_TYPE_FENCE && tile->rot == targetFenceRot) {
@@ -10280,14 +10284,15 @@ static void mb64_e2e_focus_object(void) {
                (double)gOverrideFOV);
         return;
     }
-    if (focus->type == MB64_OBJECT_TYPE_SPINDRIFT) {
+    if (focus->type == MB64_OBJECT_TYPE_WOODPLAT) {
         f32 x = focusX + 620.0f;
         f32 y = mb64_e2e_object_y(focus->y) + 360.0f;
         f32 z = focusZ + 760.0f;
         vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
         sMb64E2eFocusMarioActive = false;
         sMb64E2eHideMarioForFocus = false;
-        focusY = mb64_e2e_object_y(focus->y) + (focus->bparam == 1 ? 115.0f : 45.0f);
+        focusY = mb64_e2e_object_y(focus->y) +
+            (focus->bparam == MB64_WOODPLAT_FULL ? 115.0f : 45.0f);
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
         vec3f_set(sMb64E2eFocusCameraOffset, 620.0f, 460.0f, 760.0f);
         sMb64E2eFocusActive = true;
