@@ -48,13 +48,20 @@ s32   gMb64DebugHudEnabled = 0;
 #define HUD_PANEL_PAD 3.0f
 
 /* Emit a single line of text at (HUD_X, y) and advance y by HUD_LINE_H. */
+static f32 hud_measure_text_width(const char *msg, f32 scale) {
+    f32 width = 0.0f;
+    f32 height = 0.0f;
+    djui_hud_measure_text(msg, &width, &height);
+    return width * scale;
+}
+
 static void hud_print_line(const char *msg, f32 *y) {
-    djui_hud_print_text(msg, HUD_X, *y, HUD_SCALE);
+    djui_hud_print_text(msg, HUD_X, *y, HUD_SCALE, HUD_SCALE);
     *y += HUD_LINE_H;
 }
 
 static void hud_measure_line(const char *msg, f32 *maxWidth) {
-    f32 width = djui_hud_measure_text(msg) * HUD_SCALE;
+    f32 width = hud_measure_text_width(msg, HUD_SCALE);
     if (width > *maxWidth) {
         *maxWidth = width;
     }
@@ -126,19 +133,19 @@ static void render_mb64_e2e_stamp(void) {
     }
     if (label[0] != '\0') {
         hud_sanitize_label(displayLabel, sizeof(displayLabel), label);
-        f32 width = djui_hud_measure_text(displayLabel) * HUD_LABEL_SCALE + 10.0f;
+        f32 width = hud_measure_text_width(displayLabel, HUD_LABEL_SCALE) + 10.0f;
         djui_hud_set_color(255, 255, 255, 235);
         djui_hud_render_rect(HUD_X - 2.0f, HUD_TEST_Y - 3.0f, width, HUD_LABEL_BG_H);
         djui_hud_set_color(0, 0, 0, 255);
-        djui_hud_print_text(displayLabel, HUD_X, HUD_TEST_Y, HUD_LABEL_SCALE);
+        djui_hud_print_text(displayLabel, HUD_X, HUD_TEST_Y, HUD_LABEL_SCALE, HUD_LABEL_SCALE);
     }
     if (stamp != NULL && stamp[0] != '\0') {
         hud_sanitize_label(displayStamp, sizeof(displayStamp), stamp);
-        f32 width = djui_hud_measure_text(displayStamp) * HUD_STAMP_SCALE + 10.0f;
+        f32 width = hud_measure_text_width(displayStamp, HUD_STAMP_SCALE) + 10.0f;
         djui_hud_set_color(255, 255, 255, 235);
         djui_hud_render_rect(HUD_X - 2.0f, HUD_STAMP_Y - 3.0f, width, HUD_STAMP_BG_H);
         djui_hud_set_color(0, 0, 0, 255);
-        djui_hud_print_text(displayStamp, HUD_X, HUD_STAMP_Y, HUD_STAMP_SCALE);
+        djui_hud_print_text(displayStamp, HUD_X, HUD_STAMP_Y, HUD_STAMP_SCALE, HUD_STAMP_SCALE);
     }
 }
 

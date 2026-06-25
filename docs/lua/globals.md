@@ -137,6 +137,13 @@ on every player's end.
 
 <br />
 
+## [gHudDisplay](#gHudDisplay)
+`gHudDisplay`'s fields are listed in [HudDisplay](structs.md#HudDisplay).
+
+[:arrow_up_small:](#)
+
+<br />
+
 ## [gLevelValues](#gLevelValues)
 
 `gLevelValues`'s fields are listed in [LevelValues](structs.md#LevelValues).

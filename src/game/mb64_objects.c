@@ -2432,12 +2432,12 @@ void bhv_mb64_exclamation_box_init(void) {
     struct SyncObject* so = sync_object_init(o, SYNC_DISTANCE_ONLY_EVENTS);
     if (so != NULL) {
         so->syncDeathEvent = FALSE;
-        sync_object_init_field(o, &o->oAction);
-        sync_object_init_field(o, &o->oTimer);
-        sync_object_init_field(o, &o->oPosX);
-        sync_object_init_field(o, &o->oPosY);
-        sync_object_init_field(o, &o->oPosZ);
-        sync_object_init_field(o, &o->oExclamationBoxUnkFC);
+        sync_object_init_field(o, o->oAction);
+        sync_object_init_field(o, o->oTimer);
+        sync_object_init_field(o, o->oPosX);
+        sync_object_init_field(o, o->oPosY);
+        sync_object_init_field(o, o->oPosZ);
+        sync_object_init_field(o, o->oExclamationBoxUnkFC);
     }
     mb64_apply_exclamation_box_visual(o);
 }
@@ -2657,17 +2657,17 @@ void bhv_mb64_bullet_bill_init(void) {
     o->oBulletBillInitialMoveYaw = o->oMoveAngleYaw;
     if (!sync_object_is_initialized(o->oSyncID)) {
         sync_object_init(o, 4000.0f);
-        sync_object_init_field(o, &o->oAction);
-        sync_object_init_field(o, &o->oTimer);
-        sync_object_init_field(o, &o->oPosX);
-        sync_object_init_field(o, &o->oPosY);
-        sync_object_init_field(o, &o->oPosZ);
-        sync_object_init_field(o, &o->oMoveAngleYaw);
-        sync_object_init_field(o, &o->oFaceAngleYaw);
-        sync_object_init_field(o, &o->oFaceAnglePitch);
-        sync_object_init_field(o, &o->oFaceAngleRoll);
-        sync_object_init_field(o, &o->oForwardVel);
-        sync_object_init_field(o, &o->oMoveFlags);
+        sync_object_init_field(o, o->oAction);
+        sync_object_init_field(o, o->oTimer);
+        sync_object_init_field(o, o->oPosX);
+        sync_object_init_field(o, o->oPosY);
+        sync_object_init_field(o, o->oPosZ);
+        sync_object_init_field(o, o->oMoveAngleYaw);
+        sync_object_init_field(o, o->oFaceAngleYaw);
+        sync_object_init_field(o, o->oFaceAnglePitch);
+        sync_object_init_field(o, o->oFaceAngleRoll);
+        sync_object_init_field(o, o->oForwardVel);
+        sync_object_init_field(o, o->oMoveFlags);
     }
 }
 
@@ -3060,7 +3060,7 @@ void bhv_mb64_fire_spinner_loop(void) {
     const mb64_fire_spinner_config_t *config = mb64_fire_spinner_config();
     if (!sync_object_is_initialized(o->oSyncID)) {
         sync_object_init(o, 4000.0f);
-        sync_object_init_field(o, &o->oAngleVelYaw);
+        sync_object_init_field(o, o->oAngleVelYaw);
     }
 
     switch (o->oAction) {
@@ -5175,8 +5175,8 @@ void bhv_mb64_floor_switch_hidden_objects_loop(void) {
 
     if (!sync_object_is_initialized(cur->oSyncID)) {
         sync_object_init(cur, SYNC_DISTANCE_ONLY_EVENTS);
-        sync_object_init_field(cur, &cur->oAction);
-        sync_object_init_field(cur, &cur->oTimer);
+        sync_object_init_field(cur, cur->oAction);
+        sync_object_init_field(cur, cur->oTimer);
     }
 
     for (s32 i = 0; i < MAX_PLAYERS; i++) {
@@ -5595,13 +5595,13 @@ static void mb64_init_authored_object_sync(struct Object *obj, u32 authoredIndex
     }
 
     if (so->extraFieldCount == 0) {
-        sync_object_init_field(obj, &obj->oAction);
-        sync_object_init_field(obj, &obj->oTimer);
-        sync_object_init_field(obj, &obj->oAnimState);
-        sync_object_init_field(obj, &obj->oInteractStatus);
-        sync_object_init_field(obj, &obj->oMoveFlags);
-        sync_object_init_field(obj, &obj->oBehParams);
-        sync_object_init_field(obj, &obj->oBehParams2ndByte);
+        sync_object_init_field(obj, obj->oAction);
+        sync_object_init_field(obj, obj->oTimer);
+        sync_object_init_field(obj, obj->oAnimState);
+        sync_object_init_field(obj, obj->oInteractStatus);
+        sync_object_init_field(obj, obj->oMoveFlags);
+        sync_object_init_field(obj, obj->oBehParams);
+        sync_object_init_field(obj, obj->oBehParams2ndByte);
     }
 }
 

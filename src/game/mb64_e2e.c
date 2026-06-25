@@ -7889,7 +7889,7 @@ static bool mb64_e2e_probe_death_bubble(void) {
     }
 
     mb64_e2e_restore_mario_state();
-    gMarioState->visibleToEnemies = TRUE;
+    gMarioState->visibleToObjects = TRUE;
     gMarioState->numLives = 99;
     gMarioState->health = 0x80;
     mario_set_bubbled(gMarioState);
@@ -7922,7 +7922,7 @@ static void mb64_e2e_hold_death_bubble_probe(void) {
 
     sMb64E2eDeathBubbleProbeFrames--;
     mb64_e2e_clear_transition();
-    gMarioState->visibleToEnemies = TRUE;
+    gMarioState->visibleToObjects = TRUE;
     gMarioState->numLives = 99;
     gMarioState->health = 0x80;
 
