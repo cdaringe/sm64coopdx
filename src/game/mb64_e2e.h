@@ -21,6 +21,7 @@ void mb64_e2e_start_bars_vanish_cap_probe(void);
 void mb64_e2e_start_bottom_collision_probe(void);
 void mb64_e2e_start_water_behavior_probe(void);
 void mb64_e2e_start_blue_coin_switch_probe(void);
+void mb64_e2e_start_mr_i_loot_probe(void);
 void mb64_e2e_start_red_coin_star_probe(void);
 void mb64_e2e_start_secret_star_probe(void);
 void mb64_e2e_start_star_collection_probe(void);
@@ -53,7 +54,9 @@ bool mb64_e2e_holding_death_bubble_probe(void);
 bool mb64_e2e_wants_collision_debug_overlay(void);
 bool mb64_e2e_wants_object_collision_debug_only(void);
 bool mb64_e2e_should_draw_object_collision_debug(struct Object *obj);
+bool mb64_e2e_should_suppress_debug_hud(void);
 bool mb64_e2e_is_focus_live_pokey(void);
+bool mb64_e2e_is_focus_isolating_objects(void);
 void mb64_e2e_record_woodplat_water_update(struct Object *obj, float waterLevel,
                                            float previousVelY, float expectedVelY,
                                            unsigned char marioOnPlatform,

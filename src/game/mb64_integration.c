@@ -35,6 +35,7 @@
 #include "mario.h"
 #include "object_fields.h"
 #include "object_helpers.h"
+#include "object_list_processor.h"
 #include "seq_ids.h"
 #include "sound_init.h"
 #include "skybox.h"
@@ -385,6 +386,32 @@ static void mb64_integration_reset_spawned_star_state(void) {
     gSpawnedStarHiddenCount = 0;
 }
 
+static bool mb64_integration_object_is_runtime_star_reward(struct Object *obj) {
+    if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return false;
+    }
+    if (obj->oMb64AuthoredType == MB64_OBJECT_TYPE_STAR ||
+        obj->oMb64AuthoredType == MB64_OBJECT_TYPE_RED_COIN_STAR) {
+        return false;
+    }
+    return obj_has_behavior(obj, bhvStar) ||
+           obj_has_behavior(obj, bhvStarSpawnCoordinates) ||
+           obj_has_behavior(obj, bhvSpawnedStarNoLevelExit);
+}
+
+static u32 mb64_integration_clear_runtime_star_rewards(void) {
+    u32 cleared = 0;
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (!mb64_integration_object_is_runtime_star_reward(obj)) {
+            continue;
+        }
+        obj->activeFlags = ACTIVE_FLAG_DEACTIVATED;
+        cleared++;
+    }
+    return cleared;
+}
+
 void mb64_integration_restore_mario_for_fresh_spawn(void) {
     if (gMarioState == NULL) {
         return;
@@ -416,11 +443,13 @@ bool mb64_integration_reset_after_death_warp(void) {
 
     mb64_integration_reset_spawned_star_state();
     mb64_objects_spawn(gMb64Level);
+    const u32 clearedRuntimeStars = mb64_integration_clear_runtime_star_rewards();
     mb64_collision_reapply_last_spawn(false);
     mb64_integration_restore_mario_for_fresh_spawn();
-    printf("[MB64_INTEGRATION] death reset applied objs=%u reds=%d\n",
+    printf("[MB64_INTEGRATION] death reset applied objs=%u reds=%d cleared_runtime_stars=%u\n",
            gMb64Level->header.object_count,
-           gCurrentArea != NULL ? gCurrentArea->numRedCoins : -1);
+           gCurrentArea != NULL ? gCurrentArea->numRedCoins : -1,
+           clearedRuntimeStars);
     return true;
 }
 
@@ -444,6 +473,10 @@ bool mb64_integration_clamp_level_bounds(f32 *x, f32 *z) {
 
 bool mb64_integration_holding_death_bubble_probe(void) {
     return mb64_e2e_holding_death_bubble_probe();
+}
+
+bool mb64_integration_should_suppress_debug_hud(void) {
+    return mb64_e2e_should_suppress_debug_hud();
 }
 
 void mb64_integration_get_timing(struct Mb64IntegrationTiming *timing) {

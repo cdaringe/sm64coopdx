@@ -30,6 +30,9 @@ void grindel_thwomp_act_3(void) {
     if (o->oTimer > 9) {
         o->oAction = 4;
     }
+    if (mb64_objects_thwomp_try_death_drop(o)) {
+        return;
+    }
 }
 
 void grindel_thwomp_act_1(void) {

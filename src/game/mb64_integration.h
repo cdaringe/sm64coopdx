@@ -69,6 +69,9 @@ bool mb64_integration_clamp_level_bounds(f32 *x, f32 *z);
 /* True when MB64 proof harness is intentionally holding Mario in death bubble. */
 bool mb64_integration_holding_death_bubble_probe(void);
 
+/* True when MB64 proof harness needs an unobstructed visual frame. */
+bool mb64_integration_should_suppress_debug_hud(void);
+
 /* Free the currently loaded level. */
 void mb64_integration_free(void);
 

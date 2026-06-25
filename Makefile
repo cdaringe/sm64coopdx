@@ -1216,10 +1216,11 @@ $(BUILD_DIR)/src/game/characters.o:   $(SOUND_SAMPLE_TABLES)
 $(SOUND_BIN_DIR)/sound_data.o:        $(SOUND_BIN_DIR)/sound_data.ctl.inc.c $(SOUND_BIN_DIR)/sound_data.tbl.inc.c $(SOUND_BIN_DIR)/sequences.bin.inc.c $(SOUND_BIN_DIR)/bank_sets.inc.c
 $(BUILD_DIR)/levels/scripts.o:        $(BUILD_DIR)/include/level_headers.h
 
-$(MB64_OBJECT_PARITY_STAMP): Makefile tools/verify_mb64_object_parity.py src/game/mb64_objects.c $(MB64_SOURCE_DIR)/src/mb64/data.c
+$(MB64_OBJECT_PARITY_STAMP): Makefile tools/verify_mb64_object_parity.py src/game/mb64_objects.c $(MB64_SOURCE_DIR)/src/mb64/data.c $(MB64_SOURCE_DIR)/libmb64/mb64.h
 	@mkdir -p $(@D)
 	$(V)$(PYTHON) tools/verify_mb64_object_parity.py \
 		--mb64-data $(MB64_SOURCE_DIR)/src/mb64/data.c \
+		--mb64-api $(MB64_SOURCE_DIR)/libmb64/mb64.h \
 		--coop-adapter src/game/mb64_objects.c \
 		--report $(MB64_OBJECT_PARITY_REPORT)
 	@touch $@

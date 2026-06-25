@@ -546,12 +546,19 @@ def normalize_scale(value: str | None) -> str | None:
         return value
 
 
-def parse_coop_constants(text: str) -> dict[str, str]:
+def parse_c_constants(text: str) -> dict[str, str]:
     constants: dict[str, str] = {}
-    pattern = re.compile(
+    model_pattern = re.compile(
         r"(?:#define\s+|\b)(MB64_EXPECTED_[A-Z0-9_]+_MODEL)\s*(?:=\s*)?((?:E_)?MODEL_[A-Z0-9_]+)"
     )
-    for match in pattern.finditer(text):
+    for match in model_pattern.finditer(text):
+        name, value = match.groups()
+        constants[name] = value
+
+    numeric_pattern = re.compile(
+        r"#define\s+(MB64_[A-Z0-9_]+)\s+(-?\d+(?:\.\d+)?f?)\b"
+    )
+    for match in numeric_pattern.finditer(text):
         name, value = match.groups()
         constants[name] = value
     return constants
@@ -582,10 +589,10 @@ def parse_mb64_specs(path: Path) -> dict[str, Mb64ObjectSpec]:
     return specs
 
 
-def parse_coop_adapters(path: Path) -> dict[str, CoopAdapterSpec]:
+def parse_coop_adapters(path: Path, extra_constants: dict[str, str]) -> dict[str, CoopAdapterSpec]:
     adapters: dict[str, CoopAdapterSpec] = {}
     source = path.read_text()
-    constants = parse_coop_constants(source)
+    constants = {**extra_constants, **parse_c_constants(source)}
     pattern = re.compile(r"\[((?:MB64_)?OBJECT_TYPE_[A-Z0-9_]+)\]\s*=\s*(MB64_[A-Z_]+)\((.*)\),")
     for line in source.splitlines():
         m = pattern.search(line)
@@ -609,7 +616,7 @@ def parse_coop_adapters(path: Path) -> dict[str, CoopAdapterSpec]:
             model = constants.get(fields[1], fields[1])
             behavior = fields[2]
             y_offset = fields[3]
-            scale = fields[4]
+            scale = constants.get(fields[4], fields[4])
             billboard = COOP_BILLBOARD_FLAG in fields[5]
         elif macro == "MB64_NATIVE_GEO":
             if len(fields) != 5:
@@ -617,7 +624,7 @@ def parse_coop_adapters(path: Path) -> dict[str, CoopAdapterSpec]:
             model = "MODEL_NONE"
             behavior = fields[1]
             y_offset = fields[2]
-            scale = fields[3]
+            scale = constants.get(fields[3], fields[3])
             billboard = COOP_BILLBOARD_FLAG in fields[4]
         elif macro == "MB64_SKIP_OBJECT":
             support = "skip"
@@ -764,6 +771,7 @@ def write_exception_report(path: Path, rows: list[ExceptionReportRow]) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mb64-data", type=Path, required=True)
+    parser.add_argument("--mb64-api", type=Path)
     parser.add_argument("--coop-adapter", type=Path, required=True)
     parser.add_argument(
         "--report",
@@ -773,7 +781,8 @@ def main() -> int:
     args = parser.parse_args()
 
     mb64_specs = parse_mb64_specs(args.mb64_data)
-    coop_adapters = parse_coop_adapters(args.coop_adapter)
+    mb64_api_constants = parse_c_constants(args.mb64_api.read_text()) if args.mb64_api else {}
+    coop_adapters = parse_coop_adapters(args.coop_adapter, mb64_api_constants)
     coop_adapter_source = args.coop_adapter.read_text()
     guard_source = guarded_adapter_source(args.coop_adapter)
     native_model_bindings = parse_native_model_bindings(args.coop_adapter)

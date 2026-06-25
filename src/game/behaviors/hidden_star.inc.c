@@ -59,6 +59,11 @@ void bhv_hidden_star_loop(void) {
 }
 
 void bhv_hidden_star_trigger_loop(void) {
+    if (!mb64_objects_hidden_star_trigger_is_unlocked(o)) {
+        o->oInteractStatus = 0;
+        return;
+    }
+
     if ((o->oInteractStatus & INT_STATUS_INTERACTED) || (gMarioStates[0].visibleToObjects && obj_check_if_collided_with_object(o, gMarioObjects[0]) == 1)) {
         struct Object *hiddenStar = cur_obj_nearest_object_with_behavior(bhvHiddenStar);
         if (hiddenStar != NULL) {

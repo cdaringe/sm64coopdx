@@ -19,6 +19,7 @@
 #include <PR/ultratypes.h>
 
 #include "debug_hud.h"
+#include "game/mb64_integration.h"
 #include "game/level_update.h"
 #include "pc/djui/djui_hud_utils.h"
 #include "pc/djui/djui.h"
@@ -150,6 +151,8 @@ static void render_mb64_e2e_stamp(void) {
 }
 
 void render_mb64_debug_hud(void) {
+    if (mb64_integration_should_suppress_debug_hud()) { return; }
+
     render_mb64_e2e_stamp();
 
     const char *envEnabled = getenv("MB64_DEBUG_HUD");

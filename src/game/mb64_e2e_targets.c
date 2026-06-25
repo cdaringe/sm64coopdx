@@ -98,6 +98,7 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     const mb64_obj_t *firstTimedBox = NULL;
     const mb64_obj_t *chateauNearTimedBox = NULL;
     const mb64_obj_t *firstRfbox = NULL;
+    const mb64_obj_t *gargamelCorkBox = NULL;
     const mb64_obj_t *firstToad = NULL;
     const mb64_obj_t *firstTuxie = NULL;
 
@@ -224,6 +225,11 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         if (obj->type == MB64_OBJECT_TYPE_RFBOX && firstRfbox == NULL) {
             firstRfbox = obj;
         }
+        if (obj->type == MB64_OBJECT_TYPE_BBOX_NORMAL &&
+            obj->imbue == MB64_IMBUE_TRIGGER &&
+            (gargamelCorkBox == NULL || obj->y > gargamelCorkBox->y)) {
+            gargamelCorkBox = obj;
+        }
         if (obj->type == MB64_OBJECT_TYPE_TOAD && firstToad == NULL) {
             firstToad = obj;
         }
@@ -295,17 +301,17 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     if (mb64_e2e_target_is_big_chill_bully(target)) {
         return firstBigChillBully;
     }
-    if (target != NULL && strcmp(target, "thwomp") == 0) {
+    if (target != NULL && (strcmp(target, "thwomp") == 0 || strcmp(target, "thwomp_loot") == 0)) {
         return firstThwomp != NULL ? firstThwomp : firstWhomp;
     }
     if (target != NULL && strcmp(target, "fly_guy") == 0) { return firstFlyGuy; }
-    if (target != NULL && strcmp(target, "mr_i") == 0) { return firstMrI; }
+    if (target != NULL && (strcmp(target, "mr_i") == 0 || strcmp(target, "mr_i_loot") == 0)) { return firstMrI; }
     if (target != NULL && strcmp(target, "fire_spitter") == 0) { return firstFireSpitter; }
     if (target != NULL && strcmp(target, "piranha") == 0) {
         return firstFirePiranha != NULL ? firstFirePiranha : firstPiranha;
     }
     if (target != NULL && strcmp(target, "fire_piranha") == 0) { return firstFirePiranha; }
-    if (target != NULL && strcmp(target, "pokey") == 0) {
+    if (target != NULL && (strcmp(target, "pokey") == 0 || strcmp(target, "pokey_loot") == 0)) {
         return highPokey != NULL ? highPokey : firstPokey;
     }
     if (target != NULL && strcmp(target, "bullet_bill") == 0) { return firstBulletBillMaker; }
@@ -356,6 +362,7 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         return chateauNearTimedBox != NULL ? chateauNearTimedBox : firstTimedBox;
     }
     if (target != NULL && strcmp(target, "reinforced_box") == 0) { return firstRfbox; }
+    if (target != NULL && strcmp(target, "gargamel_cork_box_fit") == 0) { return gargamelCorkBox; }
     if (target != NULL && strcmp(target, "chateau_toad") == 0) { return firstToad; }
     if (target != NULL && strcmp(target, "chateau_tuxie") == 0) { return firstTuxie; }
     if (target != NULL && (strcmp(target, "distant_tree") == 0 || strcmp(target, "hill_tree_depth") == 0)) {

@@ -89,6 +89,7 @@
 #define MB64_OBJECT_SYNC_ID_BASE 2048
 #define MB64_OBJECT_SYNC_ID_LIMIT (SYNC_ID_BLOCK_SIZE - 1)
 #define MB64_OBJECT_SYNC_DISTANCE 12000.0f
+#define MB64_THWOMP_DROP_STAR_HEIGHT 384.0f
 
 struct Mb64ObjectAdapter;
 
@@ -99,6 +100,7 @@ static void mb64_apply_coin_visual_for_extended(struct Object *obj, enum ModelEx
 static void mb64_apply_authored_coin_visual(struct Object *obj, const struct Mb64ObjectAdapter *adapter);
 static void mb64_apply_pokey_part_visual(struct Object *part);
 static bool mb64_object_has_behavior_owned_visibility(struct Object *obj);
+static bool mb64_object_is_thwomp_family(const struct Object *obj);
 
 Gfx *geo_set_color_env(s32 callContext, struct GraphNode *node, UNUSED void *context) {
     Gfx *dlStart;
@@ -251,7 +253,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_RED_COIN] = MB64_EXT_MODEL("red_coin", E_MODEL_RED_COIN, bhvRedCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_BLUE_COIN] = MB64_EXT_MODEL("blue_coin", E_MODEL_BLUE_COIN, bhvHiddenBlueCoin, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_BLUE_COIN_SWITCH] = MB64_EXT_MODEL("blue_coin_switch", E_MODEL_BLUE_COIN_SWITCH, bhvBlueCoinSwitch, MB64_Y_OFFSET_NONE, 3.0f, 0),
-    [MB64_OBJECT_TYPE_NOTEBLOCK] = MB64_NATIVE_GEO("noteblock", bhvMb64Noteblock, MB64_Y_OFFSET_HALF_TILE, 1.27f, MB64_OBJ_MAKER_SCALE),
+    [MB64_OBJECT_TYPE_NOTEBLOCK] = MB64_NATIVE_GEO("noteblock", bhvMb64Noteblock, MB64_Y_OFFSET_HALF_TILE, MB64_NOTEBLOCK_MODEL_SCALE, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_BOBOMB] = MB64_EXT_MODEL("bobomb", MB64_EXPECTED_BOBOMB_MODEL, bhvBobomb, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_CHUCKYA] = MB64_EXT_MODEL("chuckya", E_MODEL_CHUCKYA, bhvChuckya, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [MB64_OBJECT_TYPE_BULLY] = MB64_EXT_MODEL("bully", E_MODEL_BULLY, bhvSmallBully, MB64_Y_OFFSET_NONE, 1.0f, 0),
@@ -1474,6 +1476,13 @@ static bool mb64_object_is_coin_behavior(struct Object *obj) {
            obj_has_behavior(obj, bhvRedCoin);
 }
 
+static bool mb64_object_is_star_reward_behavior(struct Object *obj) {
+    return obj != NULL &&
+           (obj_has_behavior(obj, bhvStar) ||
+            obj_has_behavior(obj, bhvStarSpawnCoordinates) ||
+            obj_has_behavior(obj, bhvSpawnedStarNoLevelExit));
+}
+
 static enum ModelExtendedId mb64_runtime_coin_visual_model(struct Object *obj) {
     if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
         return E_MODEL_NONE;
@@ -1535,6 +1544,40 @@ u32 mb64_objects_e2e_unowned_coin_visuals(void) {
     return count;
 }
 
+u32 mb64_objects_e2e_runtime_coin_visual_failures(void) {
+    u32 failures = 0;
+    const bool focusIsolatingObjects = mb64_e2e_is_focus_isolating_objects();
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            !mb64_object_is_coin_behavior(obj) ||
+            mb64_object_has_behavior_owned_visibility(obj)) {
+            continue;
+        }
+        if ((obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) != 0) {
+            if (!focusIsolatingObjects) {
+                failures++;
+            }
+            continue;
+        }
+        if ((obj->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) == 0 ||
+            !mb64_graph_node_is_coin_visual(obj->header.gfx.sharedChild)) {
+            failures++;
+        }
+    }
+    return failures;
+}
+
+int mb64_objects_e2e_coin_is_drawable(const struct Object *obj) {
+    return obj != NULL &&
+           obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+           (obj->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
+           (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0 &&
+           mb64_object_is_coin_behavior((struct Object *)obj) &&
+           mb64_graph_node_is_coin_visual(obj->header.gfx.sharedChild) &&
+           mb64_objects_is_spawned(obj);
+}
+
 u32 mb64_objects_e2e_visible_hidden_secret_star_holders(void) {
     u32 count = 0;
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
@@ -1547,6 +1590,28 @@ u32 mb64_objects_e2e_visible_hidden_secret_star_holders(void) {
         }
     }
     return count;
+}
+
+int mb64_objects_hidden_star_trigger_is_unlocked(struct Object *trigger) {
+    if (trigger == NULL || !mb64_integration_is_active()) {
+        return TRUE;
+    }
+    if (!obj_has_behavior(trigger, bhvHiddenStarTrigger)) {
+        return TRUE;
+    }
+    if (trigger->oMb64AuthoredImbue != MB64_IMBUE_TRIGGER ||
+        trigger->oMb64AuthoredType == MB64_OBJECT_TYPE_TRIGGER) {
+        return TRUE;
+    }
+
+    struct Object *owner = trigger->parentObj;
+    if (owner == NULL || owner == gMarioObject) {
+        return TRUE;
+    }
+    if (owner->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return TRUE;
+    }
+    return owner->oMb64AuthoredImbue != MB64_IMBUE_TRIGGER;
 }
 
 void mb64_objects_get_hidden_star_gate_diagnostics(struct Mb64HiddenStarGateDiagnostics *diag) {
@@ -2033,6 +2098,11 @@ static void mb64_apply_noteblock_visual(struct Object *obj) {
     obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
         noteblock_Cube_007_mesh_layer_1,
         LAYER_OPAQUE);
+    obj->collisionData = (Collision *) segmented_to_virtual(noteblock_collision);
+    obj->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE |
+                   OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE |
+                   OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW;
+    obj->oCollisionDistance = MB64_TILE_SCALE;
     obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
@@ -2138,6 +2208,7 @@ static void mb64_exclamation_box_register_spawned_content(
     spawned->oMb64AuthoredImbue = MB64_IMBUE_NONE;
     spawned->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
     spawned->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    spawned->oOpacity = 255;
     spawned->oVelY = 20.0f;
     spawned->oForwardVel = 3.0f;
     if (player != NULL) {
@@ -2949,11 +3020,11 @@ void bhv_mb64_green_coin_loop(void) {
 }
 
 void bhv_mb64_noteblock_init(void) {
-    o->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
     mb64_apply_noteblock_visual(o);
 }
 
 void bhv_mb64_noteblock_loop(void) {
+    mb64_apply_noteblock_visual(o);
     const mb64_noteblock_config_t *config = mb64_noteblock_config();
     load_object_collision_model();
     o->oGraphYOffset = sins(mb64_noteblock_graph_angle(o->oTimer)) * o->oVelY;
@@ -5507,6 +5578,7 @@ static bool mb64_object_is_owned_dynamic_child(const struct Object *obj) {
     return obj_has_behavior((struct Object *)obj, bhvMb64PokeyBodyPart) ||
            obj_has_behavior((struct Object *)obj, bhvMrIBody) ||
            obj_has_behavior((struct Object *)obj, bhvMb64BulletBill) ||
+           mb64_object_is_star_reward_behavior((struct Object *)obj) ||
            mb64_object_is_coin_behavior((struct Object *)obj);
 }
 
@@ -5520,6 +5592,14 @@ int mb64_objects_is_spawned(const struct Object *obj) {
     if (obj == sMb64E2eBulletBillDisplay || obj == sMb64E2eBigChillBully || obj == sMb64E2eConveyor ||
         obj == sMb64E2eGreenCoinFocus ||
         mb64_e2e_compare_contains((struct Object *)obj)) {
+        return TRUE;
+    }
+    if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+        mb64_object_is_star_reward_behavior((struct Object *)obj)) {
+        return TRUE;
+    }
+    if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+        mb64_object_is_coin_behavior((struct Object *)obj)) {
         return TRUE;
     }
     if (obj_has_behavior((struct Object *)obj, bhvMb64BulletBill) ||
@@ -5552,8 +5632,7 @@ static bool mb64_object_is_dynamic_for_network(const struct Object *obj) {
         return false;
     }
     return mb64_object_is_bully(obj) ||
-           obj_has_behavior((struct Object *) obj, bhvThwomp) ||
-           obj_has_behavior((struct Object *) obj, bhvGrindel) ||
+           mb64_object_is_thwomp_family(obj) ||
            obj_has_behavior((struct Object *) obj, bhvFlyGuy) ||
            obj_has_behavior((struct Object *) obj, bhvMb64BulletBill);
 }
@@ -5639,7 +5718,7 @@ void mb64_objects_get_network_diagnostics(struct Mb64ObjectNetworkDiagnostics *d
         if (mb64_object_is_bully(obj)) {
             mb64_objects_add_network_category(diag, MB64_OBJECT_NETWORK_DIAG_BULLY, obj);
         }
-        if (obj_has_behavior(obj, bhvThwomp) || obj_has_behavior(obj, bhvGrindel)) {
+        if (mb64_object_is_thwomp_family(obj)) {
             mb64_objects_add_network_category(diag, MB64_OBJECT_NETWORK_DIAG_THWOMP, obj);
         }
         if (obj_has_behavior(obj, bhvFlyGuy)) {
@@ -5789,7 +5868,7 @@ void mb64_objects_stage_e2e_pokey_stack(struct Object *pokey) {
     }
 }
 
-struct Object *mb64_objects_stage_pokey_loot_coin_for_e2e(struct Object *pokey) {
+static struct Object *mb64_objects_find_pokey_head_part(struct Object *pokey) {
     const mb64_pokey_config_t *config = mb64_pokey_config();
     struct ObjectNode *listHead = mb64_objects_list_for_behavior(bhvMb64PokeyBodyPart);
 
@@ -5803,12 +5882,263 @@ struct Object *mb64_objects_stage_pokey_loot_coin_for_e2e(struct Object *pokey) 
             obj_has_behavior(obj, bhvMb64PokeyBodyPart) &&
             obj->parentObj == pokey &&
             obj->oBehParams2ndByte == config->head_part_index) {
-            return mb64_spawn_pokey_blue_coin(obj);
+            return obj;
         }
         obj = (struct Object *) obj->header.next;
     }
 
     return NULL;
+}
+
+struct Object *mb64_objects_find_nearest_runtime_coin_for_e2e(f32 x, f32 y, f32 z, f32 maxDist) {
+    struct Object *nearest = NULL;
+    f32 nearestDist = maxDist * maxDist;
+
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            !mb64_object_is_coin_behavior(obj)) {
+            continue;
+        }
+        f32 dx = obj->oPosX - x;
+        f32 dy = obj->oPosY - y;
+        f32 dz = obj->oPosZ - z;
+        f32 dist = dx * dx + dy * dy + dz * dz;
+        if (dist < nearestDist) {
+            nearest = obj;
+            nearestDist = dist;
+        }
+    }
+
+    return nearest;
+}
+
+static void mb64_objects_mark_runtime_coins_for_e2e(u8 marks[OBJECT_POOL_CAPACITY]) {
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        marks[i] = obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+                   mb64_object_is_coin_behavior(obj);
+    }
+}
+
+static struct Object *mb64_objects_find_nearest_new_runtime_coin_for_e2e(
+    f32 x, f32 y, f32 z, f32 maxDist, const u8 marks[OBJECT_POOL_CAPACITY]) {
+    struct Object *nearest = NULL;
+    f32 nearestDist = maxDist * maxDist;
+
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (marks[i] ||
+            obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            !mb64_object_is_coin_behavior(obj)) {
+            continue;
+        }
+        f32 dx = obj->oPosX - x;
+        f32 dy = obj->oPosY - y;
+        f32 dz = obj->oPosZ - z;
+        f32 dist = dx * dx + dy * dy + dz * dz;
+        if (dist < nearestDist) {
+            nearest = obj;
+            nearestDist = dist;
+        }
+    }
+
+    return nearest;
+}
+
+static struct Object *mb64_objects_prepare_e2e_runtime_coin(struct Object *coin,
+                                                            enum ModelExtendedId visualOverride) {
+    if (coin == NULL || coin->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return coin;
+    }
+
+    enum ModelExtendedId visualModel = visualOverride != E_MODEL_NONE
+        ? visualOverride
+        : mb64_runtime_coin_visual_model(coin);
+    if (visualModel != E_MODEL_NONE) {
+        mb64_apply_coin_visual_for_extended(coin, visualModel);
+    }
+    coin->oDrawingDistance = 20000.0f;
+    coin->activeFlags &= ~ACTIVE_FLAG_FAR_AWAY;
+    coin->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE | GRAPH_RENDER_BILLBOARD;
+    coin->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    vec3f_set(coin->header.gfx.pos, coin->oPosX, coin->oPosY, coin->oPosZ);
+    return coin;
+}
+
+void mb64_objects_force_mr_i_loot_coin_visual_for_e2e(struct Object *coin) {
+    (void)mb64_objects_prepare_e2e_runtime_coin(coin, E_MODEL_BLUE_COIN);
+}
+
+struct Object *mb64_objects_trigger_pokey_head_attack_for_e2e(struct Object *pokey) {
+    struct Object *head = mb64_objects_find_pokey_head_part(pokey);
+    if (head == NULL) {
+        return NULL;
+    }
+
+    u8 coinsBefore[OBJECT_POOL_CAPACITY];
+    mb64_objects_mark_runtime_coins_for_e2e(coinsBefore);
+    head->oInteractStatus |= INT_STATUS_INTERACTED | INT_STATUS_WAS_ATTACKED | ATTACK_FROM_ABOVE;
+    head->oNumLootCoins = -1;
+    struct Object *previous = gCurrentObject;
+    gCurrentObject = head;
+    bhv_mb64_pokey_body_part_update();
+    gCurrentObject = previous;
+
+    return mb64_objects_prepare_e2e_runtime_coin(
+        mb64_objects_find_nearest_new_runtime_coin_for_e2e(
+            head->oPosX, head->oPosY, head->oPosZ, 620.0f, coinsBefore),
+        E_MODEL_NONE);
+}
+
+struct Object *mb64_objects_trigger_mr_i_death_for_e2e(struct Object *mrI) {
+    if (mrI == NULL || mrI->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return NULL;
+    }
+
+    u8 coinsBefore[OBJECT_POOL_CAPACITY];
+    mb64_objects_mark_runtime_coins_for_e2e(coinsBefore);
+    mrI->oBehParams2ndByte = 0;
+    mrI->oNumLootCoins = 5;
+    mrI->oAction = 3;
+    mrI->oTimer = 104;
+    struct Object *previous = gCurrentObject;
+    gCurrentObject = mrI;
+    bhv_mr_i_loop();
+    gCurrentObject = previous;
+
+    return mb64_objects_prepare_e2e_runtime_coin(
+        mb64_objects_find_nearest_new_runtime_coin_for_e2e(
+            mrI->oPosX, mrI->oPosY, mrI->oPosZ, 620.0f, coinsBefore),
+        E_MODEL_BLUE_COIN);
+}
+
+static bool mb64_object_is_thwomp_family(const struct Object *obj) {
+    return obj != NULL &&
+           (obj_has_behavior((struct Object *)obj, bhvThwomp) ||
+            obj_has_behavior((struct Object *)obj, bhvThwomp2) ||
+            obj_has_behavior((struct Object *)obj, bhvGrindel) ||
+            obj_has_behavior((struct Object *)obj, bhvSmallWhomp)) &&
+           (obj->oMb64AuthoredType == MB64_OBJECT_TYPE_THWOMP ||
+            obj->oMb64AuthoredType == MB64_OBJECT_TYPE_WHOMP ||
+            obj->oMb64AuthoredType == MB64_OBJECT_TYPE_GRINDEL);
+}
+
+static struct Object *mb64_objects_spawn_imbued_coin_drop(struct Object *obj, u16 model,
+                                                          const BehaviorScript *behavior,
+                                                          enum ModelExtendedId visualModel,
+                                                          f32 yOffset) {
+    struct Object *coin = spawn_object(obj, model, behavior);
+    if (coin == NULL) {
+        return NULL;
+    }
+
+    coin->oPosX = obj->oPosX;
+    coin->oPosY = obj->oHomeY + yOffset;
+    coin->oPosZ = obj->oPosZ;
+    coin->oHomeX = coin->oPosX;
+    coin->oHomeY = coin->oPosY;
+    coin->oHomeZ = coin->oPosZ;
+    coin->oForwardVel = 3.0f;
+    coin->oVelY = 30.0f;
+    coin->oMoveAngleYaw = random_u16();
+    coin->oDrawingDistance = 20000.0f;
+    coin->activeFlags &= ~ACTIVE_FLAG_FAR_AWAY;
+    coin->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE | GRAPH_RENDER_BILLBOARD;
+    coin->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    if (visualModel != E_MODEL_NONE) {
+        mb64_apply_coin_visual_for_extended(coin, visualModel);
+    }
+    vec3f_set(coin->header.gfx.pos, coin->oPosX, coin->oPosY, coin->oPosZ);
+    return coin;
+}
+
+static struct Object *mb64_objects_drop_imbued_object(struct Object *obj, f32 yOffset) {
+    if (obj == NULL || obj->oImbue == MB64_IMBUE_NONE) {
+        return NULL;
+    }
+
+    struct Object *drop = NULL;
+    struct Object *previous = gCurrentObject;
+    gCurrentObject = obj;
+
+    switch (obj->oImbue) {
+        case MB64_IMBUE_STAR:
+            drop = spawn_default_star(obj->oHomeX, obj->oHomeY + yOffset, obj->oHomeZ);
+            break;
+        case MB64_IMBUE_ONE_COIN:
+            cur_obj_play_sound_2(SOUND_GENERAL_COIN_SPURT);
+            drop = mb64_objects_spawn_imbued_coin_drop(
+                obj, MODEL_YELLOW_COIN, bhvMovingYellowCoin, E_MODEL_YELLOW_COIN, yOffset);
+            break;
+        case MB64_IMBUE_THREE_COINS:
+            obj->oNumLootCoins = 3;
+            obj_spawn_loot_yellow_coins(obj, obj->oNumLootCoins, 20.0f);
+            drop = mb64_objects_find_nearest_runtime_coin_for_e2e(obj->oPosX, obj->oPosY, obj->oPosZ, 720.0f);
+            break;
+        case MB64_IMBUE_BLUE_COIN:
+        case MB64_IMBUE_GREEN_COIN:
+            cur_obj_play_sound_2(SOUND_GENERAL_COIN_SPURT);
+            drop = mb64_objects_spawn_imbued_coin_drop(
+                obj, MODEL_BLUE_COIN, bhvBlueCoinJumping, E_MODEL_BLUE_COIN, yOffset);
+            break;
+        case MB64_IMBUE_RED_COIN:
+            drop = mb64_objects_spawn_imbued_coin_drop(
+                obj, MODEL_RED_COIN, bhvRedCoin, E_MODEL_RED_COIN, yOffset);
+            break;
+        default:
+            break;
+    }
+
+    if (drop != NULL) {
+        drop->oFaceAnglePitch = 0;
+        drop->oFaceAngleRoll = 0;
+        obj->oImbue = MB64_IMBUE_NONE;
+        obj->oMb64AuthoredImbue = MB64_IMBUE_NONE;
+    }
+
+    gCurrentObject = previous;
+    return drop;
+}
+
+int mb64_objects_thwomp_try_death_drop(struct Object *obj) {
+    if (!mb64_integration_is_active() ||
+        !mb64_object_is_thwomp_family(obj) ||
+        obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return FALSE;
+    }
+
+    const bool onDeathBarrier =
+        obj->oFloor == NULL ||
+        (obj->oFloorType == SURFACE_DEATH_PLANE && obj->oPosY < obj->oFloorHeight + 100.0f);
+    if (!onDeathBarrier) {
+        return FALSE;
+    }
+
+    mb64_objects_drop_imbued_object(obj, MB64_THWOMP_DROP_STAR_HEIGHT);
+    obj->activeFlags = ACTIVE_FLAG_DEACTIVATED;
+    if (obj_has_behavior(obj, bhvGrindel) && obj->prevObj != NULL) {
+        obj->prevObj->activeFlags = ACTIVE_FLAG_DEACTIVATED;
+    }
+    return TRUE;
+}
+
+struct Object *mb64_objects_trigger_thwomp_death_drop_for_e2e(struct Object *thwomp) {
+    if (thwomp == NULL || thwomp->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return NULL;
+    }
+
+    u8 coinsBefore[OBJECT_POOL_CAPACITY];
+    mb64_objects_mark_runtime_coins_for_e2e(coinsBefore);
+    thwomp->oImbue = MB64_IMBUE_THREE_COINS;
+    thwomp->oMb64AuthoredImbue = MB64_IMBUE_THREE_COINS;
+    thwomp->oFloorType = SURFACE_DEATH_PLANE;
+    thwomp->oFloorHeight = thwomp->oPosY;
+    (void)mb64_objects_thwomp_try_death_drop(thwomp);
+    return mb64_objects_prepare_e2e_runtime_coin(
+        mb64_objects_find_nearest_new_runtime_coin_for_e2e(
+            thwomp->oPosX, thwomp->oPosY, thwomp->oPosZ, 820.0f, coinsBefore),
+        E_MODEL_NONE);
 }
 
 struct Object *mb64_objects_find_nearest_bully(f32 x, f32 y, f32 z) {
@@ -5863,10 +6193,7 @@ struct Object *mb64_objects_find_nearest_thwomp_family(f32 x, f32 y, f32 z) {
 
     for (u32 i = 0; i < sSpawnedObjectCount; i++) {
         struct Object *obj = mb64_tracked_object_at(i);
-        if (obj == NULL ||
-            (!obj_has_behavior(obj, bhvThwomp) &&
-             !obj_has_behavior(obj, bhvSmallWhomp) &&
-             !obj_has_behavior(obj, bhvGrindel))) {
+        if (obj == NULL || !mb64_object_is_thwomp_family(obj)) {
             continue;
         }
 
@@ -6147,6 +6474,32 @@ struct Object *mb64_objects_stage_exclamation_box_for_e2e(u8 bparam, f32 x, f32 
     return obj;
 }
 
+int mb64_objects_e2e_force_exclamation_box_content_spawn(struct Object *box) {
+    if (box == NULL ||
+        box->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+        box->oAction == MB64_EXCLAMATION_BOX_ACT_WAIT_FOR_RESPAWN) {
+        return 0;
+    }
+
+    struct Object *prevObject = gCurrentObject;
+    gCurrentObject = box;
+    box->oAction = MB64_EXCLAMATION_BOX_ACT_EXPLODE;
+    const mb64_exclamation_box_content_t *content =
+        mb64_current_exclamation_box_content(box->oBehParams2ndByte);
+    mb64_exclamation_box_spawn_contents();
+    if (content != NULL && content->do_respawn) {
+        box->oAction = MB64_EXCLAMATION_BOX_ACT_WAIT_FOR_RESPAWN;
+        cur_obj_become_intangible();
+        box->oPosY = box->oHomeY;
+        box->oGraphYOffset = 0.0f;
+        cur_obj_hide();
+    } else {
+        obj_mark_for_deletion(box);
+    }
+    gCurrentObject = prevObject;
+    return 1;
+}
+
 void mb64_objects_set_e2e_visibility(struct Object *visibleObject) {
     for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
         struct ObjectNode *listHead = &gObjectLists[list];
@@ -6184,6 +6537,11 @@ void mb64_objects_set_e2e_visibility(struct Object *visibleObject) {
         } else {
             obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
+    }
+
+    if (visibleObject != NULL && visibleObject->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+        visibleObject->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+        visibleObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     }
 }
 
@@ -6668,6 +7026,7 @@ struct Object *mb64_objects_stage_bullet_bill_for_e2e(f32 x, f32 y, f32 z, s16 y
 }
 
 static bool mb64_spawn_hidden_star_trigger_proxy(const mb64_obj_t *src, u32 authoredIndex,
+                                                struct Object *owner,
                                                 u32 *failed, u32 *dropped,
                                                 u32 *syncCandidates, u32 *syncInitialized) {
     if (sSpawnedObjectCount >= MB64_OBJECT_LIMIT) {
@@ -6702,10 +7061,15 @@ static bool mb64_spawn_hidden_star_trigger_proxy(const mb64_obj_t *src, u32 auth
     trigger->oMb64AuthoredType = src->type;
     trigger->oMb64AuthoredImbue = src->imbue;
     trigger->oImbue = src->imbue;
+    if (owner != NULL) {
+        trigger->parentObj = owner;
+    }
     mb64_init_authored_object_sync(trigger, authoredIndex, syncCandidates, syncInitialized);
     mb64_track_spawned_object(trigger, E_MODEL_NONE, bhvHiddenStarTrigger, src->type);
-    printf("[MB64_OBJECTS] synthesized_hidden_star_trigger grid=(%u,%u,%u) pos=(%.1f,%.1f,%.1f)\n",
+    printf("[MB64_OBJECTS] synthesized_hidden_star_trigger grid=(%u,%u,%u) owner=%p locked=%d pos=(%.1f,%.1f,%.1f)\n",
            src->x, src->y, src->z,
+           (void *)owner,
+           owner != NULL ? 1 : 0,
            (double)trigger->oPosX, (double)trigger->oPosY, (double)trigger->oPosZ);
     return true;
 }
@@ -6757,16 +7121,6 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     if (gCurrentArea != NULL) {
         gCurrentArea->numRedCoins = redCoinCount;
         gCurrentArea->numSecrets = hasTrigger && hasTriggerStar ? secretCount : 0;
-    }
-
-    if (hasTrigger && hasTriggerStar) {
-        for (u32 i = 0; lvl->objects != NULL && i < lvl->header.object_count; i++) {
-            const mb64_obj_t *src = &lvl->objects[i];
-            if (mb64_object_is_star_trigger_source(src)) {
-                (void)mb64_spawn_hidden_star_trigger_proxy(src, lvl->header.object_count + i, &failed, &dropped,
-                                                           &syncCandidates, &syncInitialized);
-            }
-        }
     }
 
     u8 playStarIndex = 0;
@@ -6902,6 +7256,12 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         mb64_apply_bully_variant_semantics(obj, src->type);
         mb64_init_authored_object_sync(obj, i, &syncCandidates, &syncInitialized);
         mb64_track_spawned_object(obj, mb64_coin_visual_model_for_type(src->type), adapter->behavior, src->type);
+        if (hasTrigger && hasTriggerStar && mb64_object_is_star_trigger_source(src)) {
+            struct Object *triggerOwner = src->type == MB64_OBJECT_TYPE_TRIGGER ? NULL : obj;
+            (void)mb64_spawn_hidden_star_trigger_proxy(src, lvl->header.object_count + i, triggerOwner,
+                                                       &failed, &dropped,
+                                                       &syncCandidates, &syncInitialized);
+        }
         mb64_log_object_binding(src, adapter, "spawned", model, obj);
     }
 

@@ -74,7 +74,9 @@ local gE2eHudEnabled = mb64_get_env("MB64_E2E_BUILD_ID") ~= nil
     or mb64_get_env("MB64_E2E_TEST_LABEL_FILE") ~= nil
     or mb64_get_env("MB64_E2E_STATE_FILE") ~= nil
     or gE2eFocusObjects ~= nil
-local gShowDebugHud = mb64_get_env("MB64_DEBUG_HUD") == "1" or gE2eHudEnabled
+local gE2eCleanVisualHud = mb64_get_env("MB64_E2E_CLEAN_VISUAL_HUD") == "1"
+    or (mb64_get_env("MB64_E2E_STATE_FILE") ~= nil and mb64_get_env("MB64_E2E_KEEP_LOADER_HUD") ~= "1")
+local gShowDebugHud = mb64_get_env("MB64_DEBUG_HUD") == "1" or (gE2eHudEnabled and not gE2eCleanVisualHud)
 local gCollisionDebug = mb64_get_env("MB64_COLLISION_DEBUG") == "1"
 local gForceHostLevelDownload = mb64_get_env("MB64_FORCE_HOST_LEVEL_DOWNLOAD") == "1"
 local gLastCollisionDebugLogFrame = -9999
@@ -891,6 +893,8 @@ local function update_selector()
                     mb64_e2e_start_water_behavior_probe()
                 elseif command:match("^blue%-coin%-switch%-probe") ~= nil and mb64_e2e_start_blue_coin_switch_probe ~= nil then
                     mb64_e2e_start_blue_coin_switch_probe()
+                elseif command:match("^mr%-i%-loot%-probe") ~= nil and mb64_e2e_start_mr_i_loot_probe ~= nil then
+                    mb64_e2e_start_mr_i_loot_probe()
                 elseif command:match("^red%-coin%-star%-probe") ~= nil and mb64_e2e_start_red_coin_star_probe ~= nil then
                     mb64_e2e_start_red_coin_star_probe()
                 elseif command:match("^secret%-star%-probe") ~= nil and mb64_e2e_start_secret_star_probe ~= nil then
