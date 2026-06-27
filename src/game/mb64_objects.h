@@ -47,6 +47,14 @@ struct Mb64HiddenStarGateDiagnostics {
     u32 wrongVisualHolders;
 };
 
+struct Mb64E2eRuntimeCoinProbe {
+    u32 totalCoins;
+    u32 blueCoins;
+    u32 yellowCoins;
+    u32 redCoins;
+    u32 drawableCoins;
+};
+
 void mb64_objects_spawn(const mb64_level_t *lvl);
 void mb64_objects_free(void);
 void mb64_objects_update_visuals(void);
@@ -62,7 +70,9 @@ struct Object *mb64_objects_find_nearest_pokey_part(f32 x, f32 y, f32 z);
 void mb64_objects_count_pokey_parts(struct Object *pokey, s32 *activeParts, s32 *drawableParts);
 void mb64_objects_stage_e2e_pokey_stack(struct Object *pokey);
 struct Object *mb64_objects_find_nearest_runtime_coin_for_e2e(f32 x, f32 y, f32 z, f32 maxDist);
-struct Object *mb64_objects_trigger_pokey_head_attack_for_e2e(struct Object *pokey);
+struct Object *mb64_objects_trigger_pokey_head_attack_for_e2e(
+    struct Object *pokey,
+    struct Mb64E2eRuntimeCoinProbe *probe);
 struct Object *mb64_objects_trigger_mr_i_death_for_e2e(struct Object *mrI);
 int mb64_objects_thwomp_try_death_drop(struct Object *obj);
 struct Object *mb64_objects_trigger_thwomp_death_drop_for_e2e(struct Object *thwomp);
@@ -82,6 +92,7 @@ struct Object *mb64_objects_stage_exclamation_box_for_e2e(u8 bparam, f32 x, f32 
 int mb64_objects_e2e_force_exclamation_box_content_spawn(struct Object *box);
 struct Object *mb64_objects_stage_green_coin_for_e2e(f32 x, f32 y, f32 z, s16 yaw);
 u32 mb64_objects_stage_static_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing);
+u32 mb64_objects_fire_spitter_flame_model(struct Object *spitter, u32 fallbackModel);
 void mb64_objects_force_mr_i_loot_coin_visual_for_e2e(struct Object *coin);
 void mb64_objects_set_e2e_visibility(struct Object *visibleObject);
 void mb64_objects_set_e2e_pokey_visibility(struct Object *visiblePokey);

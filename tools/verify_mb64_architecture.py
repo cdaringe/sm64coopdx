@@ -39,6 +39,8 @@ ALLOWED_COOPDX_MB64_BEHAVIOR_CALLBACKS: frozenset[str] = frozenset(
     {
         # Temporary CoopDx-side MB64 ports. Keep this set small and shrink it as
         # behavior logic moves behind libmb64/MB64-owned helper APIs.
+        "bhv_mb64_breakable_box_init",
+        "bhv_mb64_breakable_box_loop",
         "bhv_mb64_breakable_box_rf_init",
         "bhv_mb64_breakable_box_rf_loop",
         "bhv_mb64_bullet_bill_init",

@@ -90,6 +90,7 @@
 #define MB64_OBJECT_SYNC_ID_LIMIT (SYNC_ID_BLOCK_SIZE - 1)
 #define MB64_OBJECT_SYNC_DISTANCE 12000.0f
 #define MB64_THWOMP_DROP_STAR_HEIGHT 384.0f
+#define MB64_THWOMP_E2E_DEATH_PLANE_OFFSET_Y 25.0f
 
 struct Mb64ObjectAdapter;
 
@@ -101,6 +102,10 @@ static void mb64_apply_authored_coin_visual(struct Object *obj, const struct Mb6
 static void mb64_apply_pokey_part_visual(struct Object *part);
 static bool mb64_object_has_behavior_owned_visibility(struct Object *obj);
 static bool mb64_object_is_thwomp_family(const struct Object *obj);
+static bool mb64_objects_e2e_death_plane_point(Vec3f pos);
+static struct Object *mb64_objects_drop_imbued_object(struct Object *obj, f32 yOffset);
+static struct Object *mb64_objects_prepare_e2e_runtime_coin(struct Object *coin,
+                                                            enum ModelExtendedId visualOverride);
 
 Gfx *geo_set_color_env(s32 callContext, struct GraphNode *node, UNUSED void *context) {
     Gfx *dlStart;
@@ -311,7 +316,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_SKEETER] = MB64_EXT_MODEL("skeeter", E_MODEL_SKEETER, bhvSkeeter, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_POKEY] = MB64_EXT_MODEL("pokey", E_MODEL_MAKER_POKEY_HEAD, bhvMb64Pokey, MB64_Y_OFFSET_NONE, 3.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_BBOX_SMALL] = MB64_EXT_MODEL("breakable_box_small", E_MODEL_BREAKABLE_BOX_SMALL, bhvBreakableBoxSmall, MB64_Y_OFFSET_NONE, 0.31f, 0),
-    [MB64_OBJECT_TYPE_BBOX_NORMAL] = MB64_EXT_MODEL("breakable_box", E_MODEL_BREAKABLE_BOX, bhvBreakableBox, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_BBOX_NORMAL] = MB64_EXT_MODEL("breakable_box", E_MODEL_BREAKABLE_BOX, bhvMb64BreakableBox, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_BBOX_CRAZY] = MB64_EXT_MODEL("crazy_box", E_MODEL_BREAKABLE_BOX_SMALL, bhvJumpingBox, MB64_Y_OFFSET_NONE, 0.38f, 0),
     [MB64_OBJECT_TYPE_DIAMOND] = MB64_EXT_MODEL("water_diamond", E_MODEL_WDW_WATER_LEVEL_DIAMOND, bhvWaterLevelDiamond, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_SIGN] = MB64_EXT_MODEL("sign", E_MODEL_WOODEN_SIGNPOST, bhvMessagePanel, MB64_Y_OFFSET_NONE, 1.0f, 0),
@@ -355,6 +360,7 @@ static void mb64_track_spawned_object(struct Object *obj, enum ModelExtendedId v
 static void mb64_clear_spawned_object_slot(u32 index);
 static bool mb64_tracked_object_matches(u32 index);
 static struct Object *mb64_tracked_object_at(u32 index);
+static bool mb64_object_is_thwomp_family(const struct Object *obj);
 
 enum {
     MB64_TRACKED_OBJECT_COIN_FORMATION_PART = -1,
@@ -947,7 +953,9 @@ static bool mb64_tracked_object_matches(u32 index) {
     }
     const BehaviorScript *expectedBehavior = sSpawnedObjectExpectedBehaviors[index];
     if (expectedBehavior != NULL && !obj_has_behavior(obj, expectedBehavior)) {
-        return false;
+        if (!mb64_object_is_thwomp_family(obj)) {
+            return false;
+        }
     }
     if (obj->oMb64AuthoredType != sSpawnedObjectExpectedTypes[index]) {
         return false;
@@ -1137,6 +1145,7 @@ static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *mode
         case E_MODEL_SCUTTLEBUG: *model = MODEL_SCUTTLEBUG; return true;
         case E_MODEL_BOWSER_BOMB: *model = MODEL_BOWSER_BOMB; return true;
         case E_MODEL_RED_FLAME: *model = MODEL_RED_FLAME; return true;
+        case E_MODEL_RED_FLAME_SHADOW: *model = MODEL_RED_FLAME_SHADOW; return true;
         case E_MODEL_BLUE_FLAME: *model = MODEL_BLUE_FLAME; return true;
         case E_MODEL_BOWLING_BALL: *model = MODEL_BOWLING_BALL; return true;
         case E_MODEL_SPINDRIFT: *model = MODEL_SPINDRIFT; return true;
@@ -1758,6 +1767,17 @@ static u16 mb64_resolve_extended_model(enum ModelExtendedId extId) {
     }
     u16 model = MODEL_NONE;
     return mb64_loaded_native_model_for_extended(extId, &model) ? model : smlua_model_util_load(extId);
+}
+
+u32 mb64_objects_fire_spitter_flame_model(struct Object *spitter, u32 fallbackModel) {
+    if (spitter == NULL ||
+        !mb64_integration_is_active() ||
+        spitter->oMb64AuthoredType != MB64_OBJECT_TYPE_FIRE_SPITTER) {
+        return fallbackModel;
+    }
+
+    const u16 model = mb64_resolve_extended_model(E_MODEL_RED_FLAME_SHADOW);
+    return model != MODEL_NONE && model != MODEL_ERROR_MODEL ? model : fallbackModel;
 }
 
 static u16 mb64_resolve_model(const mb64_obj_t *src, const struct Mb64ObjectAdapter *adapter) {
@@ -2525,6 +2545,10 @@ static struct ObjectHitbox sMb64BulletBillHitbox = {
 
 static struct ObjectHitbox sMb64PokeyBodyPartHitbox = {
     .interactType = INTERACT_BOUNCE_TOP,
+};
+
+static struct ObjectHitbox sMb64BreakableBoxHitbox = {
+    .interactType = INTERACT_BREAKABLE,
 };
 
 static struct ObjectHitbox sMb64RfboxHitbox = {
@@ -3402,6 +3426,10 @@ static void mb64_apply_bullet_bill_hitbox_spec(void) {
 
 static void mb64_apply_pokey_body_part_hitbox_spec(void) {
     mb64_apply_hitbox_spec(&sMb64PokeyBodyPartHitbox, mb64_pokey_body_part_hitbox());
+}
+
+static void mb64_apply_breakable_box_hitbox_spec(void) {
+    mb64_apply_hitbox_spec(&sMb64BreakableBoxHitbox, mb64_breakable_box_hitbox());
 }
 
 static void mb64_apply_rfbox_hitbox_spec(void) {
@@ -4700,6 +4728,32 @@ void bhv_mb64_powerup_loop(void) {
     }
 }
 
+void bhv_mb64_breakable_box_init(void) {
+    const mb64_breakable_box_config_t *config = mb64_breakable_box_config();
+
+    o->oHiddenObjectUnkF4 = NULL;
+    o->oAnimState = config->cork_anim_state;
+    o->oNumLootCoins = config->initial_loot_coins;
+    mb64_apply_breakable_box_hitbox_spec();
+    obj_set_hitbox(o, &sMb64BreakableBoxHitbox);
+    sync_object_init(o, SYNC_DISTANCE_ONLY_DEATH);
+}
+
+void bhv_mb64_breakable_box_loop(void) {
+    const mb64_breakable_box_config_t *config = mb64_breakable_box_config();
+
+    o->oAnimState = config->cork_anim_state;
+    o->oNumLootCoins = config->initial_loot_coins;
+    mb64_apply_breakable_box_hitbox_spec();
+    obj_set_hitbox(o, &sMb64BreakableBoxHitbox);
+
+    if (cur_obj_was_attacked_or_ground_pounded() || o->oSyncDeath) {
+        create_sound_spawner(SOUND_GENERAL_BREAK_BOX);
+        mb64_objects_drop_imbued_object(o, config->imbue_drop_y_offset);
+        obj_explode_and_spawn_coins(config->break_coin_radius, 1);
+    }
+}
+
 void bhv_mb64_breakable_box_rf_init(void) {
     const mb64_reinforced_box_config_t *config = mb64_reinforced_box_config();
 
@@ -4999,9 +5053,6 @@ void bhv_mb64_pokey_body_part_update(void) {
                 o->parentObj->oPokeyNumAliveBodyParts--;
                 if (o->oBehParams2ndByte == config->head_part_index) {
                     o->parentObj->oPokeyHeadWasKilled = TRUE;
-                    if (o->parentObj->oMb64AuthoredImbue == MB64_IMBUE_NONE) {
-                        mb64_spawn_pokey_blue_coin(o);
-                    }
                     o->oNumLootCoins = 0;
                 }
 
@@ -5577,6 +5628,7 @@ static bool mb64_object_is_owned_dynamic_child(const struct Object *obj) {
     }
     return obj_has_behavior((struct Object *)obj, bhvMb64PokeyBodyPart) ||
            obj_has_behavior((struct Object *)obj, bhvMrIBody) ||
+           obj_has_behavior((struct Object *)obj, bhvSmallPiranhaFlame) ||
            obj_has_behavior((struct Object *)obj, bhvMb64BulletBill) ||
            mb64_object_is_star_reward_behavior((struct Object *)obj) ||
            mb64_object_is_coin_behavior((struct Object *)obj);
@@ -5946,6 +5998,50 @@ static struct Object *mb64_objects_find_nearest_new_runtime_coin_for_e2e(
     return nearest;
 }
 
+static void mb64_objects_count_new_runtime_coins_for_e2e(
+    f32 x,
+    f32 y,
+    f32 z,
+    f32 maxDist,
+    const u8 marks[OBJECT_POOL_CAPACITY],
+    struct Mb64E2eRuntimeCoinProbe *probe
+) {
+    if (probe == NULL) {
+        return;
+    }
+
+    memset(probe, 0, sizeof(*probe));
+    const f32 maxDistSq = maxDist * maxDist;
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (marks[i] ||
+            obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            !mb64_object_is_coin_behavior(obj)) {
+            continue;
+        }
+        f32 dx = obj->oPosX - x;
+        f32 dy = obj->oPosY - y;
+        f32 dz = obj->oPosZ - z;
+        if (dx * dx + dy * dy + dz * dz > maxDistSq) {
+            continue;
+        }
+
+        enum ModelExtendedId visualModel = mb64_runtime_coin_visual_model(obj);
+        (void)mb64_objects_prepare_e2e_runtime_coin(obj, visualModel);
+        probe->totalCoins++;
+        if (visualModel == E_MODEL_BLUE_COIN) {
+            probe->blueCoins++;
+        } else if (visualModel == E_MODEL_YELLOW_COIN) {
+            probe->yellowCoins++;
+        } else if (visualModel == E_MODEL_RED_COIN) {
+            probe->redCoins++;
+        }
+        if (mb64_objects_e2e_coin_is_drawable(obj)) {
+            probe->drawableCoins++;
+        }
+    }
+}
+
 static struct Object *mb64_objects_prepare_e2e_runtime_coin(struct Object *coin,
                                                             enum ModelExtendedId visualOverride) {
     if (coin == NULL || coin->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
@@ -5966,13 +6062,37 @@ static struct Object *mb64_objects_prepare_e2e_runtime_coin(struct Object *coin,
     return coin;
 }
 
+static bool mb64_objects_e2e_death_plane_point(Vec3f pos) {
+    if (gMb64Level == NULL || pos == NULL) {
+        return false;
+    }
+
+    mb64_boundary_face_t faces[MB64_DEATH_PLANE_FACE_COUNT];
+    const u32 faceCount = mb64_build_death_plane_faces(gMb64Level, faces);
+    if (faceCount != MB64_DEATH_PLANE_FACE_COUNT) {
+        return false;
+    }
+
+    const f32 unitScale = MB64_TILE_SCALE_F / (f32)MB64_TILE_SUBUNITS;
+    pos[0] = ((f32)faces[0].v[0][0] + (f32)faces[3].v[3][0]) * 0.5f * unitScale;
+    pos[1] = ((f32)faces[0].v[0][1] * unitScale) + MB64_THWOMP_E2E_DEATH_PLANE_OFFSET_Y;
+    pos[2] = ((f32)faces[0].v[0][2] + (f32)faces[3].v[3][2]) * 0.5f * unitScale;
+    return true;
+}
+
 void mb64_objects_force_mr_i_loot_coin_visual_for_e2e(struct Object *coin) {
     (void)mb64_objects_prepare_e2e_runtime_coin(coin, E_MODEL_BLUE_COIN);
 }
 
-struct Object *mb64_objects_trigger_pokey_head_attack_for_e2e(struct Object *pokey) {
+struct Object *mb64_objects_trigger_pokey_head_attack_for_e2e(
+    struct Object *pokey,
+    struct Mb64E2eRuntimeCoinProbe *probe
+) {
     struct Object *head = mb64_objects_find_pokey_head_part(pokey);
     if (head == NULL) {
+        if (probe != NULL) {
+            memset(probe, 0, sizeof(*probe));
+        }
         return NULL;
     }
 
@@ -5984,6 +6104,9 @@ struct Object *mb64_objects_trigger_pokey_head_attack_for_e2e(struct Object *pok
     gCurrentObject = head;
     bhv_mb64_pokey_body_part_update();
     gCurrentObject = previous;
+
+    mb64_objects_count_new_runtime_coins_for_e2e(
+        head->oPosX, head->oPosY, head->oPosZ, 620.0f, coinsBefore, probe);
 
     return mb64_objects_prepare_e2e_runtime_coin(
         mb64_objects_find_nearest_new_runtime_coin_for_e2e(
@@ -6108,10 +6231,23 @@ int mb64_objects_thwomp_try_death_drop(struct Object *obj) {
         return FALSE;
     }
 
-    const bool onDeathBarrier =
-        obj->oFloor == NULL ||
-        (obj->oFloorType == SURFACE_DEATH_PLANE && obj->oPosY < obj->oFloorHeight + 100.0f);
-    if (!onDeathBarrier) {
+    struct Surface *floor = NULL;
+    const f32 floorHeight = find_floor(
+        obj->oPosX,
+        obj->oPosY + mb64_thwomp_floor_probe_offset_y(),
+        obj->oPosZ,
+        &floor);
+    if (floor != NULL) {
+        obj->oFloor = floor;
+        obj->oFloorHeight = floorHeight;
+        obj->oFloorType = floor->type;
+    }
+
+    if (!mb64_thwomp_should_die_on_death_barrier(
+            floor != NULL,
+            floor != NULL && floor->type == SURFACE_DEATH_PLANE,
+            obj->oPosY,
+            floorHeight)) {
         return FALSE;
     }
 
@@ -6128,17 +6264,49 @@ struct Object *mb64_objects_trigger_thwomp_death_drop_for_e2e(struct Object *thw
         return NULL;
     }
 
+    Vec3f deathPoint;
+    if (!mb64_objects_e2e_death_plane_point(deathPoint)) {
+        return NULL;
+    }
+
+    const f32 originalPosX = thwomp->oPosX;
+    const f32 originalPosY = thwomp->oPosY;
+    const f32 originalPosZ = thwomp->oPosZ;
+    const f32 originalHomeX = thwomp->oHomeX;
+    const f32 originalHomeY = thwomp->oHomeY;
+    const f32 originalHomeZ = thwomp->oHomeZ;
+    const f32 originalFloorHeight = thwomp->oFloorHeight;
+    const s16 originalFloorType = thwomp->oFloorType;
+    struct Surface *originalFloor = thwomp->oFloor;
+
     u8 coinsBefore[OBJECT_POOL_CAPACITY];
     mb64_objects_mark_runtime_coins_for_e2e(coinsBefore);
+    thwomp->oPosX = deathPoint[0];
+    thwomp->oPosY = deathPoint[1];
+    thwomp->oPosZ = deathPoint[2];
+    thwomp->oHomeX = deathPoint[0];
+    thwomp->oHomeY = deathPoint[1];
+    thwomp->oHomeZ = deathPoint[2];
+    thwomp->oFloor = NULL;
+    thwomp->oFloorHeight = deathPoint[1];
+    thwomp->oFloorType = 0;
     thwomp->oImbue = MB64_IMBUE_THREE_COINS;
     thwomp->oMb64AuthoredImbue = MB64_IMBUE_THREE_COINS;
-    thwomp->oFloorType = SURFACE_DEATH_PLANE;
-    thwomp->oFloorHeight = thwomp->oPosY;
     (void)mb64_objects_thwomp_try_death_drop(thwomp);
-    return mb64_objects_prepare_e2e_runtime_coin(
-        mb64_objects_find_nearest_new_runtime_coin_for_e2e(
-            thwomp->oPosX, thwomp->oPosY, thwomp->oPosZ, 820.0f, coinsBefore),
-        E_MODEL_NONE);
+    struct Object *coin = mb64_objects_find_nearest_new_runtime_coin_for_e2e(
+        deathPoint[0], deathPoint[1], deathPoint[2], 820.0f, coinsBefore);
+
+    thwomp->oPosX = originalPosX;
+    thwomp->oPosY = originalPosY;
+    thwomp->oPosZ = originalPosZ;
+    thwomp->oHomeX = originalHomeX;
+    thwomp->oHomeY = originalHomeY;
+    thwomp->oHomeZ = originalHomeZ;
+    thwomp->oFloor = originalFloor;
+    thwomp->oFloorHeight = originalFloorHeight;
+    thwomp->oFloorType = originalFloorType;
+
+    return mb64_objects_prepare_e2e_runtime_coin(coin, E_MODEL_NONE);
 }
 
 struct Object *mb64_objects_find_nearest_bully(f32 x, f32 y, f32 z) {

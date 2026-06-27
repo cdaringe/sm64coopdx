@@ -11,10 +11,11 @@
 #include "game/mario.h"
 #include "game/mb64_collision.h"
 #include "game/mb64_integration.h"
+#include "game/mb64_units.h"
 #include "mb64_tile_types.h"
 
 #define MB64_PROBE_GRID_CENTRE 32
-#define MB64_PROBE_TILE_SCALE 150.0f
+#define MB64_PROBE_TILE_SCALE MB64_TILE_SCALE_F
 #define MB64_PROBE_GRID_SIZE 64
 #define MB64_PROBE_WALL_RADIUS 80.0f
 #define MB64_PROBE_WALL_OFFSET_Y 60.0f

@@ -325,6 +325,14 @@ GUARDED_LIBMB64_BEHAVIOR_ADAPTERS: dict[str, GuardedBehaviorAdapter] = {
             "mb64_pokey_should_die_in_quicksand(",
         }),
     ),
+    "OBJECT_TYPE_BBOX_NORMAL": GuardedBehaviorAdapter(
+        "bhvBreakableBox",
+        "bhvMb64BreakableBox",
+        frozenset({
+            "mb64_breakable_box_config()",
+            "mb64_breakable_box_hitbox()",
+        }),
+    ),
     "OBJECT_TYPE_PURPLE_SWITCH": GuardedBehaviorAdapter(
         "bhvFloorSwitchHiddenObjects",
         "bhvMb64FloorSwitchHiddenObjects",
