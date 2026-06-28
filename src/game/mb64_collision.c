@@ -243,8 +243,8 @@ void mb64_collision_last_water_overlap_bounds(s16 *loX, s16 *loZ, s16 *hiX, s16 
 
 f32 mb64_collision_find_water_level(f32 x, f32 y, f32 z) {
     /* MB64 water is Y-aware; libmb64 owns the stacked-column lookup. CoopDx's
-     * stock environment-box query is X/Z-only and can choose an upper,
-     * disconnected layer when side-entering a lower water block. */
+     * stock environment-box query is X/Z-only and cannot represent stitched
+     * stacked water volumes. */
     s32 queryY = (s32)y + 10;
     f32 waterPlaneHeight = (sLastWaterLevel == MB64_WATER_LEVEL_NONE)
         ? gLevelValues.floorLowerLimit

@@ -8,8 +8,10 @@
 #include <string.h>
 
 #include "game/mb64_integration.h"
+#include "game/mb64_objects.h"
 #include "game/mb64_e2e.h"
 #include "game/level_update.h"
+#include "game/ingame_menu.h"
 #include "game/area.h"
 #include "game/mario.h"
 #include "game/mario_step.h"
@@ -21,6 +23,7 @@
 #include "pc/djui/djui_hud_utils.h"
 #include "pc/djui/djui_panel.h"
 #include "pc/djui/djui_panel_mod_menu.h"
+#include "pc/lua/utils/smlua_misc_utils.h"
 #include "pc/mods/mod.h"
 #include "pc/mods/mods_utils.h"
 #include "pc/platform.h"
@@ -1538,6 +1541,22 @@ int smlua_func_mb64_e2e_open_active_mod_menu(lua_State* L) {
     return smlua_func_mb64_open_active_mod_menu(L);
 }
 
+int smlua_func_mb64_e2e_open_pause_screen(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+
+    set_pause_menu_hidden(false);
+    game_pause();
+    set_menu_mode(RENDER_PAUSE_SCREEN);
+    return 0;
+}
+
+int smlua_func_mb64_e2e_close_pause_screen(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+
+    game_unpause();
+    return 0;
+}
+
 int smlua_func_mb64_close_active_menu(lua_State* L) {
     if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
     if (djui_panel_is_active()) {
@@ -1961,6 +1980,27 @@ int smlua_func_mb64_get_loaded_level_info(lua_State* L) {
     return 1;
 }
 
+int smlua_func_mb64_get_object_debug_labels(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+
+    struct Mb64ObjectDebugLabel labels[128];
+    u32 count = mb64_objects_get_debug_labels(labels, ARRAY_COUNT(labels));
+    lua_newtable(L);
+    for (u32 i = 0; i < count; i++) {
+        lua_newtable(L);
+        lua_pushnumber(L, labels[i].x);
+        lua_setfield(L, -2, "x");
+        lua_pushnumber(L, labels[i].y);
+        lua_setfield(L, -2, "y");
+        lua_pushnumber(L, labels[i].z);
+        lua_setfield(L, -2, "z");
+        lua_pushstring(L, labels[i].text);
+        lua_setfield(L, -2, "text");
+        lua_rawseti(L, -2, (lua_Integer)i + 1);
+    }
+    return 1;
+}
+
   //////////
  // bind //
 //////////
@@ -2011,6 +2051,8 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_mark_selector_visible", smlua_func_mb64_e2e_mark_selector_visible);
     smlua_bind_function(L, "mb64_open_active_mod_menu", smlua_func_mb64_open_active_mod_menu);
     smlua_bind_function(L, "mb64_e2e_open_active_mod_menu", smlua_func_mb64_e2e_open_active_mod_menu);
+    smlua_bind_function(L, "mb64_e2e_open_pause_screen", smlua_func_mb64_e2e_open_pause_screen);
+    smlua_bind_function(L, "mb64_e2e_close_pause_screen", smlua_func_mb64_e2e_close_pause_screen);
     smlua_bind_function(L, "mb64_close_active_menu", smlua_func_mb64_close_active_menu);
     smlua_bind_function(L, "mb64_e2e_read_command", smlua_func_mb64_e2e_read_command);
     smlua_bind_function(L, "mb64_e2e_read_focus_file", smlua_func_mb64_e2e_read_focus_file);
@@ -2055,4 +2097,5 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_set_network_loading", smlua_func_mb64_e2e_set_network_loading);
     smlua_bind_function(L, "mb64_get_loaded_level_info", smlua_func_mb64_get_loaded_level_info);
     smlua_bind_function(L, "mb64_get_collision_probe", smlua_func_mb64_get_collision_probe);
+    smlua_bind_function(L, "mb64_get_object_debug_labels", smlua_func_mb64_get_object_debug_labels);
 }

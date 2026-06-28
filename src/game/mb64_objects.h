@@ -55,10 +55,18 @@ struct Mb64E2eRuntimeCoinProbe {
     u32 drawableCoins;
 };
 
+struct Mb64ObjectDebugLabel {
+    f32 x;
+    f32 y;
+    f32 z;
+    char text[64];
+};
+
 void mb64_objects_spawn(const mb64_level_t *lvl);
 void mb64_objects_free(void);
 void mb64_objects_update_visuals(void);
 int mb64_objects_is_spawned(const struct Object *obj);
+u32 mb64_objects_get_debug_labels(struct Mb64ObjectDebugLabel *labels, u32 capacity);
 int mb64_objects_hidden_star_trigger_is_unlocked(struct Object *trigger);
 void mb64_objects_get_spawn_diagnostics(struct Mb64ObjectSpawnDiagnostics *diag);
 void mb64_objects_get_network_diagnostics(struct Mb64ObjectNetworkDiagnostics *diag);

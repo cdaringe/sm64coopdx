@@ -594,6 +594,21 @@ const BehaviorScript bhvMb64GreenCoin[] = {
     END_LOOP(),
 };
 
+const BehaviorScript bhvMb64BlueCoinMotos[] = {
+    BEGIN(OBJ_LIST_LEVEL),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    BILLBOARD(),
+    SET_HITBOX(/*Radius*/ 100, /*Height*/ 64),
+    SET_INT(oInteractType, INTERACT_COIN),
+    SET_INT(oIntangibleTimer, 0),
+    SET_INT(oAnimState, -1),
+    CALL_NATIVE(bhv_moving_blue_coin_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_moving_yellow_coin_loop),
+        ADD_INT(oAnimState, 1),
+    END_LOOP(),
+};
+
 extern void bhv_mb64_noteblock_init(void);
 extern void bhv_mb64_noteblock_loop(void);
 const BehaviorScript bhvMb64Noteblock[] = {

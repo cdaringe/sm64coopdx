@@ -1485,6 +1485,7 @@ static bool mb64_object_is_coin_behavior(struct Object *obj) {
            obj_has_behavior(obj, bhvMovingBlueCoin) ||
            obj_has_behavior(obj, bhvBlueCoinSliding) ||
            obj_has_behavior(obj, bhvBlueCoinJumping) ||
+           obj_has_behavior(obj, bhvMb64BlueCoinMotos) ||
            obj_has_behavior(obj, bhvHiddenBlueCoin) ||
            obj_has_behavior(obj, bhvMrIBlueCoin) ||
            obj_has_behavior(obj, bhvRedCoin);
@@ -1514,6 +1515,7 @@ static enum ModelExtendedId mb64_runtime_coin_visual_model(struct Object *obj) {
     if (obj_has_behavior(obj, bhvMovingBlueCoin) ||
         obj_has_behavior(obj, bhvBlueCoinSliding) ||
         obj_has_behavior(obj, bhvBlueCoinJumping) ||
+        obj_has_behavior(obj, bhvMb64BlueCoinMotos) ||
         obj_has_behavior(obj, bhvHiddenBlueCoin) ||
         obj_has_behavior(obj, bhvMrIBlueCoin)) {
         return E_MODEL_BLUE_COIN;
@@ -4501,7 +4503,7 @@ void bhv_mb64_motos_hand_loop(void) {
 }
 
 static void mb64_motos_spawn_blue_coin(const mb64_motos_config_t *config) {
-    struct Object *coin = spawn_object(o, MODEL_BLUE_COIN, bhvBlueCoinJumping);
+    struct Object *coin = spawn_object(o, MODEL_BLUE_COIN, bhvMb64BlueCoinMotos);
 
     if (coin == NULL) {
         return;
@@ -5035,7 +5037,7 @@ static struct Object *mb64_spawn_pokey_blue_coin(struct Object *part) {
         return NULL;
     }
 
-    struct Object *coin = spawn_object(part, MODEL_BLUE_COIN, bhvBlueCoinJumping);
+    struct Object *coin = spawn_object(part, MODEL_BLUE_COIN, bhvMb64BlueCoinMotos);
     if (coin == NULL) {
         return NULL;
     }
@@ -5794,6 +5796,79 @@ int mb64_objects_is_spawned(const struct Object *obj) {
         return TRUE;
     }
     return FALSE;
+}
+
+static const char *mb64_object_debug_name(const struct Object *obj) {
+    if (obj == NULL) {
+        return "unknown";
+    }
+
+    const s32 type = obj->oMb64AuthoredType;
+    if (type > MB64_OBJECT_TYPE_SETTINGS && type < MB64_OBJECT_TYPE_COUNT) {
+        const char *name = sAdapters[type].name;
+        return name != NULL ? name : "unknown";
+    }
+
+    switch (type) {
+        case MB64_TRACKED_OBJECT_COIN_FORMATION_PART: return "coin_formation_part";
+        case MB64_TRACKED_OBJECT_POLE_STACK: return "pole_stack";
+        case MB64_TRACKED_OBJECT_EXCLAMATION_BOX_CONTENT: return "exclamation_box_content";
+        case MB64_TRACKED_OBJECT_RUNTIME_COIN: return "runtime_coin";
+        case MB64_TRACKED_OBJECT_RUNTIME_BLUE_COIN: return "runtime_blue_coin";
+        default: break;
+    }
+
+    if (mb64_object_is_collectible_effect(obj)) {
+        return "collectible_effect";
+    }
+    if (obj_has_behavior((struct Object *)obj, bhvMb64PokeyBodyPart)) {
+        return "pokey_part";
+    }
+    if (obj_has_behavior((struct Object *)obj, bhvMrIBody)) {
+        return "mr_i_body";
+    }
+    if (obj_has_behavior((struct Object *)obj, bhvSmallPiranhaFlame)) {
+        return "piranha_flame";
+    }
+    if (obj_has_behavior((struct Object *)obj, bhvMb64BulletBill)) {
+        return "bullet_bill";
+    }
+    if (mb64_object_is_coin_behavior((struct Object *)obj)) {
+        return "coin";
+    }
+    if (mb64_object_is_star_reward_behavior((struct Object *)obj)) {
+        return "star_reward";
+    }
+    return "owned_object";
+}
+
+u32 mb64_objects_get_debug_labels(struct Mb64ObjectDebugLabel *labels, u32 capacity) {
+    if (labels == NULL || capacity == 0 || !mb64_integration_is_active()) {
+        return 0;
+    }
+
+    u32 count = 0;
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY && count < capacity; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED || !mb64_objects_is_spawned(obj)) {
+            continue;
+        }
+
+        const char *name = mb64_object_debug_name(obj);
+        const char *imbue = obj->oMb64AuthoredImbue != MB64_IMBUE_NONE
+            ? mb64_imbue_name((u8)obj->oMb64AuthoredImbue)
+            : NULL;
+        struct Mb64ObjectDebugLabel *label = &labels[count++];
+        label->x = obj->oPosX;
+        label->y = obj->oPosY + MAX(obj->hitboxHeight, 80.0f) + 60.0f;
+        label->z = obj->oPosZ;
+        if (imbue != NULL) {
+            snprintf(label->text, sizeof(label->text), "mb %s %s", name, imbue);
+        } else {
+            snprintf(label->text, sizeof(label->text), "mb %s", name);
+        }
+    }
+    return count;
 }
 
 static bool mb64_object_is_active(const struct Object *obj) {

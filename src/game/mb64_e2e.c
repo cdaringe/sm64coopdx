@@ -6268,6 +6268,7 @@ static bool mb64_e2e_is_coin_visual_object(struct Object *obj) {
          obj_has_behavior(obj, bhvSingleCoinGetsSpawned) ||
          obj_has_behavior(obj, bhvMovingYellowCoin) ||
          obj_has_behavior(obj, bhvMovingBlueCoin) ||
+         obj_has_behavior(obj, bhvMb64BlueCoinMotos) ||
          obj_has_behavior(obj, bhvMrIBlueCoin));
 }
 

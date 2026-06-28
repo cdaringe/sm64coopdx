@@ -15,6 +15,7 @@
 #include "ingame_menu.h"
 #include "level_update.h"
 #include "levels/castle_grounds/header.h"
+#include "mb64_integration.h"
 #include "memory.h"
 #include "object_helpers.h"
 #include "print.h"
@@ -2277,6 +2278,10 @@ void change_dialog_camera_angle(void) {
     }
 }
 
+static bool pause_has_course_context(void) {
+    return COURSE_IS_VALID_COURSE(gCurrCourseNum) || mb64_integration_is_active();
+}
+
 void shade_screen(void) {
     create_dl_translation_matrix(MENU_MTX_PUSH, GFX_DIMENSIONS_RECT_FROM_LEFT_EDGE(0), 240.0f, 0);
 
@@ -2317,13 +2322,42 @@ void print_animated_red_coin(s16 x, s16 y) {
     gSPPopMatrix(gDisplayListHead++, G_MTX_MODELVIEW);
 }
 
-static inline void red_coins_print_glyph(s16 *x, u8 glyph, u8 width) {
+static inline void red_coins_print_glyph_at(s16 *x, s16 y, u8 glyph, u8 width) {
     u8 text[] = { glyph, GLYPH_SPACE };
-    print_hud_lut_string(HUD_LUT_GLOBAL, *x, SCREEN_HEIGHT - 35, text);
+    print_hud_lut_string(HUD_LUT_GLOBAL, *x, y, text);
     *x += width;
 }
 
+static inline void red_coins_print_glyph(s16 *x, u8 glyph, u8 width) {
+    red_coins_print_glyph_at(x, SCREEN_HEIGHT - 35, glyph, width);
+}
+
+static void render_mb64_pause_red_coin_counter(u8 collected, u8 total) {
+    s16 x = GFX_DIMENSIONS_RECT_FROM_LEFT_EDGE(38);
+    const s16 y = SCREEN_HEIGHT - 64;
+    print_animated_red_coin(x - 8, y - 8);
+    gSPDisplayList(gDisplayListHead++, dl_rgba16_text_begin);
+    gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
+    red_coins_print_glyph_at(&x, y, GLYPH_MULTIPLY, 16);
+    if (collected >= 100) red_coins_print_glyph_at(&x, y, (collected / 100) % 10, 12);
+    if (collected >= 10) red_coins_print_glyph_at(&x, y, (collected / 10) % 10, 12);
+    red_coins_print_glyph_at(&x, y, collected % 10, 15);
+    red_coins_print_glyph_at(&x, y, GLYPH_SLASH, 15);
+    if (total >= 100) red_coins_print_glyph_at(&x, y, (total / 100) % 10, 12);
+    if (total >= 10) red_coins_print_glyph_at(&x, y, (total / 10) % 10, 12);
+    red_coins_print_glyph_at(&x, y, total % 10, 15);
+    gSPDisplayList(gDisplayListHead++, dl_rgba16_text_end);
+}
+
 void render_pause_red_coins(void) {
+    if (gCurrentArea == NULL) { return; }
+
+    if (gCurrentArea->numRedCoins > 0 && mb64_integration_is_active()) {
+        u8 collected = gCurrentArea->numRedCoins - count_objects_with_behavior(bhvRedCoin);
+        render_mb64_pause_red_coin_counter(collected, gCurrentArea->numRedCoins);
+        return;
+    }
+
     if (gCurrentArea->numRedCoins == 8) {
         u8 collected = gCurrentArea->numRedCoins - count_objects_with_behavior(bhvRedCoin);
         for (s32 x = 0; x < collected; x++) {
@@ -2968,7 +3002,7 @@ s16 render_pause_courses_and_castle(void) {
             play_sound(SOUND_MENU_PAUSE_HIGHPRIO, gGlobalSoundSource);
 #endif
 
-            if (COURSE_IS_VALID_COURSE(gCurrCourseNum)) {
+            if (pause_has_course_context()) {
                 change_dialog_camera_angle();
                 gDialogBoxState = DIALOG_STATE_VERTICAL;
             } else {

@@ -78,6 +78,7 @@ local gE2eCleanVisualHud = mb64_get_env("MB64_E2E_CLEAN_VISUAL_HUD") == "1"
     or (mb64_get_env("MB64_E2E_STATE_FILE") ~= nil and mb64_get_env("MB64_E2E_KEEP_LOADER_HUD") ~= "1")
 local gShowDebugHud = mb64_get_env("MB64_DEBUG_HUD") == "1" or (gE2eHudEnabled and not gE2eCleanVisualHud)
 local gCollisionDebug = mb64_get_env("MB64_COLLISION_DEBUG") == "1"
+local gObjectDebug = mb64_get_env("MB64_OBJECT_DEBUG") == "1"
 local gForceHostLevelDownload = mb64_get_env("MB64_FORCE_HOST_LEVEL_DOWNLOAD") == "1"
 local gLastCollisionDebugLogFrame = -9999
 local gLastCollisionDebugSignature = ""
@@ -503,6 +504,29 @@ local function do_load(source)
     end
 end
 
+local function request_level_load(path, statusPrefix)
+    if path == nil or path == "" then return false end
+    if not is_host_authority() then
+        gLoadStatus = "waiting for host"
+        log_to_console("[MB64] Clients cannot load MB64 levels directly; waiting for host", CONSOLE_MESSAGE_INFO)
+        return false
+    end
+    gCurrentPath = path
+    if mb64_request_load_file ~= nil then
+        local ok = mb64_request_load_file(gCurrentPath)
+        if ok then
+            gLoadStatus = (statusPrefix or "queued") .. " " .. basename(gCurrentPath)
+            gQueuedPath = gCurrentPath
+            gQueuedFrame = gFrameCount
+            gQueuedHostSyncFreshSpawn = false
+        else
+            gLoadStatus = "FAILED " .. basename(gCurrentPath)
+        end
+        return ok
+    end
+    return do_load("host")
+end
+
 local function level_file_matches(path, expectedSize, expectedHash)
     if path == nil or path == "" or expectedHash == nil or expectedHash == "" then return false end
     if mb64_level_file_info == nil then return false end
@@ -581,7 +605,7 @@ load_selected = function()
     if level ~= nil then
         gCurrentPath = level.path
     end
-    do_load("host")
+    request_level_load(gCurrentPath, "queued")
     gCloseMenuAfterClick = true
 end
 
@@ -613,6 +637,10 @@ end)
 
 hook_mod_menu_checkbox("Show MB64 collision probe", gCollisionDebug, function(_, value)
     gCollisionDebug = value
+end)
+
+hook_mod_menu_checkbox("Show MB64 object labels", gObjectDebug, function(_, value)
+    gObjectDebug = value
 end)
 
 local function on_mods_loaded()
@@ -842,21 +870,25 @@ local function update_selector()
                 log_to_console(string.format("[MB64_E2E_COMMAND] role=%s command=%s", is_host_authority() and "host" or "client", command), CONSOLE_MESSAGE_INFO)
                 local path = command:match("^load:(.+)$")
                 if path ~= nil and path ~= "" then
-                    gCurrentPath = path
-                    if mb64_request_load_file ~= nil then
-                        local ok = mb64_request_load_file(gCurrentPath)
-                        if ok then
-                            gLoadStatus = "queued " .. basename(gCurrentPath)
-                            gQueuedPath = gCurrentPath
-                            gQueuedFrame = gFrameCount
-                        else
-                            gLoadStatus = "FAILED " .. basename(gCurrentPath)
-                        end
-                    else
-                        do_load("host")
-                    end
+                    request_level_load(path, "queued")
                 elseif command == "selector" then
                     acknowledge_menu_selector("command")
+                elseif command == "selector-load" or command:match("^selector%-load:") ~= nil then
+                    refresh_levels()
+                    sync_level_menu_highlight()
+                    load_selected()
+                elseif command == "pause-screen" or command:match("^pause%-screen:") ~= nil then
+                    if mb64_e2e_open_pause_screen ~= nil then
+                        mb64_e2e_open_pause_screen()
+                    elseif game_pause ~= nil then
+                        game_pause()
+                    end
+                elseif command == "unpause-screen" or command:match("^unpause%-screen:") ~= nil then
+                    if mb64_e2e_close_pause_screen ~= nil then
+                        mb64_e2e_close_pause_screen()
+                    elseif game_unpause ~= nil then
+                        game_unpause()
+                    end
                 elseif command == "close-menu" or command:match("^close%-menu:") ~= nil then
                     if mb64_close_active_menu ~= nil then
                         mb64_close_active_menu()
@@ -1362,6 +1394,32 @@ local function render_collision_debug()
     render_text_panel(lines, COLLISION_HUD_X, COLLISION_HUD_Y, COLLISION_HUD_SCALE, COLLISION_HUD_LINE_H)
 end
 
+local function render_object_debug()
+    if not gObjectDebug or mb64_get_object_debug_labels == nil then return end
+    local labels = mb64_get_object_debug_labels()
+    if labels == nil then return end
+    djui_hud_set_resolution(RESOLUTION_N64)
+    djui_hud_set_font(FONT_NORMAL)
+    for i = 1, #labels do
+        local label = labels[i]
+        local sx = tonumber(label.x)
+        local sy = tonumber(label.y)
+        local sz = tonumber(label.z)
+        local text = hud_text(label.text or "")
+        if sx ~= nil and sy ~= nil and sz ~= nil and text ~= "" then
+            local p = screen_point(sx, sy, sz)
+            if p ~= nil then
+                local scale = 0.28
+                local width = djui_hud_measure_text(text) * scale + 6
+                djui_hud_set_color(255, 255, 255, 220)
+                djui_hud_render_rect(p.x - 2, p.y - 3, width, 10)
+                djui_hud_set_color(0, 0, 0, 255)
+                djui_hud_print_text(text, p.x + 1, p.y, scale)
+            end
+        end
+    end
+end
+
 local function render_network_loading()
     if not gNetworkLoadingActive then return end
 
@@ -1387,6 +1445,7 @@ local function on_hud_render()
     if not gShowDebugHud then
         render_network_loading()
         render_collision_debug()
+        render_object_debug()
         return
     end
 
@@ -1416,5 +1475,6 @@ local function on_hud_render()
 
     render_network_loading()
     render_collision_debug()
+    render_object_debug()
 end
 hook_event(HOOK_ON_HUD_RENDER, on_hud_render)
