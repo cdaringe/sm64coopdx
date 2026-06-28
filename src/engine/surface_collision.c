@@ -13,10 +13,39 @@
 #include "pc/utils/misc.h"
 #include "pc/network/network.h"
 #include "pc/lua/smlua_hooks.h"
+#include "game/mb64_integration.h"
 
 Vec3f gFindWallDirection = { 0 };
 u8 gFindWallDirectionActive = false;
 u8 gFindWallDirectionAirborne = false;
+
+static bool surface_uses_vanish_pass_through(s16 surfaceType, bool floorsAndCeils) {
+    if (mb64_integration_surface_is_vanish_cap_passable(surfaceType)) {
+        return true;
+    }
+    if (surfaceType != SURFACE_VANISH_CAP_WALLS) {
+        return false;
+    }
+    return !floorsAndCeils || gLevelValues.fixVanishFloors;
+}
+
+static bool current_object_can_pass_vanish_surface(s16 surfaceType, bool floorsAndCeils) {
+    if (!surface_uses_vanish_pass_through(surfaceType, floorsAndCeils)) {
+        return false;
+    }
+    if (gCurrentObject != NULL &&
+        (gCurrentObject->activeFlags & ACTIVE_FLAG_MOVE_THROUGH_GRATE)) {
+        return true;
+    }
+    for (s32 i = 0; i < MAX_PLAYERS; i++) {
+        if (gCurrentObject != NULL &&
+            gCurrentObject == gMarioStates[i].marioObj &&
+            (gMarioStates[i].flags & MARIO_VANISH_CAP)) {
+            return true;
+        }
+    }
+    return false;
+}
 
 void set_find_wall_direction(Vec3f dir, bool active, bool airborne) {
     if (active) {
@@ -260,24 +289,8 @@ static s32 find_wall_collisions_from_list(struct SurfaceNode *surfaceNode,
                 continue;
             }
 
-            // If an object can pass through a vanish cap wall, pass through.
-            if (surf->type == SURFACE_VANISH_CAP_WALLS) {
-                // If an object can pass through a vanish cap wall, pass through.
-                if (gCurrentObject != NULL
-                    && (gCurrentObject->activeFlags & ACTIVE_FLAG_MOVE_THROUGH_GRATE)) {
-                    continue;
-                }
-
-                // If Mario has a vanish cap, pass through the vanish cap wall.
-                u8 passThroughWall = FALSE;
-                for (s32 i = 0; i < MAX_PLAYERS; i++) {
-                    if (gCurrentObject != NULL && gCurrentObject == gMarioStates[i].marioObj
-                        && (gMarioStates[i].flags & MARIO_VANISH_CAP)) {
-                        passThroughWall = TRUE;
-                        break;
-                    }
-                }
-                if (passThroughWall) { continue; }
+            if (current_object_can_pass_vanish_surface(surf->type, false)) {
+                continue;
             }
         }
 
@@ -438,23 +451,8 @@ static struct Surface *find_ceil_from_list(struct SurfaceNode *surfaceNode, s32 
                 continue;
             }
 
-            // If an object can pass through a vanish cap surface, pass through.
-            if (gLevelValues.fixVanishFloors && surf->type == SURFACE_VANISH_CAP_WALLS) {
-                if (gCurrentObject != NULL
-                    && (gCurrentObject->activeFlags & ACTIVE_FLAG_MOVE_THROUGH_GRATE)) {
-                    continue;
-                }
-
-                // If Mario has a vanish cap, pass through the vanish cap surface.
-                u8 passThrough = FALSE;
-                for (s32 i = 0; i < MAX_PLAYERS; i++) {
-                    if (gCurrentObject != NULL && gCurrentObject == gMarioStates[i].marioObj
-                        && (gMarioStates[i].flags & MARIO_VANISH_CAP)) {
-                        passThrough = TRUE;
-                        break;
-                    }
-                }
-                if (passThrough) { continue; }
+            if (current_object_can_pass_vanish_surface(surf->type, true)) {
+                continue;
             }
         }
 
@@ -687,23 +685,8 @@ static struct Surface *find_floor_from_list(struct SurfaceNode *surfaceNode, s32
                 continue;
             }
 
-            // If an object can pass through a vanish cap surface, pass through.
-            if (gLevelValues.fixVanishFloors && surf->type == SURFACE_VANISH_CAP_WALLS) {
-                if (gCurrentObject != NULL
-                    && (gCurrentObject->activeFlags & ACTIVE_FLAG_MOVE_THROUGH_GRATE)) {
-                    continue;
-                }
-
-                // If Mario has a vanish cap, pass through the vanish cap surface.
-                u8 passThrough = FALSE;
-                for (s32 i = 0; i < MAX_PLAYERS; i++) {
-                    if (gCurrentObject != NULL && gCurrentObject == gMarioStates[i].marioObj
-                        && (gMarioStates[i].flags & MARIO_VANISH_CAP)) {
-                        passThrough = TRUE;
-                        break;
-                    }
-                }
-                if (passThrough) { continue; }
+            if (current_object_can_pass_vanish_surface(surf->type, true)) {
+                continue;
             }
         }
 

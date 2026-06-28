@@ -39,6 +39,7 @@
 #include "seq_ids.h"
 #include "sound_init.h"
 #include "skybox.h"
+#include "surface_terrains.h"
 
 /* Currently loaded level; NULL until mb64_integration_load() succeeds. */
 mb64_level_t *gMb64Level = NULL;
@@ -54,9 +55,55 @@ static struct Mb64IntegrationTiming sMb64IntegrationTiming = { 0 };
 static bool sMb64SavedFixCollisionBugsValid = false;
 static u8 sMb64SavedFixCollisionBugs = 0;
 static u64 sMb64CollectedStarMask = 0;
+static u64 sMb64AreaUpdateStartUs = 0;
+static u64 sMb64AreaUpdateUsTotal = 0;
+static u64 sMb64ObjectVisualsUsTotal = 0;
+static u64 sMb64E2eUsTotal = 0;
+static u64 sMb64RenderPrepareUsTotal = 0;
 
 static u32 mb64_integration_now_ms(void) {
     return (u32)((clock() * 1000) / CLOCKS_PER_SEC);
+}
+
+u64 mb64_integration_time_us(void) {
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (u64)ts.tv_sec * 1000000ULL + (u64)(ts.tv_nsec / 1000ULL);
+}
+
+static void mb64_integration_reset_runtime_timing(void) {
+    sMb64AreaUpdateStartUs = 0;
+    sMb64AreaUpdateUsTotal = 0;
+    sMb64ObjectVisualsUsTotal = 0;
+    sMb64E2eUsTotal = 0;
+    sMb64RenderPrepareUsTotal = 0;
+}
+
+static u32 mb64_integration_elapsed_u32(u64 startUs, u64 endUs) {
+    const u64 elapsed = endUs >= startUs ? endUs - startUs : 0;
+    return elapsed > 0xFFFFFFFFULL ? 0xFFFFFFFFU : (u32)elapsed;
+}
+
+static u32 mb64_integration_avg_u32(u64 total, u32 count) {
+    if (count == 0) {
+        return 0;
+    }
+    const u64 avg = total / count;
+    return avg > 0xFFFFFFFFULL ? 0xFFFFFFFFU : (u32)avg;
+}
+
+void mb64_integration_record_render_prepare_us(u32 elapsedUs) {
+    if (!mb64_integration_is_active()) {
+        return;
+    }
+    sMb64IntegrationTiming.renderPrepareSamples++;
+    sMb64RenderPrepareUsTotal += elapsedUs;
+    sMb64IntegrationTiming.renderPrepareUsAvg =
+        mb64_integration_avg_u32(sMb64RenderPrepareUsTotal,
+                                 sMb64IntegrationTiming.renderPrepareSamples);
+    if (elapsedUs > sMb64IntegrationTiming.renderPrepareUsMax) {
+        sMb64IntegrationTiming.renderPrepareUsMax = elapsedUs;
+    }
 }
 
 static void mb64_integration_enable_collision_selection(void) {
@@ -219,6 +266,7 @@ static int mb64_integration_load_internal(const char *path, bool force) {
     gMb64Level = NULL;
     sMb64LoadedPath[0] = '\0';
     sMb64IntegrationTiming = (struct Mb64IntegrationTiming) { 0 };
+    mb64_integration_reset_runtime_timing();
     mb64_integration_reset_star_collection();
 
     const u32 loadStartMs = mb64_integration_now_ms();
@@ -341,15 +389,52 @@ int mb64_integration_update(void) {
 }
 
 void mb64_integration_before_area_update(void) {
+    sMb64AreaUpdateStartUs = mb64_integration_is_active()
+        ? mb64_integration_time_us()
+        : 0;
     if (mb64_integration_update()) {
         mb64_e2e_on_level_init();
+        sMb64AreaUpdateStartUs = mb64_integration_time_us();
     }
     mb64_e2e_before_area_update();
 }
 
 void mb64_integration_after_area_update(void) {
+    const u64 objectStartUs = mb64_integration_time_us();
     mb64_objects_update_visuals();
+    const u64 e2eStartUs = mb64_integration_time_us();
     mb64_e2e_after_area_update();
+    const u64 endUs = mb64_integration_time_us();
+
+    if (!mb64_integration_is_active() || sMb64AreaUpdateStartUs == 0) {
+        return;
+    }
+
+    const u32 objectUs = mb64_integration_elapsed_u32(objectStartUs, e2eStartUs);
+    const u32 e2eUs = mb64_integration_elapsed_u32(e2eStartUs, endUs);
+    const u32 areaUs = mb64_integration_elapsed_u32(sMb64AreaUpdateStartUs, endUs);
+    sMb64IntegrationTiming.frameSamples++;
+    sMb64AreaUpdateUsTotal += areaUs;
+    sMb64ObjectVisualsUsTotal += objectUs;
+    sMb64E2eUsTotal += e2eUs;
+    sMb64IntegrationTiming.areaUpdateUsAvg =
+        mb64_integration_avg_u32(sMb64AreaUpdateUsTotal,
+                                 sMb64IntegrationTiming.frameSamples);
+    sMb64IntegrationTiming.objectVisualsUsAvg =
+        mb64_integration_avg_u32(sMb64ObjectVisualsUsTotal,
+                                 sMb64IntegrationTiming.frameSamples);
+    sMb64IntegrationTiming.e2eUsAvg =
+        mb64_integration_avg_u32(sMb64E2eUsTotal,
+                                 sMb64IntegrationTiming.frameSamples);
+    if (areaUs > sMb64IntegrationTiming.areaUpdateUsMax) {
+        sMb64IntegrationTiming.areaUpdateUsMax = areaUs;
+    }
+    if (objectUs > sMb64IntegrationTiming.objectVisualsUsMax) {
+        sMb64IntegrationTiming.objectVisualsUsMax = objectUs;
+    }
+    if (e2eUs > sMb64IntegrationTiming.e2eUsMax) {
+        sMb64IntegrationTiming.e2eUsMax = e2eUs;
+    }
 }
 
 void mb64_integration_update_camera(void) {
@@ -456,6 +541,42 @@ bool mb64_integration_reset_after_death_warp(void) {
 
 bool mb64_integration_is_active(void) {
     return gMb64Level != NULL;
+}
+
+bool mb64_integration_surface_is_vanish_cap_passable(s16 surfaceType) {
+    if (!mb64_integration_is_active()) {
+        return false;
+    }
+
+    switch (surfaceType) {
+        case SURFACE_VANISH_CAP_WALLS:
+        case SURFACE_HANGABLE:
+        case SURFACE_CRYSTAL:
+        case SURFACE_ICE:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool mb64_integration_surface_has_no_cam_collision(s16 surfaceType) {
+    if (!mb64_integration_is_active()) {
+        return false;
+    }
+
+    switch (surfaceType) {
+        case SURFACE_VANISH_CAP_WALLS:
+        case SURFACE_HANGABLE:
+        case SURFACE_CRYSTAL:
+        case SURFACE_ICE:
+            return true;
+        default:
+            return false;
+    }
+}
+
+bool mb64_integration_allows_water_plunge_upwarp(void) {
+    return !mb64_integration_is_active();
 }
 
 bool mb64_integration_level_bounds(f32 *min, f32 *max) {
@@ -604,6 +725,7 @@ void mb64_integration_free(void) {
     sMb64ApplyMoveMario = 1;
     sMb64PendingLoadPath[0] = '\0';
     sMb64IntegrationTiming = (struct Mb64IntegrationTiming) { 0 };
+    mb64_integration_reset_runtime_timing();
     gMb64TileCount   = 0;
     gMb64ObjectCount = 0;
     gMb64LevelName[0] = '\0';

@@ -12,7 +12,7 @@
  * Rendering pipeline
  * ------------------
  *  mb64_render_build() asks libmb64 for an mb64_mesh_t. That library owns the
- *  MB64 tile shape, material resolution, water merge, occlusion, UV, and texture
+ *  MB64 tile shape, material resolution, water, occlusion, UV, and texture
  *  animation rules. This module converts that library mesh into sm64coopdx GBI
  *  commands and plugs the resulting display list into the active area's geo tree.
  *
@@ -692,6 +692,7 @@ static bool mb64_prepare_frame_buffers(void) {
         return true;
     }
 
+    const u64 prepareStartUs = mb64_integration_time_us();
     sMb64PreparedFrameValid = false;
     sMb64PreparedFrameTimer = gGlobalTimer;
     sMb64PreparedFrameVtx = sMb64FrameVtx[gGlobalTimer & 1];
@@ -716,6 +717,8 @@ static bool mb64_prepare_frame_buffers(void) {
     mb64_rebind_vertex_commands(sMb64PreparedFrameVtx, sMb64PreparedFrameGfx);
     mb64_update_water_vertices(sMb64PreparedFrameVtx);
     sMb64PreparedFrameValid = true;
+    mb64_integration_record_render_prepare_us(
+        (u32)(mb64_integration_time_us() - prepareStartUs));
     return true;
 }
 
@@ -736,7 +739,9 @@ static void mb64_update_water_vertices(Vtx *frameVtx) {
     if (frameVtx != NULL && sMb64WaterVtxCount > 0) {
         Vtx *waterVtx = &frameVtx[sMb64WaterVtxOffset];
         for (u32 i = 0; i < sMb64WaterVtxCount; i++) {
-            s16 phase = (s16)((gGlobalTimer + i * 3) & 0x1F);
+            const s16 x = (s16)(((s32)waterVtx[i].v.ob[0]) >> 4);
+            const s16 z = (s16)(((s32)waterVtx[i].v.ob[2]) >> 4);
+            s16 phase = (s16)((gGlobalTimer + x * 13 + z * 19) & 0x1F);
             s16 wave = phase < 16 ? phase : 31 - phase;
             mb64_water_vertex_color(NULL, (u8)wave, waterVtx[i].v.cn);
         }
@@ -1218,7 +1223,7 @@ static int mb64_render_emit_solid_face(struct Mb64RenderBuildContext *ctx,
                binding.kind, binding.token, face->resolved_material, face->material, ctx->lvl->header.theme);
         return 0;
     }
-    if (layer->waterStarted) {
+    if (layer->waterStarted && !transparentMaterial) {
         printf("[MB64_RENDER] ERROR: libmb64 emitted solid render face after water faces\n");
         return 0;
     }

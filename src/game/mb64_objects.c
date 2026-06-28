@@ -47,6 +47,7 @@
 #include "actors/common1.h"
 #include "actors/group2.h"
 #include "actors/group5.h"
+#include "actors/gooner/geo_header.h"
 #include "actors/motos/header.h"
 #include "actors/Rex/geo_header.h"
 #include "actors/podoboo/geo_header.h"
@@ -188,7 +189,8 @@ enum Mb64ModelSource {
 extern struct ObjectHitbox sExclamationBoxHitbox;
 
 static bool mb64_extended_model_uses_compiled_geo(enum ModelExtendedId extId);
-static void mb64_attach_compiled_geo(struct Object *obj, enum ModelExtendedId extId);
+static bool mb64_extended_model_uses_invisible_fallback(enum ModelExtendedId extId);
+static const GeoLayout *mb64_compiled_geo_for_extended(enum ModelExtendedId extId);
 static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *model);
 static bool mb64_loaded_native_model_for_extended(enum ModelExtendedId extId, u16 *model);
 
@@ -426,6 +428,21 @@ static void mb64_set_object_extended_model(struct Object *obj, enum ModelExtende
         return;
     }
 
+    if (mb64_extended_model_uses_invisible_fallback(extId)) {
+        obj_set_model(obj, MODEL_NONE);
+        return;
+    }
+
+    if (mb64_extended_model_uses_compiled_geo(extId)) {
+        u16 nativeModel = MODEL_NONE;
+        if (mb64_loaded_native_model_for_extended(extId, &nativeModel)) {
+            obj_set_model(obj, nativeModel);
+            return;
+        }
+        obj_set_model(obj, MODEL_NONE);
+        return;
+    }
+
     if (mb64_extended_model_requires_dynamic_load(extId)) {
         obj_set_model(obj, smlua_model_util_load(extId));
         return;
@@ -434,11 +451,6 @@ static void mb64_set_object_extended_model(struct Object *obj, enum ModelExtende
     u16 nativeModel = MODEL_NONE;
     if (mb64_loaded_native_model_for_extended(extId, &nativeModel)) {
         obj_set_model(obj, nativeModel);
-        return;
-    }
-
-    if (mb64_extended_model_uses_compiled_geo(extId)) {
-        mb64_attach_compiled_geo(obj, extId);
         return;
     }
 
@@ -1189,6 +1201,10 @@ static bool mb64_loaded_native_model_for_extended(enum ModelExtendedId extId, u1
     if (!mb64_native_model_for_extended(extId, &nativeModel)) {
         return false;
     }
+    const GeoLayout *compiledGeo = mb64_compiled_geo_for_extended(extId);
+    if (compiledGeo != NULL && dynos_model_get_id_from_asset((void *)compiledGeo) != nativeModel) {
+        return false;
+    }
     if (dynos_model_get_geo(nativeModel) == NULL) {
         return false;
     }
@@ -1231,7 +1247,6 @@ static bool mb64_extended_model_requires_dynamic_load(enum ModelExtendedId extId
         case E_MODEL_MAKER_TREE_6:
         case E_MODEL_MAKER_PIPE:
         case E_MODEL_MAKER_GRINDEL:
-        case E_MODEL_MAKER_FLAMETHROWER:
         case E_MODEL_MAKER_IMBUE_TRIGGER:
             return true;
         default:
@@ -1265,6 +1280,7 @@ static const GeoLayout *mb64_compiled_geo_for_extended(enum ModelExtendedId extI
         case E_MODEL_MAKER_MASK: return billmask_geo;
         case E_MODEL_MAKER_MOLEMAN: return moleman3_geo;
         case E_MODEL_MAKER_COBIE: return cobie2_geo;
+        case E_MODEL_MAKER_FLAMETHROWER: return gooner_geo;
         case E_MODEL_MAKER_SHOWRUNNER_SPIKE: return srspike_geo;
         case E_MODEL_MAKER_SHOWRUNNER_BALL: return srball_1_geo;
         case E_MODEL_MAKER_SHOWRUNNER_BALL_2: return srball_2_geo;
@@ -1292,29 +1308,6 @@ static bool mb64_extended_model_uses_invisible_fallback(enum ModelExtendedId ext
         default:
             return false;
     }
-}
-
-static void mb64_attach_compiled_geo(struct Object *obj, enum ModelExtendedId extId) {
-    const GeoLayout *geo = mb64_compiled_geo_for_extended(extId);
-    if (obj == NULL || geo == NULL || gGraphNodePool == NULL ||
-        mb64_extended_model_uses_invisible_fallback(extId)) {
-        return;
-    }
-
-    if (obj->header.gfx.sharedChild != NULL && obj->header.gfx.sharedChild->georef == geo) {
-        obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
-        obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
-        return;
-    }
-
-    struct GraphNode *node = process_geo_layout(gGraphNodePool, (void *)geo);
-    if (node == NULL) {
-        return;
-    }
-
-    obj->header.gfx.sharedChild = node;
-    obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
-    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
 static bool mb64_graph_node_matches_model(const struct GraphNode *node, u16 model) {
@@ -1855,13 +1848,20 @@ static u16 mb64_resolve_extended_model(enum ModelExtendedId extId) {
         return MODEL_NONE;
     }
     if (mb64_extended_model_uses_compiled_geo(extId)) {
+        u16 nativeModel = MODEL_NONE;
+        if (mb64_loaded_native_model_for_extended(extId, &nativeModel)) {
+            return nativeModel;
+        }
         return MODEL_NONE;
     }
     if (mb64_extended_model_requires_dynamic_load(extId)) {
         return smlua_model_util_load(extId);
     }
     u16 model = MODEL_NONE;
-    return mb64_loaded_native_model_for_extended(extId, &model) ? model : smlua_model_util_load(extId);
+    if (mb64_loaded_native_model_for_extended(extId, &model)) {
+        return model;
+    }
+    return smlua_model_util_load(extId);
 }
 
 u32 mb64_objects_fire_spitter_flame_model(struct Object *spitter, u32 fallbackModel) {
@@ -1918,6 +1918,16 @@ static void mb64_validate_expected_object_assets(void) {
             continue;
         }
         enum ModelExtendedId extId = (enum ModelExtendedId) adapter->model;
+        if (mb64_extended_model_uses_compiled_geo(extId)) {
+            u16 nativeModel = MODEL_NONE;
+            if (!mb64_loaded_native_model_for_extended(extId, &nativeModel)) {
+                printf("[MB64_OBJECTS] EXPECTED_ASSET_UNSUPPORTED type=%u name=%s table_model=%d source=%d behavior_id=%d reason=compiled_geo_not_loaded\n",
+                       i, adapter->name != NULL ? adapter->name : "unknown", adapter->model,
+                       adapter->modelSource,
+                       adapter->behavior != NULL ? (s32)get_id_from_behavior(adapter->behavior) : -1);
+            }
+            continue;
+        }
         if (mb64_extended_model_requires_dynamic_load(extId)) {
             if (extId == E_MODEL_ERROR_MODEL || extId >= E_MODEL_MAX) {
                 printf("[MB64_OBJECTS] EXPECTED_ASSET_MISMATCH type=%u name=%s table_model=%d source=%d resolved=%u behavior_id=%d\n",
@@ -4045,7 +4055,6 @@ static void mb64_showrunner_enter_spike_attack(const mb64_showrunner_config_t *c
     if (mb64_showrunner_should_spawn_spike(o->oTimer)) {
         spike = spawn_object(o, spikeModel, bhvMb64ShowrunnerSpike);
         if (spike != NULL) {
-            mb64_attach_compiled_geo(spike, E_MODEL_MAKER_SHOWRUNNER_SPIKE);
             spike->oPosX = o->oMb64ShowrunnerSpikeX;
             spike->oPosY = o->oMb64ShowrunnerSpikeY;
             spike->oPosZ = o->oMb64ShowrunnerSpikeZ;
@@ -4091,7 +4100,6 @@ static void mb64_showrunner_handle_tennis(const mb64_showrunner_config_t *config
         cur_obj_play_sound_2(SOUND_OBJ_MRI_SHOOT);
         tennis = spawn_object(o, tennisModel, bhvMb64ShowrunnerTennis);
         if (tennis != NULL) {
-            mb64_attach_compiled_geo(tennis, E_MODEL_MAKER_SHOWRUNNER_BALL);
             tennis->oPosY += config->tennis_projectile_y_offset;
             sync_object_set_id(tennis);
             network_send_spawn_objects(&tennis, &tennisModel, 1);
@@ -4122,7 +4130,6 @@ static void mb64_showrunner_spawn_ballerina_projectile(const mb64_showrunner_con
     if (projectile == NULL) {
         return;
     }
-    mb64_attach_compiled_geo(projectile, E_MODEL_MAKER_SHOWRUNNER_STAR);
     projectile->oPosY = o->oPosY + random_float() * config->ballerina_projectile_y_range;
     projectile->oMoveAngleYaw = random_u16();
     projectile->oMoveAnglePitch = 0;
@@ -4391,7 +4398,6 @@ void bhv_mb64_showrunner_tennis_loop(void) {
 
     trail = spawn_object(o, trailModel, bhvMb64ShowrunnerTennisTrail);
     if (trail != NULL) {
-        mb64_attach_compiled_geo(trail, E_MODEL_MAKER_SHOWRUNNER_BALL_2);
         sync_object_set_id(trail);
         network_send_spawn_objects(&trail, &trailModel, 1);
     }
@@ -7617,9 +7623,6 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         }
         if (src->type == MB64_OBJECT_TYPE_PLATFORM_TRACK || src->type == MB64_OBJECT_TYPE_PLATFORM_LOOPING) {
             mb64_init_platform_trajectory(obj, src);
-        }
-        if (adapter->modelSource == MB64_MODEL_EXTENDED) {
-            mb64_attach_compiled_geo(obj, (enum ModelExtendedId)adapter->model);
         }
         mb64_attach_native_geo(obj, src, adapter);
         if (src->type == MB64_OBJECT_TYPE_BLUE_COIN) {

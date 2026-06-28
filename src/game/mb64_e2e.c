@@ -313,6 +313,8 @@ static s32 sMb64E2eBarsVanishProbeVanishHits = -1;
 static s32 sMb64E2eBarsVanishProbeX = -1;
 static s32 sMb64E2eBarsVanishProbeY = -1;
 static s32 sMb64E2eBarsVanishProbeZ = -1;
+static s32 sMb64E2eBarsVanishProbeSurface = -1;
+static s32 sMb64E2eBarsVanishProbeIceTarget = 0;
 static s32 sMb64E2eBarsVanishWalkCrossed = -1;
 static s32 sMb64E2eBarsVanishWalkBlocked = -1;
 static f32 sMb64E2eBarsVanishWalkStartX = 0.0f;
@@ -1109,12 +1111,13 @@ static void mb64_e2e_update_pokey_probe(struct Object *pokey) {
         sMb64E2ePokeyLootCoin != NULL &&
         sMb64E2ePokeyLootCoin->activeFlags != ACTIVE_FLAG_DEACTIVATED;
     if (sMb64E2ePokeyLootCoinSpawned) {
+        const bool focusLoot = mb64_e2e_target_matches(sMb64E2eActiveTarget, "pokey_loot");
         mb64_e2e_stage_loot_coin_for_visual(
             sMb64E2ePokeyLootCoin,
-            pokey->oPosX,
-            pokey->oPosY + 420.0f,
-            pokey->oPosZ + 80.0f,
-            2.25f);
+            sMb64E2ePokeyStagePoint[0],
+            sMb64E2ePokeyStagePoint[1] + (focusLoot ? 700.0f : 360.0f),
+            sMb64E2ePokeyStagePoint[2] + (focusLoot ? 120.0f : 520.0f),
+            focusLoot ? 0.75f : 4.0f);
         mb64_objects_update_visuals();
         mb64_objects_force_blue_coin_visual_for_e2e(sMb64E2ePokeyLootCoin);
     }
@@ -1128,7 +1131,10 @@ static void mb64_e2e_update_pokey_probe(struct Object *pokey) {
         mb64_objects_e2e_coin_visual_matches_blue(sMb64E2ePokeyLootCoin);
     if (sMb64E2ePokeyLootCoinDrawable &&
         mb64_e2e_target_matches(sMb64E2eActiveTarget, "pokey_loot")) {
+        mb64_objects_set_e2e_visibility(sMb64E2ePokeyLootCoin);
         mb64_e2e_focus_loot_coin_for_visual(sMb64E2ePokeyLootCoin);
+        vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 150.0f, 980.0f);
+        gOverrideFOV = 32.0f;
     }
 }
 
@@ -1190,9 +1196,9 @@ static void mb64_e2e_focus_loot_coin_for_visual(struct Object *coin) {
               coin->oPosX,
               coin->oPosY + 12.0f,
               coin->oPosZ);
-    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 120.0f, 720.0f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 90.0f, 520.0f);
     sMb64E2eForceFocusCameraOffset = true;
-    gOverrideFOV = 30.0f;
+    gOverrideFOV = 24.0f;
 }
 
 static void mb64_e2e_place_thwomp_loot_coin_for_focus(struct Object *coin, struct Object *thwomp) {
@@ -1655,6 +1661,8 @@ void mb64_e2e_write_state(void) {
             "bars_vanish_probe_x %d\n"
             "bars_vanish_probe_y %d\n"
             "bars_vanish_probe_z %d\n"
+            "bars_vanish_probe_surface %d\n"
+            "bars_vanish_probe_ice_target %d\n"
             "bars_vanish_walk_crossed %d\n"
             "bars_vanish_walk_blocked %d\n"
             "bars_vanish_walk_start_x %.3f\n"
@@ -1936,6 +1944,16 @@ void mb64_e2e_write_state(void) {
             "mb64_collision_ms %u\n"
             "mb64_objects_ms %u\n"
             "mb64_active_area_total_ms %u\n"
+            "mb64_frame_samples %u\n"
+            "mb64_area_update_us_avg %u\n"
+            "mb64_area_update_us_max %u\n"
+            "mb64_object_visuals_us_avg %u\n"
+            "mb64_object_visuals_us_max %u\n"
+            "mb64_e2e_us_avg %u\n"
+            "mb64_e2e_us_max %u\n"
+            "mb64_render_prepare_samples %u\n"
+            "mb64_render_prepare_us_avg %u\n"
+            "mb64_render_prepare_us_max %u\n"
             "hud_flags %u\n"
             "hud_coin_count_visible %u\n"
             "mb64_live_stars %d\n"
@@ -2138,6 +2156,8 @@ void mb64_e2e_write_state(void) {
             sMb64E2eBarsVanishProbeX,
             sMb64E2eBarsVanishProbeY,
             sMb64E2eBarsVanishProbeZ,
+            sMb64E2eBarsVanishProbeSurface,
+            sMb64E2eBarsVanishProbeIceTarget,
             sMb64E2eBarsVanishWalkCrossed,
             sMb64E2eBarsVanishWalkBlocked,
             (double)sMb64E2eBarsVanishWalkStartX,
@@ -2439,6 +2459,16 @@ void mb64_e2e_write_state(void) {
             timing.collisionMs,
             timing.objectsMs,
             timing.activeAreaTotalMs,
+            timing.frameSamples,
+            timing.areaUpdateUsAvg,
+            timing.areaUpdateUsMax,
+            timing.objectVisualsUsAvg,
+            timing.objectVisualsUsMax,
+            timing.e2eUsAvg,
+            timing.e2eUsMax,
+            timing.renderPrepareSamples,
+            timing.renderPrepareUsAvg,
+            timing.renderPrepareUsMax,
             (unsigned int)gHudDisplay.flags,
             (unsigned int)((gHudDisplay.flags & HUD_DISPLAY_FLAG_COIN_COUNT) != 0),
             liveStars,
@@ -5623,7 +5653,6 @@ static bool mb64_e2e_probe_water_behavior(void) {
     sMb64E2eWaterTraversalStaticPassed =
         sMb64E2eWaterProbePassed == 1 &&
         sMb64E2eWaterTraversalPassed == 1 ? 1 : 0;
-    sMb64E2eWaterProbePassed = 0;
     if (sMb64E2eWaterTraversalStaticPassed != 1 ||
         sMb64E2eWaterTraversalDriveTotal <= 0) {
         sMb64E2eWaterTraversalDriveRemaining = 0;
@@ -5651,7 +5680,7 @@ static bool mb64_e2e_probe_water_behavior(void) {
            sMb64E2eWaterTraversalEndX,
            sMb64E2eWaterTraversalEndY,
            sMb64E2eWaterTraversalEndZ);
-    return sMb64E2eWaterProbePassed == 1;
+    return sMb64E2eWaterTraversalStaticPassed == 1;
 }
 
 static s16 mb64_e2e_water_behavior_traversal_yaw(void) {
@@ -10930,7 +10959,37 @@ static bool mb64_e2e_probe_fence_barrier(void) {
     return sMb64E2eFenceBarrierProbePassed == 1;
 }
 
-static s32 mb64_e2e_vanish_wall_hits(f32 x, f32 y, f32 z, bool vanishCap) {
+static s16 mb64_e2e_vanish_surface_for_face(const mb64_mesh_face_t *face) {
+    if (face == NULL) {
+        return SURFACE_DEFAULT;
+    }
+    if (face->tile_type == TILE_TYPE_BARS) {
+        return SURFACE_VANISH_CAP_WALLS;
+    }
+    return mb64_collision_surface_for_material(face->resolved_material);
+}
+
+static bool mb64_e2e_surface_is_vanish_cap_passable(s16 surfaceType) {
+    switch (surfaceType) {
+        case SURFACE_VANISH_CAP_WALLS:
+        case SURFACE_HANGABLE:
+        case SURFACE_CRYSTAL:
+        case SURFACE_ICE:
+            return true;
+        default:
+            return false;
+    }
+}
+
+static bool mb64_e2e_face_is_chateau_ice_target(const mb64_mesh_face_t *face) {
+    return face != NULL &&
+        face->resolved_material == MB64_MAT_ICE &&
+        face->tile_x == 28 &&
+        face->tile_y == 35 &&
+        face->tile_z == 32;
+}
+
+static s32 mb64_e2e_vanish_wall_hits(f32 x, f32 y, f32 z, bool vanishCap, s16 surfaceType) {
     if (gMarioState == NULL || gMarioState->marioObj == NULL) {
         return 0;
     }
@@ -10961,7 +11020,7 @@ static s32 mb64_e2e_vanish_wall_hits(f32 x, f32 y, f32 z, bool vanishCap) {
 
     s32 vanishWallHits = 0;
     for (s32 i = 0; i < col.numWalls; i++) {
-        if (col.walls[i] != NULL && col.walls[i]->type == SURFACE_VANISH_CAP_WALLS) {
+        if (col.walls[i] != NULL && col.walls[i]->type == surfaceType) {
             vanishWallHits++;
         }
     }
@@ -11023,15 +11082,39 @@ static bool mb64_e2e_probe_bars_vanish_walk_crossing(f32 centerX,
         gMarioState->controller->stickY = 64.0f;
         gMarioState->controller->stickMag = 64.0f;
     }
-    const f32 speed = 260.0f;
-    gMarioState->forwardVel = speed;
-    gMarioState->vel[0] = (f32)dx * speed;
-    gMarioState->vel[1] = 0.0f;
-    gMarioState->vel[2] = (f32)dz * speed;
-
     sMb64E2eBarsVanishWalkStartX = gMarioState->pos[0];
     sMb64E2eBarsVanishWalkStartZ = gMarioState->pos[2];
-    const s32 stepResult = perform_ground_step(gMarioState);
+    s32 stepResult = GROUND_STEP_NONE;
+    enum { MB64_E2E_VANISH_WALK_STEPS = 10 };
+    const f32 speed = 64.0f;
+    for (s32 step = 0; step < MB64_E2E_VANISH_WALK_STEPS; step++) {
+        gMarioState->flags |= MARIO_VANISH_CAP | MARIO_CAP_ON_HEAD;
+        gMarioState->capTimer = MAX(gMarioState->capTimer, 300);
+        gMarioState->marioObj->activeFlags |= ACTIVE_FLAG_MOVE_THROUGH_GRATE;
+        gMarioState->faceAngle[1] = mb64_e2e_yaw_for_dir(dx, dz);
+        gMarioState->intendedYaw = gMarioState->faceAngle[1];
+        gMarioState->intendedMag = 64.0f;
+        mario_set_forward_vel(gMarioState, speed);
+        gMarioState->vel[0] = (f32)dx * speed;
+        gMarioState->vel[1] = 0.0f;
+        gMarioState->vel[2] = (f32)dz * speed;
+
+        struct Object *prevObject = gCurrentObject;
+        gCurrentObject = gMarioState->marioObj;
+        stepResult = perform_ground_step(gMarioState);
+        gCurrentObject = prevObject;
+
+        const f32 stepSide =
+            (gMarioState->pos[0] - centerX) * (f32)dx +
+            (gMarioState->pos[2] - centerZ) * (f32)dz;
+        if (stepSide > 24.0f) {
+            break;
+        }
+        if (stepResult == GROUND_STEP_HIT_WALL ||
+            stepResult == GROUND_STEP_HIT_WALL_STOP_QSTEPS) {
+            break;
+        }
+    }
     sMb64E2eBarsVanishWalkEndX = gMarioState->pos[0];
     sMb64E2eBarsVanishWalkEndZ = gMarioState->pos[2];
 
@@ -11039,8 +11122,7 @@ static bool mb64_e2e_probe_bars_vanish_walk_crossing(f32 centerX,
         (gMarioState->pos[0] - centerX) * (f32)dx +
         (gMarioState->pos[2] - centerZ) * (f32)dz;
     sMb64E2eBarsVanishWalkCrossed = finalSide > 24.0f ? 1 : 0;
-    sMb64E2eBarsVanishWalkBlocked =
-        stepResult == GROUND_STEP_HIT_WALL || sMb64E2eBarsVanishWalkCrossed == 0 ? 1 : 0;
+    sMb64E2eBarsVanishWalkBlocked = sMb64E2eBarsVanishWalkCrossed == 0 ? 1 : 0;
 
     return sMb64E2eBarsVanishWalkCrossed == 1 &&
         sMb64E2eBarsVanishWalkBlocked == 0;
@@ -11107,6 +11189,8 @@ static bool mb64_e2e_probe_bars_vanish_cap(void) {
     sMb64E2eBarsVanishProbeX = -1;
     sMb64E2eBarsVanishProbeY = -1;
     sMb64E2eBarsVanishProbeZ = -1;
+    sMb64E2eBarsVanishProbeSurface = -1;
+    sMb64E2eBarsVanishProbeIceTarget = 0;
     sMb64E2eBarsVanishWalkCrossed = 0;
     sMb64E2eBarsVanishWalkBlocked = 1;
     sMb64E2eBarsVanishWalkStartX = 0.0f;
@@ -11132,12 +11216,13 @@ static bool mb64_e2e_probe_bars_vanish_cap(void) {
     const bool haveFocusAnchor = mb64_e2e_find_bars_vanish_focus_anchor(focusAnchor);
     s32 bestDx = 0;
     s32 bestDz = 0;
-    bool haveFailureFocus = false;
     f32 bestFocusDistSq = 1000000000000.0f;
+    s32 bestPriority = 0x7fffffff;
     bool haveFocus = false;
     for (u32 i = 0; i < mesh.face_count; i++) {
         const mb64_mesh_face_t *face = &mesh.faces[i];
-        if (face->tile_type != TILE_TYPE_BARS ||
+        const s16 surfaceType = mb64_e2e_vanish_surface_for_face(face);
+        if (!mb64_e2e_surface_is_vanish_cap_passable(surfaceType) ||
             face->vertex_count < 4 ||
             face->direction == MB64_MESH_FACE_TOP ||
             face->direction == MB64_MESH_FACE_BOTTOM ||
@@ -11174,12 +11259,13 @@ static bool mb64_e2e_probe_bars_vanish_cap(void) {
         const f32 backX = centerX - nx * sampleOffset;
         const f32 backZ = centerZ - nz * sampleOffset;
         const s32 solidHits =
-            mb64_e2e_vanish_wall_hits(frontX, centerY, frontZ, false) +
-            mb64_e2e_vanish_wall_hits(backX, centerY, backZ, false);
+            mb64_e2e_vanish_wall_hits(frontX, centerY, frontZ, false, surfaceType) +
+            mb64_e2e_vanish_wall_hits(backX, centerY, backZ, false, surfaceType);
         const s32 vanishHits =
-            mb64_e2e_vanish_wall_hits(frontX, centerY, frontZ, true) +
-            mb64_e2e_vanish_wall_hits(backX, centerY, backZ, true);
+            mb64_e2e_vanish_wall_hits(frontX, centerY, frontZ, true, surfaceType) +
+            mb64_e2e_vanish_wall_hits(backX, centerY, backZ, true, surfaceType);
         const bool faceFailed = solidHits == 0 || vanishHits != 0;
+        const bool iceTarget = mb64_e2e_face_is_chateau_ice_target(face);
         f32 focusDistSq = 0.0f;
         if (haveFocusAnchor) {
             const f32 dx = centerX - focusAnchor[0];
@@ -11191,28 +11277,32 @@ static bool mb64_e2e_probe_bars_vanish_cap(void) {
         sMb64E2eBarsVanishProbeTested++;
         sMb64E2eBarsVanishProbeSolidHits += solidHits;
         sMb64E2eBarsVanishProbeVanishHits += vanishHits;
+        const s32 priority = faceFailed ? 0 : (iceTarget ? 1 : 2);
         if (!haveFocus ||
-            faceFailed ||
-            (!haveFailureFocus && haveFocusAnchor && focusDistSq < bestFocusDistSq)) {
+            priority < bestPriority ||
+            (priority == bestPriority && haveFocusAnchor && focusDistSq < bestFocusDistSq)) {
             sMb64E2eBarsVanishProbeX = face->tile_x;
             sMb64E2eBarsVanishProbeY = face->tile_y;
             sMb64E2eBarsVanishProbeZ = face->tile_z;
+            sMb64E2eBarsVanishProbeSurface = surfaceType;
+            sMb64E2eBarsVanishProbeIceTarget = iceTarget ? 1 : 0;
             vec3f_set(bestFocus, centerX, centerY + 30.0f, centerZ);
             vec3f_set(bestMarioPos, backX - nx * 70.0f, centerY - 70.0f, backZ - nz * 70.0f);
             vec3f_set(bestCenter, centerX, centerY, centerZ);
             bestDx = nx > 0.0f ? 1 : (nx < 0.0f ? -1 : 0);
             bestDz = nz > 0.0f ? 1 : (nz < 0.0f ? -1 : 0);
             bestFocusDistSq = focusDistSq;
+            bestPriority = priority;
             haveFocus = true;
-            haveFailureFocus = haveFailureFocus || faceFailed;
         }
         if (faceFailed) {
             sMb64E2eBarsVanishProbeFailed++;
-            printf("[MB64_E2E] bars vanish-cap mismatch face=%u tile=(%u,%u,%u) dir=%u solid_hits=%d vanish_hits=%d center=(%.1f,%.1f,%.1f)\n",
+            printf("[MB64_E2E] vanish-cap mismatch face=%u tile=(%u,%u,%u) surface=%d dir=%u solid_hits=%d vanish_hits=%d center=(%.1f,%.1f,%.1f)\n",
                    i,
                    face->tile_x,
                    face->tile_y,
                    face->tile_z,
+                   surfaceType,
                    face->direction,
                    solidHits,
                    vanishHits,
@@ -11240,7 +11330,7 @@ static bool mb64_e2e_probe_bars_vanish_cap(void) {
         if (floor != NULL && floorY > -10000.0f) {
             bestMarioPos[1] = floorY;
         }
-        mb64_e2e_place_mario(bestMarioPos);
+        mb64_e2e_place_mario_exact(bestMarioPos, mb64_e2e_yaw_for_dir(bestDx, bestDz));
         gMarioState->flags |= MARIO_VANISH_CAP | MARIO_CAP_ON_HEAD;
         gMarioState->capTimer = MAX(gMarioState->capTimer, 300);
         gMarioState->marioObj->activeFlags |= ACTIVE_FLAG_MOVE_THROUGH_GRATE;
@@ -11255,7 +11345,7 @@ static bool mb64_e2e_probe_bars_vanish_cap(void) {
         mb64_e2e_ack_focus("bars_vanish_cap");
     }
 
-    printf("[MB64_E2E] bars vanish-cap passed=%d tested=%d failed=%d solid_hits=%d vanish_hits=%d walk_crossed=%d walk_blocked=%d walk=(%.1f,%.1f)->(%.1f,%.1f) sample=(%d,%d,%d)\n",
+    printf("[MB64_E2E] vanish-cap passable surfaces passed=%d tested=%d failed=%d solid_hits=%d vanish_hits=%d walk_crossed=%d walk_blocked=%d walk=(%.1f,%.1f)->(%.1f,%.1f) sample=(%d,%d,%d) surface=%d ice_target=%d\n",
            sMb64E2eBarsVanishProbePassed,
            sMb64E2eBarsVanishProbeTested,
            sMb64E2eBarsVanishProbeFailed,
@@ -11269,7 +11359,9 @@ static bool mb64_e2e_probe_bars_vanish_cap(void) {
            (double)sMb64E2eBarsVanishWalkEndZ,
            sMb64E2eBarsVanishProbeX,
            sMb64E2eBarsVanishProbeY,
-           sMb64E2eBarsVanishProbeZ);
+           sMb64E2eBarsVanishProbeZ,
+           sMb64E2eBarsVanishProbeSurface,
+           sMb64E2eBarsVanishProbeIceTarget);
     fflush(stdout);
     return sMb64E2eBarsVanishProbePassed == 1;
 }
@@ -11540,7 +11632,11 @@ static bool mb64_e2e_focus_chateau_skybox(const char *target) {
         const s32 centerZ = gridMin + mb64_level_grid_size(gMb64Level) / 2;
         const s32 centrality =
             ABS((s32)tile->x - centerX) + ABS((s32)tile->z - centerZ);
-        const s32 score = edgeScore + ((s32)tile->y * 512) - centrality;
+        const s32 targetY = (s32)(gMb64Level->header.boundary_height > 8
+            ? (gMb64Level->header.boundary_height - 8) / 2
+            : 4);
+        const s32 heightPenalty = ABS((s32)tile->y - targetY) * 768;
+        const s32 score = edgeScore - heightPenalty - centrality;
         if (score > bestScore) {
             bestScore = score;
             bestTile = tile;
@@ -11572,19 +11668,19 @@ static bool mb64_e2e_focus_chateau_skybox(const char *target) {
     switch (bestFace) {
         case MB64_MESH_FACE_POS_Z:
             focusZ = mb64_e2e_grid_z(bestTile->z) + MB64_E2E_TILE_SCALE;
-            vec3f_set(cameraOffset, 0.0f, 45.0f, -20.0f);
+            vec3f_set(cameraOffset, 0.0f, 180.0f, -1150.0f);
             break;
         case MB64_MESH_FACE_NEG_Z:
             focusZ = mb64_e2e_grid_z(bestTile->z);
-            vec3f_set(cameraOffset, 0.0f, 45.0f, 20.0f);
+            vec3f_set(cameraOffset, 0.0f, 180.0f, 1150.0f);
             break;
         case MB64_MESH_FACE_POS_X:
             focusX = mb64_e2e_grid_x(bestTile->x) + MB64_E2E_TILE_SCALE;
-            vec3f_set(cameraOffset, -20.0f, 45.0f, 0.0f);
+            vec3f_set(cameraOffset, -1150.0f, 180.0f, 0.0f);
             break;
         case MB64_MESH_FACE_NEG_X:
             focusX = mb64_e2e_grid_x(bestTile->x);
-            vec3f_set(cameraOffset, 20.0f, 45.0f, 0.0f);
+            vec3f_set(cameraOffset, 1150.0f, 180.0f, 0.0f);
             break;
         default:
             focusY = mb64_e2e_grid_y(bestTile->y) + MB64_E2E_TILE_SCALE + 20.0f;

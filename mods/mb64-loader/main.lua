@@ -664,7 +664,7 @@ local function on_mods_loaded()
         log_to_console("[MB64_E2E] enabled Cheats godMode/infiniteLives", CONSOLE_MESSAGE_INFO)
     end
     if gShouldAutoLoad and is_host_authority() then
-        do_load("host")
+        request_level_load(gCurrentPath, "queued")
     elseif gShouldAutoLoad then
         gLoadStatus = "waiting for host"
     end

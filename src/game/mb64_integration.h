@@ -13,6 +13,16 @@ struct Mb64IntegrationTiming {
     u32 collisionMs;
     u32 objectsMs;
     u32 activeAreaTotalMs;
+    u32 frameSamples;
+    u32 areaUpdateUsAvg;
+    u32 areaUpdateUsMax;
+    u32 objectVisualsUsAvg;
+    u32 objectVisualsUsMax;
+    u32 e2eUsAvg;
+    u32 e2eUsMax;
+    u32 renderPrepareSamples;
+    u32 renderPrepareUsAvg;
+    u32 renderPrepareUsMax;
 };
 
 /* The currently loaded level (NULL until an .mb64 is loaded). */
@@ -52,6 +62,15 @@ void mb64_integration_restore_mario_for_fresh_spawn(void);
 /* True when an MB64 level is currently active in the CoopDx area. */
 bool mb64_integration_is_active(void);
 
+/* True for MB64-authored surfaces that MB64 treats as vanish-cap pass-through. */
+bool mb64_integration_surface_is_vanish_cap_passable(s16 surfaceType);
+
+/* True for MB64-authored surfaces that MB64 excludes from camera collision. */
+bool mb64_integration_surface_has_no_cam_collision(s16 surfaceType);
+
+/* False when MB64 source semantics intentionally omit the water-plunge upwarp. */
+bool mb64_integration_allows_water_plunge_upwarp(void);
+
 /* Transient per-loaded-level MB64 star state. */
 bool mb64_integration_star_is_collected(u8 starIndex);
 void mb64_integration_collect_star(u8 starIndex);
@@ -83,6 +102,8 @@ u16 mb64_integration_music_sequence_for_e2e(u8 mb64Seq);
 
 /* Latest MB64 integration timing breakdown for observability/E2E reports. */
 void mb64_integration_get_timing(struct Mb64IntegrationTiming *timing);
+u64 mb64_integration_time_us(void);
+void mb64_integration_record_render_prepare_us(u32 elapsedUs);
 
 /* Absolute/relative path of the currently loaded MB64 file, or "" when inactive. */
 const char *mb64_integration_loaded_path(void);

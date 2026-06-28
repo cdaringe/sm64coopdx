@@ -18,6 +18,7 @@
 #include "engine/math_util.h"
 #include "game/level_update.h"
 #include "game/hardcoded.h"
+#include "game/mb64_integration.h"
 #include "pc/network/network.h"
 #include "pc/lua/smlua_hooks.h"
 
@@ -603,7 +604,8 @@ static bool surf_has_no_cam_collision(s16 surfaceType) {
            surfaceType == SURFACE_NO_CAM_COLLISION_77 ||
            surfaceType == SURFACE_NO_CAM_COL_VERY_SLIPPERY ||
            surfaceType == SURFACE_VANISH_CAP_WALLS ||
-           surfaceType == SURFACE_SWITCH;
+           surfaceType == SURFACE_SWITCH ||
+           mb64_integration_surface_has_no_cam_collision(surfaceType);
 }
 
 /**

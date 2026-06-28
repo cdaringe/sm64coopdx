@@ -1408,7 +1408,9 @@ s32 set_water_plunge_action(struct MarioState *m) {
     m->forwardVel = m->forwardVel / 4.0f;
     m->vel[1] = m->vel[1] / 2.0f;
 
-    m->pos[1] = m->waterLevel - 100;
+    if (mb64_integration_allows_water_plunge_upwarp()) {
+        m->pos[1] = m->waterLevel - 100;
+    }
 
     m->faceAngle[2] = 0;
 
