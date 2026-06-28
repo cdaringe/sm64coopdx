@@ -97,6 +97,7 @@ extern u32 perform_water_step(struct MarioState *m);
 #define MB64_E2E_SHOWRUNNER_CHILD_PROBE_FRAMES 230
 #define MB64_E2E_SECRET_STAR_VISUAL_HOLD_FRAMES 240
 #define MB64_E2E_FIRE_SPITTER_FLAME_PITCH 0x1000
+#define MB64_E2E_DIALOG_SELECTOR_COUNT 256
 
 static f32 sMb64E2eNonCollisionTileTop = -100000.0f;
 static f32 sMb64E2eNonCollisionFloorY = -100000.0f;
@@ -369,6 +370,25 @@ static s32 sMb64E2eBlueCoinSwitchProbeVisibleAfter = 0;
 static s32 sMb64E2eBlueCoinSwitchProbeActiveAfter = 0;
 static s32 sMb64E2eBlueCoinSwitchProbeSwitchAction = -1;
 static struct Object *sMb64E2eBlueCoinSwitchProbeSwitch = NULL;
+static s32 sMb64E2eRedCoinUiProbePassed = -1;
+static s32 sMb64E2eRedCoinUiProbeFrames = 0;
+static s32 sMb64E2eRedCoinUiProbeAuthoredRedCoins = 0;
+static s32 sMb64E2eRedCoinUiProbeAreaRedCoins = 0;
+static s32 sMb64E2eRedCoinUiProbeLiveBefore = 0;
+static s32 sMb64E2eRedCoinUiProbeLiveAfter = 0;
+static s32 sMb64E2eRedCoinUiProbeCollected = 0;
+static s32 sMb64E2eRedCoinUiProbePauseCollected = 0;
+static s32 sMb64E2eRedCoinUiProbeOrangeNumbers = 0;
+static s32 sMb64E2eRedCoinUiProbeOrangeNumberAnimState = -1;
+static s32 sMb64E2eRedCoinUiProbeOrangeRenderAllowed = 0;
+static s32 sMb64E2eSignDialogProbePassed = -1;
+static s32 sMb64E2eSignDialogProbeAuthoredSigns = 0;
+static s32 sMb64E2eSignDialogProbeAuthoredDialogSigns = 0;
+static s32 sMb64E2eSignDialogProbeLiveSigns = 0;
+static s32 sMb64E2eSignDialogProbeMatchedDialogs = 0;
+static s32 sMb64E2eSignDialogProbeExpectedDialog = -1;
+static s32 sMb64E2eSignDialogProbeLiveDialog = -1;
+static s32 sMb64E2eSignDialogProbeMismatches = 0;
 static s32 sMb64E2eRedCoinStarProbePassed = -1;
 static s32 sMb64E2eRedCoinStarProbeAuthoredRedCoins = 0;
 static s32 sMb64E2eRedCoinStarProbeAreaRedCoins = 0;
@@ -403,6 +423,8 @@ static bool sMb64E2eSecretStarProbeEnvFxDisabled = false;
 static s32 sMb64E2eHiddenStarGatePatrolSamples = 0;
 static s32 sMb64E2eHiddenStarGatePatrolFailures = 0;
 static s32 sMb64E2eHiddenStarGateVisibleWoodBoxesNearby = 0;
+static s32 sMb64E2eHiddenStarGateVisibleAuthoredExclamationBoxesNearby = 0;
+static s32 sMb64E2eHiddenStarGateVisibleAuthoredWoodPlatformsNearby = 0;
 static s32 sMb64E2eHiddenStarGateUnbackedVisibleBoxLike = 0;
 static u32 sMb64E2eHiddenStarGateStalePrunes = 0;
 static s32 sMb64E2eStarCollectionProbePassed = -1;
@@ -578,6 +600,8 @@ static bool mb64_e2e_probe_water_behavior(void);
 static void mb64_e2e_update_water_behavior_traversal(void);
 static void mb64_e2e_apply_water_behavior_traversal_input(void);
 static void mb64_e2e_probe_blue_coin_switch(void);
+static bool mb64_e2e_probe_sign_dialogs(void);
+static bool mb64_e2e_probe_red_coin_ui(void);
 static bool mb64_e2e_probe_red_coin_star(void);
 static bool mb64_e2e_probe_secret_star(void);
 static bool mb64_e2e_probe_star_collection(void);
@@ -595,6 +619,7 @@ static s16 mb64_e2e_yaw_for_dir(s32 dx, s32 dz);
 static bool mb64_e2e_flat_seam_walk_bad_action(u32 action);
 static bool mb64_e2e_authored_object_near_grid(u8 x, u8 y, u8 z, s32 radiusXZ, s32 radiusY);
 static void mb64_e2e_reset_hill_sand_circle_walk(void);
+static void mb64_e2e_stop_hill_sand_circle_walk(void);
 static void mb64_e2e_start_hill_sand_circle_walk(Vec3f center,
                                                  s32 edgeDx,
                                                  s32 edgeDz,
@@ -622,6 +647,7 @@ static void mb64_e2e_update_woodplat_collision_child(void);
 static void mb64_e2e_update_woodplat_water(void);
 static void mb64_e2e_update_pole_climb(void);
 static void mb64_e2e_update_showrunner_children(void);
+static void mb64_e2e_update_red_coin_ui(void);
 static void mb64_e2e_update_red_coin_star(void);
 static void mb64_e2e_update_secret_star(void);
 static void mb64_e2e_update_star_collection(void);
@@ -820,6 +846,18 @@ void mb64_e2e_start_red_coin_star_probe(void) {
     mb64_e2e_probe_red_coin_star();
 }
 
+void mb64_e2e_start_red_coin_ui_probe(void) {
+    mb64_e2e_record_lua_command("red-coin-ui-probe");
+    mb64_e2e_mark_runtime_proof_target("red_coin_ui");
+    mb64_e2e_probe_red_coin_ui();
+}
+
+void mb64_e2e_start_sign_dialog_probe(void) {
+    mb64_e2e_record_lua_command("sign-dialog-probe");
+    mb64_e2e_mark_runtime_proof_target("sign_dialog");
+    mb64_e2e_probe_sign_dialogs();
+}
+
 void mb64_e2e_start_secret_star_probe(void) {
     mb64_e2e_record_lua_command("secret-star-probe");
     mb64_e2e_mark_runtime_proof_target("secret_star");
@@ -953,6 +991,7 @@ static void mb64_e2e_update_commands(void) {
     if (mb64_e2e_target_matches(sMb64E2eActiveTarget, "mr_i_loot")) {
         mb64_e2e_update_mr_i_loot_probe();
     }
+    mb64_e2e_update_red_coin_ui();
     mb64_e2e_update_red_coin_star();
     mb64_e2e_update_secret_star();
     mb64_e2e_update_star_collection();
@@ -989,6 +1028,8 @@ static s32 sMb64E2ePokeyLootCoinTotal = 0;
 static s32 sMb64E2ePokeyLootCoinBlue = 0;
 static s32 sMb64E2ePokeyLootCoinYellow = 0;
 static s32 sMb64E2ePokeyLootCoinRed = 0;
+static s32 sMb64E2ePokeyLootCoinVisualModel = 0;
+static s32 sMb64E2ePokeyLootCoinVisualBlue = 0;
 static s32 sMb64E2eMrILootDeathTriggered = 0;
 static s32 sMb64E2eMrILootCoinSpawned = 0;
 static s32 sMb64E2eMrILootCoinDrawable = 0;
@@ -1017,6 +1058,8 @@ static void mb64_e2e_reset_pokey_probe(void) {
     sMb64E2ePokeyLootCoinBlue = 0;
     sMb64E2ePokeyLootCoinYellow = 0;
     sMb64E2ePokeyLootCoinRed = 0;
+    sMb64E2ePokeyLootCoinVisualModel = 0;
+    sMb64E2ePokeyLootCoinVisualBlue = 0;
 }
 
 static void mb64_e2e_reset_enemy_loot_probe(void) {
@@ -1069,14 +1112,20 @@ static void mb64_e2e_update_pokey_probe(struct Object *pokey) {
         mb64_e2e_stage_loot_coin_for_visual(
             sMb64E2ePokeyLootCoin,
             pokey->oPosX,
-            pokey->oPosY + 820.0f,
+            pokey->oPosY + 420.0f,
             pokey->oPosZ + 80.0f,
-            1.25f);
+            2.25f);
         mb64_objects_update_visuals();
+        mb64_objects_force_blue_coin_visual_for_e2e(sMb64E2ePokeyLootCoin);
     }
     sMb64E2ePokeyLootCoinDrawable =
         sMb64E2ePokeyLootCoinSpawned &&
         mb64_objects_e2e_coin_is_drawable(sMb64E2ePokeyLootCoin);
+    sMb64E2ePokeyLootCoinVisualModel = sMb64E2ePokeyLootCoinSpawned
+        ? mb64_objects_e2e_coin_visual_model(sMb64E2ePokeyLootCoin)
+        : 0;
+    sMb64E2ePokeyLootCoinVisualBlue = sMb64E2ePokeyLootCoinSpawned &&
+        mb64_objects_e2e_coin_visual_matches_blue(sMb64E2ePokeyLootCoin);
     if (sMb64E2ePokeyLootCoinDrawable &&
         mb64_e2e_target_matches(sMb64E2eActiveTarget, "pokey_loot")) {
         mb64_e2e_focus_loot_coin_for_visual(sMb64E2ePokeyLootCoin);
@@ -1128,6 +1177,7 @@ static void mb64_e2e_stage_loot_coin_for_visual(struct Object *coin, f32 x, f32 
     coin->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     vec3f_set(coin->header.gfx.pos, coin->oPosX, coin->oPosY, coin->oPosZ);
     vec3s_set(coin->header.gfx.angle, 0, 0, 0);
+    obj_update_gfx_pos_and_angle(coin);
 }
 
 static void mb64_e2e_focus_loot_coin_for_visual(struct Object *coin) {
@@ -1665,6 +1715,24 @@ void mb64_e2e_write_state(void) {
             "blue_coin_switch_probe_visible_after %d\n"
             "blue_coin_switch_probe_active_after %d\n"
             "blue_coin_switch_probe_switch_action %d\n"
+            "red_coin_ui_probe_passed %d\n"
+            "red_coin_ui_probe_authored_red_coins %d\n"
+            "red_coin_ui_probe_area_red_coins %d\n"
+            "red_coin_ui_probe_live_before %d\n"
+            "red_coin_ui_probe_live_after %d\n"
+            "red_coin_ui_probe_collected %d\n"
+            "red_coin_ui_probe_pause_collected %d\n"
+            "red_coin_ui_probe_orange_numbers %d\n"
+            "red_coin_ui_probe_orange_number_anim_state %d\n"
+            "red_coin_ui_probe_orange_render_allowed %d\n"
+            "sign_dialog_probe_passed %d\n"
+            "sign_dialog_probe_authored_signs %d\n"
+            "sign_dialog_probe_authored_dialog_signs %d\n"
+            "sign_dialog_probe_live_signs %d\n"
+            "sign_dialog_probe_matched_dialogs %d\n"
+            "sign_dialog_probe_expected_dialog %d\n"
+            "sign_dialog_probe_live_dialog %d\n"
+            "sign_dialog_probe_mismatches %d\n"
             "red_coin_star_probe_passed %d\n"
             "red_coin_star_probe_authored_red_coins %d\n"
             "red_coin_star_probe_area_red_coins %d\n"
@@ -1889,6 +1957,8 @@ void mb64_e2e_write_state(void) {
             "mb64_hidden_star_gate_patrol_samples %d\n"
             "mb64_hidden_star_gate_patrol_failures %d\n"
             "mb64_hidden_star_gate_visible_wood_boxes_nearby %d\n"
+            "mb64_hidden_star_gate_visible_authored_exclamation_boxes_nearby %d\n"
+            "mb64_hidden_star_gate_visible_authored_wood_platforms_nearby %d\n"
             "mb64_hidden_star_gate_unbacked_visible_box_like %d\n"
             "mb64_hidden_star_gate_stale_prunes %u\n"
             "mb64_stale_tracked_object_prunes %u\n",
@@ -2128,6 +2198,24 @@ void mb64_e2e_write_state(void) {
             sMb64E2eBlueCoinSwitchProbeVisibleAfter,
             sMb64E2eBlueCoinSwitchProbeActiveAfter,
             sMb64E2eBlueCoinSwitchProbeSwitchAction,
+            sMb64E2eRedCoinUiProbePassed,
+            sMb64E2eRedCoinUiProbeAuthoredRedCoins,
+            sMb64E2eRedCoinUiProbeAreaRedCoins,
+            sMb64E2eRedCoinUiProbeLiveBefore,
+            sMb64E2eRedCoinUiProbeLiveAfter,
+            sMb64E2eRedCoinUiProbeCollected,
+            sMb64E2eRedCoinUiProbePauseCollected,
+            sMb64E2eRedCoinUiProbeOrangeNumbers,
+            sMb64E2eRedCoinUiProbeOrangeNumberAnimState,
+            sMb64E2eRedCoinUiProbeOrangeRenderAllowed,
+            sMb64E2eSignDialogProbePassed,
+            sMb64E2eSignDialogProbeAuthoredSigns,
+            sMb64E2eSignDialogProbeAuthoredDialogSigns,
+            sMb64E2eSignDialogProbeLiveSigns,
+            sMb64E2eSignDialogProbeMatchedDialogs,
+            sMb64E2eSignDialogProbeExpectedDialog,
+            sMb64E2eSignDialogProbeLiveDialog,
+            sMb64E2eSignDialogProbeMismatches,
             sMb64E2eRedCoinStarProbePassed,
             sMb64E2eRedCoinStarProbeAuthoredRedCoins,
             sMb64E2eRedCoinStarProbeAreaRedCoins,
@@ -2372,6 +2460,8 @@ void mb64_e2e_write_state(void) {
             sMb64E2eHiddenStarGatePatrolSamples,
             sMb64E2eHiddenStarGatePatrolFailures,
             sMb64E2eHiddenStarGateVisibleWoodBoxesNearby,
+            sMb64E2eHiddenStarGateVisibleAuthoredExclamationBoxesNearby,
+            sMb64E2eHiddenStarGateVisibleAuthoredWoodPlatformsNearby,
             sMb64E2eHiddenStarGateUnbackedVisibleBoxLike,
             sMb64E2eHiddenStarGateStalePrunes,
             staleTrackedObjectPrunes);
@@ -2417,6 +2507,8 @@ void mb64_e2e_write_state(void) {
             "pokey_probe_loot_coin_blue %d\n"
             "pokey_probe_loot_coin_yellow %d\n"
             "pokey_probe_loot_coin_red %d\n"
+            "pokey_probe_loot_coin_visual_model %d\n"
+            "pokey_probe_loot_coin_visual_blue %d\n"
             "mr_i_probe_loot_death_triggered %d\n"
             "mr_i_probe_loot_coin_spawned %d\n"
             "mr_i_probe_loot_coin_drawable %d\n"
@@ -2455,9 +2547,11 @@ void mb64_e2e_write_state(void) {
             sMb64E2eFocusLiveFireSpitter ? 1 : 0,
             hasFocusedFireSpitterFlame ? 1 : 0,
             sMb64E2eFocusLiveThwompObject != NULL &&
-                sMb64E2eFocusLiveThwompObject->activeFlags != ACTIVE_FLAG_DEACTIVATED ? 1 : 0,
+                sMb64E2eFocusLiveThwompObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+                mb64_objects_e2e_is_thwomp_family(sMb64E2eFocusLiveThwompObject) ? 1 : 0,
             sMb64E2eFocusLiveThwompObject != NULL &&
                 sMb64E2eFocusLiveThwompObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+                mb64_objects_e2e_is_thwomp_family(sMb64E2eFocusLiveThwompObject) &&
                 (sMb64E2eFocusLiveThwompObject->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
                 (sMb64E2eFocusLiveThwompObject->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0 ? 1 : 0,
             sMb64E2ePokeyPartCount,
@@ -2469,6 +2563,8 @@ void mb64_e2e_write_state(void) {
             sMb64E2ePokeyLootCoinBlue,
             sMb64E2ePokeyLootCoinYellow,
             sMb64E2ePokeyLootCoinRed,
+            sMb64E2ePokeyLootCoinVisualModel,
+            sMb64E2ePokeyLootCoinVisualBlue,
             sMb64E2eMrILootDeathTriggered,
             sMb64E2eMrILootCoinSpawned,
             sMb64E2eMrILootCoinDrawable,
@@ -2524,6 +2620,7 @@ static bool mb64_e2e_collision_tile_at(u8 x, int y, u8 z);
 static bool mb64_e2e_tile_is_open_collision(const mb64_tile_t *tile);
 static bool mb64_e2e_space_is_clear(Vec3f pos, f32 radius, f32 height);
 static bool mb64_e2e_place_mario(Vec3f pos);
+static bool mb64_e2e_place_mario_exact(Vec3f pos, s16 yaw);
 static void mb64_e2e_set_valid_camera_offset(Vec3f focus, Vec3f desired);
 static bool mb64_e2e_find_open_focus_floor(Vec3f outPos, const mb64_tile_t **outTile);
 static void mb64_e2e_ack_focus(const char *target);
@@ -2550,6 +2647,14 @@ static bool mb64_e2e_material_is_grass_like(u8 material) {
            material == MB64_MAT_PURPLE_GRASS ||
            material == MB64_MAT_HMC_LAKEGRASS ||
            material == MB64_MAT_MC_GRASS;
+}
+
+static bool mb64_e2e_hill_visual_slot_is_lower_sand(u8 materialSlot) {
+    return materialSlot == MB64_THEME_MATERIAL_SLOT_QUICKSAND;
+}
+
+static bool mb64_e2e_hill_visual_slot_is_upper_sand(u8 materialSlot) {
+    return materialSlot == MB64_THEME_MATERIAL_SLOT_SAND;
 }
 
 static const mb64_tile_t *mb64_e2e_find_level_tile(int x, int y, int z) {
@@ -2671,7 +2776,7 @@ static bool mb64_e2e_find_hill_sand_grass_pair(const mb64_tile_t **outSand,
         const mb64_tile_t *sand = &gMb64Level->tiles[i];
         if (!mb64_tile_has_terrain_collision(sand)) { continue; }
         const u8 sandMat = sand->mat;
-        if (!mb64_e2e_material_is_sand_like(sandMat)) { continue; }
+        if (!mb64_e2e_hill_visual_slot_is_lower_sand(sandMat)) { continue; }
         if (mb64_e2e_authored_object_near_grid(sand->x, sand->y, sand->z, 3, 5)) { continue; }
 
         for (u32 d = 0; d < (u32)(sizeof(dirs) / sizeof(dirs[0])); d++) {
@@ -2681,7 +2786,7 @@ static bool mb64_e2e_find_hill_sand_grass_pair(const mb64_tile_t **outSand,
                 (s32)sand->x + dx, sand->y, (s32)sand->z + dz);
             if (grass == NULL || !mb64_tile_has_terrain_collision(grass)) { continue; }
             const u8 grassMat = grass->mat;
-            if (!mb64_e2e_material_is_grass_like(grassMat)) { continue; }
+            if (!mb64_e2e_hill_visual_slot_is_upper_sand(grassMat)) { continue; }
             if (mb64_e2e_authored_object_near_grid(grass->x, grass->y, grass->z, 3, 5)) { continue; }
 
             const f32 sandX = mb64_e2e_tile_center_x(sand);
@@ -2700,8 +2805,14 @@ static bool mb64_e2e_find_hill_sand_grass_pair(const mb64_tile_t **outSand,
             if (grassFloor == NULL || grassFloorY < -10000.0f || grassFloor->normal.y <= 0.15f) { continue; }
             if (absf(grassFloorY - floorY) > 260.0f) { continue; }
 
+            const f32 marioX = sandX + (f32)dx * MB64_E2E_TILE_SCALE * 0.32f;
+            const f32 marioZ = sandZ + (f32)dz * MB64_E2E_TILE_SCALE * 0.32f;
+            struct Surface *marioFloor = NULL;
+            const f32 marioFloorY = find_floor(marioX, queryY, marioZ, &marioFloor);
+            if (marioFloor == NULL || marioFloorY < -10000.0f || marioFloor->normal.y <= 0.15f) { continue; }
+
             Vec3f center = { centerX, (floorY + grassFloorY) * 0.5f, centerZ };
-            Vec3f marioPos = { sandX, floorY, sandZ };
+            Vec3f marioPos = { marioX, marioFloorY, marioZ };
             const f32 levelCenterDx = centerX;
             const f32 levelCenterDz = centerZ;
             const f32 averageFloorY = (floorY + grassFloorY) * 0.5f;
@@ -3088,7 +3199,7 @@ static bool mb64_e2e_focus_hill_sand_clipping(const char *target) {
     sMb64E2eHillSandProbeAdjGrassX = visualGrassTile->x;
     sMb64E2eHillSandProbeAdjGrassY = visualGrassTile->y;
     sMb64E2eHillSandProbeAdjGrassZ = visualGrassTile->z;
-    sMb64E2eHillSandProbeAdjGrassMat = visualGrassTile->mat;
+    sMb64E2eHillSandProbeAdjGrassMat = mb64_resolve_tile_material(gMb64Level, visualGrassTile, true);
     sMb64E2eHillSandProbeLowerEdge = bestEdgeIsLower ? 1 : 0;
     sMb64E2eHillSandProbeOpenEdge = bestEdgeIsOpen ? 1 : 0;
     sMb64E2eHillSandProbeNearestGrassDist =
@@ -3107,7 +3218,7 @@ static bool mb64_e2e_focus_hill_sand_clipping(const char *target) {
         sMb64E2eHillSandProbeNearestGrassDist <= 24 ? 1 : 0;
 
     Vec3f marioPos = { visualMarioPos[0], visualMarioPos[1], visualMarioPos[2] };
-    mb64_e2e_place_mario(marioPos);
+    mb64_e2e_place_mario_exact(marioPos, 0xA000);
     vec3f_copy(marioPos, gMarioState->pos);
     vec3f_copy(sMb64E2eFocusMarioPoint, marioPos);
     mb64_e2e_start_hill_sand_circle_walk(visualCenter, visualDx, visualDz, visualSandTile, visualGrassTile);
@@ -3120,12 +3231,13 @@ static bool mb64_e2e_focus_hill_sand_clipping(const char *target) {
     Vec3f seamTangent = { -seamNormal[2], 0.0f, seamNormal[0] };
     vec3f_normalize(seamTangent);
     Vec3f desiredOffset = {
-        seamNormal[0] * 900.0f - seamTangent[0] * 520.0f,
-        430.0f,
-        seamNormal[2] * 900.0f - seamTangent[2] * 520.0f,
+        seamNormal[0] * 940.0f - seamTangent[0] * 320.0f,
+        680.0f,
+        seamNormal[2] * 940.0f - seamTangent[2] * 320.0f,
     };
-    mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
-    sMb64E2eForceFocusCameraOffset = false;
+    vec3f_copy(sMb64E2eFocusCameraOffset, desiredOffset);
+    sMb64E2eForceFocusCameraOffset = true;
+    gOverrideFOV = 52.0f;
     sMb64E2eFocusActive = true;
     sMb64E2eFocusMarioActive = false;
     sMb64E2eFocusMarioPlaced = false;
@@ -3508,6 +3620,45 @@ static void mb64_e2e_ack_focus(const char *target) {
     fclose(fp);
 }
 
+static void mb64_e2e_invalidate_live_focus_after_object_respawn(void) {
+    sMb64E2eFocusActive = false;
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusLivePokey = false;
+    sMb64E2eFocusLiveBulletBill = false;
+    sMb64E2eFocusLiveBully = false;
+    sMb64E2eFocusLiveFireSpinner = false;
+    sMb64E2eFocusLiveFireSpitter = false;
+    sMb64E2eForceFocusCameraOffset = false;
+    sMb64E2eFocusLiveBullyObject = NULL;
+    sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+    sMb64E2eFocusLiveFireSpitterObject = NULL;
+    sMb64E2eFocusLiveFireSpitterFlame = NULL;
+    sMb64E2eFocusLiveCoinObject = NULL;
+    sMb64E2eFocusLiveStarObject = NULL;
+    sMb64E2eFocusLiveRfboxObject = NULL;
+    sMb64E2eFocusLiveMrIObject = NULL;
+    sMb64E2eFocusLiveMrIIris = NULL;
+    sMb64E2eFocusLiveThwompObject = NULL;
+    sMb64E2eFocusThwompStageActive = false;
+    vec3f_set(sMb64E2ePokeyStagePoint, 0.0f, 0.0f, 0.0f);
+    sMb64E2eFocusLiveBullyYaw = 0x8000;
+    mb64_e2e_clear_focus_tile();
+    mb64_e2e_reset_pokey_probe();
+    mb64_e2e_reset_enemy_loot_probe();
+    mb64_e2e_stop_hill_sand_circle_walk();
+    sMb64E2eFocusMarioPlaced = false;
+    sMb64E2eAppliedFocusSerial = 0;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "e2e-idle");
+}
+
+void mb64_e2e_on_objects_respawned(void) {
+    if (sMb64E2eRequestedFocusTarget[0] == '\0' && !sMb64E2eFocusActive) {
+        return;
+    }
+    mb64_e2e_invalidate_live_focus_after_object_respawn();
+}
+
 static void mb64_e2e_schedule_focus_ack(const char *target, s32 frames) {
     snprintf(sMb64E2ePendingFocusAckTarget,
              sizeof(sMb64E2ePendingFocusAckTarget),
@@ -3674,6 +3825,15 @@ static void mb64_e2e_reset_hill_sand_circle_walk(void) {
     sMb64E2eHillSandCircleGrassZ = -1;
 }
 
+static void mb64_e2e_stop_hill_sand_circle_walk(void) {
+    sMb64E2eHillSandCircleFrames = 0;
+    if (gMarioState != NULL && gMarioState->controller != NULL) {
+        gMarioState->controller->stickX = 0.0f;
+        gMarioState->controller->stickY = 0.0f;
+        gMarioState->controller->stickMag = 0.0f;
+    }
+}
+
 static void mb64_e2e_finish_hill_sand_circle_walk(s32 passed) {
     sMb64E2eHillSandCircleFrames = 0;
     sMb64E2eHillSandCirclePassed = passed;
@@ -3720,18 +3880,20 @@ static void mb64_e2e_finish_hill_sand_circle_walk(s32 passed) {
             vec3f_set(gMarioObject->header.gfx.pos, sandSide[0], floorY, sandSide[2]);
             gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
             vec3f_set(sMb64E2eFocusPoint,
-                      sandSide[0],
-                      floorY + 90.0f,
-                      sandSide[2]);
+                      sMb64E2eHillSandCircleCenter[0],
+                      floorY + 135.0f,
+                      sMb64E2eHillSandCircleCenter[2]);
             vec3f_set(sMb64E2eFocusMarioPoint, sandSide[0], floorY, sandSide[2]);
             Vec3f desiredOffset = {
-                sMb64E2eHillSandCircleNormal[0] * 520.0f +
-                    sMb64E2eHillSandCircleTangent[0] * 260.0f,
-                440.0f,
-                sMb64E2eHillSandCircleNormal[2] * 520.0f +
-                    sMb64E2eHillSandCircleTangent[2] * 260.0f,
+                sMb64E2eHillSandCircleNormal[0] * 940.0f -
+                    sMb64E2eHillSandCircleTangent[0] * 320.0f,
+                680.0f,
+                sMb64E2eHillSandCircleNormal[2] * 940.0f -
+                    sMb64E2eHillSandCircleTangent[2] * 320.0f,
             };
-            mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+            vec3f_copy(sMb64E2eFocusCameraOffset, desiredOffset);
+            sMb64E2eForceFocusCameraOffset = true;
+            gOverrideFOV = 52.0f;
             sMb64E2eFocusActive = true;
             sMb64E2eFocusMarioActive = true;
             sMb64E2eFocusMarioPlaced = true;
@@ -3803,6 +3965,10 @@ static void mb64_e2e_start_hill_sand_circle_walk(Vec3f center,
 
 static void mb64_e2e_update_hill_sand_circle_walk(void) {
     if (sMb64E2eHillSandCircleFrames <= 0 || gMarioState == NULL) { return; }
+    if (strcmp(sMb64E2eActiveTarget, "hill_sand_clipping") != 0) {
+        mb64_e2e_stop_hill_sand_circle_walk();
+        return;
+    }
 
     const s32 elapsed = MB64_E2E_HILL_SAND_CIRCLE_FRAMES - sMb64E2eHillSandCircleFrames;
     const s16 angle = (s16)(elapsed * MB64_E2E_HILL_SAND_CIRCLE_STEP);
@@ -5030,13 +5196,30 @@ static void mb64_e2e_spin_camera(void) {
         if (strcmp(sMb64E2eActiveTarget, "thwomp") == 0 &&
             sMb64E2eFocusLiveThwompObject != NULL &&
             sMb64E2eFocusLiveThwompObject->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+            if (sMb64E2eFocusThwompStageActive) {
+                sMb64E2eFocusLiveThwompObject->oPosX = sMb64E2eThwompStagePoint[0];
+                sMb64E2eFocusLiveThwompObject->oPosY = sMb64E2eThwompStagePoint[1];
+                sMb64E2eFocusLiveThwompObject->oPosZ = sMb64E2eThwompStagePoint[2];
+                sMb64E2eFocusLiveThwompObject->oHomeX = sMb64E2eThwompStagePoint[0];
+                sMb64E2eFocusLiveThwompObject->oHomeY = sMb64E2eThwompStagePoint[1];
+                sMb64E2eFocusLiveThwompObject->oHomeZ = sMb64E2eThwompStagePoint[2];
+            }
             sMb64E2eFocusLiveThwompObject->oVelY = 0.0f;
             sMb64E2eFocusLiveThwompObject->oForwardVel = 0.0f;
+            sMb64E2eFocusLiveThwompObject->oMoveAngleYaw = 0;
+            sMb64E2eFocusLiveThwompObject->oFaceAngleYaw = 0;
             sMb64E2eFocusLiveThwompObject->oDrawingDistance = 20000.0f;
             sMb64E2eFocusLiveThwompObject->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
             sMb64E2eFocusLiveThwompObject->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
             sMb64E2eFocusLiveThwompObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
             obj_update_gfx_pos_and_angle(sMb64E2eFocusLiveThwompObject);
+            vec3f_set(sMb64E2eFocusPoint,
+                      sMb64E2eFocusLiveThwompObject->oPosX,
+                      sMb64E2eFocusLiveThwompObject->oPosY + 240.0f,
+                      sMb64E2eFocusLiveThwompObject->oPosZ);
+            vec3f_set(sMb64E2eFocusCameraOffset, -780.0f, 260.0f, 620.0f);
+            sMb64E2eForceFocusCameraOffset = true;
+            gOverrideFOV = 42.0f;
             mb64_objects_set_e2e_visibility(sMb64E2eFocusLiveThwompObject);
         } else if (strcmp(sMb64E2eActiveTarget, "thwomp_loot") == 0) {
             mb64_e2e_update_thwomp_loot_probe();
@@ -6274,6 +6457,174 @@ static struct Object *mb64_e2e_find_secret_star_probe_visual_star(void) {
         }
     }
     return nearest;
+}
+
+static void mb64_e2e_sample_red_coin_ui(void) {
+    sMb64E2eRedCoinUiProbeAreaRedCoins =
+        gCurrentArea != NULL ? gCurrentArea->numRedCoins : -1;
+    sMb64E2eRedCoinUiProbeLiveAfter = count_objects_with_behavior(bhvRedCoin);
+    sMb64E2eRedCoinUiProbeCollected =
+        sMb64E2eRedCoinUiProbeAreaRedCoins - sMb64E2eRedCoinUiProbeLiveAfter;
+    sMb64E2eRedCoinUiProbePauseCollected = sMb64E2eRedCoinUiProbeCollected;
+    sMb64E2eRedCoinUiProbeOrangeNumbers = count_objects_with_behavior(bhvOrangeNumber);
+    sMb64E2eRedCoinUiProbeOrangeNumberAnimState = -1;
+    sMb64E2eRedCoinUiProbeOrangeRenderAllowed = 0;
+
+    struct Object *orangeNumber = mb64_e2e_first_object_with_behavior(bhvOrangeNumber);
+    if (orangeNumber != NULL) {
+        sMb64E2eRedCoinUiProbeOrangeNumberAnimState = orangeNumber->oAnimState;
+        sMb64E2eRedCoinUiProbeOrangeRenderAllowed = mb64_objects_is_spawned(orangeNumber);
+    }
+}
+
+static bool mb64_e2e_probe_sign_dialogs(void) {
+    s32 authoredByDialog[MB64_E2E_DIALOG_SELECTOR_COUNT] = { 0 };
+    s32 liveByDialog[MB64_E2E_DIALOG_SELECTOR_COUNT] = { 0 };
+
+    sMb64E2eSignDialogProbePassed = 0;
+    sMb64E2eSignDialogProbeAuthoredSigns = 0;
+    sMb64E2eSignDialogProbeAuthoredDialogSigns = 0;
+    sMb64E2eSignDialogProbeLiveSigns = 0;
+    sMb64E2eSignDialogProbeMatchedDialogs = 0;
+    sMb64E2eSignDialogProbeExpectedDialog = -1;
+    sMb64E2eSignDialogProbeLiveDialog = -1;
+    sMb64E2eSignDialogProbeMismatches = 0;
+
+    if (gMb64Level != NULL && gMb64Level->objects != NULL) {
+        for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
+            const mb64_obj_t *src = &gMb64Level->objects[i];
+            if (src->type != MB64_OBJECT_TYPE_SIGN) {
+                continue;
+            }
+            const u8 dialog = src->bparam;
+            sMb64E2eSignDialogProbeAuthoredSigns++;
+            sMb64E2eSignDialogProbeAuthoredDialogSigns++;
+            authoredByDialog[dialog]++;
+        }
+    }
+
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            !obj_has_behavior(obj, bhvMessagePanel) ||
+            !mb64_objects_is_spawned(obj) ||
+            obj->oMb64AuthoredType != MB64_OBJECT_TYPE_SIGN) {
+            continue;
+        }
+        const u8 dialog = obj->oBehParams2ndByte;
+        sMb64E2eSignDialogProbeLiveSigns++;
+        liveByDialog[dialog]++;
+    }
+
+    for (s32 i = 0; i < MB64_E2E_DIALOG_SELECTOR_COUNT; i++) {
+        const s32 authored = authoredByDialog[i];
+        const s32 live = liveByDialog[i];
+        if (authored > 0 && sMb64E2eSignDialogProbeExpectedDialog < 0) {
+            sMb64E2eSignDialogProbeExpectedDialog = i;
+        }
+        if (live > 0 && sMb64E2eSignDialogProbeLiveDialog < 0) {
+            sMb64E2eSignDialogProbeLiveDialog = i;
+        }
+        sMb64E2eSignDialogProbeMatchedDialogs += authored < live ? authored : live;
+        sMb64E2eSignDialogProbeMismatches += authored > live ? authored - live : live - authored;
+    }
+
+    if (sMb64E2eSignDialogProbeAuthoredDialogSigns > 0 &&
+        sMb64E2eSignDialogProbeLiveSigns == sMb64E2eSignDialogProbeAuthoredDialogSigns &&
+        sMb64E2eSignDialogProbeMatchedDialogs == sMb64E2eSignDialogProbeAuthoredDialogSigns &&
+        sMb64E2eSignDialogProbeMismatches == 0 &&
+        sMb64E2eSignDialogProbeExpectedDialog == sMb64E2eSignDialogProbeLiveDialog) {
+        sMb64E2eSignDialogProbePassed = 1;
+    }
+
+    printf("[MB64_E2E] sign dialog probe passed=%d authored_signs=%d authored_dialog_signs=%d live_signs=%d matched=%d expected_dialog=%d live_dialog=%d mismatches=%d\n",
+           sMb64E2eSignDialogProbePassed,
+           sMb64E2eSignDialogProbeAuthoredSigns,
+           sMb64E2eSignDialogProbeAuthoredDialogSigns,
+           sMb64E2eSignDialogProbeLiveSigns,
+           sMb64E2eSignDialogProbeMatchedDialogs,
+           sMb64E2eSignDialogProbeExpectedDialog,
+           sMb64E2eSignDialogProbeLiveDialog,
+           sMb64E2eSignDialogProbeMismatches);
+    return sMb64E2eSignDialogProbePassed == 1;
+}
+
+static bool mb64_e2e_probe_red_coin_ui(void) {
+    sMb64E2eRedCoinUiProbePassed = 0;
+    sMb64E2eRedCoinUiProbeFrames = 0;
+    sMb64E2eRedCoinUiProbeAuthoredRedCoins =
+        mb64_e2e_count_authored_objects(MB64_OBJECT_TYPE_RED_COIN);
+    sMb64E2eRedCoinUiProbeAreaRedCoins =
+        gCurrentArea != NULL ? gCurrentArea->numRedCoins : -1;
+    sMb64E2eRedCoinUiProbeLiveBefore = count_objects_with_behavior(bhvRedCoin);
+    sMb64E2eRedCoinUiProbeLiveAfter = sMb64E2eRedCoinUiProbeLiveBefore;
+    sMb64E2eRedCoinUiProbeCollected = 0;
+    sMb64E2eRedCoinUiProbePauseCollected = 0;
+    sMb64E2eRedCoinUiProbeOrangeNumbers = 0;
+    sMb64E2eRedCoinUiProbeOrangeNumberAnimState = -1;
+    sMb64E2eRedCoinUiProbeOrangeRenderAllowed = 0;
+
+    if (sMb64E2eRedCoinUiProbeAuthoredRedCoins <= 0 ||
+        sMb64E2eRedCoinUiProbeAreaRedCoins != sMb64E2eRedCoinUiProbeAuthoredRedCoins ||
+        sMb64E2eRedCoinUiProbeLiveBefore != sMb64E2eRedCoinUiProbeAuthoredRedCoins) {
+        printf("[MB64_E2E] red coin ui probe failed to start authored_reds=%d area_reds=%d live_reds=%d\n",
+               sMb64E2eRedCoinUiProbeAuthoredRedCoins,
+               sMb64E2eRedCoinUiProbeAreaRedCoins,
+               sMb64E2eRedCoinUiProbeLiveBefore);
+        return false;
+    }
+
+    sMb64E2eRedCoinUiProbePassed = -1;
+    sMb64E2eRedCoinUiProbeFrames = 1;
+    printf("[MB64_E2E] red coin ui probe started authored_reds=%d area_reds=%d live_reds=%d\n",
+           sMb64E2eRedCoinUiProbeAuthoredRedCoins,
+           sMb64E2eRedCoinUiProbeAreaRedCoins,
+           sMb64E2eRedCoinUiProbeLiveBefore);
+    return true;
+}
+
+static void mb64_e2e_update_red_coin_ui(void) {
+    if (sMb64E2eRedCoinUiProbeFrames <= 0) {
+        return;
+    }
+
+    sMb64E2eRedCoinUiProbeFrames++;
+    if (sMb64E2eRedCoinUiProbeFrames == 2) {
+        struct Object *redCoin = mb64_e2e_first_object_with_behavior(bhvRedCoin);
+        if (redCoin != NULL) {
+            redCoin->oInteractStatus |= INT_STATUS_INTERACTED;
+        }
+    }
+
+    mb64_e2e_sample_red_coin_ui();
+
+    if (sMb64E2eRedCoinUiProbeCollected == 1 &&
+        sMb64E2eRedCoinUiProbePauseCollected == 1 &&
+        sMb64E2eRedCoinUiProbeOrangeNumbers > 0 &&
+        sMb64E2eRedCoinUiProbeOrangeNumberAnimState == 1 &&
+        sMb64E2eRedCoinUiProbeOrangeRenderAllowed == 1) {
+        sMb64E2eRedCoinUiProbePassed = 1;
+        sMb64E2eRedCoinUiProbeFrames = 0;
+        printf("[MB64_E2E] red coin ui probe passed area_reds=%d live_after=%d collected=%d orange_numbers=%d anim_state=%d render_allowed=%d\n",
+               sMb64E2eRedCoinUiProbeAreaRedCoins,
+               sMb64E2eRedCoinUiProbeLiveAfter,
+               sMb64E2eRedCoinUiProbeCollected,
+               sMb64E2eRedCoinUiProbeOrangeNumbers,
+               sMb64E2eRedCoinUiProbeOrangeNumberAnimState,
+               sMb64E2eRedCoinUiProbeOrangeRenderAllowed);
+    } else if (sMb64E2eRedCoinUiProbeFrames > 80) {
+        sMb64E2eRedCoinUiProbePassed = 0;
+        sMb64E2eRedCoinUiProbeFrames = 0;
+        printf("[MB64_E2E] red coin ui probe failed area_reds=%d live_before=%d live_after=%d collected=%d pause_collected=%d orange_numbers=%d anim_state=%d render_allowed=%d\n",
+               sMb64E2eRedCoinUiProbeAreaRedCoins,
+               sMb64E2eRedCoinUiProbeLiveBefore,
+               sMb64E2eRedCoinUiProbeLiveAfter,
+               sMb64E2eRedCoinUiProbeCollected,
+               sMb64E2eRedCoinUiProbePauseCollected,
+               sMb64E2eRedCoinUiProbeOrangeNumbers,
+               sMb64E2eRedCoinUiProbeOrangeNumberAnimState,
+               sMb64E2eRedCoinUiProbeOrangeRenderAllowed);
+    }
 }
 
 static bool mb64_e2e_probe_red_coin_star(void) {
@@ -11339,20 +11690,35 @@ static bool mb64_e2e_object_is_box_like(struct Object *obj) {
         mb64_e2e_object_has_box_like_behavior(obj);
 }
 
+static bool mb64_e2e_visible_object_near(
+    struct Object *obj,
+    f32 x,
+    f32 y,
+    f32 z,
+    f32 radiusXZ,
+    f32 radiusY
+) {
+    if (obj == NULL ||
+        obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+        (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) != 0) {
+        return false;
+    }
+
+    const f32 dx = obj->oPosX - x;
+    const f32 dy = obj->oPosY - y;
+    const f32 dz = obj->oPosZ - z;
+    return dx * dx + dz * dz <= radiusXZ * radiusXZ &&
+        dy >= -radiusY && dy <= radiusY;
+}
+
 static s32 mb64_e2e_visible_box_objects_near(f32 x, f32 y, f32 z, f32 radiusXZ, f32 radiusY) {
-    const f32 radiusXZSq = radiusXZ * radiusXZ;
     s32 count = 0;
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
         struct Object *obj = &gObjectPool[i];
-        if (!mb64_e2e_object_is_box_like(obj) ||
-            (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) != 0) {
+        if (!mb64_e2e_object_is_box_like(obj)) {
             continue;
         }
-        const f32 dx = obj->oPosX - x;
-        const f32 dy = obj->oPosY - y;
-        const f32 dz = obj->oPosZ - z;
-        if (dx * dx + dz * dz <= radiusXZSq &&
-            dy >= -radiusY && dy <= radiusY) {
+        if (mb64_e2e_visible_object_near(obj, x, y, z, radiusXZ, radiusY)) {
             count++;
         }
     }
@@ -11360,20 +11726,35 @@ static s32 mb64_e2e_visible_box_objects_near(f32 x, f32 y, f32 z, f32 radiusXZ, 
 }
 
 static s32 mb64_e2e_unbacked_visible_box_like_objects_near(f32 x, f32 y, f32 z, f32 radiusXZ, f32 radiusY) {
-    const f32 radiusXZSq = radiusXZ * radiusXZ;
     s32 count = 0;
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
         struct Object *obj = &gObjectPool[i];
         if (!mb64_e2e_object_has_box_like_behavior(obj) ||
-            mb64_e2e_object_has_box_like_authored_type(obj) ||
-            (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) != 0) {
+            mb64_e2e_object_has_box_like_authored_type(obj)) {
             continue;
         }
-        const f32 dx = obj->oPosX - x;
-        const f32 dy = obj->oPosY - y;
-        const f32 dz = obj->oPosZ - z;
-        if (dx * dx + dz * dz <= radiusXZSq &&
-            dy >= -radiusY && dy <= radiusY) {
+        if (mb64_e2e_visible_object_near(obj, x, y, z, radiusXZ, radiusY)) {
+            count++;
+        }
+    }
+    return count;
+}
+
+static s32 mb64_e2e_visible_authored_objects_near(
+    u8 authoredType,
+    f32 x,
+    f32 y,
+    f32 z,
+    f32 radiusXZ,
+    f32 radiusY
+) {
+    s32 count = 0;
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->oMb64AuthoredType != authoredType) {
+            continue;
+        }
+        if (mb64_e2e_visible_object_near(obj, x, y, z, radiusXZ, radiusY)) {
             count++;
         }
     }
@@ -11400,6 +11781,8 @@ static bool mb64_e2e_focus_hidden_star_gate(const char *target) {
     sMb64E2eHiddenStarGatePatrolSamples = 0;
     sMb64E2eHiddenStarGatePatrolFailures = 0;
     sMb64E2eHiddenStarGateVisibleWoodBoxesNearby = 0;
+    sMb64E2eHiddenStarGateVisibleAuthoredExclamationBoxesNearby = 0;
+    sMb64E2eHiddenStarGateVisibleAuthoredWoodPlatformsNearby = 0;
     sMb64E2eHiddenStarGateUnbackedVisibleBoxLike = 0;
     sMb64E2eHiddenStarGateStalePrunes = 0;
     const u32 stalePrunesAtStart = mb64_objects_e2e_stale_track_prunes();
@@ -11456,8 +11839,30 @@ static bool mb64_e2e_focus_hidden_star_gate(const char *target) {
             const s32 unbackedBoxes = unbackedBoxesNearSpawn > unbackedBoxesNearMario
                 ? unbackedBoxesNearSpawn
                 : unbackedBoxesNearMario;
+            const s32 authoredExclamationBoxesNearSpawn = mb64_e2e_visible_authored_objects_near(
+                MB64_OBJECT_TYPE_EXCL_BOX, spawnX, objectY, spawnZ, 1400.0f, 700.0f);
+            const s32 authoredExclamationBoxesNearMario = mb64_e2e_visible_authored_objects_near(
+                MB64_OBJECT_TYPE_EXCL_BOX, candidate[0], candidate[1], candidate[2], 760.0f, 620.0f);
+            const s32 authoredExclamationBoxes =
+                authoredExclamationBoxesNearSpawn > authoredExclamationBoxesNearMario
+                    ? authoredExclamationBoxesNearSpawn
+                    : authoredExclamationBoxesNearMario;
+            const s32 authoredWoodPlatformsNearSpawn = mb64_e2e_visible_authored_objects_near(
+                MB64_OBJECT_TYPE_WOODPLAT, spawnX, objectY, spawnZ, 1400.0f, 700.0f);
+            const s32 authoredWoodPlatformsNearMario = mb64_e2e_visible_authored_objects_near(
+                MB64_OBJECT_TYPE_WOODPLAT, candidate[0], candidate[1], candidate[2], 760.0f, 620.0f);
+            const s32 authoredWoodPlatforms =
+                authoredWoodPlatformsNearSpawn > authoredWoodPlatformsNearMario
+                    ? authoredWoodPlatformsNearSpawn
+                    : authoredWoodPlatformsNearMario;
             if (visibleBoxes > sMb64E2eHiddenStarGateVisibleWoodBoxesNearby) {
                 sMb64E2eHiddenStarGateVisibleWoodBoxesNearby = visibleBoxes;
+            }
+            if (authoredExclamationBoxes > sMb64E2eHiddenStarGateVisibleAuthoredExclamationBoxesNearby) {
+                sMb64E2eHiddenStarGateVisibleAuthoredExclamationBoxesNearby = authoredExclamationBoxes;
+            }
+            if (authoredWoodPlatforms > sMb64E2eHiddenStarGateVisibleAuthoredWoodPlatformsNearby) {
+                sMb64E2eHiddenStarGateVisibleAuthoredWoodPlatformsNearby = authoredWoodPlatforms;
             }
             if (unbackedBoxes > sMb64E2eHiddenStarGateUnbackedVisibleBoxLike) {
                 sMb64E2eHiddenStarGateUnbackedVisibleBoxLike = unbackedBoxes;
@@ -12011,10 +12416,12 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eFocusLiveMrIObject = NULL;
         sMb64E2eFocusLiveMrIIris = NULL;
         sMb64E2eFocusLiveThwompObject = NULL;
+        sMb64E2eFocusThwompStageActive = false;
         vec3f_set(sMb64E2ePokeyStagePoint, 0.0f, 0.0f, 0.0f);
         mb64_e2e_clear_focus_tile();
         mb64_e2e_reset_enemy_loot_probe();
         mb64_e2e_reset_pokey_probe();
+        mb64_e2e_stop_hill_sand_circle_walk();
         sMb64E2eFocusMarioPlaced = false;
         sMb64E2eAppliedFocusSerial = 0;
         mb64_objects_restore_e2e_visibility();
@@ -13199,9 +13606,16 @@ static void mb64_e2e_focus_object(void) {
             sMb64E2eFocusLiveThwompObject = NULL;
         }
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        Vec3f desiredOffset = { 0.0f, 130.0f, 720.0f };
-        mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
-        gOverrideFOV = 34.0f;
+        if (strcmp(target, "thwomp") == 0) {
+            vec3f_set(sMb64E2eFocusCameraOffset, -780.0f, 260.0f, 620.0f);
+            sMb64E2eForceFocusCameraOffset = true;
+            gOverrideFOV = 42.0f;
+        } else {
+            Vec3f desiredOffset = { 0.0f, 130.0f, 720.0f };
+            mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+            sMb64E2eForceFocusCameraOffset = false;
+            gOverrideFOV = 34.0f;
+        }
         sMb64E2eFocusMarioActive = false;
         sMb64E2eHideMarioForFocus = true;
         sMb64E2eFocusActive = true;

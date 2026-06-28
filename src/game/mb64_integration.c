@@ -443,6 +443,7 @@ bool mb64_integration_reset_after_death_warp(void) {
 
     mb64_integration_reset_spawned_star_state();
     mb64_objects_spawn(gMb64Level);
+    mb64_e2e_on_objects_respawned();
     const u32 clearedRuntimeStars = mb64_integration_clear_runtime_star_rewards();
     mb64_collision_reapply_last_spawn(false);
     mb64_integration_restore_mario_for_fresh_spawn();

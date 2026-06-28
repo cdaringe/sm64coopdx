@@ -368,6 +368,8 @@ REQUIRED_LUA_E2E_COMMAND_DISPATCH: tuple[tuple[str, str, str | None], ...] = (
     ("fence ground command", 'command:match("^fence%-ground%-probe")', '"mb64_e2e_start_fence_ground_probe"'),
     ("bottom collision command", 'command:match("^bottom%-collision%-probe")', '"mb64_e2e_start_bottom_collision_probe"'),
     ("water behavior command", 'command:match("^water%-behavior%-probe")', '"mb64_e2e_start_water_behavior_probe"'),
+    ("red coin ui command", 'command:match("^red%-coin%-ui%-probe")', '"mb64_e2e_start_red_coin_ui_probe"'),
+    ("sign dialog command", 'command:match("^sign%-dialog%-probe")', '"mb64_e2e_start_sign_dialog_probe"'),
     ("red coin star command", 'command:match("^red%-coin%-star%-probe")', '"mb64_e2e_start_red_coin_star_probe"'),
     ("secret star command", 'command:match("^secret%-star%-probe")', '"mb64_e2e_start_secret_star_probe"'),
     ("purple switch hidden box command", 'command:match("^purple%-switch%-hidden%-box%-probe")', '"mb64_e2e_start_purple_switch_hidden_box_probe"'),
