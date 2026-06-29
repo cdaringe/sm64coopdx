@@ -29,6 +29,7 @@
 #include "envfx.h"
 #include "geo_commands.h"
 #include "hardcoded.h"
+#include "ingame_menu.h"
 #include "interaction.h"
 #include "level_update.h"
 #include "level_geo.h"
@@ -55,6 +56,7 @@ static struct Mb64IntegrationTiming sMb64IntegrationTiming = { 0 };
 static bool sMb64SavedFixCollisionBugsValid = false;
 static u8 sMb64SavedFixCollisionBugs = 0;
 static u64 sMb64CollectedStarMask = 0;
+static bool sMb64AllStarsExitPromptActive = false;
 static u64 sMb64AreaUpdateStartUs = 0;
 static u64 sMb64AreaUpdateUsTotal = 0;
 static u64 sMb64ObjectVisualsUsTotal = 0;
@@ -124,6 +126,7 @@ static void mb64_integration_restore_collision_selection(void) {
 
 static void mb64_integration_reset_star_collection(void) {
     sMb64CollectedStarMask = 0;
+    sMb64AllStarsExitPromptActive = false;
     for (s32 i = 0; i < MAX_PLAYERS; i++) {
         gMarioStates[i].numStars = 0;
     }
@@ -157,6 +160,52 @@ s32 mb64_integration_collected_star_count(void) {
         mask >>= 1;
     }
     return count;
+}
+
+s32 mb64_integration_total_star_count(void) {
+    if (!mb64_integration_is_active()) {
+        return 0;
+    }
+    const u32 count = mb64_level_play_star_count(gMb64Level);
+    return count > 0x7FFFFFFFU ? 0x7FFFFFFF : (s32)count;
+}
+
+bool mb64_integration_all_stars_collected(void) {
+    const s32 total = mb64_integration_total_star_count();
+    return total > 0 && mb64_integration_collected_star_count() >= total;
+}
+
+bool mb64_integration_try_start_all_stars_exit_prompt(struct MarioState *m) {
+    static const char sAllStarsExitPrompt[] =
+        "You've collected every star!\n"
+        "Congratulations!\n"
+        "Would you like to exit?";
+
+    if (m == NULL || m->playerIndex != 0 || !mb64_integration_all_stars_collected()) {
+        return false;
+    }
+
+    enable_time_stop_if_alone();
+    create_dialog_box_with_response_override(gBehaviorValues.dialogs.CollectedStarDialog,
+                                             sAllStarsExitPrompt);
+    sMb64AllStarsExitPromptActive = true;
+    return true;
+}
+
+bool mb64_integration_handle_all_stars_exit_response(struct MarioState *m) {
+    if (!sMb64AllStarsExitPromptActive) {
+        return false;
+    }
+
+    sMb64AllStarsExitPromptActive = false;
+    if (gDialogResponse == 1) {
+        disable_time_stop();
+        enable_background_sound();
+        level_trigger_warp(m, WARP_OP_STAR_EXIT);
+    } else if (m != NULL) {
+        m->actionState = 2;
+    }
+    return true;
 }
 
 enum Mb64BackgroundSlot {
@@ -547,32 +596,14 @@ bool mb64_integration_surface_is_vanish_cap_passable(s16 surfaceType) {
     if (!mb64_integration_is_active()) {
         return false;
     }
-
-    switch (surfaceType) {
-        case SURFACE_VANISH_CAP_WALLS:
-        case SURFACE_HANGABLE:
-        case SURFACE_CRYSTAL:
-        case SURFACE_ICE:
-            return true;
-        default:
-            return false;
-    }
+    return mb64_surface_is_vanish_cap_passable(surfaceType) != 0;
 }
 
 bool mb64_integration_surface_has_no_cam_collision(s16 surfaceType) {
     if (!mb64_integration_is_active()) {
         return false;
     }
-
-    switch (surfaceType) {
-        case SURFACE_VANISH_CAP_WALLS:
-        case SURFACE_HANGABLE:
-        case SURFACE_CRYSTAL:
-        case SURFACE_ICE:
-            return true;
-        default:
-            return false;
-    }
+    return mb64_surface_has_no_camera_collision(surfaceType) != 0;
 }
 
 bool mb64_integration_allows_water_plunge_upwarp(void) {

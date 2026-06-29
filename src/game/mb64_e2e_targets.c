@@ -356,7 +356,10 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         }
         return bestNoteblock;
     }
-    if (target != NULL && strcmp(target, "chateau_conveyor") == 0) { return firstConveyor; }
+    if (target != NULL && (strcmp(target, "chateau_conveyor") == 0 ||
+                           strcmp(target, "conveyor") == 0)) {
+        return firstConveyor;
+    }
     if (target != NULL && strcmp(target, "chateau_timed_block") == 0) { return firstTimedBlock; }
     if (target != NULL && strcmp(target, "chateau_timed_box") == 0) {
         return chateauNearTimedBox != NULL ? chateauNearTimedBox : firstTimedBox;

@@ -17,6 +17,7 @@
 #include "interaction.h"
 #include "level_table.h"
 #include "level_update.h"
+#include "mb64_integration.h"
 #include "mario.h"
 #include "mario_actions_moving.h"
 #include "mario_step.h"
@@ -746,7 +747,9 @@ void general_star_dance_handler(struct MarioState *m, s32 isInWater) {
                 if ((m->actionArg & 1) == 0) {
                     level_trigger_warp(m, WARP_OP_STAR_EXIT);
                 } else if (m->playerIndex == 0) {
-                    if (gBehaviorValues.ShowStarDialog) {
+                    if (mb64_integration_try_start_all_stars_exit_prompt(m)) {
+                        m->actionState = 1;
+                    } else if (gBehaviorValues.ShowStarDialog) {
                         enable_time_stop_if_alone();
                         create_dialog_box_with_response((gLastCompletedStarNum == 7)
                             ? gBehaviorValues.dialogs.HundredCoinsDialog
@@ -763,6 +766,9 @@ void general_star_dance_handler(struct MarioState *m, s32 isInWater) {
     } else if (m->playerIndex != 0) {
         // nothing
     } else if (m->actionState == 1 && gDialogResponse) {
+        if (mb64_integration_handle_all_stars_exit_response(m)) {
+            return;
+        }
         if (gDialogResponse == 1) {
             save_file_do_save(gCurrSaveFileNum - 1, FALSE);
         }

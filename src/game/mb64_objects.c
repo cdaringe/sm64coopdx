@@ -44,6 +44,7 @@
 #include "pc/lua/smlua_hooks.h"
 #include "pc/lua/utils/smlua_model_utils.h"
 #include "pc/network/sync_object.h"
+#include "actors/common0.h"
 #include "actors/common1.h"
 #include "actors/group2.h"
 #include "actors/group5.h"
@@ -74,6 +75,10 @@
 #include "actors/loopingp/collision_header.h"
 #include "actors/rfbox/geo_header.h"
 #include "actors/woodplat/collision_header.h"
+#include "actors/conveyor/texscroll.inc.h"
+#include "actors/conveyor_half/texscroll.inc.h"
+#include "actors/conveyor_slope/texscroll.inc.h"
+#include "actors/conveyor_dslope/texscroll.inc.h"
 
 #include "mb64_objects.h"
 #include "mb64_collision.h"
@@ -96,8 +101,10 @@
 struct Mb64ObjectAdapter;
 
 static struct GraphNodeDisplayList *mb64_native_display_list_node(const Gfx *displayList, u8 layer);
+static struct GraphNodeDisplayList *mb64_cached_display_list_node(const Gfx *displayList, u8 layer);
 static void mb64_init_static_display_list_node(struct GraphNodeDisplayList *node, const Gfx *displayList, u8 layer);
 static struct GraphNodeDisplayList *mb64_woodplat_display_list_node_for_param(u8 bparam);
+static void mb64_apply_breakable_box_visual(struct Object *obj);
 static void mb64_apply_coin_visual_for_extended(struct Object *obj, enum ModelExtendedId extId);
 static void mb64_apply_authored_coin_visual(struct Object *obj, const struct Mb64ObjectAdapter *adapter);
 static void mb64_apply_pokey_part_visual(struct Object *part);
@@ -107,6 +114,11 @@ static bool mb64_objects_e2e_death_plane_point(Vec3f pos);
 static struct Object *mb64_objects_drop_imbued_object(struct Object *obj, f32 yOffset);
 static struct Object *mb64_objects_prepare_e2e_runtime_coin(struct Object *coin,
                                                             enum ModelExtendedId visualOverride);
+
+static u32 sMb64ConveyorTexscrollFrames = 0;
+static s16 sMb64ConveyorTexscrollFirstTc = 0;
+static s16 sMb64ConveyorTexscrollLatestTc = 0;
+static bool sMb64ConveyorTexscrollInitialized = false;
 
 Gfx *geo_set_color_env(s32 callContext, struct GraphNode *node, UNUSED void *context) {
     Gfx *dlStart;
@@ -166,6 +178,7 @@ Gfx *geo_badge_material(s32 callContext, struct GraphNode *node, UNUSED void *co
 #define MB64_TRAJECTORY_WAYPOINTS (MB64_TRAJECTORY_LENGTH + 1)
 #define MB64_OBJECT_SEMANTIC_BUFFER_SIZE 160
 #define MB64_STAR_PARAM_INSTANCE_MASK 0xFFu
+#define MB64_CACHED_DISPLAY_LIST_NODE_LIMIT 48
 
 enum Mb64ObjectSupport {
     MB64_OBJECT_SPAWN,
@@ -244,6 +257,15 @@ static u32 sMb64ExclamationBoxContentSpawns = 0;
 static u8 sMb64ExclamationBoxGame = MB64_GAME_VANILLA;
 static struct Mb64ObjectSpawnDiagnostics sLastSpawnDiagnostics = { 0 };
 
+struct Mb64CachedDisplayListNode {
+    const Gfx *displayList;
+    u8 layer;
+    u8 initialized;
+    struct GraphNodeDisplayList node;
+};
+
+static struct Mb64CachedDisplayListNode sCachedDisplayListNodes[MB64_CACHED_DISPLAY_LIST_NODE_LIMIT];
+
 static bool mb64_extended_model_requires_dynamic_load(enum ModelExtendedId extId);
 
 static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
@@ -321,7 +343,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_SKEETER] = MB64_EXT_MODEL("skeeter", E_MODEL_SKEETER, bhvSkeeter, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_POKEY] = MB64_EXT_MODEL("pokey", E_MODEL_MAKER_POKEY_HEAD, bhvMb64Pokey, MB64_Y_OFFSET_NONE, 3.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_BBOX_SMALL] = MB64_EXT_MODEL("breakable_box_small", E_MODEL_BREAKABLE_BOX_SMALL, bhvBreakableBoxSmall, MB64_Y_OFFSET_NONE, 0.31f, 0),
-    [MB64_OBJECT_TYPE_BBOX_NORMAL] = MB64_EXT_MODEL("breakable_box", E_MODEL_BREAKABLE_BOX, bhvMb64BreakableBox, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_BBOX_NORMAL] = MB64_NATIVE_GEO("breakable_box", bhvMb64BreakableBox, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_BBOX_CRAZY] = MB64_EXT_MODEL("crazy_box", E_MODEL_BREAKABLE_BOX_SMALL, bhvJumpingBox, MB64_Y_OFFSET_NONE, 0.38f, 0),
     [MB64_OBJECT_TYPE_DIAMOND] = MB64_EXT_MODEL("water_diamond", E_MODEL_WDW_WATER_LEVEL_DIAMOND, bhvWaterLevelDiamond, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_SIGN] = MB64_EXT_MODEL("sign", E_MODEL_WOODEN_SIGNPOST, bhvMessagePanel, MB64_Y_OFFSET_NONE, 1.0f, 0),
@@ -476,15 +498,8 @@ static bool mb64_object_type_uses_hidden_star_dedup(u8 type) {
         type == MB64_OBJECT_TYPE_TRIGGER_STAR;
 }
 
-static bool mb64_object_counts_as_star(const mb64_obj_t *src) {
-    if (src == NULL) {
-        return false;
-    }
-    return src->imbue == MB64_IMBUE_STAR ||
-        src->type == MB64_OBJECT_TYPE_STAR ||
-        src->type == MB64_OBJECT_TYPE_RED_COIN_STAR ||
-        src->type == MB64_OBJECT_TYPE_KOOPA_THE_QUICK ||
-        src->type == MB64_OBJECT_TYPE_TRIGGER_STAR;
+u32 mb64_objects_count_authored_stars(const mb64_level_t *lvl) {
+    return mb64_level_play_star_count(lvl);
 }
 
 static u32 mb64_hidden_star_beh_params(const mb64_obj_t *src, u32 objectIndex, u8 starIndex) {
@@ -1205,7 +1220,12 @@ static bool mb64_loaded_native_model_for_extended(enum ModelExtendedId extId, u1
     if (compiledGeo != NULL && dynos_model_get_id_from_asset((void *)compiledGeo) != nativeModel) {
         return false;
     }
-    if (dynos_model_get_geo(nativeModel) == NULL) {
+    struct GraphNode *modelNode = dynos_model_get_geo(nativeModel);
+    if (modelNode == NULL) {
+        return false;
+    }
+    struct GraphNode *errorModel = dynos_model_get_geo(MODEL_ERROR_MODEL);
+    if (errorModel != NULL && modelNode == errorModel) {
         return false;
     }
     *model = nativeModel;
@@ -1817,6 +1837,41 @@ static void mb64_refresh_authored_bully_visual(struct Object *obj) {
     mb64_apply_bully_variant_semantics(obj, (u8)obj->oMb64AuthoredType);
 }
 
+static void mb64_objects_reset_conveyor_texscroll_diagnostics(void) {
+    sMb64ConveyorTexscrollFrames = 0;
+    sMb64ConveyorTexscrollFirstTc = conveyor_000_displaylist_mesh_layer_1_vtx_1[0].n.tc[0];
+    sMb64ConveyorTexscrollLatestTc = sMb64ConveyorTexscrollFirstTc;
+    sMb64ConveyorTexscrollInitialized = true;
+}
+
+static void mb64_objects_update_conveyor_texscroll(void) {
+    if (!mb64_integration_is_active()) {
+        return;
+    }
+    if (!sMb64ConveyorTexscrollInitialized) {
+        mb64_objects_reset_conveyor_texscroll_diagnostics();
+    }
+
+    scroll_actor_geo_conveyor_slope();
+    scroll_actor_geo_conveyor_half();
+    scroll_actor_geo_conveyor();
+    scroll_actor_geo_conveyor_dslope();
+    sMb64ConveyorTexscrollFrames++;
+    sMb64ConveyorTexscrollLatestTc = conveyor_000_displaylist_mesh_layer_1_vtx_1[0].n.tc[0];
+}
+
+u32 mb64_objects_e2e_conveyor_texscroll_frames(void) {
+    return sMb64ConveyorTexscrollFrames;
+}
+
+s16 mb64_objects_e2e_conveyor_texscroll_first_tc(void) {
+    return sMb64ConveyorTexscrollFirstTc;
+}
+
+s16 mb64_objects_e2e_conveyor_texscroll_latest_tc(void) {
+    return sMb64ConveyorTexscrollLatestTc;
+}
+
 void mb64_objects_update_visuals(void) {
     for (u32 i = 0; i < sSpawnedObjectCount; i++) {
         if (!mb64_tracked_object_matches(i)) {
@@ -1836,6 +1891,7 @@ void mb64_objects_update_visuals(void) {
         }
     }
     mb64_refresh_runtime_coin_visuals();
+    mb64_objects_update_conveyor_texscroll();
 }
 
 static u16 mb64_resolve_extended_model(enum ModelExtendedId extId) {
@@ -1964,6 +2020,36 @@ static void mb64_init_static_display_list_node(struct GraphNodeDisplayList *node
     init_scene_graph_node_links(&node->node, GRAPH_NODE_TYPE_DISPLAY_LIST);
     node->node.flags = (layer << 8) | (node->node.flags & 0xFF);
     node->displayList = (Gfx *) displayList;
+}
+
+static struct GraphNodeDisplayList *mb64_cached_display_list_node(const Gfx *displayList, u8 layer) {
+    if (displayList == NULL) {
+        return NULL;
+    }
+
+    for (u32 i = 0; i < ARRAY_COUNT(sCachedDisplayListNodes); i++) {
+        struct Mb64CachedDisplayListNode *cached = &sCachedDisplayListNodes[i];
+        if (cached->initialized &&
+            cached->displayList == displayList &&
+            cached->layer == layer) {
+            return &cached->node;
+        }
+    }
+
+    for (u32 i = 0; i < ARRAY_COUNT(sCachedDisplayListNodes); i++) {
+        struct Mb64CachedDisplayListNode *cached = &sCachedDisplayListNodes[i];
+        if (!cached->initialized) {
+            cached->displayList = displayList;
+            cached->layer = layer;
+            mb64_init_static_display_list_node(&cached->node, displayList, layer);
+            cached->initialized = TRUE;
+            return &cached->node;
+        }
+    }
+
+    printf("[MB64_OBJECTS] WARNING: native display-list node cache full, using dynamic node display=%p layer=%u\n",
+           (const void *)displayList, layer);
+    return mb64_native_display_list_node(displayList, layer);
 }
 
 static u16 mb64_pokey_head_model(void) {
@@ -2220,7 +2306,7 @@ static void mb64_apply_noteblock_visual(struct Object *obj) {
     if (obj == NULL) {
         return;
     }
-    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
+    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
         noteblock_Cube_007_mesh_layer_1,
         LAYER_OPAQUE);
     obj->collisionData = (Collision *) segmented_to_virtual(noteblock_collision);
@@ -2237,7 +2323,7 @@ static void mb64_apply_conveyor_visual(struct Object *obj) {
         return;
     }
     const u8 effectiveBparam = mb64_conveyor_object_effective_bparam(obj);
-    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
+    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
         mb64_conveyor_display_list_for_param(effectiveBparam),
         LAYER_OPAQUE);
     obj->collisionData = (Collision *) segmented_to_virtual(mb64_conveyor_collision_for_param(effectiveBparam));
@@ -2249,7 +2335,7 @@ static void mb64_apply_timed_block_visual(struct Object *obj, bool showOnModel) 
     if (obj == NULL) {
         return;
     }
-    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
+    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
         showOnModel ? (Gfx *) onoffblock1_000_displaylist_mesh_layer_1 :
             (Gfx *) onoffblock2_000_displaylist_mesh_layer_1,
         LAYER_OPAQUE);
@@ -2262,9 +2348,64 @@ static void mb64_apply_rfbox_visual(struct Object *obj) {
     if (obj == NULL) {
         return;
     }
-    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
+    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
         sMb64RfboxDisplayList,
         LAYER_OPAQUE);
+    obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+}
+
+static void mb64_push_players_out_of_rfbox(struct Object *obj) {
+    if (obj == NULL) {
+        return;
+    }
+
+    for (s32 i = 0; i < MAX_PLAYERS; i++) {
+        struct MarioState *m = &gMarioStates[i];
+        struct Object *marioObj = m->marioObj;
+        if (marioObj == NULL || marioObj->oIntangibleTimer != 0) {
+            continue;
+        }
+
+        const f32 boxBottom = obj->oPosY - obj->hitboxDownOffset;
+        const f32 marioBottom = marioObj->oPosY - marioObj->hitboxDownOffset;
+        const f32 boxTop = boxBottom + obj->hitboxHeight;
+        const f32 marioTop = marioBottom + marioObj->hitboxHeight;
+        if (boxBottom > marioTop || boxTop < marioBottom) {
+            continue;
+        }
+
+        const f32 minDistance = obj->hitboxRadius + marioObj->hitboxRadius + 2.0f;
+        f32 dx = marioObj->oPosX - obj->oPosX;
+        f32 dz = marioObj->oPosZ - obj->oPosZ;
+        const f32 dist = sqrtf(dx * dx + dz * dz);
+        if (dist >= minDistance) {
+            continue;
+        }
+
+        if (dist < 0.001f) {
+            dx = sins(m->faceAngle[1]);
+            dz = coss(m->faceAngle[1]);
+        } else {
+            dx /= dist;
+            dz /= dist;
+        }
+
+        m->pos[0] = obj->oPosX + minDistance * dx;
+        m->pos[2] = obj->oPosZ + minDistance * dz;
+        marioObj->oPosX = m->pos[0];
+        marioObj->oPosZ = m->pos[2];
+    }
+}
+
+static void mb64_apply_breakable_box_visual(struct Object *obj) {
+    if (obj == NULL) {
+        return;
+    }
+    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
+        breakable_box_seg8_dl_08012D48,
+        LAYER_OPAQUE);
+    obj->oAnimState = mb64_breakable_box_config()->cork_anim_state;
     obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
@@ -2575,8 +2716,12 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
             obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
             break;
 
+        case MB64_OBJECT_TYPE_BBOX_NORMAL:
+            mb64_apply_breakable_box_visual(obj);
+            break;
+
         case MB64_OBJECT_TYPE_BUTTON:
-            obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
+            obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
                 mb64_onoff_state_from_bparam(src->bparam) == MB64_ONOFF_COLOR_BLUE
                     ? onoffbutton_000_displaylist_mesh_layer_1_mat_override_blueswitch_0
                     : onoffbutton_000_displaylist_mesh_layer_1,
@@ -2590,7 +2735,7 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
             break;
 
         case MB64_OBJECT_TYPE_PLATFORM_LOOPING:
-            obj->header.gfx.sharedChild = (struct GraphNode *) mb64_native_display_list_node(
+            obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
                 loopingp_blaster_001_mesh_layer_1,
                 LAYER_OPAQUE);
             obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
@@ -4836,6 +4981,7 @@ void bhv_mb64_breakable_box_init(void) {
     o->oHiddenObjectUnkF4 = NULL;
     o->oAnimState = config->cork_anim_state;
     o->oNumLootCoins = config->initial_loot_coins;
+    mb64_apply_breakable_box_visual(o);
     mb64_apply_breakable_box_hitbox_spec();
     obj_set_hitbox(o, &sMb64BreakableBoxHitbox);
     sync_object_init(o, SYNC_DISTANCE_ONLY_DEATH);
@@ -4846,6 +4992,7 @@ void bhv_mb64_breakable_box_loop(void) {
 
     o->oAnimState = config->cork_anim_state;
     o->oNumLootCoins = config->initial_loot_coins;
+    mb64_apply_breakable_box_visual(o);
     mb64_apply_breakable_box_hitbox_spec();
     obj_set_hitbox(o, &sMb64BreakableBoxHitbox);
 
@@ -4863,13 +5010,20 @@ void bhv_mb64_breakable_box_rf_init(void) {
     o->oNumLootCoins = 0;
     o->oTimer = config->init_timer;
     mb64_apply_rfbox_visual(o);
+    mb64_apply_rfbox_hitbox_spec();
+    obj_set_hitbox(o, &sMb64RfboxHitbox);
 }
 
 void bhv_mb64_breakable_box_rf_loop(void) {
     const mb64_reinforced_box_config_t *config = mb64_reinforced_box_config();
 
+    o->oPosX = o->oHomeX;
+    o->oPosY = o->oHomeY;
+    o->oPosZ = o->oHomeZ;
+    mb64_apply_rfbox_visual(o);
     mb64_apply_rfbox_hitbox_spec();
     obj_set_hitbox(o, &sMb64RfboxHitbox);
+    mb64_push_players_out_of_rfbox(o);
 
     if (mb64_cur_obj_was_attacked_not_by_mario()) {
         create_sound_spawner(SOUND_OBJ_POUNDING_LOUD);
@@ -4882,9 +5036,6 @@ void bhv_mb64_breakable_box_rf_loop(void) {
         }
     }
 
-    o->oPosX = o->oHomeX;
-    o->oPosY = o->oHomeY;
-    o->oPosZ = o->oHomeZ;
     if (mb64_reinforced_box_should_shake(o->oTimer)) {
         o->oPosX += mb64_reinforced_box_shake_offset(random_float());
         o->oPosY += mb64_reinforced_box_shake_offset(random_float());
@@ -5701,6 +5852,10 @@ void mb64_objects_free(void) {
     for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eBulletBillCompare); i++) {
         sMb64E2eBulletBillCompare[i] = NULL;
     }
+    sMb64ConveyorTexscrollFrames = 0;
+    sMb64ConveyorTexscrollFirstTc = 0;
+    sMb64ConveyorTexscrollLatestTc = 0;
+    sMb64ConveyorTexscrollInitialized = false;
 }
 
 static bool mb64_objects_is_tracked_spawned_object(const struct Object *obj) {
@@ -5865,9 +6020,13 @@ u32 mb64_objects_get_debug_labels(struct Mb64ObjectDebugLabel *labels, u32 capac
             ? mb64_imbue_name((u8)obj->oMb64AuthoredImbue)
             : NULL;
         struct Mb64ObjectDebugLabel *label = &labels[count++];
-        label->x = obj->oPosX;
-        label->y = obj->oPosY + MAX(obj->hitboxHeight, 80.0f) + 60.0f;
-        label->z = obj->oPosZ;
+        const bool visibleGraphPos =
+            (obj->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
+            (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0;
+        label->x = visibleGraphPos ? obj->header.gfx.pos[0] : obj->oPosX;
+        label->y = (visibleGraphPos ? obj->header.gfx.pos[1] : obj->oPosY) +
+            MAX(obj->hitboxHeight, 80.0f) + 60.0f;
+        label->z = visibleGraphPos ? obj->header.gfx.pos[2] : obj->oPosZ;
         if (imbue != NULL) {
             snprintf(label->text, sizeof(label->text), "mb %s %s", name, imbue);
         } else {
@@ -7479,6 +7638,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     u32 syncInitialized = 0;
 
     mb64_objects_free();
+    mb64_objects_reset_conveyor_texscroll_diagnostics();
     mb64_validate_expected_object_assets();
     mb64_prepare_trajectories(lvl);
     sLastSpawnDiagnostics = (struct Mb64ObjectSpawnDiagnostics) { 0 };

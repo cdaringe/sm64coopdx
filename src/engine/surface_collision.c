@@ -19,6 +19,12 @@ Vec3f gFindWallDirection = { 0 };
 u8 gFindWallDirectionActive = false;
 u8 gFindWallDirectionAirborne = false;
 
+#define MB64_WALL_COLLISION_SEEN_CAPACITY 4096
+
+static bool sMb64WallCollisionDedupeActive = false;
+static s32 sMb64WallCollisionSeenCount = 0;
+static struct Surface *sMb64WallCollisionSeen[MB64_WALL_COLLISION_SEEN_CAPACITY];
+
 static bool surface_uses_vanish_pass_through(s16 surfaceType, bool floorsAndCeils) {
     if (mb64_integration_surface_is_vanish_cap_passable(surfaceType)) {
         return true;
@@ -53,6 +59,34 @@ void set_find_wall_direction(Vec3f dir, bool active, bool airborne) {
     }
     gFindWallDirectionActive = active;
     gFindWallDirectionAirborne = airborne;
+}
+
+static bool mb64_wall_collision_should_skip_seen_surface(struct Surface *surf) {
+    if (!sMb64WallCollisionDedupeActive) {
+        return false;
+    }
+
+    for (s32 i = 0; i < sMb64WallCollisionSeenCount; i++) {
+        if (sMb64WallCollisionSeen[i] == surf) {
+            return true;
+        }
+    }
+
+    if (sMb64WallCollisionSeenCount < MB64_WALL_COLLISION_SEEN_CAPACITY) {
+        sMb64WallCollisionSeen[sMb64WallCollisionSeenCount++] = surf;
+    }
+
+    return false;
+}
+
+static s16 wall_collision_cell_for_coord(f32 coord) {
+    s32 cell = (s32)((coord + LEVEL_BOUNDARY_MAX) / CELL_SIZE);
+    if (cell < 0) {
+        cell = 0;
+    } else if (cell > NUM_CELLS_INDEX) {
+        cell = NUM_CELLS_INDEX;
+    }
+    return (s16)cell;
 }
 
 void closest_point_to_triangle(struct Surface* surf, Vec3f src, VEC_OUT Vec3f out) {
@@ -165,6 +199,8 @@ static s32 find_wall_collisions_from_list(struct SurfaceNode *surfaceNode,
     while (surfaceNode != NULL) {
         surf = surfaceNode->surface;
         surfaceNode = surfaceNode->next;
+
+        if (mb64_wall_collision_should_skip_seen_surface(surf)) { continue; }
 
         // Exclude a large number of walls immediately to optimize.
         if (y < surf->lowerY || y > surf->upperY) { continue; }
@@ -377,13 +413,39 @@ s32 find_wall_collisions(struct WallCollisionData *colData) {
     cellX = ((x + LEVEL_BOUNDARY_MAX) / CELL_SIZE) & NUM_CELLS_INDEX;
     cellZ = ((z + LEVEL_BOUNDARY_MAX) / CELL_SIZE) & NUM_CELLS_INDEX;
 
-    // Check for surfaces belonging to objects.
-    node = gDynamicSurfacePartition[cellZ][cellX][SPATIAL_PARTITION_WALLS].next;
-    numCollisions += find_wall_collisions_from_list(node, colData);
+    s16 minCellX = cellX;
+    s16 maxCellX = cellX;
+    s16 minCellZ = cellZ;
+    s16 maxCellZ = cellZ;
+    const bool mb64MultiCell = mb64_integration_is_active();
+    const bool previousDedupeActive = sMb64WallCollisionDedupeActive;
+    const s32 previousDedupeCount = sMb64WallCollisionSeenCount;
 
-    // Check for surfaces that are a part of level geometry.
-    node = gStaticSurfacePartition[cellZ][cellX][SPATIAL_PARTITION_WALLS].next;
-    numCollisions += find_wall_collisions_from_list(node, colData);
+    if (mb64MultiCell) {
+        minCellX = wall_collision_cell_for_coord(colData->x - colData->radius);
+        maxCellX = wall_collision_cell_for_coord(colData->x + colData->radius);
+        minCellZ = wall_collision_cell_for_coord(colData->z - colData->radius);
+        maxCellZ = wall_collision_cell_for_coord(colData->z + colData->radius);
+        sMb64WallCollisionDedupeActive = true;
+        sMb64WallCollisionSeenCount = 0;
+    }
+
+    for (s16 scanCellZ = minCellZ; scanCellZ <= maxCellZ; scanCellZ++) {
+        for (s16 scanCellX = minCellX; scanCellX <= maxCellX; scanCellX++) {
+            // Check for surfaces belonging to objects.
+            node = gDynamicSurfacePartition[scanCellZ][scanCellX][SPATIAL_PARTITION_WALLS].next;
+            numCollisions += find_wall_collisions_from_list(node, colData);
+
+            // Check for surfaces that are a part of level geometry.
+            node = gStaticSurfacePartition[scanCellZ][scanCellX][SPATIAL_PARTITION_WALLS].next;
+            numCollisions += find_wall_collisions_from_list(node, colData);
+        }
+    }
+
+    if (mb64MultiCell) {
+        sMb64WallCollisionDedupeActive = previousDedupeActive;
+        sMb64WallCollisionSeenCount = previousDedupeCount;
+    }
 
     // Increment the debug tracker.
     gNumCalls.wall += 1;

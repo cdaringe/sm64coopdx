@@ -27,6 +27,7 @@ void mb64_e2e_start_sign_dialog_probe(void);
 void mb64_e2e_start_red_coin_star_probe(void);
 void mb64_e2e_start_secret_star_probe(void);
 void mb64_e2e_start_star_collection_probe(void);
+void mb64_e2e_start_all_stars_exit_prompt_probe(void);
 void mb64_e2e_start_purple_switch_hidden_box_probe(void);
 void mb64_e2e_start_exclamation_box_content_probe(void);
 void mb64_e2e_start_noteblock_bounce_probe(void);

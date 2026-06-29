@@ -172,6 +172,8 @@ void create_dialog_box_with_var(s32 dialog, s32 dialogVar);
 void create_dialog_inverted_box(s32 dialog);
 /* |description|Creates a dialog box with a response|descriptionEnd| */
 void create_dialog_box_with_response(s32 dialog);
+/* |description|Creates a response dialog with caller-supplied ASCII text|descriptionEnd| */
+void create_dialog_box_with_response_override(s32 dialog, const char *text);
 /* |description|Resets the dialog box's state including dialog ID and open state|descriptionEnd| */
 void reset_dialog_render_state(void);
 /* |description|

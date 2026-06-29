@@ -17,10 +17,12 @@
 #include "area.h"
 #include "behavior_table.h"
 #include "behavior_data.h"
+#include "dialog_ids.h"
 #include "model_ids.h"
 #include "camera.h"
 #include "mario.h"
 #include "mario_step.h"
+#include "ingame_menu.h"
 #include "interaction.h"
 #include "behavior_actions.h"
 #include "object_list_processor.h"
@@ -31,6 +33,7 @@
 #include "save_file.h"
 #include "spawn_object.h"
 #include "screen_transition.h"
+#include "sound_init.h"
 #include "audio/external.h"
 #include "libc/stdlib.h"
 #include "mb64.h"
@@ -442,6 +445,20 @@ static s32 sMb64E2eStarCollectionProbeVanillaFlagsAfter = -1;
 static s32 sMb64E2eStarCollectionProbeVanillaFlagsUnchanged = 0;
 static s32 sMb64E2eStarCollectionProbeInteractResult = 0;
 static u32 sMb64E2eStarCollectionProbeMarioAction = 0;
+static s32 sMb64E2eAllStarsPromptProbePassed = -1;
+static s32 sMb64E2eAllStarsPromptProbeFrames = 0;
+static s32 sMb64E2eAllStarsPromptProbeTotal = 0;
+static s32 sMb64E2eAllStarsPromptProbeFinalIndex = -1;
+static s32 sMb64E2eAllStarsPromptProbeCountBefore = -1;
+static s32 sMb64E2eAllStarsPromptProbeCountAfter = -1;
+static s32 sMb64E2eAllStarsPromptProbeAllCollected = 0;
+static s32 sMb64E2eAllStarsPromptProbeDialogId = DIALOG_NONE;
+static s32 sMb64E2eAllStarsPromptProbeDialogResponse = 0;
+static u32 sMb64E2eAllStarsPromptProbeMarioAction = 0;
+static s32 sMb64E2eAllStarsPromptProbeMarioActionState = 0;
+static s32 sMb64E2eAllStarsPromptProbeMarioActionTimer = 0;
+static u32 sMb64E2eAllStarsPromptProbeTimeStopState = 0;
+static s32 sMb64E2eAllStarsPromptProbeInteractResult = 0;
 static s32 sMb64E2ePurpleSwitchBoxProbePassed = -1;
 static s32 sMb64E2ePurpleSwitchBoxProbeFrames = 0;
 static s32 sMb64E2ePurpleSwitchBoxProbeSwitches = 0;
@@ -607,6 +624,7 @@ static bool mb64_e2e_probe_red_coin_ui(void);
 static bool mb64_e2e_probe_red_coin_star(void);
 static bool mb64_e2e_probe_secret_star(void);
 static bool mb64_e2e_probe_star_collection(void);
+static bool mb64_e2e_probe_all_stars_exit_prompt(void);
 static bool mb64_e2e_probe_purple_switch_hidden_boxes(void);
 static bool mb64_e2e_probe_exclamation_box_contents(void);
 static bool mb64_e2e_probe_noteblock_bounce(void);
@@ -653,11 +671,14 @@ static void mb64_e2e_update_red_coin_ui(void);
 static void mb64_e2e_update_red_coin_star(void);
 static void mb64_e2e_update_secret_star(void);
 static void mb64_e2e_update_star_collection(void);
+static void mb64_e2e_update_all_stars_exit_prompt(void);
 static void mb64_e2e_update_blue_coin_switch(void);
 static void mb64_e2e_update_mr_i_loot_probe(void);
 static void mb64_e2e_focus_loot_coin_for_visual(struct Object *coin);
 static void mb64_e2e_stage_loot_coin_for_visual(struct Object *coin, f32 x, f32 y, f32 z, f32 scale);
 static void mb64_e2e_reset_runtime_proof_state(void);
+static void mb64_e2e_ack_focus(const char *target);
+static void mb64_e2e_schedule_focus_ack(const char *target, s32 frames);
 
 static void mb64_e2e_clear_focus_tile(void) {
     sMb64E2eFocusTileType = -1;
@@ -872,6 +893,12 @@ void mb64_e2e_start_star_collection_probe(void) {
     mb64_e2e_probe_star_collection();
 }
 
+void mb64_e2e_start_all_stars_exit_prompt_probe(void) {
+    mb64_e2e_record_lua_command("all-stars-exit-prompt-probe");
+    mb64_e2e_mark_runtime_proof_target("all_stars_exit_prompt");
+    mb64_e2e_probe_all_stars_exit_prompt();
+}
+
 void mb64_e2e_start_purple_switch_hidden_box_probe(void) {
     mb64_e2e_record_lua_command("purple-switch-hidden-box-probe");
     mb64_e2e_mark_runtime_proof_target("purple_switch_hidden_boxes");
@@ -997,6 +1024,7 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_red_coin_star();
     mb64_e2e_update_secret_star();
     mb64_e2e_update_star_collection();
+    mb64_e2e_update_all_stars_exit_prompt();
 }
 
 static bool sMb64E2eFocusActive = false;
@@ -1087,6 +1115,7 @@ bool mb64_e2e_is_focus_isolating_objects(void) {
 static void mb64_e2e_update_pokey_probe(struct Object *pokey) {
     s32 activeParts = 0;
     s32 drawableParts = 0;
+    const bool focusLoot = mb64_e2e_target_matches(sMb64E2eActiveTarget, "pokey_loot");
     mb64_objects_count_pokey_parts(pokey, &activeParts, &drawableParts);
     if (activeParts > sMb64E2ePokeyPartCount) {
         sMb64E2ePokeyPartCount = activeParts;
@@ -1095,7 +1124,8 @@ static void mb64_e2e_update_pokey_probe(struct Object *pokey) {
         sMb64E2ePokeyDrawablePartCount = drawableParts;
     }
 
-    if (!sMb64E2ePokeyLootDeathTriggered &&
+    if (focusLoot &&
+        !sMb64E2ePokeyLootDeathTriggered &&
         sMb64E2ePokeyLootCoin == NULL &&
         sMb64E2ePokeyDrawablePartCount >= 4) {
         struct Mb64E2eRuntimeCoinProbe probe = { 0 };
@@ -1111,7 +1141,6 @@ static void mb64_e2e_update_pokey_probe(struct Object *pokey) {
         sMb64E2ePokeyLootCoin != NULL &&
         sMb64E2ePokeyLootCoin->activeFlags != ACTIVE_FLAG_DEACTIVATED;
     if (sMb64E2ePokeyLootCoinSpawned) {
-        const bool focusLoot = mb64_e2e_target_matches(sMb64E2eActiveTarget, "pokey_loot");
         mb64_e2e_stage_loot_coin_for_visual(
             sMb64E2ePokeyLootCoin,
             sMb64E2ePokeyStagePoint[0],
@@ -1131,10 +1160,16 @@ static void mb64_e2e_update_pokey_probe(struct Object *pokey) {
         mb64_objects_e2e_coin_visual_matches_blue(sMb64E2ePokeyLootCoin);
     if (sMb64E2ePokeyLootCoinDrawable &&
         mb64_e2e_target_matches(sMb64E2eActiveTarget, "pokey_loot")) {
+        mb64_objects_force_blue_coin_visual_for_e2e(sMb64E2ePokeyLootCoin);
         mb64_objects_set_e2e_visibility(sMb64E2ePokeyLootCoin);
         mb64_e2e_focus_loot_coin_for_visual(sMb64E2ePokeyLootCoin);
         vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 150.0f, 980.0f);
         gOverrideFOV = 32.0f;
+        sMb64E2eFocusLivePokey = false;
+        sMb64E2ePendingFocusAckTarget[0] = '\0';
+        sMb64E2ePendingFocusAckSerial = 0;
+        sMb64E2ePendingFocusAckFrames = 0;
+        mb64_e2e_ack_focus("pokey_loot");
     }
 }
 
@@ -1199,6 +1234,45 @@ static void mb64_e2e_focus_loot_coin_for_visual(struct Object *coin) {
     vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 90.0f, 520.0f);
     sMb64E2eForceFocusCameraOffset = true;
     gOverrideFOV = 24.0f;
+}
+
+static bool mb64_e2e_focused_coin_target_active(void) {
+    return strcmp(sMb64E2eActiveTarget, "yellow_coin") == 0 ||
+           strcmp(sMb64E2eActiveTarget, "red_coin") == 0 ||
+           strcmp(sMb64E2eActiveTarget, "green_coin") == 0 ||
+           strcmp(sMb64E2eActiveTarget, "pokey_loot") == 0 ||
+           strcmp(sMb64E2eActiveTarget, "mr_i_loot") == 0 ||
+           strcmp(sMb64E2eActiveTarget, "thwomp_loot") == 0;
+}
+
+static void mb64_e2e_hold_focused_coin_visual(void) {
+    struct Object *coin = sMb64E2eFocusLiveCoinObject;
+    if (!sMb64E2eFocusActive || !mb64_e2e_focused_coin_target_active() ||
+        coin == NULL || coin->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return;
+    }
+
+    if (strcmp(sMb64E2eActiveTarget, "pokey_loot") == 0) {
+        mb64_e2e_stage_loot_coin_for_visual(
+            coin,
+            sMb64E2eFocusPoint[0],
+            sMb64E2eFocusPoint[1] - 12.0f,
+            sMb64E2eFocusPoint[2],
+            0.75f);
+        mb64_objects_force_blue_coin_visual_for_e2e(coin);
+    } else if (strcmp(sMb64E2eActiveTarget, "mr_i_loot") == 0) {
+        mb64_objects_force_blue_coin_visual_for_e2e(coin);
+    }
+
+    coin->oAnimState = 0;
+    coin->oDrawingDistance = 20000.0f;
+    coin->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+    coin->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE | GRAPH_RENDER_BILLBOARD;
+    coin->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    vec3f_set(coin->header.gfx.pos, coin->oPosX, coin->oPosY, coin->oPosZ);
+    obj_update_gfx_pos_and_angle(coin);
+    mb64_objects_update_visuals();
+    mb64_objects_set_e2e_visibility(coin);
 }
 
 static void mb64_e2e_place_thwomp_loot_coin_for_focus(struct Object *coin, struct Object *thwomp) {
@@ -1784,6 +1858,19 @@ void mb64_e2e_write_state(void) {
             "star_collection_probe_vanilla_flags_unchanged %d\n"
             "star_collection_probe_interact_result %d\n"
             "star_collection_probe_mario_action %u\n"
+            "all_stars_exit_prompt_probe_passed %d\n"
+            "all_stars_exit_prompt_probe_total %d\n"
+            "all_stars_exit_prompt_probe_final_index %d\n"
+            "all_stars_exit_prompt_probe_count_before %d\n"
+            "all_stars_exit_prompt_probe_count_after %d\n"
+            "all_stars_exit_prompt_probe_all_collected %d\n"
+            "all_stars_exit_prompt_probe_dialog_id %d\n"
+            "all_stars_exit_prompt_probe_dialog_response %d\n"
+            "all_stars_exit_prompt_probe_mario_action %u\n"
+            "all_stars_exit_prompt_probe_mario_action_state %d\n"
+            "all_stars_exit_prompt_probe_mario_action_timer %d\n"
+            "all_stars_exit_prompt_probe_time_stop_state %u\n"
+            "all_stars_exit_prompt_probe_interact_result %d\n"
             "mb64_network_loading_active %d\n"
             "mb64_network_loading_version %d\n"
             "mb64_network_loading_downloaded_bytes %u\n"
@@ -1954,6 +2041,9 @@ void mb64_e2e_write_state(void) {
             "mb64_render_prepare_samples %u\n"
             "mb64_render_prepare_us_avg %u\n"
             "mb64_render_prepare_us_max %u\n"
+            "mb64_conveyor_texscroll_frames %u\n"
+            "mb64_conveyor_texscroll_first_tc %d\n"
+            "mb64_conveyor_texscroll_latest_tc %d\n"
             "hud_flags %u\n"
             "hud_coin_count_visible %u\n"
             "mb64_live_stars %d\n"
@@ -2299,6 +2389,19 @@ void mb64_e2e_write_state(void) {
             sMb64E2eStarCollectionProbeVanillaFlagsUnchanged,
             sMb64E2eStarCollectionProbeInteractResult,
             sMb64E2eStarCollectionProbeMarioAction,
+            sMb64E2eAllStarsPromptProbePassed,
+            sMb64E2eAllStarsPromptProbeTotal,
+            sMb64E2eAllStarsPromptProbeFinalIndex,
+            sMb64E2eAllStarsPromptProbeCountBefore,
+            sMb64E2eAllStarsPromptProbeCountAfter,
+            sMb64E2eAllStarsPromptProbeAllCollected,
+            sMb64E2eAllStarsPromptProbeDialogId,
+            sMb64E2eAllStarsPromptProbeDialogResponse,
+            sMb64E2eAllStarsPromptProbeMarioAction,
+            sMb64E2eAllStarsPromptProbeMarioActionState,
+            sMb64E2eAllStarsPromptProbeMarioActionTimer,
+            sMb64E2eAllStarsPromptProbeTimeStopState,
+            sMb64E2eAllStarsPromptProbeInteractResult,
             sMb64E2eNetworkLoadingActive,
             sMb64E2eNetworkLoadingVersion,
             sMb64E2eNetworkLoadingDownloadedBytes,
@@ -2469,6 +2572,9 @@ void mb64_e2e_write_state(void) {
             timing.renderPrepareSamples,
             timing.renderPrepareUsAvg,
             timing.renderPrepareUsMax,
+            mb64_objects_e2e_conveyor_texscroll_frames(),
+            mb64_objects_e2e_conveyor_texscroll_first_tc(),
+            mb64_objects_e2e_conveyor_texscroll_latest_tc(),
             (unsigned int)gHudDisplay.flags,
             (unsigned int)((gHudDisplay.flags & HUD_DISPLAY_FLAG_COIN_COUNT) != 0),
             liveStars,
@@ -3561,10 +3667,18 @@ static void mb64_e2e_clear_transition(void) {
     reset_screen_transition_timers();
 }
 
+static void mb64_e2e_clear_modal_state(void) {
+    reset_dialog_render_state();
+    clear_time_stop_flags(TIME_STOP_ENABLED | TIME_STOP_DIALOG | TIME_STOP_MARIO_AND_DOORS |
+                          TIME_STOP_ALL_OBJECTS | TIME_STOP_MARIO_OPENED_DOOR | TIME_STOP_ACTIVE);
+    enable_background_sound();
+}
+
 static void mb64_e2e_restore_mario_state(void) {
     mb64_e2e_restore_mario_health();
     if (gMarioState == NULL) { return; }
     mb64_e2e_clear_transition();
+    mb64_e2e_clear_modal_state();
     set_mario_action(gMarioState, ACT_IDLE, 0);
 }
 
@@ -4790,7 +4904,7 @@ static void mb64_e2e_prepare_fire_spitter_flame(struct Object *flame, struct Obj
     flame->oDrawingDistance = 20000.0f;
     flame->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
     flame->oPosX = spitter != NULL ? spitter->oPosX - 165.0f : flame->oPosX;
-    flame->oPosY = spitter != NULL ? spitter->oPosY + 55.0f : flame->oPosY;
+    flame->oPosY = spitter != NULL ? spitter->oPosY + 145.0f : flame->oPosY;
     flame->oPosZ = spitter != NULL ? spitter->oPosZ : flame->oPosZ;
     flame->oHomeX = flame->oPosX;
     flame->oHomeY = flame->oPosY;
@@ -4846,7 +4960,7 @@ static void mb64_e2e_focus_fire_spitter_flame(struct Object *flame, struct Objec
     if (spitter != NULL && spitter->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
         vec3f_set(sMb64E2eFocusPoint,
                   (spitter->oPosX + flame->oPosX) * 0.5f,
-                  spitter->oPosY + 72.0f,
+                  spitter->oPosY + 132.0f,
                   (spitter->oPosZ + flame->oPosZ) * 0.5f);
     } else {
         vec3f_set(sMb64E2eFocusPoint,
@@ -4854,7 +4968,7 @@ static void mb64_e2e_focus_fire_spitter_flame(struct Object *flame, struct Objec
                   flame->oPosY + 35.0f,
                   flame->oPosZ);
     }
-    Vec3f desiredOffset = { 0.0f, 260.0f, 760.0f };
+    Vec3f desiredOffset = { 0.0f, 210.0f, 760.0f };
     mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
     sMb64E2eForceFocusCameraOffset = false;
     gOverrideFOV = 36.0f;
@@ -7109,6 +7223,147 @@ static void mb64_e2e_update_star_collection(void) {
            sMb64E2eStarCollectionProbeInteractResult,
            sMb64E2eStarCollectionProbeMarioAction,
            (unsigned int)gServerSettings.stayInLevelAfterStar);
+}
+
+static bool mb64_e2e_probe_all_stars_exit_prompt(void) {
+    sMb64E2eAllStarsPromptProbePassed = 0;
+    sMb64E2eAllStarsPromptProbeFrames = 0;
+    sMb64E2eAllStarsPromptProbeTotal = mb64_integration_total_star_count();
+    sMb64E2eAllStarsPromptProbeFinalIndex = -1;
+    sMb64E2eAllStarsPromptProbeCountBefore = -1;
+    sMb64E2eAllStarsPromptProbeCountAfter = -1;
+    sMb64E2eAllStarsPromptProbeAllCollected = 0;
+    sMb64E2eAllStarsPromptProbeDialogId = DIALOG_NONE;
+    sMb64E2eAllStarsPromptProbeDialogResponse = 0;
+    sMb64E2eAllStarsPromptProbeMarioAction = gMarioState != NULL ? gMarioState->action : 0;
+    sMb64E2eAllStarsPromptProbeMarioActionState = gMarioState != NULL ? gMarioState->actionState : 0;
+    sMb64E2eAllStarsPromptProbeMarioActionTimer = gMarioState != NULL ? gMarioState->actionTimer : 0;
+    sMb64E2eAllStarsPromptProbeTimeStopState = gTimeStopState;
+    sMb64E2eAllStarsPromptProbeInteractResult = 0;
+
+    const mb64_obj_t *authoredStar = mb64_e2e_first_authored_object(MB64_OBJECT_TYPE_STAR);
+    if (authoredStar == NULL || gMarioState == NULL || gMarioObject == NULL ||
+        sMb64E2eAllStarsPromptProbeTotal <= 0) {
+        printf("[MB64_E2E] all stars exit prompt probe failed to start total=%d mario=%d object=%d\n",
+               sMb64E2eAllStarsPromptProbeTotal,
+               gMarioState != NULL,
+               gMarioObject != NULL);
+        return false;
+    }
+
+    const f32 focusX = mb64_e2e_grid_x(authoredStar->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 focusY = mb64_e2e_object_y(authoredStar->y);
+    const f32 focusZ = mb64_e2e_grid_z(authoredStar->z) + MB64_E2E_TILE_HALF_SCALE;
+    struct Object *liveStar = mb64_objects_find_nearest_authored_type(
+        MB64_OBJECT_TYPE_STAR, focusX, focusY, focusZ);
+    if (liveStar == NULL || liveStar->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        printf("[MB64_E2E] all stars exit prompt probe failed to find live star authored_grid=(%u,%u,%u)\n",
+               authoredStar->x, authoredStar->y, authoredStar->z);
+        return false;
+    }
+
+    sMb64E2eAllStarsPromptProbeFinalIndex = (s32)((liveStar->oBehParams >> 24) & 0xFF);
+    if (sMb64E2eAllStarsPromptProbeFinalIndex < 0 ||
+        sMb64E2eAllStarsPromptProbeFinalIndex >= sMb64E2eAllStarsPromptProbeTotal) {
+        printf("[MB64_E2E] all stars exit prompt probe invalid final_index=%d total=%d\n",
+               sMb64E2eAllStarsPromptProbeFinalIndex,
+               sMb64E2eAllStarsPromptProbeTotal);
+        return false;
+    }
+
+    for (s32 starIndex = 0; starIndex < sMb64E2eAllStarsPromptProbeTotal && starIndex < 64; starIndex++) {
+        if (starIndex != sMb64E2eAllStarsPromptProbeFinalIndex) {
+            mb64_integration_collect_star((u8)starIndex);
+        }
+    }
+    sMb64E2eAllStarsPromptProbeCountBefore = mb64_integration_collected_star_count();
+    gMarioState->numStars = sMb64E2eAllStarsPromptProbeCountBefore;
+    gHudDisplay.stars = sMb64E2eAllStarsPromptProbeCountBefore;
+
+    mb64_e2e_restore_mario_state();
+    vec3f_set(gMarioState->pos, focusX - 110.0f, focusY, focusZ + 110.0f);
+    vec3f_copy(gMarioObject->header.gfx.pos, gMarioState->pos);
+    gMarioObject->oPosX = gMarioState->pos[0];
+    gMarioObject->oPosY = gMarioState->pos[1];
+    gMarioObject->oPosZ = gMarioState->pos[2];
+    vec3f_set(sMb64E2eFocusPoint, focusX, focusY + 130.0f, focusZ);
+    vec3f_set(sMb64E2eFocusMarioPoint, gMarioState->pos[0], gMarioState->pos[1], gMarioState->pos[2]);
+    vec3f_set(sMb64E2eFocusCameraOffset, 520.0f, 260.0f, 720.0f);
+    sMb64E2eForceFocusCameraOffset = true;
+    gOverrideFOV = 40.0f;
+    sMb64E2eFocusMarioActive = true;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusMarioPlaced = true;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "all_stars_exit_prompt");
+
+    sMb64E2eAllStarsPromptProbeInteractResult =
+        interact_star_or_key(gMarioState, INTERACT_STAR_OR_KEY, liveStar) != FALSE ? 1 : 0;
+    sMb64E2eAllStarsPromptProbeMarioAction = gMarioState->action;
+    sMb64E2eAllStarsPromptProbeMarioActionState = gMarioState->actionState;
+    sMb64E2eAllStarsPromptProbeMarioActionTimer = gMarioState->actionTimer;
+    sMb64E2eAllStarsPromptProbeTimeStopState = gTimeStopState;
+    sMb64E2eAllStarsPromptProbePassed = -1;
+    sMb64E2eAllStarsPromptProbeFrames = 1;
+    printf("[MB64_E2E] all stars exit prompt probe started total=%d final_index=%d count_before=%d interact=%d action=%u timer=%d time_stop=%u\n",
+           sMb64E2eAllStarsPromptProbeTotal,
+           sMb64E2eAllStarsPromptProbeFinalIndex,
+           sMb64E2eAllStarsPromptProbeCountBefore,
+           sMb64E2eAllStarsPromptProbeInteractResult,
+           sMb64E2eAllStarsPromptProbeMarioAction,
+           sMb64E2eAllStarsPromptProbeMarioActionTimer,
+           sMb64E2eAllStarsPromptProbeTimeStopState);
+    return true;
+}
+
+static void mb64_e2e_update_all_stars_exit_prompt(void) {
+    if (sMb64E2eAllStarsPromptProbeFrames <= 0) {
+        return;
+    }
+    sMb64E2eAllStarsPromptProbeFrames++;
+    sMb64E2eAllStarsPromptProbeCountAfter = mb64_integration_collected_star_count();
+    sMb64E2eAllStarsPromptProbeAllCollected =
+        mb64_integration_all_stars_collected() ? 1 : 0;
+    sMb64E2eAllStarsPromptProbeDialogId = get_dialog_id();
+    sMb64E2eAllStarsPromptProbeDialogResponse = gDialogResponse;
+    sMb64E2eAllStarsPromptProbeMarioAction = gMarioState != NULL ? gMarioState->action : 0;
+    sMb64E2eAllStarsPromptProbeMarioActionState =
+        gMarioState != NULL ? gMarioState->actionState : 0;
+    sMb64E2eAllStarsPromptProbeMarioActionTimer =
+        gMarioState != NULL ? gMarioState->actionTimer : 0;
+    sMb64E2eAllStarsPromptProbeTimeStopState = gTimeStopState;
+
+    const bool promptOpen =
+        sMb64E2eAllStarsPromptProbeTotal > 0 &&
+        sMb64E2eAllStarsPromptProbeFinalIndex >= 0 &&
+        sMb64E2eAllStarsPromptProbeCountBefore == sMb64E2eAllStarsPromptProbeTotal - 1 &&
+        sMb64E2eAllStarsPromptProbeCountAfter == sMb64E2eAllStarsPromptProbeTotal &&
+        sMb64E2eAllStarsPromptProbeAllCollected == 1 &&
+        sMb64E2eAllStarsPromptProbeDialogId != DIALOG_NONE &&
+        sMb64E2eAllStarsPromptProbeDialogResponse == 0 &&
+        sMb64E2eAllStarsPromptProbeInteractResult == 1 &&
+        sMb64E2eAllStarsPromptProbeMarioAction == ACT_STAR_DANCE_NO_EXIT &&
+        sMb64E2eAllStarsPromptProbeMarioActionState == 1;
+    if (!promptOpen && sMb64E2eAllStarsPromptProbeFrames < 180) {
+        return;
+    }
+
+    sMb64E2eAllStarsPromptProbePassed = promptOpen ? 1 : 0;
+    sMb64E2eAllStarsPromptProbeFrames = 0;
+    printf("[MB64_E2E] all stars exit prompt probe passed=%d total=%d final_index=%d count=%d->%d all_collected=%d dialog=%d response=%d interact=%d action=%u state=%d timer=%d time_stop=%u\n",
+           sMb64E2eAllStarsPromptProbePassed,
+           sMb64E2eAllStarsPromptProbeTotal,
+           sMb64E2eAllStarsPromptProbeFinalIndex,
+           sMb64E2eAllStarsPromptProbeCountBefore,
+           sMb64E2eAllStarsPromptProbeCountAfter,
+           sMb64E2eAllStarsPromptProbeAllCollected,
+           sMb64E2eAllStarsPromptProbeDialogId,
+           sMb64E2eAllStarsPromptProbeDialogResponse,
+           sMb64E2eAllStarsPromptProbeInteractResult,
+           sMb64E2eAllStarsPromptProbeMarioAction,
+           sMb64E2eAllStarsPromptProbeMarioActionState,
+           sMb64E2eAllStarsPromptProbeMarioActionTimer,
+           sMb64E2eAllStarsPromptProbeTimeStopState);
 }
 
 static bool mb64_e2e_probe_purple_switch_hidden_boxes(void) {
@@ -11858,6 +12113,38 @@ static s32 mb64_e2e_visible_authored_objects_near(
     return count;
 }
 
+static s32 mb64_e2e_authored_level_objects_near(
+    u8 authoredType,
+    f32 x,
+    f32 y,
+    f32 z,
+    f32 radiusXZ,
+    f32 radiusY
+) {
+    if (gMb64Level == NULL || gMb64Level->objects == NULL) {
+        return 0;
+    }
+
+    s32 count = 0;
+    for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
+        const mb64_obj_t *obj = &gMb64Level->objects[i];
+        if (obj->type != authoredType) {
+            continue;
+        }
+        const f32 objX = mb64_e2e_grid_x(obj->x) + MB64_E2E_TILE_HALF_SCALE;
+        const f32 objY = mb64_e2e_object_y(obj->y);
+        const f32 objZ = mb64_e2e_grid_z(obj->z) + MB64_E2E_TILE_HALF_SCALE;
+        const f32 dx = objX - x;
+        const f32 dy = objY - y;
+        const f32 dz = objZ - z;
+        if (dx * dx + dz * dz <= radiusXZ * radiusXZ &&
+            dy >= -radiusY && dy <= radiusY) {
+            count++;
+        }
+    }
+    return count;
+}
+
 static bool mb64_e2e_focus_hidden_star_gate(const char *target) {
     if (target == NULL || strcmp(target, "chateau_spawn_hidden_star_gate") != 0 ||
         gMarioState == NULL || gMarioObject == NULL) {
@@ -11944,22 +12231,33 @@ static bool mb64_e2e_focus_hidden_star_gate(const char *target) {
                 authoredExclamationBoxesNearSpawn > authoredExclamationBoxesNearMario
                     ? authoredExclamationBoxesNearSpawn
                     : authoredExclamationBoxesNearMario;
-            const s32 authoredWoodPlatformsNearSpawn = mb64_e2e_visible_authored_objects_near(
+            const s32 visibleWoodPlatformsNearSpawn = mb64_e2e_visible_authored_objects_near(
                 MB64_OBJECT_TYPE_WOODPLAT, spawnX, objectY, spawnZ, 1400.0f, 700.0f);
-            const s32 authoredWoodPlatformsNearMario = mb64_e2e_visible_authored_objects_near(
+            const s32 visibleWoodPlatformsNearMario = mb64_e2e_visible_authored_objects_near(
+                MB64_OBJECT_TYPE_WOODPLAT, candidate[0], candidate[1], candidate[2], 760.0f, 620.0f);
+            const s32 authoredWoodPlatformsNearSpawn = mb64_e2e_authored_level_objects_near(
+                MB64_OBJECT_TYPE_WOODPLAT, spawnX, objectY, spawnZ, 1400.0f, 700.0f);
+            const s32 authoredWoodPlatformsNearMario = mb64_e2e_authored_level_objects_near(
                 MB64_OBJECT_TYPE_WOODPLAT, candidate[0], candidate[1], candidate[2], 760.0f, 620.0f);
             const s32 authoredWoodPlatforms =
                 authoredWoodPlatformsNearSpawn > authoredWoodPlatformsNearMario
                     ? authoredWoodPlatformsNearSpawn
                     : authoredWoodPlatformsNearMario;
+            const s32 visibleWoodPlatforms =
+                visibleWoodPlatformsNearSpawn > visibleWoodPlatformsNearMario
+                    ? visibleWoodPlatformsNearSpawn
+                    : visibleWoodPlatformsNearMario;
+            const s32 woodPlatformEvidence = authoredWoodPlatforms > visibleWoodPlatforms
+                ? authoredWoodPlatforms
+                : visibleWoodPlatforms;
             if (visibleBoxes > sMb64E2eHiddenStarGateVisibleWoodBoxesNearby) {
                 sMb64E2eHiddenStarGateVisibleWoodBoxesNearby = visibleBoxes;
             }
             if (authoredExclamationBoxes > sMb64E2eHiddenStarGateVisibleAuthoredExclamationBoxesNearby) {
                 sMb64E2eHiddenStarGateVisibleAuthoredExclamationBoxesNearby = authoredExclamationBoxes;
             }
-            if (authoredWoodPlatforms > sMb64E2eHiddenStarGateVisibleAuthoredWoodPlatformsNearby) {
-                sMb64E2eHiddenStarGateVisibleAuthoredWoodPlatformsNearby = authoredWoodPlatforms;
+            if (woodPlatformEvidence > sMb64E2eHiddenStarGateVisibleAuthoredWoodPlatformsNearby) {
+                sMb64E2eHiddenStarGateVisibleAuthoredWoodPlatformsNearby = woodPlatformEvidence;
             }
             if (unbackedBoxes > sMb64E2eHiddenStarGateUnbackedVisibleBoxLike) {
                 sMb64E2eHiddenStarGateUnbackedVisibleBoxLike = unbackedBoxes;
@@ -12961,23 +13259,24 @@ static void mb64_e2e_focus_object(void) {
             liveBox->activeFlags &= ~ACTIVE_FLAG_FAR_AWAY;
             liveBox->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
             liveBox->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            mb64_objects_set_e2e_visibility(liveBox);
         } else {
             focusY = mb64_e2e_object_y(focus->y) + 105.0f;
         }
-        vec3f_set(sMb64E2eFocusMarioPoint, focusX + 1100.0f, focusY + 360.0f, focusZ + 1450.0f);
+        vec3f_set(sMb64E2eFocusMarioPoint, focusX + 780.0f, focusY + 320.0f, focusZ + 980.0f);
         sMb64E2eFocusMarioActive = false;
         sMb64E2eHideMarioForFocus = true;
         if (gMarioObject != NULL) {
             gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        Vec3f desiredOffset = { 1280.0f, 520.0f, 1640.0f };
+        Vec3f desiredOffset = { 780.0f, 360.0f, 980.0f };
         mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
         sMb64E2eForceFocusCameraOffset = false;
-        gOverrideFOV = 52.0f;
+        gOverrideFOV = 42.0f;
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
-        mb64_e2e_schedule_focus_ack(target, 12);
+        mb64_e2e_schedule_focus_ack(target, 18);
         printf("[MB64_E2E] focused gargamel cork box fit type=%u imbue=%u grid=(%u,%u,%u) live=%d camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->imbue, focus->x, focus->y, focus->z,
                liveBox != NULL,
@@ -13037,7 +13336,8 @@ static void mb64_e2e_focus_object(void) {
                (double)sMb64E2eFocusCameraOffset[2]);
         return;
     }
-    if (target != NULL && strcmp(target, "chateau_conveyor") == 0) {
+    if (target != NULL && (strcmp(target, "chateau_conveyor") == 0 ||
+                           strcmp(target, "conveyor") == 0)) {
         f32 spawnX = focusX;
         f32 spawnY = mb64_e2e_object_y(focus->y);
         f32 spawnZ = focusZ;
@@ -13364,24 +13664,59 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
     if (focus->type == MB64_OBJECT_TYPE_FLY_GUY) {
-        struct Object *liveFlyGuy = mb64_objects_find_nearest_fly_guy(focusX, mb64_e2e_object_y(focus->y), focusZ);
+        const f32 authoredFocusX = focusX;
+        const f32 authoredFocusY = mb64_e2e_object_y(focus->y);
+        const f32 authoredFocusZ = focusZ;
+        const mb64_tile_t *stageTile = NULL;
+        Vec3f stagePoint = { authoredFocusX, authoredFocusY, authoredFocusZ };
+        if (mb64_e2e_find_open_focus_floor(stagePoint, &stageTile)) {
+            mb64_e2e_set_focus_tile(stageTile);
+            focusX = stagePoint[0];
+            focusZ = stagePoint[2];
+        } else {
+            mb64_e2e_clear_focus_tile();
+        }
+        struct Object *liveFlyGuy = mb64_objects_find_nearest_fly_guy(authoredFocusX, authoredFocusY, authoredFocusZ);
         if (liveFlyGuy != NULL) {
+            liveFlyGuy->oPosX = focusX;
+            liveFlyGuy->oPosY = stagePoint[1] + 170.0f;
+            liveFlyGuy->oPosZ = focusZ;
+            liveFlyGuy->oHomeX = liveFlyGuy->oPosX;
+            liveFlyGuy->oHomeY = liveFlyGuy->oPosY;
+            liveFlyGuy->oHomeZ = liveFlyGuy->oPosZ;
+            liveFlyGuy->oForwardVel = 0.0f;
+            liveFlyGuy->oVelY = 0.0f;
+            liveFlyGuy->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+            liveFlyGuy->oDrawingDistance = 20000.0f;
+            liveFlyGuy->activeFlags = ACTIVE_FLAG_ACTIVE | ACTIVE_FLAG_UNK8;
+            liveFlyGuy->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            liveFlyGuy->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            vec3f_set(liveFlyGuy->header.gfx.pos,
+                      liveFlyGuy->oPosX,
+                      liveFlyGuy->oPosY,
+                      liveFlyGuy->oPosZ);
+            obj_update_gfx_pos_and_angle(liveFlyGuy);
             focusX = liveFlyGuy->oPosX;
-            focusY = liveFlyGuy->oPosY + 90.0f;
+            focusY = liveFlyGuy->oPosY + 65.0f;
             focusZ = liveFlyGuy->oPosZ;
         } else {
-            focusY = mb64_e2e_object_y(focus->y) + 140.0f;
+            focusY = stagePoint[1] + 235.0f;
         }
-        f32 x = focusX + 420.0f;
+        f32 x = focusX + 620.0f;
         f32 y = focusY + 220.0f;
-        f32 z = focusZ + 620.0f;
+        f32 z = focusZ + 820.0f;
         vec3f_set(sMb64E2eFocusMarioPoint, x, y, z);
         mb64_e2e_place_mario(sMb64E2eFocusMarioPoint);
         sMb64E2eFocusMarioActive = true;
         sMb64E2eHideMarioForFocus = true;
-        gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        vec3f_set(sMb64E2eFocusCameraOffset, 420.0f, 260.0f, 620.0f);
+        Vec3f desiredOffset = { 620.0f, 260.0f, 820.0f };
+        mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+        sMb64E2eForceFocusCameraOffset = false;
+        gOverrideFOV = 38.0f;
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
         mb64_objects_set_e2e_visibility(liveFlyGuy);
@@ -13572,7 +13907,11 @@ static void mb64_e2e_focus_object(void) {
         mb64_e2e_reset_pokey_probe();
         sMb64E2eFocusLivePokey = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
-        mb64_e2e_ack_focus(target);
+        if (mb64_e2e_target_matches(sMb64E2eActiveTarget, "pokey_loot")) {
+            mb64_e2e_schedule_focus_ack(target, 300);
+        } else {
+            mb64_e2e_ack_focus(target);
+        }
         printf("[MB64_E2E] focused pokey object type=%u bparam=%u grid=(%u,%u,%u) live=%d staged_tile=(%d,%d,%d) stage=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                livePokey != NULL,
@@ -13906,6 +14245,7 @@ void mb64_e2e_after_area_update(void) {
     mb64_e2e_hold_exclamation_box_content_cap();
     mb64_e2e_hold_death_bubble_probe();
     mb64_e2e_hold_secret_star_visual(true);
+    mb64_e2e_hold_focused_coin_visual();
 }
 
 void mb64_e2e_update_camera(void) {

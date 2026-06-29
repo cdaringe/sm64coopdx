@@ -629,7 +629,7 @@ extern void bhv_mb64_conveyor_init(void);
 extern void bhv_mb64_conveyor_loop(void);
 const BehaviorScript bhvMb64Conveyor[] = {
     BEGIN(OBJ_LIST_SURFACE),
-    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE | OBJ_FLAG_EXACT_TILE_SIZE),
     LOAD_COLLISION_DATA(conveyor_half_collision),
     SET_FLOAT(oCollisionDistance, 128),
     SET_HOME(),
@@ -673,7 +673,7 @@ extern void bhv_mb64_breakable_box_rf_init(void);
 extern void bhv_mb64_breakable_box_rf_loop(void);
 const BehaviorScript bhvMb64BreakableBoxRf[] = {
     BEGIN(OBJ_LIST_SURFACE),
-    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE | OBJ_FLAG_EXACT_TILE_SIZE),
     LOAD_COLLISION_DATA(breakable_box_seg8_collision_08012D70),
     SET_FLOAT(oCollisionDistance, 128),
     SET_HOME(),
