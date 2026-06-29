@@ -218,8 +218,16 @@ static bool mb64_collision_debug_enabled(void) {
         mb64_e2e_wants_collision_debug_overlay();
 }
 
-static f32 mb64_debug_dist2_from_mario(f32 x, f32 y, f32 z) {
+static f32 mb64_debug_dist2_from_origin(f32 x, f32 y, f32 z) {
     extern struct MarioState gMarioStates[];
+    Vec3f origin;
+    if (mb64_e2e_collision_debug_origin(origin)) {
+        const f32 dx = x - origin[0];
+        const f32 dy = y - origin[1];
+        const f32 dz = z - origin[2];
+        return dx * dx + dy * dy + dz * dz;
+    }
+
     const struct MarioState *m = &gMarioStates[0];
     const f32 dx = x - m->pos[0];
     const f32 dy = y - m->pos[1];
@@ -466,7 +474,7 @@ static u32 mb64_count_local_object_collision_faces(bool objectCollisionOnly) {
         while (mb64_debug_next_object_collision_triangle(&cursor, vertexCount, &a, &b, &c)) {
             f32 cx, cy, cz, nx, ny, nz;
             if (mb64_debug_collision_triangle_normal(vertices, a, b, c, &cx, &cy, &cz, &nx, &ny, &nz) &&
-                mb64_debug_dist2_from_mario(cx, cy, cz) <= localRadius2) {
+                mb64_debug_dist2_from_origin(cx, cy, cz) <= localRadius2) {
                 localFaceCount++;
             }
         }
@@ -540,7 +548,7 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
             if (!mb64_debug_face_normal(vertices, &faces[i], &cx, &cy, &cz, &nx, &ny, &nz)) {
                 continue;
             }
-            if (mb64_debug_dist2_from_mario(cx, cy, cz) <= localRadius2) {
+            if (mb64_debug_dist2_from_origin(cx, cy, cz) <= localRadius2) {
                 localFaceCount++;
             }
         }
@@ -576,7 +584,7 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
                 continue;
             }
 
-            if (mb64_debug_dist2_from_mario(cx, cy, cz) <= localRadius2) {
+            if (mb64_debug_dist2_from_origin(cx, cy, cz) <= localRadius2) {
                 u8 color[4];
                 mb64_debug_collision_color(face, color);
                 mb64_debug_make_collision_vertex(vtx, 0, &vertices[face->indices[0]], color[0], color[1], color[2], color[3]);
@@ -617,7 +625,7 @@ static Gfx *mb64_render_collision_debug_overlay(void) {
         while (mb64_debug_next_object_collision_triangle(&cursor, vertexCount, &a, &b, &c)) {
             f32 cx, cy, cz, nx, ny, nz;
             if (!mb64_debug_collision_triangle_normal(objectVertices, a, b, c, &cx, &cy, &cz, &nx, &ny, &nz) ||
-                mb64_debug_dist2_from_mario(cx, cy, cz) > localRadius2) {
+                mb64_debug_dist2_from_origin(cx, cy, cz) > localRadius2) {
                 continue;
             }
             if (objectCollisionOnly && fabsf(ny) < 0.4f) {

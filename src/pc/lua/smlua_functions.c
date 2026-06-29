@@ -1989,7 +1989,7 @@ int smlua_func_mb64_get_loaded_level_info(lua_State* L) {
 int smlua_func_mb64_get_object_debug_labels(lua_State* L) {
     if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
 
-    struct Mb64ObjectDebugLabel labels[128];
+    static struct Mb64ObjectDebugLabel labels[MB64_OBJECT_DEBUG_LABEL_CAPACITY];
     u32 count = mb64_objects_get_debug_labels(labels, ARRAY_COUNT(labels));
     lua_newtable(L);
     for (u32 i = 0; i < count; i++) {

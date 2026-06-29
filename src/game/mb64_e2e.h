@@ -56,6 +56,7 @@ void mb64_e2e_on_level_init(void);
 void mb64_e2e_on_objects_respawned(void);
 bool mb64_e2e_holding_death_bubble_probe(void);
 bool mb64_e2e_wants_collision_debug_overlay(void);
+bool mb64_e2e_collision_debug_origin(float out[3]);
 bool mb64_e2e_wants_object_collision_debug_only(void);
 bool mb64_e2e_should_draw_object_collision_debug(struct Object *obj);
 bool mb64_e2e_should_suppress_debug_hud(void);

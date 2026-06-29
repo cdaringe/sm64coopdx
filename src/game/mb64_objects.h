@@ -3,6 +3,8 @@
 
 #include "mb64.h"
 
+#define MB64_OBJECT_DEBUG_LABEL_CAPACITY 1024
+
 struct Object;
 
 enum Mb64ObjectNetworkDiagnosticKind {

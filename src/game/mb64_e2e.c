@@ -736,7 +736,7 @@ static void mb64_e2e_set_focus_tile(const mb64_tile_t *tile) {
         return;
     }
     sMb64E2eFocusTileType = tile->type;
-    sMb64E2eFocusTileMat = tile->mat;
+    sMb64E2eFocusTileMat = mb64_resolve_tile_material(gMb64Level, tile, TRUE);
     sMb64E2eFocusTileRot = tile->rot;
     sMb64E2eFocusTileX = tile->x;
     sMb64E2eFocusTileY = tile->y;
@@ -2727,6 +2727,21 @@ bool mb64_e2e_wants_collision_debug_overlay(void) {
           strcmp(sMb64E2eActiveTarget, "fence_ground") == 0 ||
           strcmp(sMb64E2eActiveTarget, "fence_barrier") == 0 ||
           strcmp(sMb64E2eActiveTarget, "collision_floor_coverage") == 0));
+}
+
+bool mb64_e2e_collision_debug_origin(Vec3f out) {
+    if (out == NULL || !sMb64E2eFocusActive) {
+        return false;
+    }
+    if (strcmp(sMb64E2eActiveTarget, "collision_debug_wall") != 0 &&
+        strcmp(sMb64E2eActiveTarget, "fence_ground") != 0 &&
+        strcmp(sMb64E2eActiveTarget, "fence_barrier") != 0 &&
+        strcmp(sMb64E2eActiveTarget, "collision_floor_coverage") != 0) {
+        return false;
+    }
+
+    vec3f_copy(out, sMb64E2eFocusPoint);
+    return true;
 }
 
 bool mb64_e2e_should_suppress_debug_hud(void) {
@@ -12607,9 +12622,9 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
     }
     if (strcmp(target, "chateau_ice_transparency") == 0) {
         enum {
-            CHATEAU_ICE_TARGET_X = 28,
-            CHATEAU_ICE_TARGET_Y = 35,
-            CHATEAU_ICE_TARGET_Z = 32,
+            CHATEAU_ICE_TARGET_X = 47,
+            CHATEAU_ICE_TARGET_Y = 49,
+            CHATEAU_ICE_TARGET_Z = 53,
         };
         const mb64_tile_t *best = NULL;
         s32 bestScore = 0x7fffffff;
@@ -13019,8 +13034,8 @@ static void mb64_e2e_focus_object(void) {
                 focusY = mb64_e2e_grid_y(tile->y) + 180.0f;
                 x = focusX + 420.0f;
                 y = mb64_e2e_grid_y(tile->y) + 260.0f;
-                z = focusZ + 420.0f;
-                vec3f_set(sMb64E2eFocusCameraOffset, 650.0f, 430.0f, 820.0f);
+                z = focusZ - 420.0f;
+                vec3f_set(sMb64E2eFocusCameraOffset, 760.0f, 360.0f, -720.0f);
                 sMb64E2eForceFocusCameraOffset = false;
             } else if (target != NULL && strcmp(target, "slope") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 700.0f, 420.0f, 900.0f);
