@@ -350,8 +350,6 @@ GUARDED_LIBMB64_BEHAVIOR_ADAPTERS: dict[str, GuardedBehaviorAdapter] = {
             "mb64_reinforced_box_config()",
             "mb64_reinforced_box_hitbox()",
             "mb64_reinforced_box_should_clank(",
-            "mb64_reinforced_box_should_shake(",
-            "mb64_reinforced_box_shake_offset(",
         }),
     ),
     "OBJECT_TYPE_TIMED_BOX": GuardedBehaviorAdapter(

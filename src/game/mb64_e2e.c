@@ -2898,7 +2898,7 @@ static f32 mb64_e2e_tile_center_z(const mb64_tile_t *tile) {
 }
 
 static f32 mb64_e2e_tile_query_y(const mb64_tile_t *tile) {
-    return ((f32)tile->y + 2.0f) * MB64_E2E_TILE_SCALE;
+    return ((f32)tile->y - MB64_E2E_GRID_CENTRE + 2.0f) * MB64_E2E_TILE_SCALE;
 }
 
 static bool mb64_e2e_find_hill_sand_grass_pair(const mb64_tile_t **outSand,
@@ -3474,8 +3474,12 @@ static bool mb64_e2e_world_to_grid(f32 x, f32 y, f32 z, s32 *gridX, s32 *gridY, 
         if (x >= min && x < max) { gx = i; }
         if (z >= min && z < max) { gz = i; }
     }
-    s32 gy = (s32)(y / MB64_E2E_TILE_SCALE);
-    if (y < 0.0f) { gy--; }
+    s32 gy = -1;
+    for (s32 i = 0; i < MB64_E2E_GRID_SIZE; i++) {
+        f32 min = ((f32)i - MB64_E2E_GRID_CENTRE) * MB64_E2E_TILE_SCALE;
+        f32 max = min + MB64_E2E_TILE_SCALE;
+        if (y >= min && y < max) { gy = i; }
+    }
     if (gx < 0 || gz < 0 || gy < 0 || gy >= MB64_E2E_GRID_SIZE) {
         return false;
     }
@@ -5429,7 +5433,7 @@ static f32 mb64_e2e_grid_x(u8 gridX) {
 }
 
 static f32 mb64_e2e_grid_y(u8 gridY) {
-    return (s32)gridY * MB64_E2E_TILE_SCALE;
+    return ((s32)gridY - MB64_E2E_GRID_CENTRE) * MB64_E2E_TILE_SCALE;
 }
 
 static f32 mb64_e2e_object_y(u8 gridY) {
@@ -6424,6 +6428,7 @@ static bool mb64_e2e_is_coin_visual_object(struct Object *obj) {
          obj_has_behavior(obj, bhvMb64GreenCoin) ||
          obj_has_behavior(obj, bhvTemporaryYellowCoin) ||
          obj_has_behavior(obj, bhvSingleCoinGetsSpawned) ||
+         obj_has_behavior(obj, bhvCoinInsideBoo) ||
          obj_has_behavior(obj, bhvMovingYellowCoin) ||
          obj_has_behavior(obj, bhvMovingBlueCoin) ||
          obj_has_behavior(obj, bhvMb64BlueCoinMotos) ||
@@ -8840,7 +8845,7 @@ static bool mb64_e2e_probe_woodplat_water(void) {
     controller->oPosZ = mb64_e2e_grid_z(waterTile->z) + MB64_E2E_TILE_HALF_SCALE;
     const s32 queryY = (s32)(controller->oPosY + config->water_probe_y) + 10;
     const s32 queryGridX = (s32)(((s32)controller->oPosX + MB64_E2E_GRID_CENTRE * MB64_E2E_TILE_SCALE) / MB64_E2E_TILE_SCALE);
-    const s32 queryGridY = (s32)(queryY / MB64_E2E_TILE_SCALE);
+    const s32 queryGridY = (s32)((queryY + MB64_E2E_GRID_CENTRE * MB64_E2E_TILE_SCALE) / MB64_E2E_TILE_SCALE);
     const s32 queryGridZ = (s32)(((s32)controller->oPosZ + MB64_E2E_GRID_CENTRE * MB64_E2E_TILE_SCALE) / MB64_E2E_TILE_SCALE);
     s32 directTopY = -1;
     const s32 directFound = mb64_find_water_column_top(gMb64Level, queryGridX, queryGridY, queryGridZ, &directTopY);
@@ -12001,6 +12006,87 @@ static bool mb64_e2e_focus_chateau_skybox(const char *target) {
     return true;
 }
 
+static bool mb64_e2e_focus_hot_cool_cave_interior_wall(const char *target) {
+    if (target == NULL || strcmp(target, "hot_cool_cave_interior_wall") != 0 ||
+        gMb64Level == NULL || gMarioState == NULL || gMarioObject == NULL) {
+        return false;
+    }
+
+    const u8 flags = mb64_boundary_flags_for_level(gMb64Level);
+    if ((flags & MB64_BOUNDARY_FLAG_INNER_WALLS) == 0 ||
+        gMb64Level->header.boundary_height == 0) {
+        printf("[MB64_E2E] Hot Cool Cave interior wall focus failed: boundary flags=0x%x height=%u\n",
+               flags, gMb64Level->header.boundary_height);
+        return false;
+    }
+
+    const s32 gridMin = mb64_level_grid_min(gMb64Level);
+    const s32 gridSize = mb64_level_grid_size(gMb64Level);
+    const s32 gridMax = gridMin + gridSize - 1;
+    const s32 centerGrid = gridMin + gridSize / 2;
+    const f32 boundaryTopY =
+        ((f32)gMb64Level->header.boundary_height - MB64_E2E_GRID_CENTRE) * MB64_E2E_TILE_SCALE;
+    const f32 boundaryMidY =
+        (((f32)gMb64Level->header.boundary_height * 0.5f) - MB64_E2E_GRID_CENTRE) * MB64_E2E_TILE_SCALE;
+
+    f32 focusX = mb64_e2e_grid_x((u8)(gridMax + 1));
+    f32 focusY = boundaryTopY - 220.0f;
+    f32 focusZ = mb64_e2e_grid_z((u8)centerGrid) + MB64_E2E_TILE_HALF_SCALE;
+    vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+    vec3f_set(sMb64E2eFocusMarioPoint,
+              focusX - 720.0f,
+              boundaryMidY + 80.0f,
+              focusZ);
+    vec3f_set(sMb64E2eFocusCameraOffset, -1080.0f, 160.0f, 120.0f);
+
+    mb64_tile_t boundaryTile;
+    memset(&boundaryTile, 0, sizeof(boundaryTile));
+    boundaryTile.mat = gMb64Level->header.boundary_mat;
+    const u8 boundaryMaterial = mb64_resolve_tile_material(gMb64Level, &boundaryTile, FALSE);
+
+    sMb64E2eForceFocusCameraOffset = true;
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = true;
+    sMb64E2eFocusLivePokey = false;
+    sMb64E2eFocusLiveBulletBill = false;
+    sMb64E2eFocusLiveBully = false;
+    sMb64E2eFocusLiveFireSpinner = false;
+    sMb64E2eFocusLiveFireSpitter = false;
+    sMb64E2eFocusLiveBullyObject = NULL;
+    sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+    sMb64E2eFocusLiveFireSpitterObject = NULL;
+    sMb64E2eFocusLiveFireSpitterFlame = NULL;
+    sMb64E2eFocusLiveCoinObject = NULL;
+    sMb64E2eFocusLiveStarObject = NULL;
+    sMb64E2eFocusLiveRfboxObject = NULL;
+    sMb64E2eFocusLiveMrIObject = NULL;
+    sMb64E2eFocusLiveMrIIris = NULL;
+    sMb64E2eFocusLiveThwompObject = NULL;
+    mb64_e2e_reset_enemy_loot_probe();
+    mb64_e2e_clear_focus_tile();
+    gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+    gOverrideFOV = 58.0f;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+    mb64_e2e_ack_focus(target);
+    printf("[MB64_E2E] focused Hot Cool Cave interior wall flags=0x%x height=%u boundary_mat=%u resolved_material=%u grid_max=%d center=%d top_y=%.1f mid_y=%.1f camera_focus=(%.1f,%.1f,%.1f) offset=(%.1f,%.1f,%.1f)\n",
+           flags,
+           gMb64Level->header.boundary_height,
+           gMb64Level->header.boundary_mat,
+           boundaryMaterial,
+           gridMax,
+           centerGrid,
+           (double)boundaryTopY,
+           (double)boundaryMidY,
+           (double)sMb64E2eFocusPoint[0],
+           (double)sMb64E2eFocusPoint[1],
+           (double)sMb64E2eFocusPoint[2],
+           (double)sMb64E2eFocusCameraOffset[0],
+           (double)sMb64E2eFocusCameraOffset[1],
+           (double)sMb64E2eFocusCameraOffset[2]);
+    return true;
+}
+
 static bool mb64_e2e_is_hidden_star_trigger_source(const mb64_obj_t *obj) {
     return obj != NULL &&
         (obj->type == MB64_OBJECT_TYPE_TRIGGER || obj->imbue == MB64_IMBUE_TRIGGER);
@@ -12566,6 +12652,9 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
         { "shaped_corner_rot1", TILE_TYPE_CORNER, MB64_TILE_ROT_90 },
         { "shaped_corner_rot2", TILE_TYPE_CORNER, MB64_TILE_ROT_180 },
         { "shaped_corner_rot3", TILE_TYPE_CORNER, MB64_TILE_ROT_270 },
+        { "shaped_dcorner_rot1", TILE_TYPE_DCORNER, MB64_TILE_ROT_90 },
+        { "shaped_dcorner_rot2", TILE_TYPE_DCORNER, MB64_TILE_ROT_180 },
+        { "shaped_dcorner_rot3", TILE_TYPE_DCORNER, MB64_TILE_ROT_270 },
         { "shaped_ugentle_rot1", TILE_TYPE_UGENTLE, MB64_TILE_ROT_90 },
         { "shaped_ugentle_rot2", TILE_TYPE_UGENTLE, MB64_TILE_ROT_180 },
         { "shaped_ugentle_rot3", TILE_TYPE_UGENTLE, MB64_TILE_ROT_270 },
@@ -12874,6 +12963,10 @@ static void mb64_e2e_focus_object(void) {
     }
 
     if (mb64_e2e_focus_chateau_skybox(target)) {
+        return;
+    }
+
+    if (mb64_e2e_focus_hot_cool_cave_interior_wall(target)) {
         return;
     }
 

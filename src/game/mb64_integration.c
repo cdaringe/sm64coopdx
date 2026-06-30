@@ -652,7 +652,7 @@ static f32 mb64_integration_grid_xz_center(u8 grid) {
 }
 
 static f32 mb64_integration_grid_y_bottom(s32 gridY) {
-    return (f32)gridY * MB64_TILE_SCALE_F;
+    return ((f32)gridY - MB64_GRID_CENTRE) * MB64_TILE_SCALE_F;
 }
 
 static const mb64_tile_t *mb64_integration_tile_at(u8 x, s32 y, u8 z) {

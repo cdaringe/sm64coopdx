@@ -281,8 +281,6 @@ REQUIRED_REINFORCED_BOX_LIBMB64_CALLS: frozenset[str] = frozenset(
         "mb64_reinforced_box_config",
         "mb64_reinforced_box_hitbox",
         "mb64_reinforced_box_should_clank",
-        "mb64_reinforced_box_should_shake",
-        "mb64_reinforced_box_shake_offset",
     }
 )
 
@@ -580,7 +578,7 @@ def verify_reinforced_box_adapter_uses_libmb64(coop_root: Path) -> list[str]:
     if not missing_calls:
         return []
     return [
-        "MB64 reinforced-box adapter must keep portable hitbox, clank, shake, "
+        "MB64 reinforced-box adapter must keep portable hitbox, clank, "
         "and break config owned by libmb64; missing calls/constants in "
         f"mb64_objects.c: {', '.join(missing_calls)}"
     ]

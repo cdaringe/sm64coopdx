@@ -2345,9 +2345,9 @@ static inline void red_coins_print_glyph(s16 *x, u8 glyph, u8 width) {
 }
 
 static void render_mb64_pause_red_coin_counter(u8 collected, u8 total) {
-    s16 x = GFX_DIMENSIONS_RECT_FROM_LEFT_EDGE(38);
+    s16 x = GFX_DIMENSIONS_RECT_FROM_LEFT_EDGE(52);
     const s16 y = SCREEN_HEIGHT - 64;
-    print_animated_red_coin(x - 8, y - 8);
+    print_animated_red_coin(GFX_DIMENSIONS_RECT_FROM_LEFT_EDGE(30), y - 4);
     gSPDisplayList(gDisplayListHead++, dl_rgba16_text_begin);
     gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
     red_coins_print_glyph_at(&x, y, GLYPH_MULTIPLY, 16);

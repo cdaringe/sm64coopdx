@@ -79,6 +79,7 @@
 #include "actors/conveyor_half/texscroll.inc.h"
 #include "actors/conveyor_slope/texscroll.inc.h"
 #include "actors/conveyor_dslope/texscroll.inc.h"
+#include "data/dynos_mgr_builtin_externs.h"
 
 #include "mb64_objects.h"
 #include "mb64_collision.h"
@@ -105,6 +106,7 @@ static struct GraphNodeDisplayList *mb64_cached_display_list_node(const Gfx *dis
 static void mb64_init_static_display_list_node(struct GraphNodeDisplayList *node, const Gfx *displayList, u8 layer);
 static struct GraphNodeDisplayList *mb64_woodplat_display_list_node_for_param(u8 bparam);
 static void mb64_apply_breakable_box_visual(struct Object *obj);
+static void mb64_refresh_authored_breakable_box_small_visual(struct Object *obj);
 static void mb64_apply_coin_visual_for_extended(struct Object *obj, enum ModelExtendedId extId);
 static void mb64_apply_authored_coin_visual(struct Object *obj, const struct Mb64ObjectAdapter *adapter);
 static void mb64_apply_pokey_part_visual(struct Object *part);
@@ -119,6 +121,103 @@ static u32 sMb64ConveyorTexscrollFrames = 0;
 static s16 sMb64ConveyorTexscrollFirstTc = 0;
 static s16 sMb64ConveyorTexscrollLatestTc = 0;
 static bool sMb64ConveyorTexscrollInitialized = false;
+
+static const Vtx sMb64BreakableBoxVertices[] = {
+    {{{ -128,    0, -128}, 0, { 1024,    0}, {0x81, 0x00, 0x00, 0xff}}},
+    {{{ -128,    0,  128}, 0, { 1024, 1024}, {0x81, 0x00, 0x00, 0xff}}},
+    {{{ -128,  256,  128}, 0, {    0, 1024}, {0x81, 0x00, 0x00, 0xff}}},
+    {{{ -128,    0,  128}, 0, {    0, 1024}, {0x00, 0x00, 0x7f, 0xff}}},
+    {{{  128,    0,  128}, 0, { 1024, 1024}, {0x00, 0x00, 0x7f, 0xff}}},
+    {{{  128,  256,  128}, 0, { 1024,    0}, {0x00, 0x00, 0x7f, 0xff}}},
+    {{{ -128,  256,  128}, 0, {    0,    0}, {0x00, 0x00, 0x7f, 0xff}}},
+    {{{  128,    0, -128}, 0, { 1024,    0}, {0x00, 0x81, 0x00, 0xff}}},
+    {{{  128,    0,  128}, 0, {    0,    0}, {0x00, 0x81, 0x00, 0xff}}},
+    {{{ -128,    0,  128}, 0, {    0, 1024}, {0x00, 0x81, 0x00, 0xff}}},
+    {{{ -128,    0, -128}, 0, { 1024, 1024}, {0x00, 0x81, 0x00, 0xff}}},
+    {{{  128,  256, -128}, 0, {    0,    0}, {0x7f, 0x00, 0x00, 0xff}}},
+    {{{  128,  256,  128}, 0, {    0, 1024}, {0x7f, 0x00, 0x00, 0xff}}},
+    {{{  128,    0,  128}, 0, { 1024, 1024}, {0x7f, 0x00, 0x00, 0xff}}},
+    {{{  128,    0, -128}, 0, { 1024,    0}, {0x7f, 0x00, 0x00, 0xff}}},
+    {{{ -128,  256,  128}, 0, {    0,    0}, {0x00, 0x7f, 0x00, 0xff}}},
+    {{{  128,  256, -128}, 0, { 1024, 1024}, {0x00, 0x7f, 0x00, 0xff}}},
+    {{{ -128,  256, -128}, 0, { 1024,    0}, {0x00, 0x7f, 0x00, 0xff}}},
+    {{{  128,  256,  128}, 0, {    0, 1024}, {0x00, 0x7f, 0x00, 0xff}}},
+    {{{  128,  256, -128}, 0, {    0,    0}, {0x00, 0x00, 0x81, 0xff}}},
+    {{{  128,    0, -128}, 0, {    0, 1024}, {0x00, 0x00, 0x81, 0xff}}},
+    {{{ -128,    0, -128}, 0, { 1024, 1024}, {0x00, 0x00, 0x81, 0xff}}},
+    {{{ -128,  256, -128}, 0, { 1024,    0}, {0x00, 0x00, 0x81, 0xff}}},
+    {{{ -128,    0, -128}, 0, { 1024,    0}, {0x81, 0x00, 0x00, 0xff}}},
+    {{{ -128,  256,  128}, 0, {    0, 1024}, {0x81, 0x00, 0x00, 0xff}}},
+    {{{ -128,  256, -128}, 0, {    0,    0}, {0x81, 0x00, 0x00, 0xff}}},
+};
+
+static const Gfx sMb64BreakableBoxSubDisplayListEnd[] = {
+    gsSPLightColor(LIGHT_1, 0xffffffff),
+    gsSPLightColor(LIGHT_2, 0x3f3f3fff),
+    gsSPVertex(sMb64BreakableBoxVertices, 26, 0),
+    gsSP2Triangles( 0,  1,  2, 0x0,  3,  4,  5, 0x0),
+    gsSP2Triangles( 3,  5,  6, 0x0,  7,  8,  9, 0x0),
+    gsSP2Triangles( 7,  9, 10, 0x0, 11, 12, 13, 0x0),
+    gsSP2Triangles(11, 13, 14, 0x0, 15, 16, 17, 0x0),
+    gsSP2Triangles(15, 18, 16, 0x0, 19, 20, 21, 0x0),
+    gsSP2Triangles(19, 21, 22, 0x0, 23, 24, 25, 0x0),
+    gsSPTexture(0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_OFF),
+    gsDPPipeSync(),
+    gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE),
+    gsSPSetGeometryMode(G_SHADING_SMOOTH),
+    gsSPEndDisplayList(),
+};
+
+static const Gfx sMb64BreakableBoxSubDisplayListBegin[] = {
+    gsDPPipeSync(),
+    gsDPSetCombineMode(G_CC_MODULATERGBFADE, G_CC_MODULATERGBFADE),
+    gsSPClearGeometryMode(G_SHADING_SMOOTH),
+    gsDPSetTile(G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0,
+                G_TX_WRAP | G_TX_NOMIRROR, G_TX_NOMASK, G_TX_NOLOD,
+                G_TX_WRAP | G_TX_NOMIRROR, G_TX_NOMASK, G_TX_NOLOD),
+    gsSPTexture(0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_ON),
+    gsDPTileSync(),
+    gsDPSetTile(G_IM_FMT_RGBA, G_IM_SIZ_16b, 8, 0, G_TX_RENDERTILE, 0,
+                G_TX_WRAP, 5, G_TX_NOLOD, G_TX_WRAP, 5, G_TX_NOLOD),
+    gsDPSetTileSize(0, 0, 0, (32 - 1) << G_TEXTURE_IMAGE_FRAC, (32 - 1) << G_TEXTURE_IMAGE_FRAC),
+    gsSPEndDisplayList(),
+};
+
+static const Gfx sMb64BreakableBoxCorkDisplayList[] = {
+    gsSPDisplayList(sMb64BreakableBoxSubDisplayListBegin),
+    gsDPSetTextureImage(G_IM_FMT_RGBA, G_IM_SIZ_16b, 1, breakable_box_seg8_texture_08012290),
+    gsDPLoadSync(),
+    gsDPLoadBlock(G_TX_LOADTILE, 0, 0, 32 * 32 - 1, CALC_DXT(32, G_IM_SIZ_16b_BYTES)),
+    gsSPBranchList(sMb64BreakableBoxSubDisplayListEnd),
+};
+
+static const Collision sMb64BreakableBoxCollision[] = {
+    COL_INIT(),
+    COL_VERTEX_INIT(0x8),
+    COL_VERTEX(-128, 0, -128),
+    COL_VERTEX(-128, 0, 128),
+    COL_VERTEX(-128, 256, 128),
+    COL_VERTEX(128, 0, 128),
+    COL_VERTEX(128, 256, 128),
+    COL_VERTEX(128, 0, -128),
+    COL_VERTEX(128, 256, -128),
+    COL_VERTEX(-128, 256, -128),
+    COL_TRI_INIT(SURFACE_NO_CAM_COLLISION, 12),
+    COL_TRI(0, 1, 2),
+    COL_TRI(1, 3, 4),
+    COL_TRI(1, 4, 2),
+    COL_TRI(5, 3, 1),
+    COL_TRI(5, 1, 0),
+    COL_TRI(6, 4, 3),
+    COL_TRI(6, 3, 5),
+    COL_TRI(7, 4, 6),
+    COL_TRI(7, 2, 4),
+    COL_TRI(0, 2, 7),
+    COL_TRI(7, 6, 5),
+    COL_TRI(7, 5, 0),
+    COL_TRI_STOP(),
+    COL_END(),
+};
 
 Gfx *geo_set_color_env(s32 callContext, struct GraphNode *node, UNUSED void *context) {
     Gfx *dlStart;
@@ -791,7 +890,7 @@ static f32 mb64_object_x(u8 gridX) {
 }
 
 static f32 mb64_object_y(u8 gridY, f32 yOffset) {
-    return ((s32)gridY * MB64_TILE_SCALE_F) + yOffset;
+    return (((s32)gridY - MB64_GRID_CENTRE) * MB64_TILE_SCALE_F) + yOffset;
 }
 
 static f32 mb64_object_z(u8 gridZ) {
@@ -891,7 +990,7 @@ static s16 mb64_traj_coord_xz(u8 grid) {
 }
 
 static s16 mb64_traj_coord_y(u8 grid) {
-    return (s16)(((s32)grid * MB64_TILE_SCALE_F) + MB64_TILE_HALF_SCALE_F);
+    return (s16)((((s32)grid - MB64_GRID_CENTRE) * MB64_TILE_SCALE_F) + MB64_TILE_HALF_SCALE_F);
 }
 
 static const s16 sMb64CoinArrowPositions[][2] = {
@@ -1493,6 +1592,7 @@ static bool mb64_object_is_coin_behavior(struct Object *obj) {
     return obj_has_behavior(obj, bhvYellowCoin) ||
            obj_has_behavior(obj, bhvTemporaryYellowCoin) ||
            obj_has_behavior(obj, bhvSingleCoinGetsSpawned) ||
+           obj_has_behavior(obj, bhvCoinInsideBoo) ||
            obj_has_behavior(obj, bhvMovingYellowCoin) ||
            obj_has_behavior(obj, bhvMoneybagHidden) ||
            obj_has_behavior(obj, bhvMovingBlueCoin) ||
@@ -1536,6 +1636,7 @@ static enum ModelExtendedId mb64_runtime_coin_visual_model(struct Object *obj) {
     if (obj_has_behavior(obj, bhvYellowCoin) ||
         obj_has_behavior(obj, bhvTemporaryYellowCoin) ||
         obj_has_behavior(obj, bhvSingleCoinGetsSpawned) ||
+        obj_has_behavior(obj, bhvCoinInsideBoo) ||
         obj_has_behavior(obj, bhvMovingYellowCoin) ||
         obj_has_behavior(obj, bhvMoneybagHidden)) {
         return E_MODEL_YELLOW_COIN;
@@ -1887,6 +1988,7 @@ void mb64_objects_update_visuals(void) {
         } else {
             mb64_refresh_authored_coin_visual(obj);
             mb64_refresh_authored_bully_visual(obj);
+            mb64_refresh_authored_breakable_box_small_visual(obj);
             mb64_refresh_spawned_content_visual(obj);
         }
     }
@@ -2327,6 +2429,8 @@ static void mb64_apply_conveyor_visual(struct Object *obj) {
         mb64_conveyor_display_list_for_param(effectiveBparam),
         LAYER_OPAQUE);
     obj->collisionData = (Collision *) segmented_to_virtual(mb64_conveyor_collision_for_param(effectiveBparam));
+    obj->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
+    obj->oCollisionDistance = MB64_TILE_SCALE_F;
     obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
@@ -2351,51 +2455,11 @@ static void mb64_apply_rfbox_visual(struct Object *obj) {
     obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
         sMb64RfboxDisplayList,
         LAYER_OPAQUE);
+    obj->collisionData = (Collision *) segmented_to_virtual(sMb64BreakableBoxCollision);
+    obj->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
+    obj->oCollisionDistance = MB64_TILE_SCALE_F;
     obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
-}
-
-static void mb64_push_players_out_of_rfbox(struct Object *obj) {
-    if (obj == NULL) {
-        return;
-    }
-
-    for (s32 i = 0; i < MAX_PLAYERS; i++) {
-        struct MarioState *m = &gMarioStates[i];
-        struct Object *marioObj = m->marioObj;
-        if (marioObj == NULL || marioObj->oIntangibleTimer != 0) {
-            continue;
-        }
-
-        const f32 boxBottom = obj->oPosY - obj->hitboxDownOffset;
-        const f32 marioBottom = marioObj->oPosY - marioObj->hitboxDownOffset;
-        const f32 boxTop = boxBottom + obj->hitboxHeight;
-        const f32 marioTop = marioBottom + marioObj->hitboxHeight;
-        if (boxBottom > marioTop || boxTop < marioBottom) {
-            continue;
-        }
-
-        const f32 minDistance = obj->hitboxRadius + marioObj->hitboxRadius + 2.0f;
-        f32 dx = marioObj->oPosX - obj->oPosX;
-        f32 dz = marioObj->oPosZ - obj->oPosZ;
-        const f32 dist = sqrtf(dx * dx + dz * dz);
-        if (dist >= minDistance) {
-            continue;
-        }
-
-        if (dist < 0.001f) {
-            dx = sins(m->faceAngle[1]);
-            dz = coss(m->faceAngle[1]);
-        } else {
-            dx /= dist;
-            dz /= dist;
-        }
-
-        m->pos[0] = obj->oPosX + minDistance * dx;
-        m->pos[2] = obj->oPosZ + minDistance * dz;
-        marioObj->oPosX = m->pos[0];
-        marioObj->oPosZ = m->pos[2];
-    }
 }
 
 static void mb64_apply_breakable_box_visual(struct Object *obj) {
@@ -2403,11 +2467,24 @@ static void mb64_apply_breakable_box_visual(struct Object *obj) {
         return;
     }
     obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
-        breakable_box_seg8_dl_08012D48,
+        sMb64BreakableBoxCorkDisplayList,
         LAYER_OPAQUE);
+    obj->collisionData = (Collision *) segmented_to_virtual(sMb64BreakableBoxCollision);
+    obj->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
+    obj->oCollisionDistance = MB64_TILE_SCALE_F;
     obj->oAnimState = mb64_breakable_box_config()->cork_anim_state;
     obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+}
+
+static void mb64_refresh_authored_breakable_box_small_visual(struct Object *obj) {
+    if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+        obj->oMb64AuthoredType != MB64_OBJECT_TYPE_BBOX_SMALL) {
+        return;
+    }
+
+    mb64_apply_breakable_box_visual(obj);
+    obj_scale(obj, 0.31f);
 }
 
 static void mb64_apply_exclamation_box_visual(struct Object *obj) {
@@ -3149,8 +3226,6 @@ void bhv_mb64_woodplat_loop(void) {
         return;
     }
 
-    add_obj_to_physics_list(o);
-
     if (o->oTimer == 1 && o->prevObj == NULL) {
         o->prevObj = spawn_object(o, MODEL_NONE, bhvMb64WoodPlatCol);
         if (o->prevObj != NULL) {
@@ -3163,6 +3238,24 @@ void bhv_mb64_woodplat_loop(void) {
     if (o->prevObj == NULL || o->prevObj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
         return;
     }
+
+    if (!mb64_woodplat_should_use_water_physics(o->oBehParams2ndByte)) {
+        waterLevel = mb64_collision_find_water_level(o->oHomeX, o->oHomeY + config->water_probe_y, o->oHomeZ);
+        o->oVelX = 0.0f;
+        o->oVelY = 0.0f;
+        o->oVelZ = 0.0f;
+        o->oForwardVel = 0.0f;
+        cur_obj_set_pos_to_home();
+        obj_copy_pos(o->prevObj, o);
+        vec3f_set(o->header.gfx.pos, o->oPosX, o->oPosY, o->oPosZ);
+        o->header.gfx.angle[0] = o->oFaceAnglePitch;
+        o->header.gfx.angle[1] = o->oFaceAngleYaw;
+        o->header.gfx.angle[2] = o->oFaceAngleRoll;
+        mb64_e2e_record_woodplat_water_sample(o, waterLevel, TRUE, o->oWoodPlatIsStacked);
+        return;
+    }
+
+    add_obj_to_physics_list(o);
 
     waterLevel = mb64_collision_find_water_level(o->oPosX, o->oPosY + config->water_probe_y, o->oPosZ);
     mb64_e2e_record_woodplat_water_sample(
@@ -5023,7 +5116,7 @@ void bhv_mb64_breakable_box_rf_loop(void) {
     mb64_apply_rfbox_visual(o);
     mb64_apply_rfbox_hitbox_spec();
     obj_set_hitbox(o, &sMb64RfboxHitbox);
-    mb64_push_players_out_of_rfbox(o);
+    o->oIntangibleTimer = 0;
 
     if (mb64_cur_obj_was_attacked_not_by_mario()) {
         create_sound_spawner(SOUND_OBJ_POUNDING_LOUD);
@@ -5032,16 +5125,7 @@ void bhv_mb64_breakable_box_rf_loop(void) {
         if (mb64_reinforced_box_should_clank(o->oTimer)) {
             create_sound_spawner(SOUND_OBJ_BULLY_METAL);
             o->oTimer = 1;
-            o->oIntangibleTimer = -1;
         }
-    }
-
-    if (mb64_reinforced_box_should_shake(o->oTimer)) {
-        o->oPosX += mb64_reinforced_box_shake_offset(random_float());
-        o->oPosY += mb64_reinforced_box_shake_offset(random_float());
-        o->oPosZ += mb64_reinforced_box_shake_offset(random_float());
-    } else {
-        o->oIntangibleTimer = 0;
     }
 
     if (gMarioState->interactObj == o) {
@@ -6256,6 +6340,57 @@ void mb64_objects_count_pokey_parts(struct Object *pokey, s32 *activeParts, s32 
     }
 }
 
+static struct Object *mb64_objects_find_pokey_part_by_index(struct Object *pokey, s32 partIndex) {
+    struct ObjectNode *listHead = mb64_objects_list_for_behavior(bhvMb64PokeyBodyPart);
+
+    if (pokey == NULL || listHead == NULL || listHead->next == NULL) {
+        return NULL;
+    }
+
+    struct Object *obj = (struct Object *) listHead->next;
+    while (obj != (struct Object *) listHead) {
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj_has_behavior(obj, bhvMb64PokeyBodyPart) &&
+            obj->parentObj == pokey &&
+            obj->oBehParams2ndByte == partIndex) {
+            return obj;
+        }
+        obj = (struct Object *) obj->header.next;
+    }
+
+    return NULL;
+}
+
+static void mb64_objects_ensure_e2e_pokey_stack(struct Object *pokey) {
+    const mb64_pokey_config_t *config = mb64_pokey_config();
+
+    if (pokey == NULL || pokey->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return;
+    }
+
+    obj_set_model(pokey, MODEL_NONE);
+    for (s32 i = 0; i < config->segment_count; i++) {
+        struct Object *part = mb64_objects_find_pokey_part_by_index(pokey, i);
+        if (part == NULL) {
+            u16 partModel = mb64_pokey_part_model_for_index(i);
+            part = spawn_object_relative(i, 0, mb64_pokey_part_spawn_y(i), 0, pokey,
+                                         partModel, bhvMb64PokeyBodyPart);
+        }
+        if (part != NULL) {
+            part->parentObj = pokey;
+            part->oBehParams2ndByte = i;
+            obj_scale(part, config->scale);
+            mb64_apply_pokey_part_visual(part);
+        }
+    }
+
+    pokey->oPokeyAliveBodyPartFlags = mb64_pokey_alive_flags(config->segment_count);
+    pokey->oPokeyNumAliveBodyParts = config->segment_count;
+    pokey->oPokeyBottomBodyPartSize = 1.0f;
+    pokey->oMb64PokeyQuicksandDepth = 0.0f;
+    pokey->oAction = MB64_POKEY_ACT_WANDER;
+}
+
 void mb64_objects_stage_e2e_pokey_stack(struct Object *pokey) {
     const mb64_pokey_config_t *config = mb64_pokey_config();
     struct ObjectNode *listHead = mb64_objects_list_for_behavior(bhvMb64PokeyBodyPart);
@@ -6263,6 +6398,7 @@ void mb64_objects_stage_e2e_pokey_stack(struct Object *pokey) {
     if (pokey == NULL || listHead == NULL || listHead->next == NULL) {
         return;
     }
+    mb64_objects_ensure_e2e_pokey_stack(pokey);
 
     struct Object *obj = (struct Object *) listHead->next;
     while (obj != (struct Object *) listHead) {

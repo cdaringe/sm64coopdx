@@ -2,9 +2,9 @@
  * mb64_collision.c — Scenario 12: SM64 collision terrain from mb64 tiles.
  *
  * Coordinate mapping (identical to mb64_render.c):
- *   world_x = (tx - 32) * MB64_TILE_SCALE
- *   world_y =  ty        * MB64_TILE_SCALE  (y=0 -> ground)
- *   world_z = (tz - 32) * MB64_TILE_SCALE
+ *   world_x = (tx - MB64_GRID_CENTRE) * MB64_TILE_SCALE
+ *   world_y = (ty - MB64_GRID_CENTRE) * MB64_TILE_SCALE
+ *   world_z = (tz - MB64_GRID_CENTRE) * MB64_TILE_SCALE
  *
  * Terrain buffer format (s16 words, matches load_area_terrain parser):
  *   TERRAIN_LOAD_VERTICES (0x40)
@@ -96,7 +96,7 @@ static s16 mb64_world_x(u8 gridX) {
 }
 
 static s16 mb64_world_y(u8 gridY) {
-    return (s16)((s32)gridY * MB64_TILE_SCALE);
+    return (s16)(((s32)gridY - MB64_GRID_CENTRE) * MB64_TILE_SCALE);
 }
 
 static s16 mb64_world_z(u8 gridZ) {
@@ -254,12 +254,13 @@ f32 mb64_collision_find_water_level(f32 x, f32 y, f32 z) {
     }
 
     int gx = (int)(((s32)x + MB64_GRID_CENTRE * MB64_TILE_SCALE) / MB64_TILE_SCALE);
-    int gy = (int)(queryY / MB64_TILE_SCALE);
+    int gy = (int)((queryY + MB64_GRID_CENTRE * MB64_TILE_SCALE) / MB64_TILE_SCALE);
     int gz = (int)(((s32)z + MB64_GRID_CENTRE * MB64_TILE_SCALE) / MB64_TILE_SCALE);
     if (gy >= MB64_GRID_SIZE) {
         gy = MB64_GRID_SIZE - 1;
     }
-    if (queryY < 0 || gx < 0 || gx >= MB64_GRID_SIZE || gz < 0 || gz >= MB64_GRID_SIZE) {
+    if (queryY < -MB64_GRID_CENTRE * MB64_TILE_SCALE ||
+        gx < 0 || gx >= MB64_GRID_SIZE || gz < 0 || gz >= MB64_GRID_SIZE) {
         return waterPlaneHeight;
     }
 
@@ -269,7 +270,7 @@ f32 mb64_collision_find_water_level(f32 x, f32 y, f32 z) {
         return waterPlaneHeight;
     }
 
-    f32 waterBlockHeight = ((f32)waterTopGridY + 1.0f) * MB64_TILE_SCALE;
+    f32 waterBlockHeight = ((f32)waterTopGridY - MB64_GRID_CENTRE + 1.0f) * MB64_TILE_SCALE;
     if (!waterFullblock) {
         waterBlockHeight -= MB64_WATER_FACE_SURFACE_OFFSET;
     }
@@ -620,7 +621,7 @@ static int mb64_spawn_tile_clearance_score(int x, int y, int z) {
 
 static int mb64_spawn_tile_floor_y(int x, int y, int z, s16 *outWx, s16 *outWy, s16 *outWz, f32 *outFloorY) {
     s16 wx = mb64_world_x((u8)x);
-    s16 wy = (s16)((y + 1) * MB64_TILE_SCALE);
+    s16 wy = (s16)((y - MB64_GRID_CENTRE + 1) * MB64_TILE_SCALE);
     s16 wz = mb64_world_z((u8)z);
     struct Surface *floor = NULL;
     f32 floorY = find_floor((f32)wx, (f32)wy + MB64_SPAWN_FLOOR_PROBE, (f32)wz, &floor);

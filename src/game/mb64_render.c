@@ -5,9 +5,9 @@
  * ------------------
  *  MB64 grid position (tx, ty, tz) in [0, 63] maps to SM64 world-space:
  *    world_x = (tx - MB64_GRID_CENTRE) * MB64_TILE_SCALE
- *    world_y =  ty                     * MB64_TILE_SCALE  (y=0 -> ground)
+ *    world_y = (ty - MB64_GRID_CENTRE) * MB64_TILE_SCALE
  *    world_z = (tz - MB64_GRID_CENTRE) * MB64_TILE_SCALE
- *  This centres the level horizontally at the SM64 world origin.
+ *  This matches MB64's GRID_TO_POS basis for all authored tile axes.
  *
  * Rendering pipeline
  * ------------------
