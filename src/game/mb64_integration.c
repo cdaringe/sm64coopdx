@@ -494,6 +494,7 @@ void mb64_integration_update_camera(void) {
 
 void mb64_integration_after_play_mode_update(void) {
     mb64_e2e_write_state();
+    mb64_e2e_debug_pose_update();
 }
 
 void mb64_integration_on_level_init(void) {

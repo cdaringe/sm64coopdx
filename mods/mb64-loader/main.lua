@@ -895,6 +895,13 @@ local function update_selector()
                     end
                 elseif command == "camera-spin-once" then
                     start_lua_camera_spin_once()
+                elseif command == "pose-log" and mb64_e2e_debug_pose_log_once ~= nil then
+                    mb64_e2e_debug_pose_log_once()
+                elseif command:match("^pose%-replay:") ~= nil and mb64_e2e_debug_pose_replay ~= nil then
+                    local token = command:match("^pose%-replay:(.+)$")
+                    if token ~= nil and token ~= "" then
+                        mb64_e2e_debug_pose_replay(token)
+                    end
                 elseif command:match("^traversal%-nudge") ~= nil and mb64_e2e_start_traversal_nudge ~= nil then
                     mb64_e2e_start_traversal_nudge()
                 elseif command:match("^death%-respawn%-probe") ~= nil and mb64_e2e_start_death_respawn_probe ~= nil then

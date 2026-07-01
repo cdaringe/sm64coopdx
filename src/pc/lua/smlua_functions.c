@@ -1946,6 +1946,20 @@ int smlua_func_mb64_e2e_start_spire_spawn_bridge_seam_visual(lua_State* L) {
     return 0;
 }
 
+int smlua_func_mb64_e2e_debug_pose_log_once(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_debug_pose_log_once();
+    return 0;
+}
+
+int smlua_func_mb64_e2e_debug_pose_replay(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
+    const char *token = lua_tostring(L, 1);
+    if (token == NULL) { return 0; }
+    mb64_e2e_debug_pose_replay(token);
+    return 0;
+}
+
 /**
  * mb64_e2e_set_network_loading(active, version, downloadedBytes, totalBytes) -> nil
  *
@@ -2108,6 +2122,8 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_start_seam_audit", smlua_func_mb64_e2e_start_seam_audit);
     smlua_bind_function(L, "mb64_e2e_start_spire_spawn_bridge_seam_probe", smlua_func_mb64_e2e_start_spire_spawn_bridge_seam_probe);
     smlua_bind_function(L, "mb64_e2e_start_spire_spawn_bridge_seam_visual", smlua_func_mb64_e2e_start_spire_spawn_bridge_seam_visual);
+    smlua_bind_function(L, "mb64_e2e_debug_pose_log_once", smlua_func_mb64_e2e_debug_pose_log_once);
+    smlua_bind_function(L, "mb64_e2e_debug_pose_replay", smlua_func_mb64_e2e_debug_pose_replay);
     smlua_bind_function(L, "mb64_e2e_set_network_loading", smlua_func_mb64_e2e_set_network_loading);
     smlua_bind_function(L, "mb64_get_loaded_level_info", smlua_func_mb64_get_loaded_level_info);
     smlua_bind_function(L, "mb64_get_collision_probe", smlua_func_mb64_get_collision_probe);

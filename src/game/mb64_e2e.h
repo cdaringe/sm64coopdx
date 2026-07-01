@@ -6,6 +6,9 @@
 struct Object;
 
 void mb64_e2e_write_state(void);
+void mb64_e2e_debug_pose_update(void);
+void mb64_e2e_debug_pose_log_once(void);
+bool mb64_e2e_debug_pose_replay(const char *token);
 void mb64_e2e_start_traversal_nudge(void);
 void mb64_e2e_start_death_respawn_probe(void);
 void mb64_e2e_start_death_state_reset_probe(void);

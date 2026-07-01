@@ -101,6 +101,25 @@ extern u32 perform_water_step(struct MarioState *m);
 #define MB64_E2E_SECRET_STAR_VISUAL_HOLD_FRAMES 240
 #define MB64_E2E_FIRE_SPITTER_FLAME_PITCH 0x1000
 #define MB64_E2E_DIALOG_SELECTOR_COUNT 256
+#define MB64_DEBUG_POSE_DEFAULT_INTERVAL 30
+
+struct Mb64DebugPose {
+    Vec3f marioPos;
+    Vec3s marioFaceAngle;
+    u32 marioAction;
+    Vec3f cameraPos;
+    Vec3f cameraFocus;
+    s16 cameraYaw;
+    s16 cameraNextYaw;
+    u8 cameraMode;
+    u8 cameraDefMode;
+    Vec3f lakituPos;
+    Vec3f lakituFocus;
+    s16 lakituYaw;
+    s16 lakituNextYaw;
+    s16 lakituRoll;
+    f32 fov;
+};
 
 static f32 sMb64E2eNonCollisionTileTop = -100000.0f;
 static f32 sMb64E2eNonCollisionFloorY = -100000.0f;
@@ -596,6 +615,12 @@ static f32 sMb64E2eTraversalNudgeZ = 0.0f;
 static bool sMb64E2eFocusMarioPlaced = false;
 static s32 sMb64E2eCommandSerial = 0;
 static char sLastCommand[128] = { 0 };
+static struct Mb64DebugPose sMb64DebugPoseReplay;
+static bool sMb64DebugPoseReplayActive = false;
+static bool sMb64DebugPoseReplayActionSet = false;
+static bool sMb64DebugPoseEnvReplayChecked = false;
+static s32 sMb64DebugPoseLogOnce = 0;
+static s32 sMb64DebugPoseLogSerial = 0;
 static s32 sMb64E2eFocusRequestSerial = 0;
 static s32 sMb64E2eAppliedFocusSerial = 0;
 static char sMb64E2eRequestedFocusTarget[32] = { 0 };
@@ -633,6 +658,8 @@ static bool mb64_e2e_probe_bottom_collision(void);
 static bool mb64_e2e_probe_water_behavior(void);
 static void mb64_e2e_update_water_behavior_traversal(void);
 static void mb64_e2e_apply_water_behavior_traversal_input(void);
+static void mb64_e2e_debug_pose_apply_replay(void);
+static void mb64_e2e_debug_pose_maybe_start_env_replay(void);
 static void mb64_e2e_probe_blue_coin_switch(void);
 static bool mb64_e2e_probe_sign_dialogs(void);
 static bool mb64_e2e_probe_big_chill_bully_knockback(void);
@@ -3985,6 +4012,323 @@ static bool mb64_e2e_place_mario_exact(Vec3f pos, s16 yaw) {
     vec3f_set(gMarioObject->header.gfx.pos, pos[0], pos[1], pos[2]);
     gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     return true;
+}
+
+static bool mb64_debug_pose_env_truthy(const char *name) {
+    const char *value = getenv(name);
+    return value != NULL && value[0] != '\0' && strcmp(value, "0") != 0;
+}
+
+static f32 mb64_debug_pose_current_fov(void) {
+    f32 fov = gOverrideFOV != 0.0f ? gOverrideFOV : gFOVState.fov;
+    if (gFOVState.fovOffset != 0.0f) {
+        fov += gFOVState.fovOffset;
+    }
+    return fov;
+}
+
+static const char *mb64_debug_pose_token_payload(const char *token) {
+    if (token == NULL) { return NULL; }
+    return strstr(token, "mb64pose:v1;");
+}
+
+static bool mb64_debug_pose_parse_f32(const char *payload, const char *key, f32 *out) {
+    char pattern[32];
+    snprintf(pattern, sizeof(pattern), "%s=", key);
+    const char *value = strstr(payload, pattern);
+    return value != NULL && sscanf(value + strlen(pattern), "%f", out) == 1;
+}
+
+static bool mb64_debug_pose_parse_s32(const char *payload, const char *key, s32 *out) {
+    char pattern[32];
+    snprintf(pattern, sizeof(pattern), "%s=", key);
+    const char *value = strstr(payload, pattern);
+    return value != NULL && sscanf(value + strlen(pattern), "%d", out) == 1;
+}
+
+static bool mb64_debug_pose_parse_u32(const char *payload, const char *key, u32 *out) {
+    char pattern[32];
+    snprintf(pattern, sizeof(pattern), "%s=", key);
+    const char *value = strstr(payload, pattern);
+    return value != NULL && sscanf(value + strlen(pattern), "%u", out) == 1;
+}
+
+static bool mb64_debug_pose_capture(struct Mb64DebugPose *pose) {
+    if (pose == NULL || gMb64Level == NULL || gMarioState == NULL) {
+        return false;
+    }
+    const bool hasCamera = gCurrentArea != NULL && gCurrentArea->camera != NULL;
+    vec3f_copy(pose->marioPos, gMarioState->pos);
+    vec3s_copy(pose->marioFaceAngle, gMarioState->faceAngle);
+    pose->marioAction = gMarioState->action;
+    if (hasCamera) {
+        vec3f_copy(pose->cameraPos, gCurrentArea->camera->pos);
+        vec3f_copy(pose->cameraFocus, gCurrentArea->camera->focus);
+        pose->cameraYaw = gCurrentArea->camera->yaw;
+        pose->cameraNextYaw = gCurrentArea->camera->nextYaw;
+        pose->cameraMode = gCurrentArea->camera->mode;
+        pose->cameraDefMode = gCurrentArea->camera->defMode;
+    } else {
+        vec3f_copy(pose->cameraPos, gLakituState.pos);
+        vec3f_copy(pose->cameraFocus, gLakituState.focus);
+        pose->cameraYaw = gLakituState.yaw;
+        pose->cameraNextYaw = gLakituState.nextYaw;
+        pose->cameraMode = gLakituState.mode;
+        pose->cameraDefMode = gLakituState.defMode;
+    }
+    vec3f_copy(pose->lakituPos, gLakituState.pos);
+    vec3f_copy(pose->lakituFocus, gLakituState.focus);
+    pose->lakituYaw = gLakituState.yaw;
+    pose->lakituNextYaw = gLakituState.nextYaw;
+    pose->lakituRoll = gLakituState.roll;
+    pose->fov = mb64_debug_pose_current_fov();
+    return true;
+}
+
+static void mb64_debug_pose_format_token(const struct Mb64DebugPose *pose,
+                                         char *out,
+                                         size_t outSize) {
+    if (out == NULL || outSize == 0) { return; }
+    snprintf(out, outSize,
+             "mb64pose:v1;"
+             "mx=%.3f;my=%.3f;mz=%.3f;"
+             "mpitch=%d;mface=%d;mroll=%d;maction=%u;"
+             "cpx=%.3f;cpy=%.3f;cpz=%.3f;"
+             "cfx=%.3f;cfy=%.3f;cfz=%.3f;"
+             "cyaw=%d;cnext=%d;cmode=%u;cdef=%u;"
+             "lpx=%.3f;lpy=%.3f;lpz=%.3f;"
+             "lfx=%.3f;lfy=%.3f;lfz=%.3f;"
+             "lyaw=%d;lnext=%d;lroll=%d;fov=%.3f",
+             (double)pose->marioPos[0],
+             (double)pose->marioPos[1],
+             (double)pose->marioPos[2],
+             (int)pose->marioFaceAngle[0],
+             (int)pose->marioFaceAngle[1],
+             (int)pose->marioFaceAngle[2],
+             (unsigned int)pose->marioAction,
+             (double)pose->cameraPos[0],
+             (double)pose->cameraPos[1],
+             (double)pose->cameraPos[2],
+             (double)pose->cameraFocus[0],
+             (double)pose->cameraFocus[1],
+             (double)pose->cameraFocus[2],
+             (int)pose->cameraYaw,
+             (int)pose->cameraNextYaw,
+             (unsigned int)pose->cameraMode,
+             (unsigned int)pose->cameraDefMode,
+             (double)pose->lakituPos[0],
+             (double)pose->lakituPos[1],
+             (double)pose->lakituPos[2],
+             (double)pose->lakituFocus[0],
+             (double)pose->lakituFocus[1],
+             (double)pose->lakituFocus[2],
+             (int)pose->lakituYaw,
+             (int)pose->lakituNextYaw,
+             (int)pose->lakituRoll,
+             (double)pose->fov);
+}
+
+static bool mb64_debug_pose_parse_token(const char *token, struct Mb64DebugPose *pose) {
+    if (pose == NULL) { return false; }
+    const char *payload = mb64_debug_pose_token_payload(token);
+    if (payload == NULL) { return false; }
+    s32 mpitch = 0;
+    s32 mface = 0;
+    s32 mroll = 0;
+    s32 cyaw = 0;
+    s32 cnext = 0;
+    s32 cmode = 0;
+    s32 cdef = 0;
+    s32 lyaw = 0;
+    s32 lnext = 0;
+    s32 lroll = 0;
+    if (!mb64_debug_pose_parse_f32(payload, "mx", &pose->marioPos[0]) ||
+        !mb64_debug_pose_parse_f32(payload, "my", &pose->marioPos[1]) ||
+        !mb64_debug_pose_parse_f32(payload, "mz", &pose->marioPos[2]) ||
+        !mb64_debug_pose_parse_s32(payload, "mpitch", &mpitch) ||
+        !mb64_debug_pose_parse_s32(payload, "mface", &mface) ||
+        !mb64_debug_pose_parse_s32(payload, "mroll", &mroll) ||
+        !mb64_debug_pose_parse_u32(payload, "maction", &pose->marioAction) ||
+        !mb64_debug_pose_parse_f32(payload, "cpx", &pose->cameraPos[0]) ||
+        !mb64_debug_pose_parse_f32(payload, "cpy", &pose->cameraPos[1]) ||
+        !mb64_debug_pose_parse_f32(payload, "cpz", &pose->cameraPos[2]) ||
+        !mb64_debug_pose_parse_f32(payload, "cfx", &pose->cameraFocus[0]) ||
+        !mb64_debug_pose_parse_f32(payload, "cfy", &pose->cameraFocus[1]) ||
+        !mb64_debug_pose_parse_f32(payload, "cfz", &pose->cameraFocus[2]) ||
+        !mb64_debug_pose_parse_s32(payload, "cyaw", &cyaw) ||
+        !mb64_debug_pose_parse_s32(payload, "cnext", &cnext) ||
+        !mb64_debug_pose_parse_s32(payload, "cmode", &cmode) ||
+        !mb64_debug_pose_parse_s32(payload, "cdef", &cdef) ||
+        !mb64_debug_pose_parse_f32(payload, "lpx", &pose->lakituPos[0]) ||
+        !mb64_debug_pose_parse_f32(payload, "lpy", &pose->lakituPos[1]) ||
+        !mb64_debug_pose_parse_f32(payload, "lpz", &pose->lakituPos[2]) ||
+        !mb64_debug_pose_parse_f32(payload, "lfx", &pose->lakituFocus[0]) ||
+        !mb64_debug_pose_parse_f32(payload, "lfy", &pose->lakituFocus[1]) ||
+        !mb64_debug_pose_parse_f32(payload, "lfz", &pose->lakituFocus[2]) ||
+        !mb64_debug_pose_parse_s32(payload, "lyaw", &lyaw) ||
+        !mb64_debug_pose_parse_s32(payload, "lnext", &lnext) ||
+        !mb64_debug_pose_parse_s32(payload, "lroll", &lroll) ||
+        !mb64_debug_pose_parse_f32(payload, "fov", &pose->fov)) {
+        return false;
+    }
+    pose->marioFaceAngle[0] = (s16)mpitch;
+    pose->marioFaceAngle[1] = (s16)mface;
+    pose->marioFaceAngle[2] = (s16)mroll;
+    pose->cameraYaw = (s16)cyaw;
+    pose->cameraNextYaw = (s16)cnext;
+    pose->cameraMode = (u8)cmode;
+    pose->cameraDefMode = (u8)cdef;
+    pose->lakituYaw = (s16)lyaw;
+    pose->lakituNextYaw = (s16)lnext;
+    pose->lakituRoll = (s16)lroll;
+    return true;
+}
+
+static void mb64_debug_pose_emit_line(const char *line) {
+    if (line == NULL || line[0] == '\0') { return; }
+    printf("%s\n", line);
+    const char *path = getenv("MB64_DEBUG_POSE_FILE");
+    if (path == NULL || path[0] == '\0') { return; }
+    FILE *fp = fopen(path, "a");
+    if (fp == NULL) {
+        printf("[MB64_POSE] WARNING: failed to open MB64_DEBUG_POSE_FILE=%s\n", path);
+        return;
+    }
+    fprintf(fp, "%s\n", line);
+    fclose(fp);
+}
+
+static void mb64_debug_pose_log_snapshot(const char *source) {
+    struct Mb64DebugPose pose;
+    if (!mb64_debug_pose_capture(&pose)) { return; }
+    char token[1024];
+    char line[1400];
+    mb64_debug_pose_format_token(&pose, token, sizeof(token));
+    snprintf(line, sizeof(line),
+             "[MB64_POSE] serial=%d frame=%u source=%s level=\"%s\" replay=%s",
+             ++sMb64DebugPoseLogSerial,
+             (unsigned int)gGlobalTimer,
+             source != NULL ? source : "debug",
+             mb64_integration_loaded_path(),
+             token);
+    mb64_debug_pose_emit_line(line);
+}
+
+void mb64_e2e_debug_pose_log_once(void) {
+    sMb64DebugPoseLogOnce = 1;
+}
+
+bool mb64_e2e_debug_pose_replay(const char *token) {
+    struct Mb64DebugPose pose;
+    if (!mb64_debug_pose_parse_token(token, &pose)) {
+        printf("[MB64_POSE] WARNING: invalid replay token\n");
+        return false;
+    }
+    sMb64DebugPoseReplay = pose;
+    sMb64DebugPoseReplayActive = true;
+    sMb64DebugPoseReplayActionSet = false;
+    gOverrideFreezeCamera = TRUE;
+    printf("[MB64_POSE] replay armed mario=(%.3f,%.3f,%.3f) camera=(%.3f,%.3f,%.3f)->(%.3f,%.3f,%.3f)\n",
+           (double)pose.marioPos[0],
+           (double)pose.marioPos[1],
+           (double)pose.marioPos[2],
+           (double)pose.cameraPos[0],
+           (double)pose.cameraPos[1],
+           (double)pose.cameraPos[2],
+           (double)pose.cameraFocus[0],
+           (double)pose.cameraFocus[1],
+           (double)pose.cameraFocus[2]);
+    return true;
+}
+
+static void mb64_e2e_debug_pose_maybe_start_env_replay(void) {
+    if (sMb64DebugPoseEnvReplayChecked) { return; }
+    sMb64DebugPoseEnvReplayChecked = true;
+    const char *token = getenv("MB64_DEBUG_POSE_REPLAY");
+    if (token != NULL && token[0] != '\0') {
+        mb64_e2e_debug_pose_replay(token);
+    }
+}
+
+static void mb64_e2e_debug_pose_apply_replay(void) {
+    if (!sMb64DebugPoseReplayActive || gMarioState == NULL) { return; }
+    struct Mb64DebugPose *pose = &sMb64DebugPoseReplay;
+    if (!sMb64DebugPoseReplayActionSet && pose->marioAction != 0) {
+        set_mario_action(gMarioState, pose->marioAction, 0);
+        sMb64DebugPoseReplayActionSet = true;
+    }
+    vec3f_copy(gMarioState->pos, pose->marioPos);
+    vec3f_set(gMarioState->vel, 0.0f, 0.0f, 0.0f);
+    gMarioState->forwardVel = 0.0f;
+    vec3s_copy(gMarioState->faceAngle, pose->marioFaceAngle);
+    gMarioState->intendedYaw = pose->marioFaceAngle[1];
+    gMarioState->freeze = 2;
+    if (pose->marioAction != 0) {
+        gMarioState->action = pose->marioAction;
+    }
+    struct Surface *floor = NULL;
+    f32 floorY = find_floor(pose->marioPos[0], pose->marioPos[1] + 160.0f, pose->marioPos[2], &floor);
+    if (floor != NULL) {
+        gMarioState->floor = floor;
+        gMarioState->floorHeight = floorY;
+        gMarioState->peakHeight = floorY;
+    }
+    if (gMarioObject != NULL) {
+        gMarioObject->oPosX = pose->marioPos[0];
+        gMarioObject->oPosY = pose->marioPos[1];
+        gMarioObject->oPosZ = pose->marioPos[2];
+        vec3f_copy(gMarioObject->header.gfx.pos, pose->marioPos);
+        vec3s_copy(gMarioObject->header.gfx.angle, pose->marioFaceAngle);
+        gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    }
+    if (gCurrentArea != NULL && gCurrentArea->camera != NULL) {
+        vec3f_copy(gCurrentArea->camera->pos, pose->cameraPos);
+        vec3f_copy(gCurrentArea->camera->focus, pose->cameraFocus);
+        gCurrentArea->camera->yaw = pose->cameraYaw;
+        gCurrentArea->camera->nextYaw = pose->cameraNextYaw;
+        gCurrentArea->camera->mode = pose->cameraMode;
+        gCurrentArea->camera->defMode = pose->cameraDefMode;
+    }
+    vec3f_copy(gLakituState.pos, pose->lakituPos);
+    vec3f_copy(gLakituState.focus, pose->lakituFocus);
+    vec3f_copy(gLakituState.curPos, pose->lakituPos);
+    vec3f_copy(gLakituState.goalPos, pose->lakituPos);
+    vec3f_copy(gLakituState.curFocus, pose->lakituFocus);
+    vec3f_copy(gLakituState.goalFocus, pose->lakituFocus);
+    gLakituState.yaw = pose->lakituYaw;
+    gLakituState.nextYaw = pose->lakituNextYaw;
+    gLakituState.roll = pose->lakituRoll;
+    gLakituState.skipCameraInterpolationTimestamp = gGlobalTimer;
+    gOverrideFreezeCamera = TRUE;
+    if (pose->fov > 0.0f) {
+        gFOVState.fov = pose->fov;
+        gFOVState.fovOffset = 0.0f;
+        gOverrideFOV = pose->fov;
+    }
+    skip_camera_interpolation();
+}
+
+void mb64_e2e_debug_pose_update(void) {
+    mb64_e2e_debug_pose_maybe_start_env_replay();
+    mb64_e2e_debug_pose_apply_replay();
+    const char *poseFile = getenv("MB64_DEBUG_POSE_FILE");
+    const bool wantsPoseLog = mb64_debug_pose_env_truthy("MB64_DEBUG_POSE") ||
+        (poseFile != NULL && poseFile[0] != '\0');
+    if (!wantsPoseLog && !sMb64DebugPoseLogOnce) { return; }
+    s32 interval = MB64_DEBUG_POSE_DEFAULT_INTERVAL;
+    const char *intervalEnv = getenv("MB64_DEBUG_POSE_INTERVAL");
+    if (intervalEnv != NULL && intervalEnv[0] != '\0') {
+        sscanf(intervalEnv, "%d", &interval);
+    }
+    if (interval < 1) { interval = 1; }
+    if (sMb64DebugPoseLogOnce) {
+        sMb64DebugPoseLogOnce = 0;
+        mb64_debug_pose_log_snapshot("once");
+        return;
+    }
+    if ((gGlobalTimer % (u32)interval) == 0) {
+        mb64_debug_pose_log_snapshot("interval");
+    }
 }
 
 static bool mb64_e2e_place_mario_for_walk(Vec3f pos) {
@@ -14568,6 +14912,7 @@ static void mb64_e2e_focus_object(void) {
 
 
 void mb64_e2e_before_area_update(void) {
+    mb64_e2e_debug_pose_maybe_start_env_replay();
     mb64_e2e_apply_god_mode();
     mb64_e2e_hold_exclamation_box_content_box();
     mb64_e2e_hold_exclamation_box_content_cap();
@@ -14619,6 +14964,7 @@ void mb64_e2e_before_area_update(void) {
             gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
     }
+    mb64_e2e_debug_pose_apply_replay();
 }
 
 void mb64_e2e_after_area_update(void) {
@@ -14628,6 +14974,7 @@ void mb64_e2e_after_area_update(void) {
     mb64_e2e_hold_death_bubble_probe();
     mb64_e2e_hold_secret_star_visual(true);
     mb64_e2e_hold_focused_coin_visual();
+    mb64_e2e_debug_pose_apply_replay();
 }
 
 void mb64_e2e_update_camera(void) {
@@ -14635,6 +14982,7 @@ void mb64_e2e_update_camera(void) {
     mb64_e2e_focus_object();
     update_camera(gCurrentArea->camera);
     mb64_e2e_spin_camera();
+    mb64_e2e_debug_pose_apply_replay();
 }
 
 void mb64_e2e_on_level_init(void) {
