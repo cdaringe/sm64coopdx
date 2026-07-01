@@ -89,6 +89,9 @@ bool mb64_integration_level_bounds(f32 *min, f32 *max);
 /* Clamp an X/Z position to the active MB64 playable bounds. */
 bool mb64_integration_clamp_level_bounds(f32 *x, f32 *z);
 
+/* Validate Mario after object knockback that may have moved him through MB64 walls. */
+bool mb64_integration_resolve_mario_object_knockback(struct MarioState *m, Vec3f previousPos);
+
 /* True when MB64 proof harness is intentionally holding Mario in death bubble. */
 bool mb64_integration_holding_death_bubble_probe(void);
 

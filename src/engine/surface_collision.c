@@ -1296,7 +1296,8 @@ void find_surface_on_ray(Vec3f orig, Vec3f dir, struct Surface **hit_surface, Ve
     dx = dir[0] / step / CELL_SIZE;
     dz = dir[2] / step / CELL_SIZE;
 
-    for (i = 0; i < step && *hit_surface == NULL; i++)
+    const bool mb64ScanAllRayCells = mb64_integration_is_active();
+    for (i = 0; i < step && (mb64ScanAllRayCells || *hit_surface == NULL); i++)
     {
         find_surface_on_ray_cell(cellX, cellZ, orig, normalized_dir, dir_length, hit_surface, hit_pos, &max_length);
 

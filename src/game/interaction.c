@@ -539,10 +539,12 @@ u32 bully_knock_back_mario(struct MarioState *mario) {
     s16 newBullyYaw;
     s16 marioDYaw;
     UNUSED s16 bullyDYaw;
+    Vec3f previousMarioPos;
 
     u32 bonkAction = 0;
 
     struct Object *bully = mario->interactObj;
+    vec3f_copy(previousMarioPos, mario->pos);
 
     //! Conversion ratios multiply to more than 1 (could allow unbounded speed
     // with bonk cancel - but this isn't important for regular bully battery)
@@ -571,6 +573,7 @@ u32 bully_knock_back_mario(struct MarioState *mario) {
     mario->forwardVel = sqrtf(marioData.velX * marioData.velX + marioData.velZ * marioData.velZ);
     mario->pos[0] = marioData.posX;
     mario->pos[2] = marioData.posZ;
+    mb64_integration_resolve_mario_object_knockback(mario, previousMarioPos);
 
     bully->oMoveAngleYaw = newBullyYaw;
     bully->oForwardVel = sqrtf(bullyData.velX * bullyData.velX + bullyData.velZ * bullyData.velZ);

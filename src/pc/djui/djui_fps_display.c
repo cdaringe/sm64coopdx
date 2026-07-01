@@ -7,14 +7,20 @@ struct DjuiFpsDisplay {
 };
 
 struct DjuiFpsDisplay *sFpsDisplay = NULL;
+static u32 sLastFps = 0;
 
 void djui_fps_display_update(u32 fps) {
+    sLastFps = fps;
     if (configShowFPS && sFpsDisplay != NULL) {
         char fpsText[30] = "";
         fps = fps > 99999 ? 99999 : fps; // Prevent overflowing the FPS display (cap at 99999)
         snprintf(fpsText, 30, "\\#dcdcdc\\FPS: \\#ffffff\\%d", fps);
         djui_text_set_text(sFpsDisplay->text, fpsText);
     }
+}
+
+u32 djui_fps_display_get_last_fps(void) {
+    return sLastFps;
 }
 
 void djui_fps_display_render(void) {

@@ -22,6 +22,7 @@ void mb64_e2e_start_bottom_collision_probe(void);
 void mb64_e2e_start_water_behavior_probe(void);
 void mb64_e2e_start_blue_coin_switch_probe(void);
 void mb64_e2e_start_mr_i_loot_probe(void);
+void mb64_e2e_start_big_chill_bully_knockback_probe(void);
 void mb64_e2e_start_red_coin_ui_probe(void);
 void mb64_e2e_start_sign_dialog_probe(void);
 void mb64_e2e_start_red_coin_star_probe(void);

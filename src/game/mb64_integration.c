@@ -40,6 +40,8 @@
 #include "seq_ids.h"
 #include "sound_init.h"
 #include "skybox.h"
+#include "engine/math_util.h"
+#include "engine/surface_collision.h"
 #include "surface_terrains.h"
 
 /* Currently loaded level; NULL until mb64_integration_load() succeeds. */
@@ -622,6 +624,39 @@ bool mb64_integration_clamp_level_bounds(f32 *x, f32 *z) {
         return false;
     }
     return mb64_collision_clamp_world_xz(x, z);
+}
+
+static bool mb64_integration_mario_body_clear(f32 x, f32 y, f32 z) {
+    return !mb64_collision_world_point_inside_solid(x, y + 35.0f, z) &&
+           !mb64_collision_world_point_inside_solid(x, y + 120.0f, z);
+}
+
+bool mb64_integration_resolve_mario_object_knockback(struct MarioState *m, Vec3f previousPos) {
+    if (!mb64_integration_is_active() || m == NULL) {
+        return false;
+    }
+
+    f32 resolvedX = m->pos[0];
+    f32 resolvedY = m->pos[1];
+    f32 resolvedZ = m->pos[2];
+    struct Surface *floor = NULL;
+    f32_find_wall_collision(&resolvedX, &resolvedY, &resolvedZ, 60.0f, 50.0f);
+    mb64_integration_clamp_level_bounds(&resolvedX, &resolvedZ);
+
+    f32 floorY = find_floor(resolvedX, resolvedY + 160.0f, resolvedZ, &floor);
+    if (mb64_integration_mario_body_clear(resolvedX, resolvedY, resolvedZ) &&
+        floor != NULL && floorY > gLevelValues.floorLowerLimit + 100.0f) {
+        m->pos[0] = resolvedX;
+        m->pos[2] = resolvedZ;
+        m->floor = floor;
+        m->floorHeight = floorY;
+        return true;
+    }
+
+    vec3f_copy(m->pos, previousPos);
+    m->floorHeight = find_floor(m->pos[0], m->pos[1] + 160.0f, m->pos[2], &m->floor);
+    m->forwardVel *= -0.25f;
+    return true;
 }
 
 bool mb64_integration_holding_death_bubble_probe(void) {

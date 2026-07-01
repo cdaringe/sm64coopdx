@@ -927,6 +927,8 @@ local function update_selector()
                     mb64_e2e_start_blue_coin_switch_probe()
                 elseif command:match("^mr%-i%-loot%-probe") ~= nil and mb64_e2e_start_mr_i_loot_probe ~= nil then
                     mb64_e2e_start_mr_i_loot_probe()
+                elseif command:match("^big%-chill%-bully%-knockback%-probe") ~= nil and mb64_e2e_start_big_chill_bully_knockback_probe ~= nil then
+                    mb64_e2e_start_big_chill_bully_knockback_probe()
                 elseif command:match("^red%-coin%-ui%-probe") ~= nil and mb64_e2e_start_red_coin_ui_probe ~= nil then
                     mb64_e2e_start_red_coin_ui_probe()
                 elseif command:match("^sign%-dialog%-probe") ~= nil and mb64_e2e_start_sign_dialog_probe ~= nil then

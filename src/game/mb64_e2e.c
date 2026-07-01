@@ -375,6 +375,21 @@ static s32 sMb64E2eBlueCoinSwitchProbeVisibleAfter = 0;
 static s32 sMb64E2eBlueCoinSwitchProbeActiveAfter = 0;
 static s32 sMb64E2eBlueCoinSwitchProbeSwitchAction = -1;
 static struct Object *sMb64E2eBlueCoinSwitchProbeSwitch = NULL;
+static s32 sMb64E2eBigChillBullyKnockbackProbePassed = -1;
+static s32 sMb64E2eBigChillBullyKnockbackProbeStarted = 0;
+static s32 sMb64E2eBigChillBullyKnockbackProbeResolved = 0;
+static s32 sMb64E2eBigChillBullyKnockbackProbeFloorAfter = 0;
+static s32 sMb64E2eBigChillBullyKnockbackProbeSolidAfter = 0;
+static s32 sMb64E2eBigChillBullyKnockbackProbeRolledBack = 0;
+static f32 sMb64E2eBigChillBullyKnockbackProbeDistance = -1.0f;
+static f32 sMb64E2eBigChillBullyKnockbackProbeStartX = 0.0f;
+static f32 sMb64E2eBigChillBullyKnockbackProbeStartY = 0.0f;
+static f32 sMb64E2eBigChillBullyKnockbackProbeStartZ = 0.0f;
+static f32 sMb64E2eBigChillBullyKnockbackProbeAttemptX = 0.0f;
+static f32 sMb64E2eBigChillBullyKnockbackProbeAttemptZ = 0.0f;
+static f32 sMb64E2eBigChillBullyKnockbackProbeFinalX = 0.0f;
+static f32 sMb64E2eBigChillBullyKnockbackProbeFinalY = 0.0f;
+static f32 sMb64E2eBigChillBullyKnockbackProbeFinalZ = 0.0f;
 static s32 sMb64E2eRedCoinUiProbePassed = -1;
 static s32 sMb64E2eRedCoinUiProbeFrames = 0;
 static s32 sMb64E2eRedCoinUiProbeAuthoredRedCoins = 0;
@@ -620,6 +635,7 @@ static void mb64_e2e_update_water_behavior_traversal(void);
 static void mb64_e2e_apply_water_behavior_traversal_input(void);
 static void mb64_e2e_probe_blue_coin_switch(void);
 static bool mb64_e2e_probe_sign_dialogs(void);
+static bool mb64_e2e_probe_big_chill_bully_knockback(void);
 static bool mb64_e2e_probe_red_coin_ui(void);
 static bool mb64_e2e_probe_red_coin_star(void);
 static bool mb64_e2e_probe_secret_star(void);
@@ -673,6 +689,7 @@ static void mb64_e2e_update_secret_star(void);
 static void mb64_e2e_update_star_collection(void);
 static void mb64_e2e_update_all_stars_exit_prompt(void);
 static void mb64_e2e_update_blue_coin_switch(void);
+static void mb64_e2e_update_big_chill_bully_knockback(void);
 static void mb64_e2e_update_mr_i_loot_probe(void);
 static void mb64_e2e_focus_loot_coin_for_visual(struct Object *coin);
 static void mb64_e2e_stage_loot_coin_for_visual(struct Object *coin, f32 x, f32 y, f32 z, f32 scale);
@@ -869,6 +886,12 @@ void mb64_e2e_start_red_coin_star_probe(void) {
     mb64_e2e_probe_red_coin_star();
 }
 
+void mb64_e2e_start_big_chill_bully_knockback_probe(void) {
+    mb64_e2e_record_lua_command("big-chill-bully-knockback-probe");
+    mb64_e2e_mark_runtime_proof_target("big_chill_bully_knockback");
+    mb64_e2e_probe_big_chill_bully_knockback();
+}
+
 void mb64_e2e_start_red_coin_ui_probe(void) {
     mb64_e2e_record_lua_command("red-coin-ui-probe");
     mb64_e2e_mark_runtime_proof_target("red_coin_ui");
@@ -1021,6 +1044,7 @@ static void mb64_e2e_update_commands(void) {
         mb64_e2e_update_mr_i_loot_probe();
     }
     mb64_e2e_update_red_coin_ui();
+    mb64_e2e_update_big_chill_bully_knockback();
     mb64_e2e_update_red_coin_star();
     mb64_e2e_update_secret_star();
     mb64_e2e_update_star_collection();
@@ -1797,6 +1821,21 @@ void mb64_e2e_write_state(void) {
             "blue_coin_switch_probe_visible_after %d\n"
             "blue_coin_switch_probe_active_after %d\n"
             "blue_coin_switch_probe_switch_action %d\n"
+            "big_chill_bully_knockback_probe_passed %d\n"
+            "big_chill_bully_knockback_probe_started %d\n"
+            "big_chill_bully_knockback_probe_resolved %d\n"
+            "big_chill_bully_knockback_probe_floor_after %d\n"
+            "big_chill_bully_knockback_probe_solid_after %d\n"
+            "big_chill_bully_knockback_probe_rolled_back %d\n"
+            "big_chill_bully_knockback_probe_distance %.3f\n"
+            "big_chill_bully_knockback_probe_start_x %.3f\n"
+            "big_chill_bully_knockback_probe_start_y %.3f\n"
+            "big_chill_bully_knockback_probe_start_z %.3f\n"
+            "big_chill_bully_knockback_probe_attempt_x %.3f\n"
+            "big_chill_bully_knockback_probe_attempt_z %.3f\n"
+            "big_chill_bully_knockback_probe_final_x %.3f\n"
+            "big_chill_bully_knockback_probe_final_y %.3f\n"
+            "big_chill_bully_knockback_probe_final_z %.3f\n"
             "red_coin_ui_probe_passed %d\n"
             "red_coin_ui_probe_authored_red_coins %d\n"
             "red_coin_ui_probe_area_red_coins %d\n"
@@ -2308,6 +2347,21 @@ void mb64_e2e_write_state(void) {
             sMb64E2eBlueCoinSwitchProbeVisibleAfter,
             sMb64E2eBlueCoinSwitchProbeActiveAfter,
             sMb64E2eBlueCoinSwitchProbeSwitchAction,
+            sMb64E2eBigChillBullyKnockbackProbePassed,
+            sMb64E2eBigChillBullyKnockbackProbeStarted,
+            sMb64E2eBigChillBullyKnockbackProbeResolved,
+            sMb64E2eBigChillBullyKnockbackProbeFloorAfter,
+            sMb64E2eBigChillBullyKnockbackProbeSolidAfter,
+            sMb64E2eBigChillBullyKnockbackProbeRolledBack,
+            (double)sMb64E2eBigChillBullyKnockbackProbeDistance,
+            (double)sMb64E2eBigChillBullyKnockbackProbeStartX,
+            (double)sMb64E2eBigChillBullyKnockbackProbeStartY,
+            (double)sMb64E2eBigChillBullyKnockbackProbeStartZ,
+            (double)sMb64E2eBigChillBullyKnockbackProbeAttemptX,
+            (double)sMb64E2eBigChillBullyKnockbackProbeAttemptZ,
+            (double)sMb64E2eBigChillBullyKnockbackProbeFinalX,
+            (double)sMb64E2eBigChillBullyKnockbackProbeFinalY,
+            (double)sMb64E2eBigChillBullyKnockbackProbeFinalZ,
             sMb64E2eRedCoinUiProbePassed,
             sMb64E2eRedCoinUiProbeAuthoredRedCoins,
             sMb64E2eRedCoinUiProbeAreaRedCoins,
@@ -12455,6 +12509,217 @@ static bool mb64_e2e_find_open_focus_floor(Vec3f outPos, const mb64_tile_t **out
     return true;
 }
 
+static void mb64_e2e_reset_big_chill_bully_knockback_probe(void) {
+    sMb64E2eBigChillBullyKnockbackProbePassed = 0;
+    sMb64E2eBigChillBullyKnockbackProbeStarted = 1;
+    sMb64E2eBigChillBullyKnockbackProbeResolved = 0;
+    sMb64E2eBigChillBullyKnockbackProbeFloorAfter = 0;
+    sMb64E2eBigChillBullyKnockbackProbeSolidAfter = 1;
+    sMb64E2eBigChillBullyKnockbackProbeRolledBack = 0;
+    sMb64E2eBigChillBullyKnockbackProbeDistance = -1.0f;
+    sMb64E2eBigChillBullyKnockbackProbeStartX = 0.0f;
+    sMb64E2eBigChillBullyKnockbackProbeStartY = 0.0f;
+    sMb64E2eBigChillBullyKnockbackProbeStartZ = 0.0f;
+    sMb64E2eBigChillBullyKnockbackProbeAttemptX = 0.0f;
+    sMb64E2eBigChillBullyKnockbackProbeAttemptZ = 0.0f;
+    sMb64E2eBigChillBullyKnockbackProbeFinalX = 0.0f;
+    sMb64E2eBigChillBullyKnockbackProbeFinalY = 0.0f;
+    sMb64E2eBigChillBullyKnockbackProbeFinalZ = 0.0f;
+}
+
+static const mb64_obj_t *mb64_e2e_find_big_chill_bully_object(void) {
+    if (gMb64Level == NULL || gMb64Level->objects == NULL) {
+        return NULL;
+    }
+    for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
+        if (gMb64Level->objects[i].type == MB64_OBJECT_TYPE_BIG_CHILL_BULLY) {
+            return &gMb64Level->objects[i];
+        }
+    }
+    return NULL;
+}
+
+static bool mb64_e2e_find_bully_knockback_wall_probe(Vec3f start,
+                                                     Vec3f attempted,
+                                                     const mb64_tile_t **outWallTile) {
+    const mb64_obj_t *bully = mb64_e2e_find_big_chill_bully_object();
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL || bully == NULL) {
+        return false;
+    }
+
+    const f32 bullyX = mb64_e2e_grid_x(bully->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 bullyY = mb64_e2e_object_y(bully->y);
+    const f32 bullyZ = mb64_e2e_grid_z(bully->z) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 maxDistSq = 2600.0f * 2600.0f;
+    static const s8 kDirs[][2] = {
+        { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 },
+    };
+
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (!mb64_tile_has_collision(tile) || tile->type == TILE_TYPE_EMPTY) {
+            continue;
+        }
+        const f32 tileX = mb64_e2e_grid_x(tile->x) + MB64_E2E_TILE_HALF_SCALE;
+        const f32 tileY = mb64_e2e_grid_y(tile->y);
+        const f32 tileZ = mb64_e2e_grid_z(tile->z) + MB64_E2E_TILE_HALF_SCALE;
+        const f32 dxBully = tileX - bullyX;
+        const f32 dyBully = tileY - bullyY;
+        const f32 dzBully = tileZ - bullyZ;
+        if (dxBully * dxBully + dzBully * dzBully > maxDistSq ||
+            dyBully < -900.0f || dyBully > 900.0f) {
+            continue;
+        }
+
+        for (u32 dir = 0; dir < sizeof(kDirs) / sizeof(kDirs[0]); dir++) {
+            const s32 openX = (s32)tile->x + kDirs[dir][0];
+            const s32 openZ = (s32)tile->z + kDirs[dir][1];
+            if (openX < 0 || openZ < 0 ||
+                openX >= MB64_E2E_GRID_SIZE || openZ >= MB64_E2E_GRID_SIZE ||
+                mb64_e2e_collision_tile_at((u8)openX, tile->y, (u8)openZ)) {
+                continue;
+            }
+
+            const f32 openWorldX = mb64_e2e_grid_x((u8)openX) + MB64_E2E_TILE_HALF_SCALE;
+            const f32 openWorldZ = mb64_e2e_grid_z((u8)openZ) + MB64_E2E_TILE_HALF_SCALE;
+            struct Surface *floor = NULL;
+            const f32 floorY = find_floor(openWorldX, mb64_e2e_grid_y(tile->y + 2), openWorldZ, &floor);
+            const f32 wallBottom = mb64_e2e_grid_y(tile->y);
+            const f32 wallTop = mb64_e2e_grid_y(tile->y + 1);
+            const f32 marioChestY = floorY + 90.0f;
+            if (floor == NULL || floorY < -10000.0f ||
+                marioChestY <= wallBottom || marioChestY >= wallTop) {
+                continue;
+            }
+
+            Vec3f candidate;
+            vec3f_set(candidate, openWorldX, floorY + 5.0f, openWorldZ);
+            if (mb64_e2e_point_inside_solid(candidate[0], candidate[1] + 80.0f, candidate[2])) {
+                continue;
+            }
+
+            vec3f_copy(start, candidate);
+            vec3f_set(attempted, tileX, candidate[1], tileZ);
+            if (outWallTile != NULL) {
+                *outWallTile = tile;
+            }
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool mb64_e2e_probe_big_chill_bully_knockback(void) {
+    mb64_e2e_reset_big_chill_bully_knockback_probe();
+    if (gMarioState == NULL || gMarioObject == NULL) {
+        return false;
+    }
+
+    const mb64_obj_t *bully = mb64_e2e_find_big_chill_bully_object();
+    const mb64_tile_t *wallTile = NULL;
+    Vec3f start;
+    Vec3f attempted;
+    if (!mb64_e2e_find_bully_knockback_wall_probe(start, attempted, &wallTile) || bully == NULL) {
+        printf("[MB64_E2E] big chill bully knockback probe failed: no nearby wall/floor candidate\n");
+        return false;
+    }
+
+    const f32 bullyX = mb64_e2e_grid_x(bully->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 bullyY = mb64_e2e_object_y(bully->y);
+    const f32 bullyZ = mb64_e2e_grid_z(bully->z) + MB64_E2E_TILE_HALF_SCALE;
+    struct Object *liveBully =
+        mb64_objects_find_nearest_authored_type(MB64_OBJECT_TYPE_BIG_CHILL_BULLY, bullyX, bullyY, bullyZ);
+    if (liveBully == NULL) {
+        liveBully = mb64_objects_stage_big_chill_bully_for_e2e(bullyX, bullyY, bullyZ, 0);
+    }
+    if (liveBully != NULL) {
+        mb64_objects_set_e2e_visibility(liveBully);
+    }
+
+    mb64_e2e_place_mario_exact(start, 0);
+    Vec3f previousPos;
+    vec3f_copy(previousPos, gMarioState->pos);
+    gMarioState->pos[0] = attempted[0];
+    gMarioState->pos[1] = attempted[1];
+    gMarioState->pos[2] = attempted[2];
+    gMarioState->forwardVel = 32.0f;
+    const bool resolved = mb64_integration_resolve_mario_object_knockback(gMarioState, previousPos);
+
+    struct Surface *floor = NULL;
+    const f32 floorY = find_floor(
+        gMarioState->pos[0],
+        gMarioState->pos[1] + 160.0f,
+        gMarioState->pos[2],
+        &floor);
+    const bool solidAfter =
+        mb64_e2e_point_inside_solid(gMarioState->pos[0], gMarioState->pos[1] + 35.0f, gMarioState->pos[2]) ||
+        mb64_e2e_point_inside_solid(gMarioState->pos[0], gMarioState->pos[1] + 120.0f, gMarioState->pos[2]);
+    const f32 dx = gMarioState->pos[0] - previousPos[0];
+    const f32 dz = gMarioState->pos[2] - previousPos[2];
+    const f32 distance = sqrtf(dx * dx + dz * dz);
+    const bool rolledBack = distance <= 4.0f;
+    const bool hasFloor = floor != NULL && floorY > -10000.0f;
+
+    sMb64E2eBigChillBullyKnockbackProbeResolved = resolved ? 1 : 0;
+    sMb64E2eBigChillBullyKnockbackProbeFloorAfter = hasFloor ? 1 : 0;
+    sMb64E2eBigChillBullyKnockbackProbeSolidAfter = solidAfter ? 1 : 0;
+    sMb64E2eBigChillBullyKnockbackProbeRolledBack = rolledBack ? 1 : 0;
+    sMb64E2eBigChillBullyKnockbackProbeDistance = distance;
+    sMb64E2eBigChillBullyKnockbackProbeStartX = previousPos[0];
+    sMb64E2eBigChillBullyKnockbackProbeStartY = previousPos[1];
+    sMb64E2eBigChillBullyKnockbackProbeStartZ = previousPos[2];
+    sMb64E2eBigChillBullyKnockbackProbeAttemptX = attempted[0];
+    sMb64E2eBigChillBullyKnockbackProbeAttemptZ = attempted[2];
+    sMb64E2eBigChillBullyKnockbackProbeFinalX = gMarioState->pos[0];
+    sMb64E2eBigChillBullyKnockbackProbeFinalY = gMarioState->pos[1];
+    sMb64E2eBigChillBullyKnockbackProbeFinalZ = gMarioState->pos[2];
+    sMb64E2eBigChillBullyKnockbackProbePassed =
+        resolved && hasFloor && !solidAfter && distance <= 360.0f ? 1 : 0;
+
+    if (hasFloor) {
+        gMarioState->floor = floor;
+        gMarioState->floorHeight = floorY;
+    }
+    vec3f_set(sMb64E2eFocusPoint,
+              (gMarioState->pos[0] * 0.7f) + (attempted[0] * 0.3f),
+              gMarioState->pos[1] + 130.0f,
+              (gMarioState->pos[2] * 0.7f) + (attempted[2] * 0.3f));
+    vec3f_copy(sMb64E2eFocusMarioPoint, gMarioState->pos);
+    vec3f_set(sMb64E2eFocusCameraOffset, 260.0f, 260.0f, 900.0f);
+    sMb64E2eForceFocusCameraOffset = true;
+    sMb64E2eFocusMarioActive = true;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "big_chill_bully_knockback");
+    printf("[MB64_E2E] big chill bully knockback passed=%d resolved=%d floor=%d solid=%d rolled_back=%d distance=%.3f start=(%.1f,%.1f,%.1f) attempt=(%.1f,%.1f) final=(%.1f,%.1f,%.1f) wall=(%d,%d,%d)\n",
+           sMb64E2eBigChillBullyKnockbackProbePassed,
+           sMb64E2eBigChillBullyKnockbackProbeResolved,
+           sMb64E2eBigChillBullyKnockbackProbeFloorAfter,
+           sMb64E2eBigChillBullyKnockbackProbeSolidAfter,
+           sMb64E2eBigChillBullyKnockbackProbeRolledBack,
+           (double)sMb64E2eBigChillBullyKnockbackProbeDistance,
+           (double)sMb64E2eBigChillBullyKnockbackProbeStartX,
+           (double)sMb64E2eBigChillBullyKnockbackProbeStartY,
+           (double)sMb64E2eBigChillBullyKnockbackProbeStartZ,
+           (double)sMb64E2eBigChillBullyKnockbackProbeAttemptX,
+           (double)sMb64E2eBigChillBullyKnockbackProbeAttemptZ,
+           (double)sMb64E2eBigChillBullyKnockbackProbeFinalX,
+           (double)sMb64E2eBigChillBullyKnockbackProbeFinalY,
+           (double)sMb64E2eBigChillBullyKnockbackProbeFinalZ,
+           wallTile != NULL ? wallTile->x : -1,
+           wallTile != NULL ? wallTile->y : -1,
+           wallTile != NULL ? wallTile->z : -1);
+    return sMb64E2eBigChillBullyKnockbackProbePassed == 1;
+}
+
+static void mb64_e2e_update_big_chill_bully_knockback(void) {
+    if (mb64_e2e_target_matches(sMb64E2eActiveTarget, "big_chill_bully_knockback") &&
+        sMb64E2eBigChillBullyKnockbackProbePassed < 0) {
+        mb64_e2e_probe_big_chill_bully_knockback();
+    }
+}
+
 static bool mb64_e2e_focus_mario_visibility(const char *target) {
     if (target == NULL || strcmp(target, "mario_visibility") != 0 ||
         gMarioState == NULL || gMarioObject == NULL) {
@@ -12640,6 +12905,7 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
         u8 rot;
     };
     static const struct Mb64E2eTileTarget shapedTargets[] = {
+        { "shaped_slope_rot0", TILE_TYPE_SLOPE, MB64_TILE_ROT_0 },
         { "shaped_slope_rot1", TILE_TYPE_SLOPE, MB64_TILE_ROT_90 },
         { "shaped_slope_rot2", TILE_TYPE_SLOPE, MB64_TILE_ROT_180 },
         { "shaped_slope_rot3", TILE_TYPE_SLOPE, MB64_TILE_ROT_270 },
@@ -12655,6 +12921,14 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
         { "shaped_dcorner_rot1", TILE_TYPE_DCORNER, MB64_TILE_ROT_90 },
         { "shaped_dcorner_rot2", TILE_TYPE_DCORNER, MB64_TILE_ROT_180 },
         { "shaped_dcorner_rot3", TILE_TYPE_DCORNER, MB64_TILE_ROT_270 },
+        { "shaped_scorner_rot0", TILE_TYPE_SCORNER, MB64_TILE_ROT_0 },
+        { "shaped_scorner_rot1", TILE_TYPE_SCORNER, MB64_TILE_ROT_90 },
+        { "shaped_scorner_rot2", TILE_TYPE_SCORNER, MB64_TILE_ROT_180 },
+        { "shaped_scorner_rot3", TILE_TYPE_SCORNER, MB64_TILE_ROT_270 },
+        { "shaped_iscorner_rot0", TILE_TYPE_ISCORNER, MB64_TILE_ROT_0 },
+        { "shaped_iscorner_rot1", TILE_TYPE_ISCORNER, MB64_TILE_ROT_90 },
+        { "shaped_iscorner_rot2", TILE_TYPE_ISCORNER, MB64_TILE_ROT_180 },
+        { "shaped_iscorner_rot3", TILE_TYPE_ISCORNER, MB64_TILE_ROT_270 },
         { "shaped_ugentle_rot1", TILE_TYPE_UGENTLE, MB64_TILE_ROT_90 },
         { "shaped_ugentle_rot2", TILE_TYPE_UGENTLE, MB64_TILE_ROT_180 },
         { "shaped_ugentle_rot3", TILE_TYPE_UGENTLE, MB64_TILE_ROT_270 },

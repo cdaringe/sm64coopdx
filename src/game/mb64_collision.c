@@ -589,6 +589,14 @@ static int solid_at(int x, int y, int z) {
     return sSolidGrid[z][y][x];
 }
 
+bool mb64_collision_world_point_inside_solid(f32 x, f32 y, f32 z) {
+    const f32 gridOffset = (f32)MB64_GRID_CENTRE * MB64_TILE_SCALE_F;
+    const int gridX = (int)floorf((x + gridOffset) / MB64_TILE_SCALE_F);
+    const int gridY = (int)floorf((y + gridOffset) / MB64_TILE_SCALE_F);
+    const int gridZ = (int)floorf((z + gridOffset) / MB64_TILE_SCALE_F);
+    return solid_at(gridX, gridY, gridZ) != 0;
+}
+
 static int mb64_spawn_floor_is_valid(struct Surface *floor, f32 floorY) {
     return floor != NULL && floorY > MB64_BAD_FLOOR_Y;
 }

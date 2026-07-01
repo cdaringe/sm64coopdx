@@ -98,4 +98,10 @@ bool mb64_collision_world_bounds(f32 *min, f32 *max);
  */
 bool mb64_collision_clamp_world_xz(f32 *x, f32 *z);
 
+/**
+ * True when a world-space point lies inside a solid MB64 collision tile.
+ * This uses the active MB64 collision grid built by mb64_collision_load().
+ */
+bool mb64_collision_world_point_inside_solid(f32 x, f32 y, f32 z);
+
 #endif /* MB64_COLLISION_H */

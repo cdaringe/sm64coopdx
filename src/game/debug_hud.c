@@ -21,6 +21,7 @@
 #include "debug_hud.h"
 #include "game/mb64_integration.h"
 #include "game/level_update.h"
+#include "pc/djui/djui_fps_display.h"
 #include "pc/djui/djui_hud_utils.h"
 #include "pc/djui/djui.h"
 #include "types.h"
@@ -47,6 +48,8 @@ s32   gMb64DebugHudEnabled = 0;
 #define HUD_LABEL_BG_H 16.0f
 #define HUD_STAMP_BG_H 14.0f
 #define HUD_PANEL_PAD 3.0f
+#define HUD_PERF_X 4.0f
+#define HUD_PERF_Y_START 86.0f
 
 /* Emit a single line of text at (HUD_X, y) and advance y by HUD_LINE_H. */
 static f32 hud_measure_text_width(const char *msg, f32 scale) {
@@ -87,6 +90,58 @@ static void hud_sanitize_label(char *dst, size_t dstSize, const char *src) {
     }
     while (out > 0 && dst[out - 1] == ' ') { out--; }
     dst[out] = '\0';
+}
+
+static bool mb64_env_flag_enabled(const char *name) {
+    const char *value = getenv(name);
+    return value != NULL && value[0] != '\0' && strcmp(value, "0") != 0;
+}
+
+static void render_mb64_perf_hud(void) {
+    if (!mb64_env_flag_enabled("MB64_PERF_HUD")) { return; }
+    if (gDjuiInMainMenu) { return; }
+
+    struct Mb64IntegrationTiming timing;
+    char lines[8][128];
+    f32 y = HUD_PERF_Y_START;
+    f32 maxWidth = 0.0f;
+    mb64_integration_get_timing(&timing);
+
+    snprintf(lines[0], sizeof(lines[0]), "[MB64 PERF] fps:%u frames:%u",
+             (unsigned int)djui_fps_display_get_last_fps(),
+             (unsigned int)timing.frameSamples);
+    snprintf(lines[1], sizeof(lines[1]), "load:%ums render:%ums col:%ums obj:%ums",
+             timing.loadMs, timing.renderMs, timing.collisionMs, timing.objectsMs);
+    snprintf(lines[2], sizeof(lines[2]), "active area:%ums", timing.activeAreaTotalMs);
+    snprintf(lines[3], sizeof(lines[3]), "area update avg/max:%u/%uus",
+             timing.areaUpdateUsAvg, timing.areaUpdateUsMax);
+    snprintf(lines[4], sizeof(lines[4]), "obj visuals avg/max:%u/%uus",
+             timing.objectVisualsUsAvg, timing.objectVisualsUsMax);
+    snprintf(lines[5], sizeof(lines[5]), "e2e avg/max:%u/%uus",
+             timing.e2eUsAvg, timing.e2eUsMax);
+    snprintf(lines[6], sizeof(lines[6]), "render prep avg/max:%u/%uus",
+             timing.renderPrepareUsAvg, timing.renderPrepareUsMax);
+    snprintf(lines[7], sizeof(lines[7]), "render prep samples:%u",
+             timing.renderPrepareSamples);
+
+    djui_hud_set_resolution(RESOLUTION_N64);
+    djui_hud_set_font(FONT_NORMAL);
+    for (u32 i = 0; i < 8; i++) {
+        hud_measure_line(lines[i], &maxWidth);
+    }
+    djui_hud_set_color(255, 255, 255, 235);
+    djui_hud_render_rect(
+        HUD_PERF_X - HUD_PANEL_PAD,
+        HUD_PERF_Y_START - HUD_PANEL_PAD,
+        maxWidth + HUD_PANEL_PAD * 2.0f,
+        HUD_LINE_H * 8.0f + HUD_PANEL_PAD * 2.0f);
+
+    djui_hud_set_color(0, 0, 0, 255);
+    for (u32 i = 0; i < 8; i++) {
+        djui_hud_print_text(lines[i], HUD_PERF_X, y, HUD_SCALE, HUD_SCALE);
+        y += HUD_LINE_H;
+    }
+    djui_hud_reset_color();
 }
 
 static void render_mb64_e2e_stamp(void) {
@@ -154,6 +209,7 @@ void render_mb64_debug_hud(void) {
     if (mb64_integration_should_suppress_debug_hud()) { return; }
 
     render_mb64_e2e_stamp();
+    render_mb64_perf_hud();
 
     const char *envEnabled = getenv("MB64_DEBUG_HUD");
     const bool e2eEnabled = getenv("MB64_E2E_BUILD_ID") != NULL

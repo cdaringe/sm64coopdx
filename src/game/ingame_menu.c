@@ -2345,19 +2345,18 @@ static inline void red_coins_print_glyph(s16 *x, u8 glyph, u8 width) {
 }
 
 static void render_mb64_pause_red_coin_counter(u8 collected, u8 total) {
-    s16 x = GFX_DIMENSIONS_RECT_FROM_LEFT_EDGE(52);
-    const s16 y = SCREEN_HEIGHT - 64;
-    print_animated_red_coin(GFX_DIMENSIONS_RECT_FROM_LEFT_EDGE(30), y - 4);
+    s16 x = GFX_DIMENSIONS_RECT_FROM_LEFT_EDGE(38);
+    print_animated_red_coin(x - 8, 20);
     gSPDisplayList(gDisplayListHead++, dl_rgba16_text_begin);
     gDPSetEnvColor(gDisplayListHead++, 255, 255, 255, gDialogTextAlpha);
-    red_coins_print_glyph_at(&x, y, GLYPH_MULTIPLY, 16);
-    if (collected >= 100) red_coins_print_glyph_at(&x, y, (collected / 100) % 10, 12);
-    if (collected >= 10) red_coins_print_glyph_at(&x, y, (collected / 10) % 10, 12);
-    red_coins_print_glyph_at(&x, y, collected % 10, 15);
-    red_coins_print_glyph_at(&x, y, GLYPH_SLASH, 15);
-    if (total >= 100) red_coins_print_glyph_at(&x, y, (total / 100) % 10, 12);
-    if (total >= 10) red_coins_print_glyph_at(&x, y, (total / 10) % 10, 12);
-    red_coins_print_glyph_at(&x, y, total % 10, 15);
+    red_coins_print_glyph(&x, GLYPH_MULTIPLY, 16);
+    if (collected >= 100) red_coins_print_glyph(&x, (collected / 100) % 10, 12);
+    if (collected >= 10) red_coins_print_glyph(&x, (collected / 10) % 10, 12);
+    red_coins_print_glyph(&x, collected % 10, 15);
+    red_coins_print_glyph(&x, GLYPH_SLASH, 15);
+    if (total >= 100) red_coins_print_glyph(&x, (total / 100) % 10, 12);
+    if (total >= 10) red_coins_print_glyph(&x, (total / 10) % 10, 12);
+    red_coins_print_glyph(&x, total % 10, 15);
     gSPDisplayList(gDisplayListHead++, dl_rgba16_text_end);
 }
 
