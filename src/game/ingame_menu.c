@@ -1133,6 +1133,10 @@ void create_dialog_box_with_response(s32 dialog) {
 }
 
 void create_dialog_box_with_response_override(s32 dialog, const char *text) {
+    try_create_dialog_box_with_response_override(dialog, text);
+}
+
+bool try_create_dialog_box_with_response_override(s32 dialog, const char *text) {
     if (handle_dialog_hook(dialog) && gDialogID == DIALOG_NONE) {
         free(sOverrideDialogHookString);
         sOverrideDialogHookString = (text != NULL)
@@ -1141,7 +1145,9 @@ void create_dialog_box_with_response_override(s32 dialog, const char *text) {
         gDialogID = dialog;
         gDialogBoxType = DIALOG_TYPE_ROTATE;
         gLastDialogResponse = 1;
+        return true;
     }
+    return false;
 }
 
 void reset_dialog_render_state(void) {

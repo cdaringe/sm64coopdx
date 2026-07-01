@@ -8,6 +8,7 @@
 #include "object_list_processor.h"
 #include "platform_displacement.h"
 #include "mario.h"
+#include "mb64_objects.h"
 #include "types.h"
 
 struct Object *gMarioPlatform = NULL;
@@ -102,6 +103,10 @@ void apply_platform_displacement(struct Object *o, struct Object *platform) {
     Vec3s rotation;
     f32 displaceMatrix[4][4];
     if (!o || !platform) { return; }
+
+    if (mb64_objects_apply_conveyor_platform_displacement(o, platform)) {
+        return;
+    }
 
     rotation[0] = platform->oAngleVelPitch;
     rotation[1] = platform->oAngleVelYaw;

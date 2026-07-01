@@ -236,8 +236,13 @@ void bully_play_stomping_sound(void) {
 
 void bully_step(void) {
     s16 collisionFlags = 0;
-    collisionFlags = object_step();
-    bully_backup_check(collisionFlags);
+    if (mb64_objects_step_authored_bully(o)) {
+        collisionFlags = (o->oMoveFlags & OBJ_MOVE_MASK_ON_GROUND) ? OBJ_COL_FLAG_GROUNDED : 0;
+        sObjFloor = o->oFloor;
+    } else {
+        collisionFlags = object_step();
+        bully_backup_check(collisionFlags);
+    }
     bully_play_stomping_sound();
     obj_check_floor_death(collisionFlags, sObjFloor);
 

@@ -67,6 +67,8 @@ struct Mb64ObjectDebugLabel {
 void mb64_objects_spawn(const mb64_level_t *lvl);
 void mb64_objects_free(void);
 void mb64_objects_update_visuals(void);
+int mb64_objects_apply_conveyor_platform_displacement(struct Object *obj, struct Object *platform);
+int mb64_objects_step_authored_bully(struct Object *obj);
 int mb64_objects_is_spawned(const struct Object *obj);
 u32 mb64_objects_get_debug_labels(struct Mb64ObjectDebugLabel *labels, u32 capacity);
 u32 mb64_objects_count_authored_stars(const mb64_level_t *lvl);
@@ -117,6 +119,8 @@ u32 mb64_objects_e2e_runtime_coin_visual_failures(void);
 u32 mb64_objects_e2e_conveyor_texscroll_frames(void);
 s16 mb64_objects_e2e_conveyor_texscroll_first_tc(void);
 s16 mb64_objects_e2e_conveyor_texscroll_latest_tc(void);
+void mb64_objects_e2e_set_onoff_state(u8 state);
+int mb64_objects_e2e_conveyor_visual_state(const struct Object *obj);
 int mb64_objects_e2e_coin_is_drawable(const struct Object *obj);
 int mb64_objects_e2e_coin_visual_model(const struct Object *obj);
 int mb64_objects_e2e_coin_visual_matches_blue(const struct Object *obj);

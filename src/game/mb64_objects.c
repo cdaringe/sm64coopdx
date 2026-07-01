@@ -38,6 +38,7 @@
 #include "engine/geo_layout.h"
 #include "engine/graph_node.h"
 #include "engine/math_util.h"
+#include "engine/surface_collision.h"
 #include "engine/surface_load.h"
 #include "surface_terrains.h"
 #include "area.h"
@@ -278,6 +279,7 @@ Gfx *geo_badge_material(s32 callContext, struct GraphNode *node, UNUSED void *co
 #define MB64_OBJECT_SEMANTIC_BUFFER_SIZE 160
 #define MB64_STAR_PARAM_INSTANCE_MASK 0xFFu
 #define MB64_CACHED_DISPLAY_LIST_NODE_LIMIT 48
+#define oMb64ConveyorVerticalPush OBJECT_FIELD_S32(0x1B)
 
 enum Mb64ObjectSupport {
     MB64_OBJECT_SPAWN,
@@ -1973,6 +1975,10 @@ s16 mb64_objects_e2e_conveyor_texscroll_latest_tc(void) {
     return sMb64ConveyorTexscrollLatestTc;
 }
 
+void mb64_objects_e2e_set_onoff_state(u8 state) {
+    sMb64PlayOnOff = state ? TRUE : FALSE;
+}
+
 void mb64_objects_update_visuals(void) {
     for (u32 i = 0; i < sSpawnedObjectCount; i++) {
         if (!mb64_tracked_object_matches(i)) {
@@ -2380,13 +2386,108 @@ static const Collision *mb64_conveyor_collision_for_param(u8 bparam) {
     }
 }
 
-static u8 mb64_conveyor_object_effective_bparam(struct Object *obj) {
+static u8 mb64_conveyor_object_effective_bparam(const struct Object *obj) {
     return obj != NULL ? mb64_conveyor_effective_bparam(obj->oBehParams2ndByte, sMb64PlayOnOff) :
         MB64_CONVEYOR_SHAPE_HALF;
 }
 
+static u8 mb64_conveyor_object_visual_bparam(const struct Object *obj) {
+    return obj != NULL ? mb64_conveyor_visual_bparam(
+        obj->oBehParams2ndByte,
+        obj->oAnimState,
+        sMb64PlayOnOff) : MB64_CONVEYOR_SHAPE_HALF;
+}
+
+int mb64_objects_e2e_conveyor_visual_state(const struct Object *obj) {
+    if (obj == NULL ||
+        obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+        obj->oMb64AuthoredType != MB64_OBJECT_TYPE_CONVEYOR ||
+        !obj_has_behavior((struct Object *)obj, bhvMb64Conveyor)) {
+        return -1;
+    }
+
+    const u8 visualBparam = mb64_conveyor_object_visual_bparam(obj);
+    struct GraphNode *expected = (struct GraphNode *) mb64_cached_display_list_node(
+        mb64_conveyor_display_list_for_param(visualBparam),
+        LAYER_OPAQUE);
+    if (obj->header.gfx.sharedChild != expected) {
+        return -1;
+    }
+    return mb64_conveyor_state(visualBparam);
+}
+
 static bool mb64_conveyor_object_has_vertical_push(struct Object *obj) {
     return obj != NULL && mb64_conveyor_has_vertical_push(obj->oBehParams2ndByte, sMb64PlayOnOff);
+}
+
+int mb64_objects_apply_conveyor_platform_displacement(struct Object *obj, struct Object *platform) {
+    if (!mb64_integration_is_active() ||
+        obj == NULL ||
+        platform == NULL ||
+        platform->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+        platform->oMb64AuthoredType != MB64_OBJECT_TYPE_CONVEYOR ||
+        !obj_has_behavior(platform, bhvMb64Conveyor)) {
+        return FALSE;
+    }
+
+    const mb64_conveyor_config_t *config = mb64_conveyor_config();
+    struct MarioState *m = get_mario_state_from_object(obj);
+    f32 posX = m != NULL ? m->pos[0] : obj->oPosX;
+    f32 posY = m != NULL ? m->pos[1] : obj->oPosY;
+    f32 posZ = m != NULL ? m->pos[2] : obj->oPosZ;
+    s16 currentAngle = platform->oFaceAngleYaw;
+
+    if (m != NULL) {
+        const u32 actionGroup = m->action & ACT_GROUP_MASK;
+        if (actionGroup == ACT_GROUP_MOVING || actionGroup == ACT_GROUP_STATIONARY) {
+            const f32 perpendicularDistance =
+                (posX - platform->oPosX) * coss(currentAngle) -
+                (posZ - platform->oPosZ) * sins(currentAngle);
+            if (perpendicularDistance < -config->mario_edge_threshold) {
+                currentAngle += 0x2000;
+            } else if (perpendicularDistance > config->mario_edge_threshold) {
+                currentAngle -= 0x2000;
+            }
+        }
+    } else {
+        const f32 perpendicularDistance =
+            (posX - platform->oPosX) * coss(currentAngle) -
+            (posZ - platform->oPosZ) * sins(currentAngle);
+        if (perpendicularDistance < -config->object_edge_threshold) {
+            currentAngle += 0x2000;
+        } else if (perpendicularDistance > config->object_edge_threshold) {
+            currentAngle -= 0x2000;
+        }
+    }
+
+    const f32 xVel = config->speed * sins(currentAngle);
+    const f32 zVel = config->speed * coss(currentAngle);
+    posX += xVel;
+    posZ += zVel;
+
+    if (m != NULL) {
+        m->pos[0] = posX;
+        m->pos[2] = posZ;
+    } else {
+        obj->oPosX = posX;
+        obj->oPosY = posY;
+        obj->oPosZ = posZ;
+    }
+
+    if (m != NULL) {
+        if (platform->oMb64ConveyorVerticalPush > 0 && m->forwardVel < config->max_backward_forward_vel) {
+            m->forwardVel = config->max_backward_forward_vel;
+        }
+
+        const f32 floorHeight = find_floor_height(posX, posY, posZ);
+        if (floorHeight < posY - config->leave_floor_delta &&
+            abs_angle_diff(m->faceAngle[1], currentAngle) > config->leave_floor_angle_threshold &&
+            m->forwardVel > config->leave_floor_forward_vel) {
+            m->forwardVel = config->leave_floor_forward_vel;
+        }
+    }
+
+    return TRUE;
 }
 
 static void mb64_apply_onoff_block_visual(struct Object *obj, bool active) {
@@ -2425,8 +2526,9 @@ static void mb64_apply_conveyor_visual(struct Object *obj) {
         return;
     }
     const u8 effectiveBparam = mb64_conveyor_object_effective_bparam(obj);
+    const u8 visualBparam = mb64_conveyor_object_visual_bparam(obj);
     obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
-        mb64_conveyor_display_list_for_param(effectiveBparam),
+        mb64_conveyor_display_list_for_param(visualBparam),
         LAYER_OPAQUE);
     obj->collisionData = (Collision *) segmented_to_virtual(mb64_conveyor_collision_for_param(effectiveBparam));
     obj->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
@@ -3437,12 +3539,14 @@ void bhv_mb64_noteblock_loop(void) {
 
 void bhv_mb64_conveyor_init(void) {
     o->oAnimState = mb64_conveyor_state(o->oBehParams2ndByte);
+    o->oMb64ConveyorVerticalPush = mb64_conveyor_initial_vertical_push(o->oBehParams2ndByte);
     mb64_apply_conveyor_visual(o);
 }
 
 void bhv_mb64_conveyor_loop(void) {
     if (mb64_conveyor_should_flip_state(o->oAnimState, sMb64PlayOnOff)) {
         o->oFaceAngleYaw += 0x8000;
+        o->oMb64ConveyorVerticalPush *= -1;
         o->oAnimState = sMb64PlayOnOff + 1;
     }
 
@@ -6135,6 +6239,51 @@ static bool mb64_object_is_bully(const struct Object *obj) {
            obj_has_behavior((struct Object *) obj, bhvBigChillBully);
 }
 
+static bool mb64_object_is_authored_bully(const struct Object *obj) {
+    return mb64_integration_is_active() &&
+           obj != NULL &&
+           mb64_object_type_is_bully_variant((u8)obj->oMb64AuthoredType) &&
+           mb64_object_is_bully(obj);
+}
+
+static void mb64_objects_apply_bully_movement_config(struct Object *obj) {
+    const mb64_bully_variant_t *variant =
+        obj != NULL ? mb64_bully_variant_for_type((u8)obj->oMb64AuthoredType) : NULL;
+    const mb64_bully_movement_config_t *config =
+        variant != NULL ? mb64_bully_movement_config(variant->size_param) : NULL;
+    if (obj == NULL || variant == NULL || config == NULL) {
+        return;
+    }
+
+    obj->oWallHitboxRadius = config->wall_hitbox_radius;
+    obj->oGravity = config->gravity;
+    obj->oBounciness = config->bounciness;
+    obj->oDragStrength = config->drag_strength;
+    obj->oFriction = config->friction;
+    obj->oBuoyancy = config->buoyancy;
+}
+
+int mb64_objects_step_authored_bully(struct Object *obj) {
+    if (!mb64_object_is_authored_bully(obj)) {
+        return FALSE;
+    }
+
+    const mb64_bully_variant_t *variant = mb64_bully_variant_for_type((u8)obj->oMb64AuthoredType);
+    const mb64_bully_movement_config_t *config = mb64_bully_movement_config(variant->size_param);
+    const bool wasMidair = obj->oPosY > obj->oFloorHeight + config->midair_floor_delta;
+
+    mb64_objects_apply_bully_movement_config(obj);
+    cur_obj_update_floor_and_walls();
+    cur_obj_move_standard((s16)config->steep_slope_degrees);
+
+    if ((obj->oMoveFlags & (OBJ_MOVE_HIT_EDGE | OBJ_MOVE_HIT_WALL)) &&
+        obj->oAction != BULLY_ACT_KNOCKBACK &&
+        !wasMidair) {
+        obj->oAction = BULLY_ACT_BACK_UP;
+    }
+    return TRUE;
+}
+
 static bool mb64_object_is_dynamic_for_network(const struct Object *obj) {
     if (!mb64_object_is_active(obj)) {
         return false;
@@ -6694,18 +6843,52 @@ static struct Object *mb64_objects_spawn_imbued_coin_drop(struct Object *obj, u1
     return coin;
 }
 
+static struct Object *mb64_objects_find_imbued_trigger_proxy(struct Object *owner) {
+    if (owner == NULL) {
+        return NULL;
+    }
+
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *trigger = &gObjectPool[i];
+        if (trigger->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj_has_behavior(trigger, bhvHiddenStarTrigger) &&
+            trigger->parentObj == owner &&
+            trigger->oMb64AuthoredImbue == MB64_IMBUE_TRIGGER) {
+            return trigger;
+        }
+    }
+    return NULL;
+}
+
+static bool mb64_objects_arm_imbued_trigger_proxy(struct Object *owner) {
+    struct Object *trigger = mb64_objects_find_imbued_trigger_proxy(owner);
+    if (trigger == NULL) {
+        return false;
+    }
+
+    owner->oImbue = MB64_IMBUE_NONE;
+    owner->oMb64AuthoredImbue = MB64_IMBUE_NONE;
+    trigger->oInteractStatus |= INT_STATUS_INTERACTED;
+    trigger->activeFlags &= ~ACTIVE_FLAG_FAR_AWAY;
+    return true;
+}
+
 static struct Object *mb64_objects_drop_imbued_object(struct Object *obj, f32 yOffset) {
     if (obj == NULL || obj->oImbue == MB64_IMBUE_NONE) {
         return NULL;
     }
 
     struct Object *drop = NULL;
+    bool consumed = false;
     struct Object *previous = gCurrentObject;
     gCurrentObject = obj;
 
     switch (obj->oImbue) {
         case MB64_IMBUE_STAR:
             drop = spawn_default_star(obj->oHomeX, obj->oHomeY + yOffset, obj->oHomeZ);
+            break;
+        case MB64_IMBUE_TRIGGER:
+            consumed = mb64_objects_arm_imbued_trigger_proxy(obj);
             break;
         case MB64_IMBUE_ONE_COIN:
             cur_obj_play_sound_2(SOUND_GENERAL_COIN_SPURT);
@@ -6734,6 +6917,8 @@ static struct Object *mb64_objects_drop_imbued_object(struct Object *obj, f32 yO
     if (drop != NULL) {
         drop->oFaceAnglePitch = 0;
         drop->oFaceAngleRoll = 0;
+    }
+    if (drop != NULL || consumed) {
         obj->oImbue = MB64_IMBUE_NONE;
         obj->oMb64AuthoredImbue = MB64_IMBUE_NONE;
     }
@@ -7023,6 +7208,7 @@ void mb64_objects_stage_bully_for_e2e(struct Object *obj, f32 x, f32 y, f32 z, s
     obj->oAction = BULLY_ACT_PATROL;
     obj->oInteractStatus = 0;
     obj->oIntangibleTimer = 0;
+    mb64_objects_apply_bully_movement_config(obj);
     const mb64_bully_variant_t *variant = mb64_bully_variant_for_type((u8)obj->oMb64AuthoredType);
     if (variant != NULL && variant->is_big) {
         obj->oBehParams2ndByte = variant->size_param;

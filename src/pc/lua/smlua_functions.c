@@ -1878,6 +1878,18 @@ int smlua_func_mb64_e2e_start_noteblock_bounce_probe(lua_State* L) {
     return 0;
 }
 
+int smlua_func_mb64_e2e_start_conveyor_motion_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_conveyor_motion_probe();
+    return 0;
+}
+
+int smlua_func_mb64_e2e_start_breakable_secret_trigger_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_breakable_secret_trigger_probe();
+    return 0;
+}
+
 int smlua_func_mb64_e2e_start_woodplat_collision_child_probe(lua_State* L) {
     if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
     mb64_e2e_start_woodplat_collision_child_probe();
@@ -2111,6 +2123,8 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_start_purple_switch_hidden_box_probe", smlua_func_mb64_e2e_start_purple_switch_hidden_box_probe);
     smlua_bind_function(L, "mb64_e2e_start_exclamation_box_content_probe", smlua_func_mb64_e2e_start_exclamation_box_content_probe);
     smlua_bind_function(L, "mb64_e2e_start_noteblock_bounce_probe", smlua_func_mb64_e2e_start_noteblock_bounce_probe);
+    smlua_bind_function(L, "mb64_e2e_start_conveyor_motion_probe", smlua_func_mb64_e2e_start_conveyor_motion_probe);
+    smlua_bind_function(L, "mb64_e2e_start_breakable_secret_trigger_probe", smlua_func_mb64_e2e_start_breakable_secret_trigger_probe);
     smlua_bind_function(L, "mb64_e2e_start_woodplat_collision_child_probe", smlua_func_mb64_e2e_start_woodplat_collision_child_probe);
     smlua_bind_function(L, "mb64_e2e_start_woodplat_water_probe", smlua_func_mb64_e2e_start_woodplat_water_probe);
     smlua_bind_function(L, "mb64_e2e_start_showrunner_child_probe", smlua_func_mb64_e2e_start_showrunner_child_probe);

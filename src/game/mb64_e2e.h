@@ -35,6 +35,8 @@ void mb64_e2e_start_all_stars_exit_prompt_probe(void);
 void mb64_e2e_start_purple_switch_hidden_box_probe(void);
 void mb64_e2e_start_exclamation_box_content_probe(void);
 void mb64_e2e_start_noteblock_bounce_probe(void);
+void mb64_e2e_start_conveyor_motion_probe(void);
+void mb64_e2e_start_breakable_secret_trigger_probe(void);
 void mb64_e2e_start_woodplat_collision_child_probe(void);
 void mb64_e2e_start_woodplat_water_probe(void);
 void mb64_e2e_start_showrunner_child_probe(void);

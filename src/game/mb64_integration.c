@@ -59,6 +59,7 @@ static bool sMb64SavedFixCollisionBugsValid = false;
 static u8 sMb64SavedFixCollisionBugs = 0;
 static u64 sMb64CollectedStarMask = 0;
 static bool sMb64AllStarsExitPromptActive = false;
+static bool sMb64AllStarsExitPromptOpened = false;
 static u64 sMb64AreaUpdateStartUs = 0;
 static u64 sMb64AreaUpdateUsTotal = 0;
 static u64 sMb64ObjectVisualsUsTotal = 0;
@@ -129,6 +130,7 @@ static void mb64_integration_restore_collision_selection(void) {
 static void mb64_integration_reset_star_collection(void) {
     sMb64CollectedStarMask = 0;
     sMb64AllStarsExitPromptActive = false;
+    sMb64AllStarsExitPromptOpened = false;
     for (s32 i = 0; i < MAX_PLAYERS; i++) {
         gMarioStates[i].numStars = 0;
     }
@@ -183,15 +185,22 @@ bool mb64_integration_try_start_all_stars_exit_prompt(struct MarioState *m) {
         "Congratulations!\n"
         "Would you like to exit?";
 
-    if (m == NULL || m->playerIndex != 0 || !mb64_integration_all_stars_collected()) {
+    sMb64AllStarsExitPromptOpened = false;
+    if (m == NULL || m->playerIndex != 0 || !mb64_integration_all_stars_collected() ||
+        get_dialog_id() != DIALOG_NONE) {
         return false;
     }
 
     enable_time_stop_if_alone();
-    create_dialog_box_with_response_override(gBehaviorValues.dialogs.CollectedStarDialog,
-                                             sAllStarsExitPrompt);
-    sMb64AllStarsExitPromptActive = true;
-    return true;
+    if (!try_create_dialog_box_with_response_override(gBehaviorValues.dialogs.CollectedStarDialog,
+                                                      sAllStarsExitPrompt)) {
+        disable_time_stop();
+        return false;
+    }
+
+    sMb64AllStarsExitPromptOpened = get_dialog_id() == gBehaviorValues.dialogs.CollectedStarDialog;
+    sMb64AllStarsExitPromptActive = sMb64AllStarsExitPromptOpened;
+    return sMb64AllStarsExitPromptOpened;
 }
 
 bool mb64_integration_handle_all_stars_exit_response(struct MarioState *m) {
@@ -208,6 +217,10 @@ bool mb64_integration_handle_all_stars_exit_response(struct MarioState *m) {
         m->actionState = 2;
     }
     return true;
+}
+
+bool mb64_integration_all_stars_exit_prompt_opened(void) {
+    return sMb64AllStarsExitPromptOpened;
 }
 
 enum Mb64BackgroundSlot {

@@ -954,6 +954,10 @@ local function update_selector()
                     mb64_e2e_start_exclamation_box_content_probe()
                 elseif command:match("^noteblock%-bounce%-probe") ~= nil and mb64_e2e_start_noteblock_bounce_probe ~= nil then
                     mb64_e2e_start_noteblock_bounce_probe()
+                elseif command:match("^conveyor%-motion%-probe") ~= nil and mb64_e2e_start_conveyor_motion_probe ~= nil then
+                    mb64_e2e_start_conveyor_motion_probe()
+                elseif command:match("^breakable%-secret%-trigger%-probe") ~= nil and mb64_e2e_start_breakable_secret_trigger_probe ~= nil then
+                    mb64_e2e_start_breakable_secret_trigger_probe()
                 elseif command:match("^woodplat%-collision%-child%-probe:water") ~= nil and mb64_e2e_start_woodplat_water_probe ~= nil then
                     mb64_e2e_start_woodplat_water_probe()
                 elseif command:match("^woodplat%-collision%-child%-probe") ~= nil and mb64_e2e_start_woodplat_collision_child_probe ~= nil then

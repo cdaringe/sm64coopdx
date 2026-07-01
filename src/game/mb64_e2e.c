@@ -89,6 +89,10 @@ extern u32 perform_water_step(struct MarioState *m);
 #define MB64_E2E_NOTEBLOCK_PROBE_FRAMES 90
 #define MB64_E2E_NOTEBLOCK_PRIME_FRAMES 12
 #define MB64_E2E_NOTEBLOCK_BOUNCE_GAP_TOLERANCE 2.0f
+#define MB64_E2E_CONVEYOR_MOTION_PROBE_FRAMES 45
+#define MB64_E2E_CONVEYOR_MOTION_MIN_DISTANCE 60.0f
+#define MB64_E2E_CONVEYOR_FLAT_TOP_Y_OFFSET 256.0f
+#define MB64_E2E_BREAKABLE_SECRET_TRIGGER_PROBE_FRAMES 80
 #define MB64_E2E_THWOMP_LOOT_COIN_Y_OFFSET 520.0f
 #define MB64_E2E_THWOMP_LOOT_COIN_Z_OFFSET 220.0f
 #define MB64_E2E_THWOMP_LOOT_COIN_SCALE 1.25f
@@ -493,6 +497,7 @@ static s32 sMb64E2eAllStarsPromptProbeMarioActionState = 0;
 static s32 sMb64E2eAllStarsPromptProbeMarioActionTimer = 0;
 static u32 sMb64E2eAllStarsPromptProbeTimeStopState = 0;
 static s32 sMb64E2eAllStarsPromptProbeInteractResult = 0;
+static s32 sMb64E2eAllStarsPromptProbeMb64PromptOpened = 0;
 static s32 sMb64E2ePurpleSwitchBoxProbePassed = -1;
 static s32 sMb64E2ePurpleSwitchBoxProbeFrames = 0;
 static s32 sMb64E2ePurpleSwitchBoxProbeSwitches = 0;
@@ -566,6 +571,31 @@ static s32 sMb64E2eOnOffBlockProbeAnimState = -1;
 static s32 sMb64E2eOnOffBlockProbeActiveFlags = 0;
 static s32 sMb64E2eOnOffBlockOverlayFrames = 0;
 static struct Object *sMb64E2eOnOffBlockProbeBlock = NULL;
+static s32 sMb64E2eConveyorMotionProbePassed = -1;
+static s32 sMb64E2eConveyorMotionProbeStarted = 0;
+static s32 sMb64E2eConveyorMotionProbeFrames = 0;
+static s32 sMb64E2eConveyorMotionProbeFloorIsConveyor = 0;
+static s32 sMb64E2eConveyorMotionProbePlatformIsConveyor = 0;
+static s32 sMb64E2eConveyorMotionProbeAnimBefore = -1;
+static s32 sMb64E2eConveyorMotionProbeAnimAfter = -1;
+static s32 sMb64E2eConveyorMotionProbeVisualState = -1;
+static s32 sMb64E2eConveyorMotionProbeSurfaceType = -1;
+static f32 sMb64E2eConveyorMotionProbeStartX = 0.0f;
+static f32 sMb64E2eConveyorMotionProbeStartZ = 0.0f;
+static f32 sMb64E2eConveyorMotionProbeEndX = 0.0f;
+static f32 sMb64E2eConveyorMotionProbeEndZ = 0.0f;
+static f32 sMb64E2eConveyorMotionProbeDistance = 0.0f;
+static struct Object *sMb64E2eConveyorMotionProbeObject = NULL;
+static s32 sMb64E2eBreakableSecretTriggerProbePassed = -1;
+static s32 sMb64E2eBreakableSecretTriggerProbeStarted = 0;
+static s32 sMb64E2eBreakableSecretTriggerProbeFrames = 0;
+static s32 sMb64E2eBreakableSecretTriggerProbeCounterBefore = -1;
+static s32 sMb64E2eBreakableSecretTriggerProbeCounterAfter = -1;
+static s32 sMb64E2eBreakableSecretTriggerProbeLockedBefore = -1;
+static s32 sMb64E2eBreakableSecretTriggerProbeLiveTriggersAfter = -1;
+static s32 sMb64E2eBreakableSecretTriggerProbeOwnerImbueAfter = -1;
+static s32 sMb64E2eBreakableSecretTriggerProbeBoxActiveAfter = -1;
+static struct Object *sMb64E2eBreakableSecretTriggerProbeBox = NULL;
 static s32 sMb64E2eWoodplatProbePassed = -1;
 static s32 sMb64E2eWoodplatProbeStarted = 0;
 static s32 sMb64E2eWoodplatProbeFrames = 0;
@@ -672,6 +702,8 @@ static bool mb64_e2e_probe_purple_switch_hidden_boxes(void);
 static bool mb64_e2e_probe_exclamation_box_contents(void);
 static bool mb64_e2e_probe_noteblock_bounce(void);
 static bool mb64_e2e_probe_onoff_block_collision(void);
+static bool mb64_e2e_probe_conveyor_motion(void);
+static bool mb64_e2e_probe_breakable_secret_trigger(void);
 static bool mb64_e2e_probe_woodplat_collision_child(void);
 static bool mb64_e2e_probe_woodplat_water(void);
 static bool mb64_e2e_probe_pole_climb(void);
@@ -706,6 +738,8 @@ static void mb64_e2e_update_noteblock_bounce(void);
 static void mb64_e2e_stage_noteblock_bounce(struct Object *block);
 static void mb64_e2e_prepare_noteblock_bounce_for_area_update(void);
 static void mb64_e2e_update_onoff_block_collision(void);
+static void mb64_e2e_update_conveyor_motion(void);
+static void mb64_e2e_update_breakable_secret_trigger(void);
 static void mb64_e2e_update_woodplat_collision_child(void);
 static void mb64_e2e_update_woodplat_water(void);
 static void mb64_e2e_update_pole_climb(void);
@@ -967,6 +1001,18 @@ void mb64_e2e_start_noteblock_bounce_probe(void) {
     mb64_e2e_probe_noteblock_bounce();
 }
 
+void mb64_e2e_start_conveyor_motion_probe(void) {
+    mb64_e2e_record_lua_command("conveyor-motion-probe");
+    mb64_e2e_mark_runtime_proof_target("conveyor_motion");
+    mb64_e2e_probe_conveyor_motion();
+}
+
+void mb64_e2e_start_breakable_secret_trigger_probe(void) {
+    mb64_e2e_record_lua_command("breakable-secret-trigger-probe");
+    mb64_e2e_mark_runtime_proof_target("breakable_secret_trigger");
+    mb64_e2e_probe_breakable_secret_trigger();
+}
+
 void mb64_e2e_start_woodplat_collision_child_probe(void) {
     mb64_e2e_record_lua_command("woodplat-collision-child-probe");
     mb64_e2e_mark_runtime_proof_target("woodplat_collision_child");
@@ -1061,6 +1107,8 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_exclamation_box_content_envfx_restore();
     mb64_e2e_update_noteblock_bounce();
     mb64_e2e_update_onoff_block_collision();
+    mb64_e2e_update_conveyor_motion();
+    mb64_e2e_update_breakable_secret_trigger();
     mb64_e2e_update_woodplat_collision_child();
     mb64_e2e_update_woodplat_water();
     mb64_e2e_update_water_behavior_traversal();
@@ -1937,6 +1985,7 @@ void mb64_e2e_write_state(void) {
             "all_stars_exit_prompt_probe_mario_action_timer %d\n"
             "all_stars_exit_prompt_probe_time_stop_state %u\n"
             "all_stars_exit_prompt_probe_interact_result %d\n"
+            "all_stars_exit_prompt_probe_mb64_prompt_opened %d\n"
             "mb64_network_loading_active %d\n"
             "mb64_network_loading_version %d\n"
             "mb64_network_loading_downloaded_bytes %u\n"
@@ -1995,6 +2044,27 @@ void mb64_e2e_write_state(void) {
             "onoff_block_probe_block_z %.3f\n"
             "onoff_block_probe_anim_state %d\n"
             "onoff_block_probe_active_flags %d\n"
+            "conveyor_motion_probe_passed %d\n"
+            "conveyor_motion_probe_started %d\n"
+            "conveyor_motion_probe_floor_is_conveyor %d\n"
+            "conveyor_motion_probe_platform_is_conveyor %d\n"
+            "conveyor_motion_probe_anim_before %d\n"
+            "conveyor_motion_probe_anim_after %d\n"
+            "conveyor_motion_probe_visual_state %d\n"
+            "conveyor_motion_probe_surface_type %d\n"
+            "conveyor_motion_probe_start_x %.3f\n"
+            "conveyor_motion_probe_start_z %.3f\n"
+            "conveyor_motion_probe_end_x %.3f\n"
+            "conveyor_motion_probe_end_z %.3f\n"
+            "conveyor_motion_probe_distance %.3f\n"
+            "breakable_secret_trigger_probe_passed %d\n"
+            "breakable_secret_trigger_probe_started %d\n"
+            "breakable_secret_trigger_probe_counter_before %d\n"
+            "breakable_secret_trigger_probe_counter_after %d\n"
+            "breakable_secret_trigger_probe_locked_before %d\n"
+            "breakable_secret_trigger_probe_live_triggers_after %d\n"
+            "breakable_secret_trigger_probe_owner_imbue_after %d\n"
+            "breakable_secret_trigger_probe_box_active_after %d\n"
             "woodplat_probe_passed %d\n"
             "woodplat_probe_started %d\n"
             "woodplat_probe_controllers %d\n"
@@ -2483,6 +2553,7 @@ void mb64_e2e_write_state(void) {
             sMb64E2eAllStarsPromptProbeMarioActionTimer,
             sMb64E2eAllStarsPromptProbeTimeStopState,
             sMb64E2eAllStarsPromptProbeInteractResult,
+            sMb64E2eAllStarsPromptProbeMb64PromptOpened,
             sMb64E2eNetworkLoadingActive,
             sMb64E2eNetworkLoadingVersion,
             sMb64E2eNetworkLoadingDownloadedBytes,
@@ -2541,6 +2612,27 @@ void mb64_e2e_write_state(void) {
             (double)sMb64E2eOnOffBlockProbeBlockZ,
             sMb64E2eOnOffBlockProbeAnimState,
             sMb64E2eOnOffBlockProbeActiveFlags,
+            sMb64E2eConveyorMotionProbePassed,
+            sMb64E2eConveyorMotionProbeStarted,
+            sMb64E2eConveyorMotionProbeFloorIsConveyor,
+            sMb64E2eConveyorMotionProbePlatformIsConveyor,
+            sMb64E2eConveyorMotionProbeAnimBefore,
+            sMb64E2eConveyorMotionProbeAnimAfter,
+            sMb64E2eConveyorMotionProbeVisualState,
+            sMb64E2eConveyorMotionProbeSurfaceType,
+            (double)sMb64E2eConveyorMotionProbeStartX,
+            (double)sMb64E2eConveyorMotionProbeStartZ,
+            (double)sMb64E2eConveyorMotionProbeEndX,
+            (double)sMb64E2eConveyorMotionProbeEndZ,
+            (double)sMb64E2eConveyorMotionProbeDistance,
+            sMb64E2eBreakableSecretTriggerProbePassed,
+            sMb64E2eBreakableSecretTriggerProbeStarted,
+            sMb64E2eBreakableSecretTriggerProbeCounterBefore,
+            sMb64E2eBreakableSecretTriggerProbeCounterAfter,
+            sMb64E2eBreakableSecretTriggerProbeLockedBefore,
+            sMb64E2eBreakableSecretTriggerProbeLiveTriggersAfter,
+            sMb64E2eBreakableSecretTriggerProbeOwnerImbueAfter,
+            sMb64E2eBreakableSecretTriggerProbeBoxActiveAfter,
             sMb64E2eWoodplatProbePassed,
             sMb64E2eWoodplatProbeStarted,
             sMb64E2eWoodplatProbeControllers,
@@ -3805,6 +3897,11 @@ static void mb64_e2e_reset_runtime_proof_state(void) {
     sMb64E2eFocusThwompStageActive = false;
     sMb64E2eFocusMarioPlaced = false;
     sMb64E2eGameplayReleaseFrames = 0;
+    sMb64E2eConveyorMotionProbeFrames = 0;
+    sMb64E2eConveyorMotionProbeObject = NULL;
+    sMb64E2eBreakableSecretTriggerProbeFrames = 0;
+    sMb64E2eBreakableSecretTriggerProbeBox = NULL;
+    mb64_objects_e2e_set_onoff_state(MB64_ONOFF_COLOR_RED);
     sMb64E2eFocusLiveBullyYaw = 0x8000;
     gOverrideFOV = 0.0f;
     mb64_objects_restore_e2e_visibility();
@@ -7522,6 +7619,130 @@ static void mb64_e2e_update_secret_star(void) {
     }
 }
 
+static const mb64_obj_t *mb64_e2e_find_breakable_secret_box_authored(void) {
+    if (gMb64Level == NULL || gMb64Level->objects == NULL) {
+        return NULL;
+    }
+    const mb64_obj_t *best = NULL;
+    for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
+        const mb64_obj_t *obj = &gMb64Level->objects[i];
+        if (obj->type == MB64_OBJECT_TYPE_BBOX_NORMAL &&
+            obj->imbue == MB64_IMBUE_TRIGGER &&
+            (best == NULL || obj->y > best->y)) {
+            best = obj;
+        }
+    }
+    return best;
+}
+
+static bool mb64_e2e_probe_breakable_secret_trigger(void) {
+    sMb64E2eBreakableSecretTriggerProbePassed = -1;
+    sMb64E2eBreakableSecretTriggerProbeStarted = 1;
+    sMb64E2eBreakableSecretTriggerProbeFrames = MB64_E2E_BREAKABLE_SECRET_TRIGGER_PROBE_FRAMES;
+    sMb64E2eBreakableSecretTriggerProbeCounterBefore = -1;
+    sMb64E2eBreakableSecretTriggerProbeCounterAfter = -1;
+    sMb64E2eBreakableSecretTriggerProbeLockedBefore = mb64_e2e_count_locked_secret_star_triggers();
+    sMb64E2eBreakableSecretTriggerProbeLiveTriggersAfter = count_objects_with_behavior(bhvHiddenStarTrigger);
+    sMb64E2eBreakableSecretTriggerProbeOwnerImbueAfter = -1;
+    sMb64E2eBreakableSecretTriggerProbeBoxActiveAfter = -1;
+    sMb64E2eBreakableSecretTriggerProbeBox = NULL;
+
+    const mb64_obj_t *authored = mb64_e2e_find_breakable_secret_box_authored();
+    struct Object *hiddenStar = mb64_e2e_first_object_with_behavior(bhvHiddenStar);
+    if (authored == NULL || hiddenStar == NULL || gMarioState == NULL || gMarioObject == NULL) {
+        sMb64E2eBreakableSecretTriggerProbePassed = 0;
+        printf("[MB64_E2E] breakable secret trigger probe failed to start authored=%d hidden_star=%d mario=%d object=%d\n",
+               authored != NULL,
+               hiddenStar != NULL,
+               gMarioState != NULL,
+               gMarioObject != NULL);
+        return false;
+    }
+
+    const f32 boxX = mb64_e2e_grid_x(authored->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 boxY = mb64_e2e_object_y(authored->y);
+    const f32 boxZ = mb64_e2e_grid_z(authored->z) + MB64_E2E_TILE_HALF_SCALE;
+    struct Object *box = mb64_objects_find_nearest_authored_type(
+        MB64_OBJECT_TYPE_BBOX_NORMAL, boxX, boxY, boxZ);
+    if (box == NULL || box->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        sMb64E2eBreakableSecretTriggerProbePassed = 0;
+        printf("[MB64_E2E] breakable secret trigger probe failed to find live box grid=(%u,%u,%u)\n",
+               authored->x, authored->y, authored->z);
+        return false;
+    }
+
+    sMb64E2eBreakableSecretTriggerProbeBox = box;
+    sMb64E2eBreakableSecretTriggerProbeCounterBefore = hiddenStar->oHiddenStarTriggerCounter;
+    sMb64E2eBreakableSecretTriggerProbeOwnerImbueAfter = box->oMb64AuthoredImbue;
+    sMb64E2eBreakableSecretTriggerProbeBoxActiveAfter = 1;
+
+    mb64_e2e_restore_mario_state();
+    Vec3f pos = { box->oPosX - 220.0f, box->oPosY + 90.0f, box->oPosZ + 220.0f };
+    mb64_e2e_place_mario_exact(pos, 0x2000);
+    vec3f_set(sMb64E2eFocusPoint, box->oPosX, box->oPosY + 110.0f, box->oPosZ);
+    vec3f_set(sMb64E2eFocusMarioPoint, gMarioState->pos[0], gMarioState->pos[1], gMarioState->pos[2]);
+    vec3f_set(sMb64E2eFocusCameraOffset, 540.0f, 280.0f, 700.0f);
+    sMb64E2eFocusMarioActive = true;
+    sMb64E2eFocusMarioPlaced = true;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "breakable_secret_trigger");
+    mb64_e2e_ack_focus("breakable_secret_trigger");
+
+    box->oSyncDeath = TRUE;
+    box->oInteractStatus |= INT_STATUS_INTERACTED | INT_STATUS_WAS_ATTACKED;
+    printf("[MB64_E2E] breakable secret trigger probe started box=(%.1f,%.1f,%.1f) counter=%d locked=%d imbue=%d\n",
+           (double)box->oPosX,
+           (double)box->oPosY,
+           (double)box->oPosZ,
+           sMb64E2eBreakableSecretTriggerProbeCounterBefore,
+           sMb64E2eBreakableSecretTriggerProbeLockedBefore,
+           box->oMb64AuthoredImbue);
+    return true;
+}
+
+static void mb64_e2e_update_breakable_secret_trigger(void) {
+    if (sMb64E2eBreakableSecretTriggerProbeFrames <= 0 ||
+        sMb64E2eBreakableSecretTriggerProbePassed >= 0) {
+        return;
+    }
+
+    struct Object *box = sMb64E2eBreakableSecretTriggerProbeBox;
+    struct Object *hiddenStar = mb64_e2e_first_object_with_behavior(bhvHiddenStar);
+    if (hiddenStar != NULL) {
+        sMb64E2eBreakableSecretTriggerProbeCounterAfter = hiddenStar->oHiddenStarTriggerCounter;
+    }
+    sMb64E2eBreakableSecretTriggerProbeLiveTriggersAfter = count_objects_with_behavior(bhvHiddenStarTrigger);
+    if (box != NULL) {
+        sMb64E2eBreakableSecretTriggerProbeOwnerImbueAfter = box->oMb64AuthoredImbue;
+        sMb64E2eBreakableSecretTriggerProbeBoxActiveAfter =
+            box->activeFlags != ACTIVE_FLAG_DEACTIVATED ? 1 : 0;
+    }
+
+    const bool passed =
+        sMb64E2eBreakableSecretTriggerProbeCounterBefore >= 0 &&
+        sMb64E2eBreakableSecretTriggerProbeCounterAfter ==
+            sMb64E2eBreakableSecretTriggerProbeCounterBefore + 1 &&
+        sMb64E2eBreakableSecretTriggerProbeOwnerImbueAfter == MB64_IMBUE_NONE &&
+        sMb64E2eBreakableSecretTriggerProbeBoxActiveAfter == 0;
+    if (passed) {
+        sMb64E2eBreakableSecretTriggerProbePassed = 1;
+    } else if (--sMb64E2eBreakableSecretTriggerProbeFrames <= 0) {
+        sMb64E2eBreakableSecretTriggerProbePassed = 0;
+    }
+
+    if (sMb64E2eBreakableSecretTriggerProbePassed >= 0) {
+        printf("[MB64_E2E] breakable secret trigger probe passed=%d counter=%d->%d locked_before=%d live_triggers=%d owner_imbue=%d box_active=%d\n",
+               sMb64E2eBreakableSecretTriggerProbePassed,
+               sMb64E2eBreakableSecretTriggerProbeCounterBefore,
+               sMb64E2eBreakableSecretTriggerProbeCounterAfter,
+               sMb64E2eBreakableSecretTriggerProbeLockedBefore,
+               sMb64E2eBreakableSecretTriggerProbeLiveTriggersAfter,
+               sMb64E2eBreakableSecretTriggerProbeOwnerImbueAfter,
+               sMb64E2eBreakableSecretTriggerProbeBoxActiveAfter);
+    }
+}
+
 static bool mb64_e2e_probe_star_collection(void) {
     sMb64E2eStarCollectionProbePassed = 0;
     sMb64E2eStarCollectionProbeFrames = 0;
@@ -7658,6 +7879,7 @@ static bool mb64_e2e_probe_all_stars_exit_prompt(void) {
     sMb64E2eAllStarsPromptProbeMarioActionTimer = gMarioState != NULL ? gMarioState->actionTimer : 0;
     sMb64E2eAllStarsPromptProbeTimeStopState = gTimeStopState;
     sMb64E2eAllStarsPromptProbeInteractResult = 0;
+    sMb64E2eAllStarsPromptProbeMb64PromptOpened = 0;
 
     const mb64_obj_t *authoredStar = mb64_e2e_first_authored_object(MB64_OBJECT_TYPE_STAR);
     if (authoredStar == NULL || gMarioState == NULL || gMarioObject == NULL ||
@@ -7721,6 +7943,8 @@ static bool mb64_e2e_probe_all_stars_exit_prompt(void) {
     sMb64E2eAllStarsPromptProbeMarioActionState = gMarioState->actionState;
     sMb64E2eAllStarsPromptProbeMarioActionTimer = gMarioState->actionTimer;
     sMb64E2eAllStarsPromptProbeTimeStopState = gTimeStopState;
+    sMb64E2eAllStarsPromptProbeMb64PromptOpened =
+        mb64_integration_all_stars_exit_prompt_opened() ? 1 : 0;
     sMb64E2eAllStarsPromptProbePassed = -1;
     sMb64E2eAllStarsPromptProbeFrames = 1;
     printf("[MB64_E2E] all stars exit prompt probe started total=%d final_index=%d count_before=%d interact=%d action=%u timer=%d time_stop=%u\n",
@@ -7750,6 +7974,8 @@ static void mb64_e2e_update_all_stars_exit_prompt(void) {
     sMb64E2eAllStarsPromptProbeMarioActionTimer =
         gMarioState != NULL ? gMarioState->actionTimer : 0;
     sMb64E2eAllStarsPromptProbeTimeStopState = gTimeStopState;
+    sMb64E2eAllStarsPromptProbeMb64PromptOpened =
+        mb64_integration_all_stars_exit_prompt_opened() ? 1 : 0;
 
     const bool promptOpen =
         sMb64E2eAllStarsPromptProbeTotal > 0 &&
@@ -7758,6 +7984,7 @@ static void mb64_e2e_update_all_stars_exit_prompt(void) {
         sMb64E2eAllStarsPromptProbeCountAfter == sMb64E2eAllStarsPromptProbeTotal &&
         sMb64E2eAllStarsPromptProbeAllCollected == 1 &&
         sMb64E2eAllStarsPromptProbeDialogId != DIALOG_NONE &&
+        sMb64E2eAllStarsPromptProbeMb64PromptOpened == 1 &&
         sMb64E2eAllStarsPromptProbeDialogResponse == 0 &&
         sMb64E2eAllStarsPromptProbeInteractResult == 1 &&
         sMb64E2eAllStarsPromptProbeMarioAction == ACT_STAR_DANCE_NO_EXIT &&
@@ -7768,7 +7995,7 @@ static void mb64_e2e_update_all_stars_exit_prompt(void) {
 
     sMb64E2eAllStarsPromptProbePassed = promptOpen ? 1 : 0;
     sMb64E2eAllStarsPromptProbeFrames = 0;
-    printf("[MB64_E2E] all stars exit prompt probe passed=%d total=%d final_index=%d count=%d->%d all_collected=%d dialog=%d response=%d interact=%d action=%u state=%d timer=%d time_stop=%u\n",
+    printf("[MB64_E2E] all stars exit prompt probe passed=%d total=%d final_index=%d count=%d->%d all_collected=%d dialog=%d mb64_prompt=%d response=%d interact=%d action=%u state=%d timer=%d time_stop=%u\n",
            sMb64E2eAllStarsPromptProbePassed,
            sMb64E2eAllStarsPromptProbeTotal,
            sMb64E2eAllStarsPromptProbeFinalIndex,
@@ -7776,6 +8003,7 @@ static void mb64_e2e_update_all_stars_exit_prompt(void) {
            sMb64E2eAllStarsPromptProbeCountAfter,
            sMb64E2eAllStarsPromptProbeAllCollected,
            sMb64E2eAllStarsPromptProbeDialogId,
+           sMb64E2eAllStarsPromptProbeMb64PromptOpened,
            sMb64E2eAllStarsPromptProbeDialogResponse,
            sMb64E2eAllStarsPromptProbeInteractResult,
            sMb64E2eAllStarsPromptProbeMarioAction,
@@ -8828,20 +9056,30 @@ static f32 mb64_e2e_woodplat_expected_height(struct Object *controller) {
     return height;
 }
 
-static struct Object *mb64_e2e_first_woodplat_controller(void) {
+static bool mb64_e2e_woodplat_controller_matches(struct Object *obj, bool requiresWaterPhysics) {
+    if (obj == NULL) {
+        return false;
+    }
+    return !requiresWaterPhysics ||
+        mb64_woodplat_should_use_water_physics(obj->oBehParams2ndByte);
+}
+
+static struct Object *mb64_e2e_first_woodplat_controller(bool requiresWaterPhysics) {
     uintptr_t *woodplatBehavior = segmented_to_virtual(bhvMb64WoodPlat);
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
         struct Object *obj = &gObjectPool[i];
         if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
             obj->behavior == woodplatBehavior &&
-            !obj->oWoodPlatIsStacked) {
+            !obj->oWoodPlatIsStacked &&
+            mb64_e2e_woodplat_controller_matches(obj, requiresWaterPhysics)) {
             return obj;
         }
     }
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
         struct Object *obj = &gObjectPool[i];
         if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
-            obj->behavior == woodplatBehavior) {
+            obj->behavior == woodplatBehavior &&
+            mb64_e2e_woodplat_controller_matches(obj, requiresWaterPhysics)) {
             return obj;
         }
     }
@@ -8889,7 +9127,7 @@ static void mb64_e2e_force_load_woodplat_collision(struct Object *child) {
 static void mb64_e2e_sample_woodplat_collision_child(void) {
     uintptr_t *controllerBehavior = segmented_to_virtual(bhvMb64WoodPlat);
     uintptr_t *childBehavior = segmented_to_virtual(bhvMb64WoodPlatCol);
-    struct Object *controller = mb64_e2e_first_woodplat_controller();
+    struct Object *controller = mb64_e2e_first_woodplat_controller(true);
     struct Object *child = mb64_e2e_woodplat_collision_child(controller);
     struct Surface *floor = NULL;
 
@@ -9053,6 +9291,163 @@ static void mb64_e2e_update_onoff_block_collision(void) {
     }
 }
 
+static void mb64_e2e_force_load_conveyor_collision(struct Object *conveyor) {
+    if (conveyor == NULL || conveyor->collisionData == NULL) { return; }
+    conveyor->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    conveyor->oCollisionDistance = 2048.0f;
+    conveyor->oDistanceToMario = 0.0f;
+    conveyor->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+    conveyor->oRoom = -1;
+    struct Object *previous = gCurrentObject;
+    gCurrentObject = conveyor;
+    load_object_collision_model();
+    if (conveyor->numSurfaces < 12) {
+        load_object_collision_model();
+    }
+    gCurrentObject = previous;
+}
+
+static bool mb64_e2e_probe_conveyor_motion(void) {
+    sMb64E2eConveyorMotionProbePassed = -1;
+    sMb64E2eConveyorMotionProbeStarted = 1;
+    sMb64E2eConveyorMotionProbeFrames = MB64_E2E_CONVEYOR_MOTION_PROBE_FRAMES;
+    sMb64E2eConveyorMotionProbeFloorIsConveyor = 0;
+    sMb64E2eConveyorMotionProbePlatformIsConveyor = 0;
+    sMb64E2eConveyorMotionProbeAnimBefore = -1;
+    sMb64E2eConveyorMotionProbeAnimAfter = -1;
+    sMb64E2eConveyorMotionProbeVisualState = -1;
+    sMb64E2eConveyorMotionProbeSurfaceType = -1;
+    sMb64E2eConveyorMotionProbeDistance = 0.0f;
+    sMb64E2eConveyorMotionProbeObject = NULL;
+
+    if (gMarioState == NULL || gMarioObject == NULL) {
+        sMb64E2eConveyorMotionProbePassed = 0;
+        return false;
+    }
+
+    f32 stageX = gMarioState->pos[0] + 420.0f;
+    f32 stageY = gMarioState->pos[1] + 120.0f;
+    f32 stageZ = gMarioState->pos[2] + 420.0f;
+    f32 spawnX = stageX;
+    f32 spawnY = stageY;
+    f32 spawnZ = stageZ;
+    mb64_collision_last_spawn_pos(&spawnX, &spawnY, &spawnZ);
+    stageX = spawnX + 420.0f;
+    stageY = spawnY + 180.0f;
+    stageZ = spawnZ + 420.0f;
+
+    const u8 bparam = mb64_conveyor_bparam(MB64_CONVEYOR_SHAPE_FLAT, MB64_CONVEYOR_STATE_RED);
+    struct Object *conveyor = mb64_objects_stage_conveyor_for_e2e(bparam, stageX, stageY, stageZ, 0);
+    if (conveyor == NULL) {
+        sMb64E2eConveyorMotionProbePassed = 0;
+        return false;
+    }
+
+    sMb64E2eConveyorMotionProbeObject = conveyor;
+    conveyor->oAnimState = MB64_CONVEYOR_STATE_RED;
+    mb64_objects_e2e_set_onoff_state(MB64_ONOFF_COLOR_BLUE);
+    sMb64E2eConveyorMotionProbeAnimBefore = conveyor->oAnimState;
+
+    mb64_e2e_force_load_conveyor_collision(conveyor);
+
+    struct Surface *floor = NULL;
+    f32 floorHeight = find_floor(stageX, stageY + 260.0f, stageZ, &floor);
+    if (floor == NULL || floor->object != conveyor) {
+        floorHeight = stageY + MB64_E2E_CONVEYOR_FLAT_TOP_Y_OFFSET;
+    }
+
+    Vec3f pos = { stageX, floorHeight + 2.0f, stageZ };
+    mb64_e2e_place_mario_exact(pos, 0);
+    gMarioState->vel[0] = 0.0f;
+    gMarioState->vel[1] = 0.0f;
+    gMarioState->vel[2] = 0.0f;
+    gMarioState->forwardVel = 0.0f;
+    gMarioState->faceAngle[1] = 0;
+    gMarioState->health = 0x880;
+    gMarioState->hurtCounter = 0;
+    gMarioState->healCounter = 0;
+    set_mario_action(gMarioState, ACT_IDLE, 0);
+
+    sMb64E2eConveyorMotionProbeStartX = gMarioState->pos[0];
+    sMb64E2eConveyorMotionProbeStartZ = gMarioState->pos[2];
+    sMb64E2eConveyorMotionProbeEndX = sMb64E2eConveyorMotionProbeStartX;
+    sMb64E2eConveyorMotionProbeEndZ = sMb64E2eConveyorMotionProbeStartZ;
+
+    vec3f_set(sMb64E2eFocusPoint, stageX, floorHeight + 95.0f, stageZ);
+    vec3f_set(sMb64E2eFocusMarioPoint, gMarioState->pos[0], gMarioState->pos[1], gMarioState->pos[2]);
+    vec3f_set(sMb64E2eFocusCameraOffset, 540.0f, 300.0f, 660.0f);
+    sMb64E2eFocusMarioActive = true;
+    sMb64E2eFocusMarioPlaced = true;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "conveyor_motion");
+    mb64_e2e_ack_focus("conveyor_motion");
+
+    printf("[MB64_E2E] conveyor motion probe started conveyor=(%.1f,%.1f,%.1f) mario=(%.1f,%.1f,%.1f) anim=%d\n",
+           (double)conveyor->oPosX,
+           (double)conveyor->oPosY,
+           (double)conveyor->oPosZ,
+           (double)gMarioState->pos[0],
+           (double)gMarioState->pos[1],
+           (double)gMarioState->pos[2],
+           conveyor->oAnimState);
+    return true;
+}
+
+static void mb64_e2e_update_conveyor_motion(void) {
+    if (sMb64E2eConveyorMotionProbeFrames <= 0 ||
+        sMb64E2eConveyorMotionProbePassed >= 0 ||
+        gMarioState == NULL) {
+        return;
+    }
+
+    struct Object *conveyor = sMb64E2eConveyorMotionProbeObject;
+    if (conveyor == NULL || conveyor->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        sMb64E2eConveyorMotionProbePassed = 0;
+    } else {
+        sMb64E2eConveyorMotionProbeAnimAfter = conveyor->oAnimState;
+        sMb64E2eConveyorMotionProbeVisualState =
+            mb64_objects_e2e_conveyor_visual_state(conveyor);
+        sMb64E2eConveyorMotionProbePlatformIsConveyor =
+            gMarioObject != NULL && gMarioObject->platform == conveyor;
+        sMb64E2eConveyorMotionProbeFloorIsConveyor =
+            gMarioState->floor != NULL && gMarioState->floor->object == conveyor;
+        sMb64E2eConveyorMotionProbeSurfaceType =
+            gMarioState->floor != NULL ? gMarioState->floor->type : -1;
+        sMb64E2eConveyorMotionProbeEndX = gMarioState->pos[0];
+        sMb64E2eConveyorMotionProbeEndZ = gMarioState->pos[2];
+        sMb64E2eConveyorMotionProbeDistance = sqrtf(
+            sqr(sMb64E2eConveyorMotionProbeEndX - sMb64E2eConveyorMotionProbeStartX) +
+            sqr(sMb64E2eConveyorMotionProbeEndZ - sMb64E2eConveyorMotionProbeStartZ));
+
+        if (sMb64E2eConveyorMotionProbeDistance >= MB64_E2E_CONVEYOR_MOTION_MIN_DISTANCE &&
+            sMb64E2eConveyorMotionProbeVisualState == MB64_CONVEYOR_STATE_BLUE &&
+            sMb64E2eConveyorMotionProbeAnimAfter == MB64_CONVEYOR_STATE_BLUE &&
+            (sMb64E2eConveyorMotionProbeFloorIsConveyor ||
+             sMb64E2eConveyorMotionProbePlatformIsConveyor)) {
+            sMb64E2eConveyorMotionProbePassed = 1;
+        } else if (--sMb64E2eConveyorMotionProbeFrames <= 0) {
+            sMb64E2eConveyorMotionProbePassed = 0;
+        }
+    }
+
+    if (sMb64E2eConveyorMotionProbePassed >= 0) {
+        printf("[MB64_E2E] conveyor motion probe passed=%d distance=%.1f anim=%d->%d visual=%d floor=%d platform=%d surface=%d start=(%.1f,%.1f) end=(%.1f,%.1f)\n",
+               sMb64E2eConveyorMotionProbePassed,
+               (double)sMb64E2eConveyorMotionProbeDistance,
+               sMb64E2eConveyorMotionProbeAnimBefore,
+               sMb64E2eConveyorMotionProbeAnimAfter,
+               sMb64E2eConveyorMotionProbeVisualState,
+               sMb64E2eConveyorMotionProbeFloorIsConveyor,
+               sMb64E2eConveyorMotionProbePlatformIsConveyor,
+               sMb64E2eConveyorMotionProbeSurfaceType,
+               (double)sMb64E2eConveyorMotionProbeStartX,
+               (double)sMb64E2eConveyorMotionProbeStartZ,
+               (double)sMb64E2eConveyorMotionProbeEndX,
+               (double)sMb64E2eConveyorMotionProbeEndZ);
+    }
+}
+
 static bool mb64_e2e_probe_woodplat_collision_child(void) {
     sMb64E2eWoodplatProbePassed = -1;
     sMb64E2eWoodplatProbeStarted = 1;
@@ -9063,7 +9458,7 @@ static bool mb64_e2e_probe_woodplat_collision_child(void) {
     sMb64E2eWoodplatProbeControllerPhysicsList = 0;
     mb64_e2e_sample_woodplat_collision_child();
 
-    struct Object *controller = mb64_e2e_first_woodplat_controller();
+    struct Object *controller = mb64_e2e_first_woodplat_controller(true);
     struct Object *child = mb64_e2e_woodplat_collision_child(controller);
     if (controller != NULL) {
         mb64_e2e_place_mario_on_woodplat(controller, child);
@@ -9093,7 +9488,7 @@ static void mb64_e2e_update_woodplat_collision_child(void) {
     }
 
     mb64_e2e_sample_woodplat_collision_child();
-    struct Object *controller = mb64_e2e_first_woodplat_controller();
+    struct Object *controller = mb64_e2e_first_woodplat_controller(true);
     struct Object *child = mb64_e2e_woodplat_collision_child(controller);
     if (sMb64E2eWoodplatProbeSurfaces <= 0 ||
         !sMb64E2eWoodplatProbeMarioPlatformChild ||
@@ -9212,7 +9607,7 @@ void mb64_e2e_record_woodplat_water_sample(struct Object *obj, float waterLevel,
 static bool mb64_e2e_probe_woodplat_water(void) {
     const mb64_woodplat_config_t *config = mb64_woodplat_config();
     const mb64_tile_t *waterTile = mb64_e2e_first_water_column_bottom();
-    struct Object *controller = mb64_e2e_first_woodplat_controller();
+    struct Object *controller = mb64_e2e_first_woodplat_controller(true);
 
     sMb64E2eWoodplatWaterProbePassed = -1;
     sMb64E2eWoodplatWaterProbeStarted = 1;
@@ -12135,6 +12530,7 @@ static bool mb64_e2e_focus_basic_ground(const char *target) {
 
     s32 minX = 32;
     s32 maxX = 32;
+    s32 maxY = 0;
     s32 minZ = 32;
     s32 maxZ = 32;
     bool any = false;
@@ -12146,6 +12542,7 @@ static bool mb64_e2e_focus_basic_ground(const char *target) {
             }
             if (!any || tile->x < minX) { minX = tile->x; }
             if (!any || tile->x > maxX) { maxX = tile->x; }
+            if (!any || tile->y > maxY) { maxY = tile->y; }
             if (!any || tile->z < minZ) { minZ = tile->z; }
             if (!any || tile->z > maxZ) { maxZ = tile->z; }
             any = true;
@@ -12153,19 +12550,24 @@ static bool mb64_e2e_focus_basic_ground(const char *target) {
     }
 
     f32 focusX = mb64_e2e_grid_x((u8)((minX + maxX) / 2)) + MB64_E2E_TILE_HALF_SCALE;
-    f32 focusY = 35.0f;
     f32 focusZ = mb64_e2e_grid_z((u8)((minZ + maxZ) / 2)) + MB64_E2E_TILE_HALF_SCALE;
+    struct Surface *floor = NULL;
+    f32 floorY = find_floor(focusX, mb64_e2e_grid_y((u8)MIN(maxY + 3, MB64_E2E_GRID_SIZE - 1)), focusZ, &floor);
+    if (floor == NULL) {
+        floorY = mb64_e2e_grid_y((u8)MIN(maxY + 1, MB64_E2E_GRID_SIZE - 1));
+    }
+    f32 focusY = floorY + 80.0f;
     vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-    vec3f_set(sMb64E2eFocusCameraOffset, 900.0f, 520.0f, 1050.0f);
-    vec3f_set(sMb64E2eFocusMarioPoint, focusX + 250.0f, 160.0f, focusZ + 250.0f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 450.0f, 600.0f, 550.0f);
+    vec3f_set(sMb64E2eFocusMarioPoint, focusX + 250.0f, floorY + 160.0f, focusZ + 250.0f);
     sMb64E2eFocusMarioActive = false;
     sMb64E2eHideMarioForFocus = true;
     sMb64E2eFocusActive = true;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
     mb64_objects_set_e2e_terrain_visibility();
     mb64_e2e_ack_focus(target);
-    printf("[MB64_E2E] focused basic boundary ground camera_focus=(%.1f,%.1f,%.1f)\n",
-           (double)focusX, (double)focusY, (double)focusZ);
+    printf("[MB64_E2E] focused basic boundary ground camera_focus=(%.1f,%.1f,%.1f) floor=%.1f max_y=%d\n",
+           (double)focusX, (double)focusY, (double)focusZ, (double)floorY, maxY);
     return true;
 }
 
@@ -12977,71 +13379,95 @@ static bool mb64_e2e_probe_big_chill_bully_knockback(void) {
     if (liveBully == NULL) {
         liveBully = mb64_objects_stage_big_chill_bully_for_e2e(bullyX, bullyY, bullyZ, 0);
     }
-    if (liveBully != NULL) {
-        mb64_objects_set_e2e_visibility(liveBully);
+    if (liveBully == NULL) {
+        return false;
     }
 
-    mb64_e2e_place_mario_exact(start, 0);
-    Vec3f previousPos;
-    vec3f_copy(previousPos, gMarioState->pos);
-    gMarioState->pos[0] = attempted[0];
-    gMarioState->pos[1] = attempted[1];
-    gMarioState->pos[2] = attempted[2];
-    gMarioState->forwardVel = 32.0f;
-    const bool resolved = mb64_integration_resolve_mario_object_knockback(gMarioState, previousPos);
+    const s16 yawToWall = atan2s(attempted[2] - start[2], attempted[0] - start[0]);
+    mb64_objects_stage_bully_for_e2e(liveBully, start[0], start[1], start[2], yawToWall);
+    liveBully->oAction = BULLY_ACT_CHASE_MARIO;
+    liveBully->oTimer = 20;
+    liveBully->oForwardVel = 30.0f;
+    mb64_objects_set_e2e_visibility(liveBully);
+
+    Vec3f marioPos;
+    vec3f_set(marioPos, start[0] - sins(yawToWall) * 420.0f, start[1], start[2] - coss(yawToWall) * 420.0f);
+    mb64_e2e_place_mario_exact(marioPos, yawToWall);
+
+    struct Object *previousObject = gCurrentObject;
+    gCurrentObject = liveBully;
+    bool resolved = false;
+    for (s32 frame = 0; frame < 32; frame++) {
+        liveBully->oForwardVel = 30.0f;
+        liveBully->oMoveAngleYaw = yawToWall;
+        liveBully->oFaceAngleYaw = yawToWall;
+        mb64_objects_step_authored_bully(liveBully);
+        if ((liveBully->oMoveFlags & (OBJ_MOVE_HIT_EDGE | OBJ_MOVE_HIT_WALL)) ||
+            liveBully->oAction == BULLY_ACT_BACK_UP) {
+            resolved = true;
+            break;
+        }
+    }
+    gCurrentObject = previousObject;
 
     struct Surface *floor = NULL;
     const f32 floorY = find_floor(
-        gMarioState->pos[0],
-        gMarioState->pos[1] + 160.0f,
-        gMarioState->pos[2],
+        liveBully->oPosX,
+        liveBully->oPosY + 220.0f,
+        liveBully->oPosZ,
         &floor);
     const bool solidAfter =
-        mb64_e2e_point_inside_solid(gMarioState->pos[0], gMarioState->pos[1] + 35.0f, gMarioState->pos[2]) ||
-        mb64_e2e_point_inside_solid(gMarioState->pos[0], gMarioState->pos[1] + 120.0f, gMarioState->pos[2]);
-    const f32 dx = gMarioState->pos[0] - previousPos[0];
-    const f32 dz = gMarioState->pos[2] - previousPos[2];
+        mb64_e2e_point_inside_solid(liveBully->oPosX, liveBully->oPosY + 35.0f, liveBully->oPosZ) ||
+        mb64_e2e_point_inside_solid(liveBully->oPosX, liveBully->oPosY + 120.0f, liveBully->oPosZ) ||
+        mb64_e2e_point_inside_solid(liveBully->oPosX, liveBully->oPosY + 220.0f, liveBully->oPosZ);
+    const f32 dx = liveBully->oPosX - start[0];
+    const f32 dz = liveBully->oPosZ - start[2];
     const f32 distance = sqrtf(dx * dx + dz * dz);
-    const bool rolledBack = distance <= 4.0f;
+    const bool rolledBack = liveBully->oAction == BULLY_ACT_BACK_UP ||
+        (liveBully->oMoveFlags & (OBJ_MOVE_HIT_EDGE | OBJ_MOVE_HIT_WALL)) != 0;
     const bool hasFloor = floor != NULL && floorY > -10000.0f;
+    const bool active = liveBully->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+        liveBully->oAction != BULLY_ACT_LAVA_DEATH &&
+        liveBully->oAction != BULLY_ACT_DEATH_PLANE_DEATH;
 
     sMb64E2eBigChillBullyKnockbackProbeResolved = resolved ? 1 : 0;
     sMb64E2eBigChillBullyKnockbackProbeFloorAfter = hasFloor ? 1 : 0;
     sMb64E2eBigChillBullyKnockbackProbeSolidAfter = solidAfter ? 1 : 0;
     sMb64E2eBigChillBullyKnockbackProbeRolledBack = rolledBack ? 1 : 0;
     sMb64E2eBigChillBullyKnockbackProbeDistance = distance;
-    sMb64E2eBigChillBullyKnockbackProbeStartX = previousPos[0];
-    sMb64E2eBigChillBullyKnockbackProbeStartY = previousPos[1];
-    sMb64E2eBigChillBullyKnockbackProbeStartZ = previousPos[2];
+    sMb64E2eBigChillBullyKnockbackProbeStartX = start[0];
+    sMb64E2eBigChillBullyKnockbackProbeStartY = start[1];
+    sMb64E2eBigChillBullyKnockbackProbeStartZ = start[2];
     sMb64E2eBigChillBullyKnockbackProbeAttemptX = attempted[0];
     sMb64E2eBigChillBullyKnockbackProbeAttemptZ = attempted[2];
-    sMb64E2eBigChillBullyKnockbackProbeFinalX = gMarioState->pos[0];
-    sMb64E2eBigChillBullyKnockbackProbeFinalY = gMarioState->pos[1];
-    sMb64E2eBigChillBullyKnockbackProbeFinalZ = gMarioState->pos[2];
+    sMb64E2eBigChillBullyKnockbackProbeFinalX = liveBully->oPosX;
+    sMb64E2eBigChillBullyKnockbackProbeFinalY = liveBully->oPosY;
+    sMb64E2eBigChillBullyKnockbackProbeFinalZ = liveBully->oPosZ;
     sMb64E2eBigChillBullyKnockbackProbePassed =
-        resolved && hasFloor && !solidAfter && distance <= 360.0f ? 1 : 0;
+        resolved && rolledBack && hasFloor && !solidAfter && active && distance <= 360.0f ? 1 : 0;
 
     if (hasFloor) {
-        gMarioState->floor = floor;
-        gMarioState->floorHeight = floorY;
+        liveBully->oFloor = floor;
+        liveBully->oFloorHeight = floorY;
     }
     vec3f_set(sMb64E2eFocusPoint,
-              (gMarioState->pos[0] * 0.7f) + (attempted[0] * 0.3f),
-              gMarioState->pos[1] + 130.0f,
-              (gMarioState->pos[2] * 0.7f) + (attempted[2] * 0.3f));
-    vec3f_copy(sMb64E2eFocusMarioPoint, gMarioState->pos);
+              (liveBully->oPosX * 0.7f) + (attempted[0] * 0.3f),
+              liveBully->oPosY + 170.0f,
+              (liveBully->oPosZ * 0.7f) + (attempted[2] * 0.3f));
+    vec3f_set(sMb64E2eFocusMarioPoint, liveBully->oPosX, liveBully->oPosY, liveBully->oPosZ);
     vec3f_set(sMb64E2eFocusCameraOffset, 260.0f, 260.0f, 900.0f);
     sMb64E2eForceFocusCameraOffset = true;
     sMb64E2eFocusMarioActive = true;
-    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eHideMarioForFocus = true;
     sMb64E2eFocusActive = true;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "big_chill_bully_knockback");
-    printf("[MB64_E2E] big chill bully knockback passed=%d resolved=%d floor=%d solid=%d rolled_back=%d distance=%.3f start=(%.1f,%.1f,%.1f) attempt=(%.1f,%.1f) final=(%.1f,%.1f,%.1f) wall=(%d,%d,%d)\n",
+    printf("[MB64_E2E] big chill bully movement passed=%d resolved=%d floor=%d solid=%d backed_up=%d active=%d distance=%.3f start=(%.1f,%.1f,%.1f) attempt=(%.1f,%.1f) final=(%.1f,%.1f,%.1f) wall=(%d,%d,%d)\n",
            sMb64E2eBigChillBullyKnockbackProbePassed,
            sMb64E2eBigChillBullyKnockbackProbeResolved,
            sMb64E2eBigChillBullyKnockbackProbeFloorAfter,
            sMb64E2eBigChillBullyKnockbackProbeSolidAfter,
            sMb64E2eBigChillBullyKnockbackProbeRolledBack,
+           active ? 1 : 0,
            (double)sMb64E2eBigChillBullyKnockbackProbeDistance,
            (double)sMb64E2eBigChillBullyKnockbackProbeStartX,
            (double)sMb64E2eBigChillBullyKnockbackProbeStartY,
@@ -13327,7 +13753,8 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
         }
         return best;
     }
-    if (strcmp(target, "chateau_ice_transparency") == 0) {
+    if (strcmp(target, "chateau_ice_transparency") == 0 ||
+        strcmp(target, "chateau_stacked_ice") == 0) {
         enum {
             CHATEAU_ICE_TARGET_X = 47,
             CHATEAU_ICE_TARGET_Y = 49,
@@ -13681,7 +14108,9 @@ static void mb64_e2e_focus_object(void) {
     const mb64_tile_t *tile = mb64_e2e_find_focus_tile(target);
     if (tile != NULL) {
         bool sectionTarget = mb64_e2e_is_section_target(target);
-        bool iceTransparencyTarget = target != NULL && strcmp(target, "chateau_ice_transparency") == 0;
+        bool iceTransparencyTarget = target != NULL &&
+            (strcmp(target, "chateau_ice_transparency") == 0 ||
+             strcmp(target, "chateau_stacked_ice") == 0);
         f32 focusX = mb64_e2e_grid_x(tile->x) + MB64_E2E_TILE_HALF_SCALE;
         f32 focusY = mb64_e2e_grid_y(tile->y) + 120.0f;
         f32 focusZ = mb64_e2e_grid_z(tile->z) + MB64_E2E_TILE_HALF_SCALE;

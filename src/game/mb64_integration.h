@@ -79,6 +79,7 @@ s32 mb64_integration_total_star_count(void);
 bool mb64_integration_all_stars_collected(void);
 bool mb64_integration_try_start_all_stars_exit_prompt(struct MarioState *m);
 bool mb64_integration_handle_all_stars_exit_response(struct MarioState *m);
+bool mb64_integration_all_stars_exit_prompt_opened(void);
 
 /* Apply MB64 tile-stack pole interactions before generic wall pushback wins. */
 bool mb64_integration_check_pole_interaction(struct MarioState *m);
