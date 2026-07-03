@@ -331,6 +331,11 @@ static f32 sMb64E2eLevelBoundsProbeFinalX = 0.0f;
 static f32 sMb64E2eLevelBoundsProbeFinalZ = 0.0f;
 static f32 sMb64E2eLevelBoundsProbeDirectX = 0.0f;
 static f32 sMb64E2eLevelBoundsProbeDirectZ = 0.0f;
+static s32 sMb64E2eLevelBoundsProbeCameraClamped = 0;
+static f32 sMb64E2eLevelBoundsProbeCameraAttemptX = 0.0f;
+static f32 sMb64E2eLevelBoundsProbeCameraAttemptZ = 0.0f;
+static f32 sMb64E2eLevelBoundsProbeCameraFinalX = 0.0f;
+static f32 sMb64E2eLevelBoundsProbeCameraFinalZ = 0.0f;
 static s32 sMb64E2eBarsVanishProbePassed = -1;
 static s32 sMb64E2eBarsVanishProbeTested = 0;
 static s32 sMb64E2eBarsVanishProbeFailed = 0;
@@ -1826,6 +1831,11 @@ void mb64_e2e_write_state(void) {
             "level_bounds_probe_final_z %.3f\n"
             "level_bounds_probe_direct_x %.3f\n"
             "level_bounds_probe_direct_z %.3f\n"
+            "level_bounds_probe_camera_clamped %d\n"
+            "level_bounds_probe_camera_attempt_x %.3f\n"
+            "level_bounds_probe_camera_attempt_z %.3f\n"
+            "level_bounds_probe_camera_final_x %.3f\n"
+            "level_bounds_probe_camera_final_z %.3f\n"
             "bars_vanish_probe_passed %d\n"
             "bars_vanish_probe_tested %d\n"
             "bars_vanish_probe_failed %d\n"
@@ -2374,6 +2384,11 @@ void mb64_e2e_write_state(void) {
             (double)sMb64E2eLevelBoundsProbeFinalZ,
             (double)sMb64E2eLevelBoundsProbeDirectX,
             (double)sMb64E2eLevelBoundsProbeDirectZ,
+            sMb64E2eLevelBoundsProbeCameraClamped,
+            (double)sMb64E2eLevelBoundsProbeCameraAttemptX,
+            (double)sMb64E2eLevelBoundsProbeCameraAttemptZ,
+            (double)sMb64E2eLevelBoundsProbeCameraFinalX,
+            (double)sMb64E2eLevelBoundsProbeCameraFinalZ,
             sMb64E2eBarsVanishProbePassed,
             sMb64E2eBarsVanishProbeTested,
             sMb64E2eBarsVanishProbeFailed,
@@ -11789,6 +11804,11 @@ static bool mb64_e2e_probe_level_bounds(void) {
     sMb64E2eLevelBoundsProbeFinalZ = 0.0f;
     sMb64E2eLevelBoundsProbeDirectX = 0.0f;
     sMb64E2eLevelBoundsProbeDirectZ = 0.0f;
+    sMb64E2eLevelBoundsProbeCameraClamped = 0;
+    sMb64E2eLevelBoundsProbeCameraAttemptX = 0.0f;
+    sMb64E2eLevelBoundsProbeCameraAttemptZ = 0.0f;
+    sMb64E2eLevelBoundsProbeCameraFinalX = 0.0f;
+    sMb64E2eLevelBoundsProbeCameraFinalZ = 0.0f;
 
     if (gMarioState == NULL || gMarioObject == NULL ||
         !mb64_integration_level_bounds(&sMb64E2eLevelBoundsProbeMin,
@@ -11803,6 +11823,22 @@ static bool mb64_e2e_probe_level_bounds(void) {
     sMb64E2eLevelBoundsProbeDirectX = directX;
     sMb64E2eLevelBoundsProbeDirectZ = directZ;
     sMb64E2eLevelBoundsProbeClamped = directClamped ? 1 : 0;
+
+    sMb64E2eLevelBoundsProbeCameraAttemptX = sMb64E2eLevelBoundsProbeMax + 768.0f;
+    sMb64E2eLevelBoundsProbeCameraAttemptZ = sMb64E2eLevelBoundsProbeMax + 768.0f;
+    gLakituState.pos[0] = sMb64E2eLevelBoundsProbeCameraAttemptX;
+    gLakituState.pos[2] = sMb64E2eLevelBoundsProbeCameraAttemptZ;
+    gLakituState.curPos[0] = sMb64E2eLevelBoundsProbeCameraAttemptX;
+    gLakituState.curPos[2] = sMb64E2eLevelBoundsProbeCameraAttemptZ;
+    gLakituState.goalPos[0] = sMb64E2eLevelBoundsProbeCameraAttemptX;
+    gLakituState.goalPos[2] = sMb64E2eLevelBoundsProbeCameraAttemptZ;
+    if (gCamera != NULL) {
+        gCamera->pos[0] = sMb64E2eLevelBoundsProbeCameraAttemptX;
+        gCamera->pos[2] = sMb64E2eLevelBoundsProbeCameraAttemptZ;
+    }
+    mb64_integration_update_camera();
+    sMb64E2eLevelBoundsProbeCameraFinalX = gLakituState.pos[0];
+    sMb64E2eLevelBoundsProbeCameraFinalZ = gLakituState.pos[2];
 
     Vec3f start;
     s32 dx = 1;
@@ -11864,20 +11900,38 @@ static bool mb64_e2e_probe_level_bounds(void) {
         sMb64E2eLevelBoundsProbeFinalZ,
         sMb64E2eLevelBoundsProbeMin,
         sMb64E2eLevelBoundsProbeMax);
+    const bool cameraAttemptedOutside = !mb64_e2e_in_level_bounds(
+        sMb64E2eLevelBoundsProbeCameraAttemptX,
+        sMb64E2eLevelBoundsProbeCameraAttemptZ,
+        sMb64E2eLevelBoundsProbeMin,
+        sMb64E2eLevelBoundsProbeMax);
+    const bool cameraEndedInside = mb64_e2e_in_level_bounds(
+        sMb64E2eLevelBoundsProbeCameraFinalX,
+        sMb64E2eLevelBoundsProbeCameraFinalZ,
+        sMb64E2eLevelBoundsProbeMin,
+        sMb64E2eLevelBoundsProbeMax);
+    sMb64E2eLevelBoundsProbeCameraClamped =
+        cameraAttemptedOutside && cameraEndedInside ? 1 : 0;
     sMb64E2eLevelBoundsProbePassed =
         sMb64E2eLevelBoundsProbeMax > sMb64E2eLevelBoundsProbeMin &&
         directClamped &&
         directInside &&
         walkAttemptedOutside &&
-        walkEndedInside ? 1 : 0;
+        walkEndedInside &&
+        sMb64E2eLevelBoundsProbeCameraClamped == 1 ? 1 : 0;
 
-    printf("[MB64_E2E] level bounds probe passed=%d min=%.1f max=%.1f direct=(%.1f,%.1f) clamped=%d walked=%d start=(%.1f,%.1f) attempt=(%.1f,%.1f) final=(%.1f,%.1f) step=%d\n",
+    printf("[MB64_E2E] level bounds probe passed=%d min=%.1f max=%.1f direct=(%.1f,%.1f) clamped=%d cameraClamped=%d cameraAttempt=(%.1f,%.1f) cameraFinal=(%.1f,%.1f) walked=%d start=(%.1f,%.1f) attempt=(%.1f,%.1f) final=(%.1f,%.1f) step=%d\n",
            sMb64E2eLevelBoundsProbePassed,
            (double)sMb64E2eLevelBoundsProbeMin,
            (double)sMb64E2eLevelBoundsProbeMax,
            (double)sMb64E2eLevelBoundsProbeDirectX,
            (double)sMb64E2eLevelBoundsProbeDirectZ,
            sMb64E2eLevelBoundsProbeClamped,
+           sMb64E2eLevelBoundsProbeCameraClamped,
+           (double)sMb64E2eLevelBoundsProbeCameraAttemptX,
+           (double)sMb64E2eLevelBoundsProbeCameraAttemptZ,
+           (double)sMb64E2eLevelBoundsProbeCameraFinalX,
+           (double)sMb64E2eLevelBoundsProbeCameraFinalZ,
            walked ? 1 : 0,
            (double)sMb64E2eLevelBoundsProbeStartX,
            (double)sMb64E2eLevelBoundsProbeStartZ,

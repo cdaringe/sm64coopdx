@@ -76,6 +76,7 @@ bool mb64_integration_star_is_collected(u8 starIndex);
 void mb64_integration_collect_star(u8 starIndex);
 s32 mb64_integration_collected_star_count(void);
 s32 mb64_integration_total_star_count(void);
+s32 mb64_integration_coin_star_requirement(void);
 bool mb64_integration_all_stars_collected(void);
 bool mb64_integration_try_start_all_stars_exit_prompt(struct MarioState *m);
 bool mb64_integration_handle_all_stars_exit_response(struct MarioState *m);

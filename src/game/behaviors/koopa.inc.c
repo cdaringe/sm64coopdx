@@ -67,6 +67,13 @@ static u32 koopaPathedPrevWaypoint = 0;
 static u32 koopaShotFromCannon = 0;
 
 static void bhv_koopa_the_quick_on_received_post(UNUSED u8 fromLocalIndex) {
+    if (mb64_objects_koopa_the_quick_trajectory(o) != NULL) {
+        struct Waypoint *path = mb64_objects_koopa_the_quick_trajectory(o);
+        o->oPathedStartWaypoint = path + koopaPathedStartWaypoint;
+        o->oPathedPrevWaypoint  = path + koopaPathedPrevWaypoint;
+        gMarioShotFromCannon = koopaShotFromCannon;
+        return;
+    }
     void* path = (o->oKoopaTheQuickRaceIndex == 0)
                ? (void*) gBehaviorValues.trajectories.KoopaBobTrajectory
                : (void*) gBehaviorValues.trajectories.KoopaThiTrajectory;
@@ -76,6 +83,14 @@ static void bhv_koopa_the_quick_on_received_post(UNUSED u8 fromLocalIndex) {
 }
 
 static void bhv_koopa_the_quick_on_sent_pre(void) {
+    if (mb64_objects_koopa_the_quick_trajectory(o) != NULL) {
+        koopaPathedStartWaypoint =
+            mb64_objects_koopa_the_quick_trajectory_index(o, o->oPathedStartWaypoint);
+        koopaPathedPrevWaypoint =
+            mb64_objects_koopa_the_quick_trajectory_index(o, o->oPathedPrevWaypoint);
+        koopaShotFromCannon = gMarioShotFromCannon;
+        return;
+    }
     void* path = (o->oKoopaTheQuickRaceIndex == 0)
                ? (void*) gBehaviorValues.trajectories.KoopaBobTrajectory
                : (void*) gBehaviorValues.trajectories.KoopaThiTrajectory;
@@ -97,7 +112,10 @@ static void bhv_koopa_the_quick_run_once(void) {
  * Initialization function.
  */
 void bhv_koopa_init(void) {
-    if ((o->oKoopaMovementType = o->oBehParams2ndByte) == KOOPA_BP_TINY) {
+    if (mb64_objects_configure_koopa_the_quick(o)) {
+        o->oKoopaAgility = 4.0f;
+        cur_obj_scale(3.0f);
+    } else if ((o->oKoopaMovementType = o->oBehParams2ndByte) == KOOPA_BP_TINY) {
         // Tiny koopa in THI
         o->oKoopaMovementType = KOOPA_BP_NORMAL;
         o->oKoopaAgility = 1.6f / 3.0f;
@@ -632,6 +650,11 @@ u8 koopa_the_quick_act_show_init_text_continue_dialog(void) { return o->oAction 
  * return to the waiting action.
  */
 static void koopa_the_quick_act_show_init_text(void) {
+    if (mb64_objects_start_koopa_the_quick_race(o)) {
+        network_send_object(o);
+        return;
+    }
+
     struct MarioState* marioState = nearest_mario_state_to_object(o);
     s32 response = 0;
     if (marioState && should_start_or_continue_dialog(marioState, o) && BHV_ARR_CHECK(sKoopaTheQuickProperties, o->oKoopaTheQuickRaceIndex, struct KoopaTheQuickProperties)) {

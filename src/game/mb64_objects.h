@@ -6,6 +6,7 @@
 #define MB64_OBJECT_DEBUG_LABEL_CAPACITY 1024
 
 struct Object;
+struct Waypoint;
 
 enum Mb64ObjectNetworkDiagnosticKind {
     MB64_OBJECT_NETWORK_DIAG_BULLY,
@@ -70,6 +71,10 @@ void mb64_objects_update_visuals(void);
 int mb64_objects_apply_conveyor_platform_displacement(struct Object *obj, struct Object *platform);
 int mb64_objects_step_authored_bully(struct Object *obj);
 int mb64_objects_is_spawned(const struct Object *obj);
+int mb64_objects_configure_koopa_the_quick(struct Object *koopa);
+int mb64_objects_start_koopa_the_quick_race(struct Object *koopa);
+struct Waypoint *mb64_objects_koopa_the_quick_trajectory(struct Object *koopa);
+s32 mb64_objects_koopa_the_quick_trajectory_index(struct Object *koopa, struct Waypoint *waypoint);
 u32 mb64_objects_get_debug_labels(struct Mb64ObjectDebugLabel *labels, u32 capacity);
 u32 mb64_objects_count_authored_stars(const mb64_level_t *lvl);
 int mb64_objects_hidden_star_trigger_is_unlocked(struct Object *trigger);

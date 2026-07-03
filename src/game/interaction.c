@@ -908,8 +908,12 @@ u32 interact_coin(struct MarioState *m, UNUSED u32 interactType, struct Object *
 
     o->oInteractStatus = INT_STATUS_INTERACTED;
 
-    if (COURSE_IS_MAIN_COURSE(gCurrCourseNum) && m->numCoins - o->oDamageOrCoinValue < gLevelValues.coinsRequiredForCoinStar
-        && m->numCoins >= gLevelValues.coinsRequiredForCoinStar) {
+    const s32 coinStarRequirement = mb64_integration_is_active()
+        ? mb64_integration_coin_star_requirement()
+        : gLevelValues.coinsRequiredForCoinStar;
+    if (coinStarRequirement > 0 && COURSE_IS_MAIN_COURSE(gCurrCourseNum) &&
+        m->numCoins - o->oDamageOrCoinValue < coinStarRequirement &&
+        m->numCoins >= coinStarRequirement) {
         bhv_spawn_star_no_level_exit(m->marioObj, 6, FALSE);
     }
 

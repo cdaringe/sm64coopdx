@@ -25,6 +25,7 @@
 #include "audio/external.h"
 #include "area.h"
 #include "behavior_data.h"
+#include "camera.h"
 #include "debug_hud.h"
 #include "envfx.h"
 #include "geo_commands.h"
@@ -172,6 +173,15 @@ s32 mb64_integration_total_star_count(void) {
     }
     const u32 count = mb64_level_play_star_count(gMb64Level);
     return count > 0x7FFFFFFFU ? 0x7FFFFFFF : (s32)count;
+}
+
+s32 mb64_integration_coin_star_requirement(void) {
+    enum { MB64_COIN_STAR_REQUIREMENT_STEP = 20 };
+    if (!mb64_integration_is_active() || gMb64Level == NULL ||
+        gMb64Level->header.coinstar == 0) {
+        return 0;
+    }
+    return (s32)gMb64Level->header.coinstar * MB64_COIN_STAR_REQUIREMENT_STEP;
 }
 
 bool mb64_integration_all_stars_collected(void) {
@@ -503,6 +513,21 @@ void mb64_integration_after_area_update(void) {
 
 void mb64_integration_update_camera(void) {
     mb64_e2e_update_camera();
+    if (!mb64_integration_is_active()) {
+        return;
+    }
+
+    mb64_integration_clamp_level_bounds(&gLakituState.pos[0], &gLakituState.pos[2]);
+    mb64_integration_clamp_level_bounds(&gLakituState.curPos[0], &gLakituState.curPos[2]);
+    mb64_integration_clamp_level_bounds(&gLakituState.goalPos[0], &gLakituState.goalPos[2]);
+    mb64_integration_clamp_level_bounds(&gLakituState.focus[0], &gLakituState.focus[2]);
+    mb64_integration_clamp_level_bounds(&gLakituState.curFocus[0], &gLakituState.curFocus[2]);
+    mb64_integration_clamp_level_bounds(&gLakituState.goalFocus[0], &gLakituState.goalFocus[2]);
+
+    if (gCamera != NULL) {
+        mb64_integration_clamp_level_bounds(&gCamera->pos[0], &gCamera->pos[2]);
+        mb64_integration_clamp_level_bounds(&gCamera->focus[0], &gCamera->focus[2]);
+    }
 }
 
 void mb64_integration_after_play_mode_update(void) {

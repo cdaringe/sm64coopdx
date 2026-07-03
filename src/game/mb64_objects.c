@@ -1189,6 +1189,94 @@ static struct Waypoint *mb64_trajectory_for_object(const mb64_obj_t *src) {
     return sMb64Trajectories[src->bparam];
 }
 
+struct Waypoint *mb64_objects_koopa_the_quick_trajectory(struct Object *koopa) {
+    if (!mb64_integration_is_active() || koopa == NULL ||
+        koopa->oMb64AuthoredType != MB64_OBJECT_TYPE_KOOPA_THE_QUICK ||
+        koopa->oBehParams2ndByte >= MB64_TRAJECTORY_COUNT) {
+        return NULL;
+    }
+    if (sMb64Trajectories[koopa->oBehParams2ndByte][0].flags == WAYPOINT_FLAGS_END ||
+        sMb64Trajectories[koopa->oBehParams2ndByte][1].flags == WAYPOINT_FLAGS_END) {
+        return NULL;
+    }
+    return sMb64Trajectories[koopa->oBehParams2ndByte];
+}
+
+s32 mb64_objects_koopa_the_quick_trajectory_index(struct Object *koopa, struct Waypoint *waypoint) {
+    struct Waypoint *path = mb64_objects_koopa_the_quick_trajectory(koopa);
+    if (path == NULL || waypoint == NULL) {
+        return 0;
+    }
+    for (s32 i = 0; i < MB64_TRAJECTORY_WAYPOINTS; i++) {
+        if (&path[i] == waypoint) {
+            return i;
+        }
+        if (path[i].flags == WAYPOINT_FLAGS_END) {
+            break;
+        }
+    }
+    return 0;
+}
+
+static void mb64_objects_rotate_to_trajectory(struct Object *obj, struct Waypoint *path) {
+    if (obj == NULL || path == NULL || path[0].flags == WAYPOINT_FLAGS_END ||
+        path[1].flags == WAYPOINT_FLAGS_END) {
+        return;
+    }
+    const s16 yaw = atan2s(path[1].pos[2] - path[0].pos[2],
+                           path[1].pos[0] - path[0].pos[0]);
+    obj->oFaceAngleYaw = yaw;
+    obj->oMoveAngleYaw = yaw;
+}
+
+int mb64_objects_configure_koopa_the_quick(struct Object *koopa) {
+    struct Waypoint *path = mb64_objects_koopa_the_quick_trajectory(koopa);
+    if (path == NULL) {
+        return 0;
+    }
+
+    s32 last = 0;
+    while (last + 1 < MB64_TRAJECTORY_WAYPOINTS &&
+           path[last + 1].flags != WAYPOINT_FLAGS_END) {
+        last++;
+    }
+
+    smlua_model_util_store_in_slot(MODEL_KOOPA_FLAG, "koopa_flag_geo");
+    struct Object *endpoint = spawn_object(koopa, MODEL_NONE, bhvKoopaRaceEndpoint);
+    if (endpoint == NULL) {
+        return 0;
+    }
+    endpoint->oPosX = path[last].pos[0];
+    endpoint->oPosY = path[last].pos[1] - MB64_TILE_HALF_SCALE_F;
+    endpoint->oPosZ = path[last].pos[2];
+    endpoint->oHomeX = endpoint->oPosX;
+    endpoint->oHomeY = endpoint->oPosY;
+    endpoint->oHomeZ = endpoint->oPosZ;
+    koopa->parentObj = endpoint;
+    koopa->oKoopaMovementType = KOOPA_BP_KOOPA_THE_QUICK_BOB;
+    koopa->oKoopaTheQuickRaceIndex = KOOPA_THE_QUICK_BOB_INDEX;
+    koopa->oDrawingDistance = 20000.0f;
+    mb64_objects_rotate_to_trajectory(koopa, path);
+    return 1;
+}
+
+int mb64_objects_start_koopa_the_quick_race(struct Object *koopa) {
+    struct Waypoint *path = mb64_objects_koopa_the_quick_trajectory(koopa);
+    if (path == NULL) {
+        return 0;
+    }
+
+    gMarioShotFromCannon = FALSE;
+    koopa->oAction = KOOPA_THE_QUICK_ACT_RACE;
+    koopa->oForwardVel = 0.0f;
+    koopa->oPathedStartWaypoint = path;
+    koopa->oPathedPrevWaypoint = path;
+    koopa->oKoopaTurningAwayFromWall = FALSE;
+    koopa->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    play_race_fanfare();
+    return 1;
+}
+
 static void mb64_init_platform_trajectory(struct Object *obj, const mb64_obj_t *src) {
     struct Waypoint *path = mb64_trajectory_for_object(src);
     if (obj == NULL || path == NULL) {
