@@ -121,6 +121,10 @@ static struct Object *mb64_objects_prepare_e2e_runtime_coin(struct Object *coin,
 static u32 sMb64ConveyorTexscrollFrames = 0;
 static s16 sMb64ConveyorTexscrollFirstTc = 0;
 static s16 sMb64ConveyorTexscrollLatestTc = 0;
+static s16 sMb64ConveyorTexscrollPreviousTc = 0;
+static s16 sMb64ConveyorTexscrollMinTc = 0;
+static s16 sMb64ConveyorTexscrollMaxTc = 0;
+static u32 sMb64ConveyorTexscrollChanges = 0;
 static bool sMb64ConveyorTexscrollInitialized = false;
 
 static const Vtx sMb64BreakableBoxVertices[] = {
@@ -2029,9 +2033,14 @@ static void mb64_refresh_authored_bully_visual(struct Object *obj) {
 }
 
 static void mb64_objects_reset_conveyor_texscroll_diagnostics(void) {
+    s16 tc = conveyor_000_displaylist_mesh_layer_1_vtx_1[0].n.tc[0];
     sMb64ConveyorTexscrollFrames = 0;
-    sMb64ConveyorTexscrollFirstTc = conveyor_000_displaylist_mesh_layer_1_vtx_1[0].n.tc[0];
-    sMb64ConveyorTexscrollLatestTc = sMb64ConveyorTexscrollFirstTc;
+    sMb64ConveyorTexscrollFirstTc = tc;
+    sMb64ConveyorTexscrollLatestTc = tc;
+    sMb64ConveyorTexscrollPreviousTc = tc;
+    sMb64ConveyorTexscrollMinTc = tc;
+    sMb64ConveyorTexscrollMaxTc = tc;
+    sMb64ConveyorTexscrollChanges = 0;
     sMb64ConveyorTexscrollInitialized = true;
 }
 
@@ -2048,7 +2057,18 @@ static void mb64_objects_update_conveyor_texscroll(void) {
     scroll_actor_geo_conveyor();
     scroll_actor_geo_conveyor_dslope();
     sMb64ConveyorTexscrollFrames++;
-    sMb64ConveyorTexscrollLatestTc = conveyor_000_displaylist_mesh_layer_1_vtx_1[0].n.tc[0];
+    s16 tc = conveyor_000_displaylist_mesh_layer_1_vtx_1[0].n.tc[0];
+    if (tc != sMb64ConveyorTexscrollPreviousTc) {
+        sMb64ConveyorTexscrollChanges++;
+    }
+    if (tc < sMb64ConveyorTexscrollMinTc) {
+        sMb64ConveyorTexscrollMinTc = tc;
+    }
+    if (tc > sMb64ConveyorTexscrollMaxTc) {
+        sMb64ConveyorTexscrollMaxTc = tc;
+    }
+    sMb64ConveyorTexscrollPreviousTc = tc;
+    sMb64ConveyorTexscrollLatestTc = tc;
 }
 
 u32 mb64_objects_e2e_conveyor_texscroll_frames(void) {
@@ -2061,6 +2081,18 @@ s16 mb64_objects_e2e_conveyor_texscroll_first_tc(void) {
 
 s16 mb64_objects_e2e_conveyor_texscroll_latest_tc(void) {
     return sMb64ConveyorTexscrollLatestTc;
+}
+
+u32 mb64_objects_e2e_conveyor_texscroll_changes(void) {
+    return sMb64ConveyorTexscrollChanges;
+}
+
+s16 mb64_objects_e2e_conveyor_texscroll_min_tc(void) {
+    return sMb64ConveyorTexscrollMinTc;
+}
+
+s16 mb64_objects_e2e_conveyor_texscroll_max_tc(void) {
+    return sMb64ConveyorTexscrollMaxTc;
 }
 
 void mb64_objects_e2e_set_onoff_state(u8 state) {
@@ -6131,6 +6163,10 @@ void mb64_objects_free(void) {
     sMb64ConveyorTexscrollFrames = 0;
     sMb64ConveyorTexscrollFirstTc = 0;
     sMb64ConveyorTexscrollLatestTc = 0;
+    sMb64ConveyorTexscrollPreviousTc = 0;
+    sMb64ConveyorTexscrollMinTc = 0;
+    sMb64ConveyorTexscrollMaxTc = 0;
+    sMb64ConveyorTexscrollChanges = 0;
     sMb64ConveyorTexscrollInitialized = false;
 }
 
