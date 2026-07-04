@@ -1,4 +1,5 @@
 #include <ctype.h>
+#include <string.h>
 #include "djui.h"
 #include "djui_panel.h"
 #include "djui_panel_menu.h"
@@ -67,6 +68,9 @@ static void djui_panel_mod_menu_mod_create_element(struct DjuiBase* parent, int 
         }
         case MOD_MENU_ELEMENT_BUTTON: {
             struct DjuiButton* button = djui_button_create(parent, hooked->name, DJUI_BUTTON_STYLE_NORMAL, djui_panel_mod_menu_mod_button);
+            if (hooked->rightText[0] != '\0' || hooked->rightIcon[0] != '\0') {
+                djui_button_set_right_text(button, hooked->rightText, strcmp(hooked->rightIcon, "star") == 0);
+            }
             if (hooked->leftAlignText) {
                 djui_text_set_alignment(button->text, DJUI_HALIGN_LEFT, DJUI_VALIGN_CENTER);
             }

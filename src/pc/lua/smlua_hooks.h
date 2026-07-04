@@ -132,6 +132,8 @@ struct LuaHookedModMenuElement {
     int reference;
     bool leftAlignText;
     bool highlighted;
+    char rightText[32];
+    char rightIcon[16];
     struct Mod* mod;
     struct ModFile* modFile;
 };
@@ -181,6 +183,7 @@ extern struct GrowingArray *gHookedBehaviors;
 
 int smlua_hook_custom_bhv(BehaviorScript *bhvScript, const char *bhvName);
 int smlua_hook_mod_menu_button_left(lua_State* L);
+int smlua_update_mod_menu_element_right_text(lua_State* L);
 int smlua_update_mod_menu_element_highlighted(lua_State* L);
 const BehaviorScript *smlua_override_behavior(const BehaviorScript *behavior);
 const BehaviorScript *smlua_get_original_behavior_from_id(enum BehaviorId id);

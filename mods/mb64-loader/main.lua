@@ -21,7 +21,6 @@ local MB64_TRANSFER_CHUNK_SIZE = 1700
 local MB64_SELECTOR_SHORTCUT_PRESSES = 4
 local MB64_SELECTOR_SHORTCUT_WINDOW_FRAMES = 150
 local MB64_SELECTOR_SHORTCUT_COOLDOWN_FRAMES = 60
-local MB64_STAR_TRACKER_LABEL_WIDTH = 34
 local MB64_STAR_TRACKER_EMPTY_MASK = "0000000000000000"
 local MB64_EXCLAMATION_BOX_WING_CAP = 0
 local MB64_EXCLAMATION_BOX_METAL_CAP = 1
@@ -163,7 +162,7 @@ local function register_mb64_music()
     smlua_audio_utils_replace_sequence(MB64_SEQ_SMS_SECRET_COURSE, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_SMS_SECRET_COURSE, "65_sms_secret_course")
     -- Gargamel's Getaway requests Skyloft (Skyward Sword) by MB64 music index.
     smlua_audio_utils_replace_sequence(MB64_SEQ_SKYLOFT, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_SKYLOFT, "6B_ss_skyloft")
-    -- Hot Cool Cave requests Underground (Yoshi's Island) by MB64 music index.
+    -- MB64 music index 0x6D maps to Underground (Yoshi's Island).
     smlua_audio_utils_replace_sequence(MB64_SEQ_YI_CRYSTAL_CAVES, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_YI_CRYSTAL_CAVES, "6D_yi_crystal_caves")
     -- Chilled Chateau requests MK8 Rainbow Road by MB64 music index.
     smlua_audio_utils_replace_sequence(MB64_SEQ_MK8_RAINBOW_ROAD, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_MK8_RAINBOW_ROAD, "73_mk8_rainbow_road")
@@ -291,14 +290,19 @@ local function level_completion(level)
 end
 
 local function level_menu_label(level)
-    local label = level_label(level)
-    if not gStarTrackerEnabled then return label end
+    return level_label(level)
+end
+
+local function level_star_tracker_text(level)
+    if not gStarTrackerEnabled then return "" end
     local collected, total = level_star_progress(level)
-    local suffix = string.format("★ %d/%d", collected, total)
-    if #label >= MB64_STAR_TRACKER_LABEL_WIDTH then
-        return label .. "  " .. suffix
-    end
-    return label .. string.rep(" ", MB64_STAR_TRACKER_LABEL_WIDTH - #label) .. suffix
+    return string.format("%d/%d", collected, total)
+end
+
+local function update_level_button_accessory(hookIndex, level)
+    if update_mod_menu_element_right_text == nil then return end
+    local text = level_star_tracker_text(level)
+    update_mod_menu_element_right_text(hookIndex, text, text ~= "" and "star" or "")
 end
 
 local function level_matches_path(level, path)
@@ -356,6 +360,7 @@ local function refresh_level_button_labels()
         local hookIndex = gLevelButtonHooks[i]
         if hookIndex ~= nil and gLevels[i] ~= nil then
             update_mod_menu_element_name(hookIndex, level_menu_label(gLevels[i]))
+            update_level_button_accessory(hookIndex, gLevels[i])
         end
     end
 end
@@ -768,6 +773,7 @@ for i = 1, #gLevels do
         sync_level_menu_highlight()
         load_selected()
     end)
+    update_level_button_accessory(gLevelButtonHooks[levelIndex], gLevels[levelIndex])
 end
 
 hook_mod_menu_inputbox("Level directory", gLevelDir, 256, function(newDir)
@@ -1061,7 +1067,7 @@ local function update_selector()
                     if mb64_close_active_menu ~= nil then
                         mb64_close_active_menu()
                     end
-                elseif command == "camera-spin-once" then
+                elseif command == "camera-spin-once" or command:match("^camera%-spin%-once:") ~= nil then
                     start_lua_camera_spin_once()
                 elseif command == "pose-log" and mb64_e2e_debug_pose_log_once ~= nil then
                     mb64_e2e_debug_pose_log_once()

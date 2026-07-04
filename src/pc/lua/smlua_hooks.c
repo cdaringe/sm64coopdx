@@ -1504,6 +1504,8 @@ int smlua_hook_mod_menu_text(lua_State* L) {
     hooked->reference = 0;
     hooked->leftAlignText = false;
     hooked->highlighted = false;
+    hooked->rightText[0] = '\0';
+    hooked->rightIcon[0] = '\0';
     hooked->mod = gLuaActiveMod;
     hooked->modFile = gLuaActiveModFile;
 
@@ -1545,6 +1547,8 @@ int smlua_hook_mod_menu_button(lua_State* L) {
     hooked->reference = ref;
     hooked->leftAlignText = false;
     hooked->highlighted = false;
+    hooked->rightText[0] = '\0';
+    hooked->rightIcon[0] = '\0';
     hooked->mod = gLuaActiveMod;
     hooked->modFile = gLuaActiveModFile;
 
@@ -1599,6 +1603,8 @@ int smlua_hook_mod_menu_checkbox(lua_State* L) {
     hooked->reference = ref;
     hooked->leftAlignText = false;
     hooked->highlighted = false;
+    hooked->rightText[0] = '\0';
+    hooked->rightIcon[0] = '\0';
     hooked->mod = gLuaActiveMod;
     hooked->modFile = gLuaActiveModFile;
 
@@ -1658,6 +1664,8 @@ int smlua_hook_mod_menu_slider(lua_State* L) {
     hooked->reference = ref;
     hooked->leftAlignText = false;
     hooked->highlighted = false;
+    hooked->rightText[0] = '\0';
+    hooked->rightIcon[0] = '\0';
     hooked->mod = gLuaActiveMod;
     hooked->modFile = gLuaActiveModFile;
 
@@ -1712,6 +1720,8 @@ int smlua_hook_mod_menu_inputbox(lua_State* L) {
     hooked->reference = ref;
     hooked->leftAlignText = false;
     hooked->highlighted = false;
+    hooked->rightText[0] = '\0';
+    hooked->rightIcon[0] = '\0';
     hooked->mod = gLuaActiveMod;
     hooked->modFile = gLuaActiveModFile;
 
@@ -1757,6 +1767,24 @@ int smlua_update_mod_menu_element_highlighted(lua_State* L) {
     }
 
     gHookedModMenuElements[index].highlighted = highlighted;
+    return 1;
+}
+
+int smlua_update_mod_menu_element_right_text(lua_State* L) {
+    if (L == NULL) { return 0; }
+    if (!smlua_functions_valid_param_count(L, 3)) { return 0; }
+
+    s32 index = smlua_to_integer(L, 1);
+    const char* rightText = smlua_to_string(L, 2);
+    const char* rightIcon = smlua_to_string(L, 3);
+    if (index < 0 || index >= gHookedModMenuElementsCount || !gSmLuaConvertSuccess ||
+        rightText == NULL || rightIcon == NULL) {
+        LOG_LUA_LINE("Update mod menu element: tried to update invalid element right text");
+        return 0;
+    }
+
+    snprintf(gHookedModMenuElements[index].rightText, sizeof(gHookedModMenuElements[index].rightText), "%s", rightText);
+    snprintf(gHookedModMenuElements[index].rightIcon, sizeof(gHookedModMenuElements[index].rightIcon), "%s", rightIcon);
     return 1;
 }
 
@@ -1973,6 +2001,8 @@ void smlua_clear_hooks(void) {
         hooked->reference = 0;
         hooked->leftAlignText = false;
         hooked->highlighted = false;
+        hooked->rightText[0] = '\0';
+        hooked->rightIcon[0] = '\0';
         hooked->mod = NULL;
         hooked->modFile = NULL;
     }
@@ -2012,6 +2042,7 @@ void smlua_bind_hooks(void) {
     smlua_bind_function(L, "hook_mod_menu_inputbox", smlua_hook_mod_menu_inputbox);
     smlua_bind_function(L, "update_chat_command_description", smlua_update_chat_command_description);
     smlua_bind_function(L, "update_mod_menu_element_name", smlua_update_mod_menu_element_name);
+    smlua_bind_function(L, "update_mod_menu_element_right_text", smlua_update_mod_menu_element_right_text);
     smlua_bind_function(L, "update_mod_menu_element_highlighted", smlua_update_mod_menu_element_highlighted);
     smlua_bind_function(L, "update_mod_menu_element_checkbox", smlua_update_mod_menu_element_checkbox);
     smlua_bind_function(L, "update_mod_menu_element_slider", smlua_update_mod_menu_element_slider);
