@@ -126,6 +126,12 @@ static s16 sMb64ConveyorTexscrollMinTc = 0;
 static s16 sMb64ConveyorTexscrollMaxTc = 0;
 static u32 sMb64ConveyorTexscrollChanges = 0;
 static bool sMb64ConveyorTexscrollInitialized = false;
+static bool sMb64MissingRemovedSyncIds[SYNC_ID_BLOCK_SIZE] = { false };
+static u32 sMb64MissingRemovedSyncIdList[SYNC_ID_BLOCK_SIZE] = { 0 };
+static u32 sMb64MissingRemovedSyncIdCount = 0;
+static u32 sMb64MissingRemovedSyncIdsBuffered = 0;
+static u32 sMb64MissingRemovedSyncIdsApplied = 0;
+static u32 sMb64MissingRemovedSyncRedCoinsCollected = 0;
 
 static const Vtx sMb64BreakableBoxVertices[] = {
     {{{ -128,    0, -128}, 0, { 1024,    0}, {0x81, 0x00, 0x00, 0xff}}},
@@ -6432,6 +6438,101 @@ static u32 mb64_authored_sync_id(u32 authoredIndex) {
     return syncId <= MB64_OBJECT_SYNC_ID_LIMIT ? syncId : 0;
 }
 
+static bool mb64_authored_sync_id_is_valid(u32 syncId) {
+    return syncId >= MB64_OBJECT_SYNC_ID_BASE && syncId <= MB64_OBJECT_SYNC_ID_LIMIT;
+}
+
+void mb64_objects_clear_missing_removed_sync_ids(void) {
+    for (u32 i = 0; i < sMb64MissingRemovedSyncIdCount; i++) {
+        const u32 syncId = sMb64MissingRemovedSyncIdList[i];
+        if (syncId < ARRAY_COUNT(sMb64MissingRemovedSyncIds)) {
+            sMb64MissingRemovedSyncIds[syncId] = false;
+        }
+        sMb64MissingRemovedSyncIdList[i] = 0;
+    }
+    sMb64MissingRemovedSyncIdCount = 0;
+    sMb64MissingRemovedSyncIdsBuffered = 0;
+    sMb64MissingRemovedSyncIdsApplied = 0;
+    sMb64MissingRemovedSyncRedCoinsCollected = 0;
+}
+
+bool mb64_objects_note_missing_removed_sync_id(u32 syncId) {
+    if (!mb64_authored_sync_id_is_valid(syncId) ||
+        syncId >= ARRAY_COUNT(sMb64MissingRemovedSyncIds)) {
+        return false;
+    }
+    if (sMb64MissingRemovedSyncIds[syncId]) {
+        return true;
+    }
+    if (sMb64MissingRemovedSyncIdCount >= ARRAY_COUNT(sMb64MissingRemovedSyncIdList)) {
+        return false;
+    }
+
+    sMb64MissingRemovedSyncIds[syncId] = true;
+    sMb64MissingRemovedSyncIdList[sMb64MissingRemovedSyncIdCount++] = syncId;
+    sMb64MissingRemovedSyncIdsBuffered++;
+    return true;
+}
+
+static void mb64_update_red_coin_star_counter_from_live_reds(void) {
+    if (gCurrentArea == NULL || gCurrentArea->numRedCoins <= 0) {
+        sMb64MissingRemovedSyncRedCoinsCollected = 0;
+        return;
+    }
+
+    s32 liveRedCoins = count_objects_with_behavior(bhvRedCoin);
+    s32 collectedRedCoins = (s32)gCurrentArea->numRedCoins - liveRedCoins;
+    if (collectedRedCoins < 0) {
+        collectedRedCoins = 0;
+    }
+    sMb64MissingRemovedSyncRedCoinsCollected = (u32)collectedRedCoins;
+
+    for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
+        struct ObjectNode *listHead = &gObjectLists[list];
+        struct Object *obj = (struct Object *) listHead->next;
+        while (obj != (struct Object *) listHead) {
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+                (obj_has_behavior(obj, bhvHiddenRedCoinStar) ||
+                 obj_has_behavior(obj, bhvBowserCourseRedCoinStar))) {
+                obj->oHiddenStarTriggerCounter = collectedRedCoins;
+            }
+            obj = (struct Object *) obj->header.next;
+        }
+    }
+}
+
+static u32 mb64_objects_apply_missing_removed_sync_ids(void) {
+    u32 applied = 0;
+    for (u32 i = 0; i < sMb64MissingRemovedSyncIdCount; i++) {
+        const u32 syncId = sMb64MissingRemovedSyncIdList[i];
+        if (syncId >= ARRAY_COUNT(sMb64MissingRemovedSyncIds) ||
+            !sMb64MissingRemovedSyncIds[syncId]) {
+            continue;
+        }
+
+        struct SyncObject *so = sync_object_get(syncId);
+        if (so != NULL) {
+            if (so->o != NULL) {
+                so->o->activeFlags = ACTIVE_FLAG_DEACTIVATED;
+                so->o->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+            }
+            sync_object_forget(so->id);
+            applied++;
+        }
+        sMb64MissingRemovedSyncIds[syncId] = false;
+        sMb64MissingRemovedSyncIdList[i] = 0;
+    }
+
+    sMb64MissingRemovedSyncIdCount = 0;
+    sMb64MissingRemovedSyncIdsApplied += applied;
+    if (applied > 0) {
+        mb64_update_red_coin_star_counter_from_live_reds();
+        printf("[MB64_OBJECTS] applied missing removed sync ids=%u collected_reds=%u\n",
+               applied, sMb64MissingRemovedSyncRedCoinsCollected);
+    }
+    return applied;
+}
+
 static void mb64_init_authored_object_sync(struct Object *obj, u32 authoredIndex,
                                            u32 *syncCandidates, u32 *syncInitialized) {
     if (obj == NULL) {
@@ -6531,6 +6632,10 @@ void mb64_objects_get_spawn_diagnostics(struct Mb64ObjectSpawnDiagnostics *diag)
         return;
     }
     *diag = sLastSpawnDiagnostics;
+    diag->missingRemovedSyncIdsBuffered = sMb64MissingRemovedSyncIdsBuffered;
+    diag->missingRemovedSyncIdsPending = sMb64MissingRemovedSyncIdCount;
+    diag->missingRemovedSyncIdsApplied = sMb64MissingRemovedSyncIdsApplied;
+    diag->missingRemovedSyncRedCoinsCollected = sMb64MissingRemovedSyncRedCoinsCollected;
 }
 
 struct Object *mb64_objects_find_nearest_pokey(f32 x, f32 y, f32 z) {
@@ -8261,6 +8366,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
 
     mb64_spawn_pole_tile_stacks(lvl, &failed, &dropped);
 
+    u32 missingRemovedApplied = mb64_objects_apply_missing_removed_sync_ids();
     u32 vanillaRemoved = mb64_objects_unload_vanilla_level_objects();
     sLastSpawnDiagnostics.spawnedObjectCount = sSpawnedObjectCount;
     sLastSpawnDiagnostics.unsupportedObjectCount = unsupportedCount;
@@ -8270,12 +8376,16 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     sLastSpawnDiagnostics.totalAuthoredObjectCount = lvl->header.object_count;
     sLastSpawnDiagnostics.vanillaRemovedObjectCount = vanillaRemoved;
     sLastSpawnDiagnostics.vanillaRemainingObjectCount = mb64_objects_count_vanilla_level_objects();
+    sLastSpawnDiagnostics.missingRemovedSyncIdsBuffered = sMb64MissingRemovedSyncIdsBuffered;
+    sLastSpawnDiagnostics.missingRemovedSyncIdsPending = sMb64MissingRemovedSyncIdCount;
+    sLastSpawnDiagnostics.missingRemovedSyncIdsApplied = sMb64MissingRemovedSyncIdsApplied;
+    sLastSpawnDiagnostics.missingRemovedSyncRedCoinsCollected = sMb64MissingRemovedSyncRedCoinsCollected;
 
-    printf("[MB64_OBJECTS] spawned=%u unsupported=%u skipped=%u failed=%u dropped=%u vanilla_removed=%u vanilla_remaining=%u total=%u red_coins=%u sync=%u/%u deterministic_base=%u\n",
+    printf("[MB64_OBJECTS] spawned=%u unsupported=%u skipped=%u failed=%u dropped=%u vanilla_removed=%u vanilla_remaining=%u total=%u red_coins=%u sync=%u/%u deterministic_base=%u missing_removed_applied=%u\n",
            sSpawnedObjectCount, unsupportedCount, skipped, failed, dropped,
            vanillaRemoved, sLastSpawnDiagnostics.vanillaRemainingObjectCount,
            lvl->header.object_count, redCoinCount, syncInitialized, syncCandidates,
-           MB64_OBJECT_SYNC_ID_BASE);
+           MB64_OBJECT_SYNC_ID_BASE, missingRemovedApplied);
     for (u32 type = 0; type < MB64_OBJECT_TYPE_COUNT; type++) {
         if (unsupported[type] != 0) {
             const char *name = sAdapters[type].name != NULL ? sAdapters[type].name : "unknown";

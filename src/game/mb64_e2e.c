@@ -345,6 +345,8 @@ static f32 sMb64E2eLevelBoundsProbeFinalZ = 0.0f;
 static f32 sMb64E2eLevelBoundsProbeDirectX = 0.0f;
 static f32 sMb64E2eLevelBoundsProbeDirectZ = 0.0f;
 static s32 sMb64E2eLevelBoundsProbeCameraClamped = 0;
+static s32 sMb64E2eLevelBoundsProbeCameraSolidBefore = 0;
+static s32 sMb64E2eLevelBoundsProbeCameraSolidAfter = 0;
 static f32 sMb64E2eLevelBoundsProbeCameraAttemptX = 0.0f;
 static f32 sMb64E2eLevelBoundsProbeCameraAttemptZ = 0.0f;
 static f32 sMb64E2eLevelBoundsProbeCameraFinalX = 0.0f;
@@ -1846,6 +1848,8 @@ void mb64_e2e_write_state(void) {
             "level_bounds_probe_direct_x %.3f\n"
             "level_bounds_probe_direct_z %.3f\n"
             "level_bounds_probe_camera_clamped %d\n"
+            "level_bounds_probe_camera_solid_before %d\n"
+            "level_bounds_probe_camera_solid_after %d\n"
             "level_bounds_probe_camera_attempt_x %.3f\n"
             "level_bounds_probe_camera_attempt_z %.3f\n"
             "level_bounds_probe_camera_final_x %.3f\n"
@@ -2159,6 +2163,10 @@ void mb64_e2e_write_state(void) {
             "mb64_objects_total_authored %u\n"
             "mb64_objects_vanilla_removed %u\n"
             "mb64_objects_vanilla_remaining %u\n"
+            "mb64_missing_removed_sync_ids_buffered %u\n"
+            "mb64_missing_removed_sync_ids_pending %u\n"
+            "mb64_missing_removed_sync_ids_applied %u\n"
+            "mb64_missing_removed_red_coins_collected %u\n"
             "mb64_error_model_objects %d\n"
             "mb64_dynamic_objects %u\n"
             "mb64_dynamic_objects_synced %u\n"
@@ -2402,6 +2410,8 @@ void mb64_e2e_write_state(void) {
             (double)sMb64E2eLevelBoundsProbeDirectX,
             (double)sMb64E2eLevelBoundsProbeDirectZ,
             sMb64E2eLevelBoundsProbeCameraClamped,
+            sMb64E2eLevelBoundsProbeCameraSolidBefore,
+            sMb64E2eLevelBoundsProbeCameraSolidAfter,
             (double)sMb64E2eLevelBoundsProbeCameraAttemptX,
             (double)sMb64E2eLevelBoundsProbeCameraAttemptZ,
             (double)sMb64E2eLevelBoundsProbeCameraFinalX,
@@ -2735,6 +2745,10 @@ void mb64_e2e_write_state(void) {
             spawnDiag.totalAuthoredObjectCount,
             spawnDiag.vanillaRemovedObjectCount,
             spawnDiag.vanillaRemainingObjectCount,
+            spawnDiag.missingRemovedSyncIdsBuffered,
+            spawnDiag.missingRemovedSyncIdsPending,
+            spawnDiag.missingRemovedSyncIdsApplied,
+            spawnDiag.missingRemovedSyncRedCoinsCollected,
             errorModelObjects,
             objectDiag.liveDynamicObjectCount,
             objectDiag.syncedDynamicObjectCount,
@@ -7793,8 +7807,8 @@ static bool mb64_e2e_probe_star_collection(void) {
     sMb64E2eStarCollectionProbeStarIndex = -1;
     sMb64E2eStarCollectionProbeCollectedBefore = -1;
     sMb64E2eStarCollectionProbeCollectedAfter = -1;
-    sMb64E2eStarCollectionProbeCountBefore = mb64_integration_collected_star_count();
-    sMb64E2eStarCollectionProbeCountAfter = sMb64E2eStarCollectionProbeCountBefore;
+    sMb64E2eStarCollectionProbeCountBefore = -1;
+    sMb64E2eStarCollectionProbeCountAfter = -1;
     sMb64E2eStarCollectionProbeVanillaFlagsBefore =
         (s32)save_file_get_star_flags(gCurrSaveFileNum - 1, gCurrCourseNum - 1);
     sMb64E2eStarCollectionProbeVanillaFlagsAfter =
@@ -7811,6 +7825,9 @@ static bool mb64_e2e_probe_star_collection(void) {
                gMarioObject != NULL);
         return false;
     }
+    mb64_integration_set_collected_star_mask(0);
+    sMb64E2eStarCollectionProbeCountBefore = mb64_integration_collected_star_count();
+    sMb64E2eStarCollectionProbeCountAfter = sMb64E2eStarCollectionProbeCountBefore;
 
     const f32 focusX = mb64_e2e_grid_x(authoredStar->x) + MB64_E2E_TILE_HALF_SCALE;
     const f32 focusY = mb64_e2e_object_y(authoredStar->y);
@@ -7822,6 +7839,7 @@ static bool mb64_e2e_probe_star_collection(void) {
                authoredStar->x, authoredStar->y, authoredStar->z);
         return false;
     }
+    obj_set_model(liveStar, MODEL_STAR);
 
     sMb64E2eStarCollectionProbeStarIndex = (s32)((liveStar->oBehParams >> 24) & 0xFF);
     sMb64E2eStarCollectionProbeCollectedBefore =
@@ -7952,6 +7970,8 @@ static bool mb64_e2e_probe_all_stars_exit_prompt(void) {
                sMb64E2eAllStarsPromptProbeTotal);
         return false;
     }
+    mb64_integration_set_collected_star_mask(0);
+    obj_set_model(liveStar, MODEL_STAR);
 
     for (s32 starIndex = 0; starIndex < sMb64E2eAllStarsPromptProbeTotal && starIndex < 64; starIndex++) {
         if (starIndex != sMb64E2eAllStarsPromptProbeFinalIndex) {
@@ -11819,6 +11839,10 @@ static bool mb64_e2e_find_level_bounds_walk_start(Vec3f out,
         if (waterY > floorY + 80.0f) {
             continue;
         }
+        Vec3f floorPos = { cx, floorY, cz };
+        if (!mb64_e2e_space_is_clear(floorPos, 54.0f, 180.0f)) {
+            continue;
+        }
 
         f32 dist = cx - min;
         s32 dx = -1;
@@ -11871,6 +11895,50 @@ static bool mb64_e2e_find_level_bounds_walk_start(Vec3f out,
     return true;
 }
 
+static bool mb64_e2e_find_camera_solid_probe(Vec3f outFocus, Vec3f outCamera) {
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) {
+        return false;
+    }
+
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        if (!mb64_tile_has_terrain_collision(tile) ||
+            mb64_tile_renders_water(gMb64Level, tile)) {
+            continue;
+        }
+
+        const f32 centerX = mb64_e2e_grid_x(tile->x) + MB64_E2E_TILE_HALF_SCALE;
+        const f32 centerZ = mb64_e2e_grid_z(tile->z) + MB64_E2E_TILE_HALF_SCALE;
+        const f32 bottomY = mb64_e2e_grid_y(tile->y);
+        static const f32 kSolidYOffset[] = {
+            MB64_E2E_TILE_SCALE * 0.25f,
+            MB64_E2E_TILE_SCALE * 0.50f,
+            MB64_E2E_TILE_SCALE * 0.75f,
+        };
+
+        for (u32 y = 0; y < sizeof(kSolidYOffset) / sizeof(kSolidYOffset[0]); y++) {
+            Vec3f camera;
+            vec3f_set(camera, centerX, bottomY + kSolidYOffset[y], centerZ);
+            if (!mb64_collision_world_point_inside_solid(camera[0], camera[1], camera[2])) {
+                continue;
+            }
+            for (f32 focusOffset = MB64_E2E_TILE_SCALE * 1.5f;
+                 focusOffset <= MB64_E2E_TILE_SCALE * 5.0f;
+                 focusOffset += MB64_E2E_TILE_SCALE * 0.5f) {
+                Vec3f focus;
+                vec3f_set(focus, centerX, bottomY + focusOffset, centerZ);
+                if (mb64_collision_world_point_inside_solid(focus[0], focus[1], focus[2])) {
+                    continue;
+                }
+                vec3f_copy(outFocus, focus);
+                vec3f_copy(outCamera, camera);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 static bool mb64_e2e_probe_level_bounds(void) {
     sMb64E2eLevelBoundsProbePassed = 0;
     sMb64E2eLevelBoundsProbeClamped = 0;
@@ -11886,6 +11954,8 @@ static bool mb64_e2e_probe_level_bounds(void) {
     sMb64E2eLevelBoundsProbeDirectX = 0.0f;
     sMb64E2eLevelBoundsProbeDirectZ = 0.0f;
     sMb64E2eLevelBoundsProbeCameraClamped = 0;
+    sMb64E2eLevelBoundsProbeCameraSolidBefore = 0;
+    sMb64E2eLevelBoundsProbeCameraSolidAfter = 0;
     sMb64E2eLevelBoundsProbeCameraAttemptX = 0.0f;
     sMb64E2eLevelBoundsProbeCameraAttemptZ = 0.0f;
     sMb64E2eLevelBoundsProbeCameraFinalX = 0.0f;
@@ -11932,12 +12002,36 @@ static bool mb64_e2e_probe_level_bounds(void) {
         sMb64E2eLevelBoundsProbeFinalZ = gMarioState->pos[2];
         walked = true;
 
+        Vec3f solidProbeFocus;
+        Vec3f solidProbeCamera;
+        bool haveSolidProbeCamera = false;
+        vec3f_set(solidProbeFocus, start[0], start[1] + 180.0f, start[2]);
+        for (s32 yOffset = 32; yOffset <= 256; yOffset += 32) {
+            vec3f_set(solidProbeCamera, start[0], start[1] - (f32)yOffset, start[2]);
+            if (mb64_collision_world_point_inside_solid(
+                    solidProbeCamera[0], solidProbeCamera[1], solidProbeCamera[2])) {
+                haveSolidProbeCamera = true;
+                break;
+            }
+        }
+        if (!haveSolidProbeCamera) {
+            haveSolidProbeCamera =
+                mb64_e2e_find_camera_solid_probe(solidProbeFocus, solidProbeCamera);
+        }
+        if (haveSolidProbeCamera) {
+            sMb64E2eLevelBoundsProbeCameraSolidBefore = 1;
+            mb64_integration_resolve_camera_position(solidProbeFocus, solidProbeCamera);
+            sMb64E2eLevelBoundsProbeCameraSolidAfter =
+                mb64_collision_world_point_inside_solid(
+                    solidProbeCamera[0], solidProbeCamera[1], solidProbeCamera[2]) ? 1 : 0;
+        }
+
         const f32 sideX = (f32)dz;
         const f32 sideZ = (f32)-dx;
         const f32 focusX = gMarioState->pos[0] - (f32)dx * 360.0f + sideX * 80.0f;
         const f32 focusY = gMarioState->pos[1] + 110.0f;
         const f32 focusZ = gMarioState->pos[2] - (f32)dz * 360.0f + sideZ * 80.0f;
-        const f32 cameraY = gMarioState->pos[1] + 700.0f;
+        const f32 cameraY = gMarioState->pos[1] + 420.0f;
         sMb64E2eLevelBoundsProbeCameraAttemptX =
             gMarioState->pos[0] + (f32)dx * 900.0f + sideX * 160.0f;
         sMb64E2eLevelBoundsProbeCameraAttemptZ =
@@ -12012,9 +12106,11 @@ static bool mb64_e2e_probe_level_bounds(void) {
         directInside &&
         walkAttemptedOutside &&
         walkEndedInside &&
-        sMb64E2eLevelBoundsProbeCameraClamped == 1 ? 1 : 0;
+        sMb64E2eLevelBoundsProbeCameraClamped == 1 &&
+        sMb64E2eLevelBoundsProbeCameraSolidBefore == 1 &&
+        sMb64E2eLevelBoundsProbeCameraSolidAfter == 0 ? 1 : 0;
 
-    printf("[MB64_E2E] level bounds probe passed=%d min=%.1f max=%.1f direct=(%.1f,%.1f) clamped=%d cameraClamped=%d cameraAttempt=(%.1f,%.1f) cameraFinal=(%.1f,%.1f) walked=%d start=(%.1f,%.1f) attempt=(%.1f,%.1f) final=(%.1f,%.1f) step=%d\n",
+    printf("[MB64_E2E] level bounds probe passed=%d min=%.1f max=%.1f direct=(%.1f,%.1f) clamped=%d cameraClamped=%d cameraSolid=%d->%d cameraAttempt=(%.1f,%.1f) cameraFinal=(%.1f,%.1f) walked=%d start=(%.1f,%.1f) attempt=(%.1f,%.1f) final=(%.1f,%.1f) step=%d\n",
            sMb64E2eLevelBoundsProbePassed,
            (double)sMb64E2eLevelBoundsProbeMin,
            (double)sMb64E2eLevelBoundsProbeMax,
@@ -12022,6 +12118,8 @@ static bool mb64_e2e_probe_level_bounds(void) {
            (double)sMb64E2eLevelBoundsProbeDirectZ,
            sMb64E2eLevelBoundsProbeClamped,
            sMb64E2eLevelBoundsProbeCameraClamped,
+           sMb64E2eLevelBoundsProbeCameraSolidBefore,
+           sMb64E2eLevelBoundsProbeCameraSolidAfter,
            (double)sMb64E2eLevelBoundsProbeCameraAttemptX,
            (double)sMb64E2eLevelBoundsProbeCameraAttemptZ,
            (double)sMb64E2eLevelBoundsProbeCameraFinalX,
@@ -14891,6 +14989,8 @@ static void mb64_e2e_focus_object(void) {
             focusY = authoredFocusY + 95.0f;
         }
         if (liveStar != NULL) {
+            mb64_integration_set_collected_star_mask(0);
+            obj_set_model(liveStar, MODEL_STAR);
             liveStar->oPosX = focusX;
             liveStar->oPosY = focusY - 95.0f;
             liveStar->oPosZ = focusZ;

@@ -59,6 +59,8 @@ static struct Mb64IntegrationTiming sMb64IntegrationTiming = { 0 };
 static bool sMb64SavedFixCollisionBugsValid = false;
 static u8 sMb64SavedFixCollisionBugs = 0;
 static u64 sMb64CollectedStarMask = 0;
+static u64 sMb64PendingCollectedStarMaskSeed = 0;
+static bool sMb64PendingCollectedStarMaskSeedValid = false;
 static bool sMb64AllStarsExitPromptActive = false;
 static bool sMb64AllStarsExitPromptOpened = false;
 static u64 sMb64AreaUpdateStartUs = 0;
@@ -138,6 +140,14 @@ static void mb64_integration_reset_star_collection(void) {
     gHudDisplay.stars = 0;
 }
 
+static void mb64_integration_sync_star_count_display(void) {
+    const s32 count = mb64_integration_collected_star_count();
+    for (s32 i = 0; i < MAX_PLAYERS; i++) {
+        gMarioStates[i].numStars = count;
+    }
+    gHudDisplay.stars = count;
+}
+
 static u64 mb64_integration_star_mask(u8 starIndex) {
     if (starIndex >= 64) {
         return 0;
@@ -154,7 +164,27 @@ void mb64_integration_collect_star(u8 starIndex) {
     const u64 mask = mb64_integration_star_mask(starIndex);
     if (mask != 0) {
         sMb64CollectedStarMask |= mask;
+        mb64_integration_sync_star_count_display();
     }
+}
+
+u64 mb64_integration_collected_star_mask(void) {
+    return sMb64CollectedStarMask;
+}
+
+void mb64_integration_set_collected_star_mask(u64 mask) {
+    if (mb64_integration_total_star_count() > 0 && mb64_integration_total_star_count() < 64) {
+        const s32 total = mb64_integration_total_star_count();
+        const u64 allowed = (1ULL << total) - 1ULL;
+        mask &= allowed;
+    }
+    sMb64CollectedStarMask = mask;
+    mb64_integration_sync_star_count_display();
+}
+
+void mb64_integration_seed_next_collected_star_mask(u64 mask) {
+    sMb64PendingCollectedStarMaskSeed = mask;
+    sMb64PendingCollectedStarMaskSeedValid = true;
 }
 
 s32 mb64_integration_collected_star_count(void) {
@@ -231,6 +261,10 @@ bool mb64_integration_handle_all_stars_exit_response(struct MarioState *m) {
 
 bool mb64_integration_all_stars_exit_prompt_opened(void) {
     return sMb64AllStarsExitPromptOpened;
+}
+
+bool mb64_integration_note_missing_removed_sync_id(u32 syncId) {
+    return mb64_objects_note_missing_removed_sync_id(syncId);
 }
 
 enum Mb64BackgroundSlot {
@@ -348,9 +382,15 @@ static int mb64_integration_load_internal(const char *path, bool force) {
     const u32 loadMs = mb64_integration_now_ms() - loadStartMs;
     sMb64IntegrationTiming.loadMs = loadMs;
     if (gMb64Level == NULL) {
+        sMb64PendingCollectedStarMaskSeedValid = false;
         mb64_integration_restore_collision_selection();
         printf("[MB64_INTEGRATION] ERROR: failed to load %s load_ms=%u\n", path, loadMs);
         return 0;
+    }
+    if (sMb64PendingCollectedStarMaskSeedValid) {
+        mb64_integration_set_collected_star_mask(sMb64PendingCollectedStarMaskSeed);
+        sMb64PendingCollectedStarMaskSeed = 0;
+        sMb64PendingCollectedStarMaskSeedValid = false;
     }
     snprintf(sMb64LoadedPath, sizeof(sMb64LoadedPath), "%s", path);
 
@@ -382,6 +422,7 @@ static int mb64_integration_load_internal(const char *path, bool force) {
 }
 
 int mb64_integration_load(const char *path) {
+    mb64_objects_clear_missing_removed_sync_ids();
     return mb64_integration_load_internal(path, false);
 }
 
@@ -389,6 +430,7 @@ int mb64_integration_request_load(const char *path) {
     if (path == NULL || path[0] == '\0') {
         return 0;
     }
+    mb64_objects_clear_missing_removed_sync_ids();
     snprintf(sMb64PendingLoadPath, sizeof(sMb64PendingLoadPath), "%s", path);
     sMb64PendingLoad = 1;
     sMb64PendingLoadForce = 1;
@@ -401,6 +443,7 @@ int mb64_integration_request_host_synced_load(const char *path) {
     if (path == NULL || path[0] == '\0') {
         return 0;
     }
+    mb64_objects_clear_missing_removed_sync_ids();
     snprintf(sMb64PendingLoadPath, sizeof(sMb64PendingLoadPath), "%s", path);
     sMb64PendingLoad = 1;
     sMb64PendingLoadForce = 1;
@@ -511,6 +554,62 @@ void mb64_integration_after_area_update(void) {
     }
 }
 
+static bool mb64_integration_camera_point_inside_solid(Vec3f pos) {
+    return mb64_collision_world_point_inside_solid(pos[0], pos[1], pos[2]);
+}
+
+bool mb64_integration_resolve_camera_position(Vec3f focus, Vec3f pos) {
+    enum { MB64_CAMERA_SOLID_RAY_STEPS = 48 };
+
+    if (!mb64_integration_is_active() || focus == NULL || pos == NULL ||
+        !mb64_integration_camera_point_inside_solid(pos)) {
+        return false;
+    }
+
+    Vec3f original;
+    Vec3f candidate;
+    Vec3f lastClear;
+    bool foundClear = false;
+    vec3f_copy(original, pos);
+
+    for (s32 i = 0; i <= MB64_CAMERA_SOLID_RAY_STEPS; i++) {
+        const f32 t = (f32)i / (f32)MB64_CAMERA_SOLID_RAY_STEPS;
+        candidate[0] = focus[0] + (original[0] - focus[0]) * t;
+        candidate[1] = focus[1] + (original[1] - focus[1]) * t;
+        candidate[2] = focus[2] + (original[2] - focus[2]) * t;
+        if (mb64_integration_camera_point_inside_solid(candidate)) {
+            if (foundClear) {
+                break;
+            }
+            continue;
+        }
+        vec3f_copy(lastClear, candidate);
+        foundClear = true;
+    }
+
+    if (!foundClear) {
+        for (s32 i = 1; i <= MB64_CAMERA_SOLID_RAY_STEPS; i++) {
+            const f32 t = (f32)i / (f32)MB64_CAMERA_SOLID_RAY_STEPS;
+            candidate[0] = original[0] + (focus[0] - original[0]) * t;
+            candidate[1] = original[1] + (focus[1] - original[1]) * t;
+            candidate[2] = original[2] + (focus[2] - original[2]) * t;
+            if (!mb64_integration_camera_point_inside_solid(candidate)) {
+                vec3f_copy(lastClear, candidate);
+                foundClear = true;
+                break;
+            }
+        }
+    }
+
+    if (!foundClear) {
+        return false;
+    }
+
+    vec3f_copy(pos, lastClear);
+    mb64_integration_clamp_level_bounds(&pos[0], &pos[2]);
+    return true;
+}
+
 void mb64_integration_update_camera(void) {
     mb64_e2e_update_camera();
     if (!mb64_integration_is_active()) {
@@ -524,9 +623,14 @@ void mb64_integration_update_camera(void) {
     mb64_integration_clamp_level_bounds(&gLakituState.curFocus[0], &gLakituState.curFocus[2]);
     mb64_integration_clamp_level_bounds(&gLakituState.goalFocus[0], &gLakituState.goalFocus[2]);
 
+    mb64_integration_resolve_camera_position(gLakituState.focus, gLakituState.pos);
+    mb64_integration_resolve_camera_position(gLakituState.curFocus, gLakituState.curPos);
+    mb64_integration_resolve_camera_position(gLakituState.goalFocus, gLakituState.goalPos);
+
     if (gCamera != NULL) {
         mb64_integration_clamp_level_bounds(&gCamera->pos[0], &gCamera->pos[2]);
         mb64_integration_clamp_level_bounds(&gCamera->focus[0], &gCamera->focus[2]);
+        mb64_integration_resolve_camera_position(gCamera->focus, gCamera->pos);
     }
 }
 

@@ -8,10 +8,12 @@ local MB64_PACKAGED_LEVEL_DIR = "levels"
 local MB64_PACKAGED_LEVEL_PATH = "levels/e2e.mb64"
 local MB64_SEQ_SMS_SECRET_COURSE = 0x65
 local MB64_SEQ_SKYLOFT = 0x6B
+local MB64_SEQ_YI_CRYSTAL_CAVES = 0x6D
 local MB64_SEQ_MK8_RAINBOW_ROAD = 0x73
 local MB64_SEQ_BANK_CUSTOM = 0x25
 local MB64_SEQ_VOLUME_SMS_SECRET_COURSE = 80
 local MB64_SEQ_VOLUME_SKYLOFT = 70
+local MB64_SEQ_VOLUME_YI_CRYSTAL_CAVES = 80
 local MB64_SEQ_VOLUME_MK8_RAINBOW_ROAD = 75
 local MB64_PACKET_LEVEL_REQUEST = 6401
 local MB64_PACKET_LEVEL_CHUNK = 6402
@@ -19,6 +21,8 @@ local MB64_TRANSFER_CHUNK_SIZE = 1700
 local MB64_SELECTOR_SHORTCUT_PRESSES = 4
 local MB64_SELECTOR_SHORTCUT_WINDOW_FRAMES = 150
 local MB64_SELECTOR_SHORTCUT_COOLDOWN_FRAMES = 60
+local MB64_STAR_TRACKER_LABEL_WIDTH = 34
+local MB64_STAR_TRACKER_EMPTY_MASK = "0000000000000000"
 local MB64_EXCLAMATION_BOX_WING_CAP = 0
 local MB64_EXCLAMATION_BOX_METAL_CAP = 1
 local MB64_EXCLAMATION_BOX_VANISH_CAP = 2
@@ -79,6 +83,8 @@ local gE2eCleanVisualHud = mb64_get_env("MB64_E2E_CLEAN_VISUAL_HUD") == "1"
 local gShowDebugHud = mb64_get_env("MB64_DEBUG_HUD") == "1" or (gE2eHudEnabled and not gE2eCleanVisualHud)
 local gCollisionDebug = mb64_get_env("MB64_COLLISION_DEBUG") == "1"
 local gObjectDebug = mb64_get_env("MB64_OBJECT_DEBUG") == "1"
+local gStarTrackerEnabled = mod_storage_load_bool ~= nil and mod_storage_load_bool("star_tracker_enabled", true) or true
+local gStarTrackerSortByCompletion = mod_storage_load_bool ~= nil and mod_storage_load_bool("star_tracker_sort_by_completion", false) or false
 local gForceHostLevelDownload = mb64_get_env("MB64_FORCE_HOST_LEVEL_DOWNLOAD") == "1"
 local gLastCollisionDebugLogFrame = -9999
 local gLastCollisionDebugSignature = ""
@@ -118,6 +124,8 @@ local gLastE2eFocusTarget = ""
 local gLastE2eFocusSerial = -1
 local gSavedStayInLevelAfterStar = nil
 local gSavedShowStarDialog = nil
+local gLoadedStarStorageKey = nil
+local gLoadedStarMask = nil
 local gSelectorShortcutPresses = 0
 local gSelectorShortcutFirstFrame = 0
 local gSelectorShortcutCooldownUntil = 0
@@ -155,6 +163,8 @@ local function register_mb64_music()
     smlua_audio_utils_replace_sequence(MB64_SEQ_SMS_SECRET_COURSE, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_SMS_SECRET_COURSE, "65_sms_secret_course")
     -- Gargamel's Getaway requests Skyloft (Skyward Sword) by MB64 music index.
     smlua_audio_utils_replace_sequence(MB64_SEQ_SKYLOFT, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_SKYLOFT, "6B_ss_skyloft")
+    -- Hot Cool Cave requests Underground (Yoshi's Island) by MB64 music index.
+    smlua_audio_utils_replace_sequence(MB64_SEQ_YI_CRYSTAL_CAVES, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_YI_CRYSTAL_CAVES, "6D_yi_crystal_caves")
     -- Chilled Chateau requests MK8 Rainbow Road by MB64 music index.
     smlua_audio_utils_replace_sequence(MB64_SEQ_MK8_RAINBOW_ROAD, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_MK8_RAINBOW_ROAD, "73_mk8_rainbow_road")
 end
@@ -204,6 +214,93 @@ local function level_label(level)
     return (name:gsub("%.mb64$", ""))
 end
 
+local function normalize_star_mask(mask)
+    mask = tostring(mask or ""):lower():match("^[0-9a-f]+$") and tostring(mask):lower() or MB64_STAR_TRACKER_EMPTY_MASK
+    if #mask > 16 then
+        mask = mask:sub(#mask - 15)
+    end
+    if #mask < 16 then
+        mask = string.rep("0", 16 - #mask) .. mask
+    end
+    return mask
+end
+
+local function star_mask_count(mask)
+    local counts = {
+        ["0"] = 0, ["1"] = 1, ["2"] = 1, ["3"] = 2,
+        ["4"] = 1, ["5"] = 2, ["6"] = 2, ["7"] = 3,
+        ["8"] = 1, ["9"] = 2, a = 2, b = 3,
+        c = 2, d = 3, e = 3, f = 4,
+    }
+    mask = normalize_star_mask(mask)
+    local total = 0
+    for i = 1, #mask do
+        total = total + (counts[mask:sub(i, i)] or 0)
+    end
+    return total
+end
+
+local function hydrate_level_metadata(level)
+    if level == nil or level.mb64MetadataLoaded then return level end
+    level.mb64MetadataLoaded = true
+    if mb64_level_file_info == nil then return level end
+    local info = mb64_level_file_info(level.path or "")
+    if info == nil or not info.exists then return level end
+    level.hash = info.hash or level.hash
+    level.size = tonumber(info.size) or level.size
+    level.totalStars = tonumber(info.total_stars) or 0
+    if level.name == nil and info.name ~= nil then
+        level.name = info.name
+    end
+    return level
+end
+
+local function star_storage_key_for_level(level)
+    level = hydrate_level_metadata(level)
+    if level == nil or level.hash == nil or level.hash == "" then return nil end
+    return string.format("star_mask:%s:%s", tostring(level.hash), tostring(level.size or 0))
+end
+
+local function star_storage_key_for_path(path)
+    if path == nil or path == "" or mb64_level_file_info == nil then return nil, 0 end
+    local info = mb64_level_file_info(path)
+    if info == nil or not info.exists or info.hash == nil or info.hash == "" then return nil, 0 end
+    return string.format("star_mask:%s:%s", tostring(info.hash), tostring(info.size or 0)),
+        tonumber(info.total_stars) or 0
+end
+
+local function saved_star_mask_for_key(key)
+    if key == nil or mod_storage_load == nil then return MB64_STAR_TRACKER_EMPTY_MASK end
+    return normalize_star_mask(mod_storage_load(key, MB64_STAR_TRACKER_EMPTY_MASK))
+end
+
+local function level_star_progress(level)
+    level = hydrate_level_metadata(level)
+    local total = tonumber(level ~= nil and level.totalStars or 0) or 0
+    local key = star_storage_key_for_level(level)
+    local mask = saved_star_mask_for_key(key)
+    local collected = star_mask_count(mask)
+    if total > 0 and collected > total then collected = total end
+    return collected, total, mask
+end
+
+local function level_completion(level)
+    local collected, total = level_star_progress(level)
+    if total <= 0 then return -1 end
+    return collected / total
+end
+
+local function level_menu_label(level)
+    local label = level_label(level)
+    if not gStarTrackerEnabled then return label end
+    local collected, total = level_star_progress(level)
+    local suffix = string.format("★ %d/%d", collected, total)
+    if #label >= MB64_STAR_TRACKER_LABEL_WIDTH then
+        return label .. "  " .. suffix
+    end
+    return label .. string.rep(" ", MB64_STAR_TRACKER_LABEL_WIDTH - #label) .. suffix
+end
+
 local function level_matches_path(level, path)
     if level == nil or path == nil or path == "" then return false end
     local levelPath = level.path or ""
@@ -228,8 +325,15 @@ local function selector_e2e_summary(selected, source)
     local lines = { selected or "" }
     table.insert(lines, "open_source=" .. tostring(source or "unknown"))
     table.insert(lines, "shortcut_required_presses=" .. tostring(MB64_SELECTOR_SHORTCUT_PRESSES))
+    table.insert(lines, "star_tracker_enabled=" .. (gStarTrackerEnabled and "1" or "0"))
+    table.insert(lines, "star_tracker_sort_by_completion=" .. (gStarTrackerSortByCompletion and "1" or "0"))
     for i = 1, #gLevels do
+        local collected, total = level_star_progress(gLevels[i])
         table.insert(lines, string.format("row_%d=%s", i, level_label(gLevels[i])))
+        table.insert(lines, string.format("row_%d_button=%s", i, level_menu_label(gLevels[i])))
+        table.insert(lines, string.format("row_%d_stars=%d/%d", i, collected, total))
+        table.insert(lines, string.format("row_%d_completion=%d", i, total > 0 and math.floor((collected * 100) / total) or -1))
+        table.insert(lines, string.format("row_%d_star_tracker=%d", i, gStarTrackerEnabled and 1 or 0))
         table.insert(lines, string.format("row_%d_left_aligned=1", i))
     end
     return table.concat(lines, "\n")
@@ -242,6 +346,16 @@ local function sync_level_menu_highlight()
         local hookIndex = gLevelButtonHooks[i]
         if hookIndex ~= nil then
             update_mod_menu_element_highlighted(hookIndex, shouldHighlight and i == gSelectedIndex)
+        end
+    end
+end
+
+local function refresh_level_button_labels()
+    if update_mod_menu_element_name == nil then return end
+    for i = 1, #gLevelButtonHooks do
+        local hookIndex = gLevelButtonHooks[i]
+        if hookIndex ~= nil and gLevels[i] ~= nil then
+            update_mod_menu_element_name(hookIndex, level_menu_label(gLevels[i]))
         end
     end
 end
@@ -357,7 +471,16 @@ function refresh_levels()
         append_levels_from(packaged_level_dir(), seen)
         append_levels_from(MB64_EXTERNAL_LEVEL_DIR, seen)
     end
-    table.sort(gLevels, function(a, b) return (a.name or "") < (b.name or "") end)
+    if gStarTrackerEnabled and gStarTrackerSortByCompletion then
+        table.sort(gLevels, function(a, b)
+            local ac = level_completion(a)
+            local bc = level_completion(b)
+            if ac ~= bc then return ac > bc end
+            return level_label(a) < level_label(b)
+        end)
+    else
+        table.sort(gLevels, function(a, b) return (a.name or "") < (b.name or "") end)
+    end
     if #gLevels == 0 then
         gLevels = {
             { name = basename(MB64_DEFAULT_PATH), path = MB64_DEFAULT_PATH },
@@ -383,6 +506,7 @@ function refresh_levels()
     if gEnvLevelPath == nil and gLevelInfo == nil and gLevels[gSelectedIndex] ~= nil then
         gCurrentPath = gLevels[gSelectedIndex].path
     end
+    refresh_level_button_labels()
 end
 
 local function selected_level()
@@ -404,6 +528,7 @@ end
 local function acknowledge_menu_selector(source)
     refresh_levels()
     sync_level_menu_highlight()
+    refresh_level_button_labels()
     local level = selected_level()
     if mb64_open_active_mod_menu ~= nil then
         mb64_open_active_mod_menu()
@@ -480,9 +605,20 @@ local function do_load(source)
 
     local loadFn = hostSynced and mb64_load_host_synced_file or mb64_load_file
     if loadFn == nil then loadFn = mb64_load_file end
+    local starKey = nil
+    if gStarTrackerEnabled then
+        starKey = star_storage_key_for_path(gCurrentPath)
+        if starKey ~= nil and mb64_seed_next_collected_star_mask ~= nil then
+            mb64_seed_next_collected_star_mask(saved_star_mask_for_key(starKey))
+        end
+    end
     local ok = loadFn(gCurrentPath)
     if ok then
         gLevelInfo = mb64_get_loaded_level_info()
+        if gStarTrackerEnabled and starKey ~= nil then
+            gLoadedStarStorageKey = starKey
+            gLoadedStarMask = gLevelInfo ~= nil and normalize_star_mask(gLevelInfo.collected_star_mask) or saved_star_mask_for_key(starKey)
+        end
         gLoadStatus = "loaded " .. basename(gCurrentPath)
         gQueuedPath = nil
         gQueuedHostSyncFreshSpawn = false
@@ -512,6 +648,12 @@ local function request_level_load(path, statusPrefix)
         return false
     end
     gCurrentPath = path
+    if gStarTrackerEnabled and mb64_seed_next_collected_star_mask ~= nil then
+        local starKey = star_storage_key_for_path(gCurrentPath)
+        if starKey ~= nil then
+            mb64_seed_next_collected_star_mask(saved_star_mask_for_key(starKey))
+        end
+    end
     if mb64_request_load_file ~= nil then
         local ok = mb64_request_load_file(gCurrentPath)
         if ok then
@@ -543,6 +685,12 @@ local function request_host_synced_load(path, version)
     enter_network_loading(version, basename(path), "syncing " .. basename(path))
     local requestFn = mb64_request_host_synced_load_file or mb64_request_load_file
     if requestFn ~= nil then
+        if gStarTrackerEnabled and mb64_seed_next_collected_star_mask ~= nil then
+            local starKey = star_storage_key_for_path(gCurrentPath)
+            if starKey ~= nil then
+                mb64_seed_next_collected_star_mask(saved_star_mask_for_key(starKey))
+            end
+        end
         local ok = requestFn(gCurrentPath)
         if ok then
             gLoadStatus = "syncing " .. basename(gCurrentPath)
@@ -615,7 +763,7 @@ hook_mod_menu_text("MB64 levels")
 
 for i = 1, #gLevels do
     local levelIndex = i
-    gLevelButtonHooks[levelIndex] = hook_mod_menu_button_left(level_label(gLevels[levelIndex]), function()
+    gLevelButtonHooks[levelIndex] = hook_mod_menu_button_left(level_menu_label(gLevels[levelIndex]), function()
         select_level(levelIndex)
         sync_level_menu_highlight()
         load_selected()
@@ -641,6 +789,26 @@ end)
 
 hook_mod_menu_checkbox("Show MB64 object labels", gObjectDebug, function(_, value)
     gObjectDebug = value
+end)
+
+hook_mod_menu_checkbox("Show MB64 star tracker", gStarTrackerEnabled, function(_, value)
+    gStarTrackerEnabled = value
+    if mod_storage_save_bool ~= nil then
+        mod_storage_save_bool("star_tracker_enabled", value)
+    end
+    refresh_levels()
+    sync_level_menu_highlight()
+    refresh_level_button_labels()
+end)
+
+hook_mod_menu_checkbox("Sort MB64 by completion", gStarTrackerSortByCompletion, function(_, value)
+    gStarTrackerSortByCompletion = value
+    if mod_storage_save_bool ~= nil then
+        mod_storage_save_bool("star_tracker_sort_by_completion", value)
+    end
+    refresh_levels()
+    sync_level_menu_highlight()
+    refresh_level_button_labels()
 end)
 
 local function on_mods_loaded()
@@ -1126,6 +1294,13 @@ local function refresh_queued_load_status()
     local info = mb64_get_loaded_level_info()
     if info == nil then return end
     gLevelInfo = info
+    if gStarTrackerEnabled then
+        local starKey = star_storage_key_for_path(gQueuedPath)
+        if starKey ~= nil then
+            gLoadedStarStorageKey = starKey
+            gLoadedStarMask = normalize_star_mask(info.collected_star_mask)
+        end
+    end
     gLoadStatus = "loaded " .. basename(gQueuedPath)
     publish_host_level(gQueuedPath)
     if gQueuedHostSyncFreshSpawn then
@@ -1146,6 +1321,26 @@ local function refresh_queued_load_status()
     maybe_start_peer_death_plane_probe("queued-load-complete")
 end
 hook_event(HOOK_UPDATE, refresh_queued_load_status)
+
+local function update_star_tracker_progress()
+    if not gStarTrackerEnabled or gLevelInfo == nil then return end
+    if gLoadedStarStorageKey == nil then
+        gLoadedStarStorageKey = star_storage_key_for_path(gCurrentPath)
+    end
+    if gLoadedStarStorageKey == nil then return end
+    local info = mb64_get_loaded_level_info ~= nil and mb64_get_loaded_level_info() or nil
+    if info == nil then return end
+    local mask = normalize_star_mask(info.collected_star_mask or (mb64_get_collected_star_mask ~= nil and mb64_get_collected_star_mask() or nil))
+    if mask == gLoadedStarMask then return end
+    gLoadedStarMask = mask
+    if mod_storage_save ~= nil then
+        mod_storage_save(gLoadedStarStorageKey, mask)
+    end
+    refresh_levels()
+    sync_level_menu_highlight()
+    refresh_level_button_labels()
+end
+hook_event(HOOK_UPDATE, update_star_tracker_progress)
 
 local function fmt_num(n)
     return string.format("%.0f", tonumber(n) or 0)

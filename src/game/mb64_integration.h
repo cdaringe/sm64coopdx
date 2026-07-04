@@ -74,6 +74,9 @@ bool mb64_integration_allows_water_plunge_upwarp(void);
 /* Transient per-loaded-level MB64 star state. */
 bool mb64_integration_star_is_collected(u8 starIndex);
 void mb64_integration_collect_star(u8 starIndex);
+u64 mb64_integration_collected_star_mask(void);
+void mb64_integration_set_collected_star_mask(u64 mask);
+void mb64_integration_seed_next_collected_star_mask(u64 mask);
 s32 mb64_integration_collected_star_count(void);
 s32 mb64_integration_total_star_count(void);
 s32 mb64_integration_coin_star_requirement(void);
@@ -81,6 +84,9 @@ bool mb64_integration_all_stars_collected(void);
 bool mb64_integration_try_start_all_stars_exit_prompt(struct MarioState *m);
 bool mb64_integration_handle_all_stars_exit_response(struct MarioState *m);
 bool mb64_integration_all_stars_exit_prompt_opened(void);
+
+/* Buffer an MB64 authored sync removal that arrived before the object exists. */
+bool mb64_integration_note_missing_removed_sync_id(u32 syncId);
 
 /* Apply MB64 tile-stack pole interactions before generic wall pushback wins. */
 bool mb64_integration_check_pole_interaction(struct MarioState *m);
@@ -90,6 +96,9 @@ bool mb64_integration_level_bounds(f32 *min, f32 *max);
 
 /* Clamp an X/Z position to the active MB64 playable bounds. */
 bool mb64_integration_clamp_level_bounds(f32 *x, f32 *z);
+
+/* Move an MB64 camera point out of a solid MB64 tile, preserving its focus ray. */
+bool mb64_integration_resolve_camera_position(Vec3f focus, Vec3f pos);
 
 /* Validate Mario after object knockback that may have moved him through MB64 walls. */
 bool mb64_integration_resolve_mario_object_knockback(struct MarioState *m, Vec3f previousPos);

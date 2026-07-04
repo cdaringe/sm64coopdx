@@ -3,6 +3,7 @@
 #include "game/interaction.h"
 #include "game/level_update.h"
 #include "game/area.h"
+#include "game/mb64_integration.h"
 #include "game/object_helpers.h"
 #include "game/object_list_processor.h"
 #include "behavior_table.h"
@@ -177,7 +178,12 @@ void network_receive_area(struct Packet* p) {
     for (u32 i = 0; i < sRemoveSyncIdsIndex; i++) {
         packet_read(p, &sRemoveSyncIds[i], sizeof(u32));
         struct SyncObject* so = sync_object_get(sRemoveSyncIds[i]);
-        if (!so) { continue; }
+        if (!so) {
+            if (mb64_integration_note_missing_removed_sync_id(sRemoveSyncIds[i])) {
+                LOG_INFO("rx buffered missing MB64 remove sync id %d", sRemoveSyncIds[i]);
+            }
+            continue;
+        }
 
         if (so->o != NULL) {
             so->o->activeFlags = ACTIVE_FLAG_DEACTIVATED;

@@ -38,6 +38,10 @@ struct Mb64ObjectSpawnDiagnostics {
     u32 totalAuthoredObjectCount;
     u32 vanillaRemovedObjectCount;
     u32 vanillaRemainingObjectCount;
+    u32 missingRemovedSyncIdsBuffered;
+    u32 missingRemovedSyncIdsPending;
+    u32 missingRemovedSyncIdsApplied;
+    u32 missingRemovedSyncRedCoinsCollected;
 };
 
 struct Mb64HiddenStarGateDiagnostics {
@@ -68,6 +72,8 @@ struct Mb64ObjectDebugLabel {
 void mb64_objects_spawn(const mb64_level_t *lvl);
 void mb64_objects_free(void);
 void mb64_objects_update_visuals(void);
+bool mb64_objects_note_missing_removed_sync_id(u32 syncId);
+void mb64_objects_clear_missing_removed_sync_ids(void);
 int mb64_objects_apply_conveyor_platform_displacement(struct Object *obj, struct Object *platform);
 int mb64_objects_step_authored_bully(struct Object *obj);
 int mb64_objects_is_spawned(const struct Object *obj);

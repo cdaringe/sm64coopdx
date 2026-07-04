@@ -1305,6 +1305,13 @@ static void mb64_push_file_info(lua_State* L, const char* path) {
     lua_setfield(L, -2, "hash");
     lua_pushstring(L, sys_file_name(path));
     lua_setfield(L, -2, "name");
+
+    mb64_level_t* level = mb64_load(path);
+    if (level != NULL) {
+        lua_pushinteger(L, mb64_level_play_star_count(level));
+        lua_setfield(L, -2, "total_stars");
+        mb64_free(level);
+    }
 }
 
 static void mb64_sanitize_level_filename(char* dst, size_t dstSize, const char* name) {
@@ -1359,6 +1366,55 @@ int smlua_func_mb64_level_file_info(lua_State* L) {
     }
     mb64_push_file_info(L, path);
     return 1;
+}
+
+/**
+ * mb64_get_collected_star_mask() -> string
+ *
+ * Returns the active MB64 level's collected-star bitmask as fixed-width hex.
+ */
+int smlua_func_mb64_get_collected_star_mask(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    char mask[17] = { 0 };
+    snprintf(mask, sizeof(mask), "%016llx",
+             (unsigned long long)mb64_integration_collected_star_mask());
+    lua_pushstring(L, mask);
+    return 1;
+}
+
+/**
+ * mb64_set_collected_star_mask(maskHex) -> nil
+ *
+ * Seeds the active MB64 level's collected-star bitmask from fixed-width hex.
+ */
+int smlua_func_mb64_set_collected_star_mask(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
+    const char* maskHex = smlua_to_string(L, 1);
+    if (!gSmLuaConvertSuccess || maskHex == NULL) {
+        return 0;
+    }
+    char* end = NULL;
+    const u64 mask = strtoull(maskHex, &end, 16);
+    if (end == maskHex) {
+        return 0;
+    }
+    mb64_integration_set_collected_star_mask(mask);
+    return 0;
+}
+
+int smlua_func_mb64_seed_next_collected_star_mask(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
+    const char* maskHex = smlua_to_string(L, 1);
+    if (!gSmLuaConvertSuccess || maskHex == NULL) {
+        return 0;
+    }
+    char* end = NULL;
+    const u64 mask = strtoull(maskHex, &end, 16);
+    if (end == maskHex) {
+        return 0;
+    }
+    mb64_integration_seed_next_collected_star_mask(mask);
+    return 0;
 }
 
 int smlua_func_mb64_level_read_chunk(lua_State* L) {
@@ -2015,6 +2071,15 @@ int smlua_func_mb64_get_loaded_level_info(lua_State* L) {
     lua_setfield(L, -2, "author");
     lua_pushinteger(L, gMb64Level->header.version);
     lua_setfield(L, -2, "version");
+    lua_pushinteger(L, mb64_integration_total_star_count());
+    lua_setfield(L, -2, "total_stars");
+    lua_pushinteger(L, mb64_integration_collected_star_count());
+    lua_setfield(L, -2, "collected_stars");
+    char mask[17] = { 0 };
+    snprintf(mask, sizeof(mask), "%016llx",
+             (unsigned long long)mb64_integration_collected_star_mask());
+    lua_pushstring(L, mask);
+    lua_setfield(L, -2, "collected_star_mask");
     return 1;
 }
 
@@ -2083,6 +2148,9 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_active_mod_file_path", smlua_func_mb64_active_mod_file_path);
     smlua_bind_function(L, "mb64_list_levels", smlua_func_mb64_list_levels);
     smlua_bind_function(L, "mb64_level_file_info", smlua_func_mb64_level_file_info);
+    smlua_bind_function(L, "mb64_get_collected_star_mask", smlua_func_mb64_get_collected_star_mask);
+    smlua_bind_function(L, "mb64_set_collected_star_mask", smlua_func_mb64_set_collected_star_mask);
+    smlua_bind_function(L, "mb64_seed_next_collected_star_mask", smlua_func_mb64_seed_next_collected_star_mask);
     smlua_bind_function(L, "mb64_level_read_chunk", smlua_func_mb64_level_read_chunk);
     smlua_bind_function(L, "mb64_level_cache_path", smlua_func_mb64_level_cache_path);
     smlua_bind_function(L, "mb64_level_write_chunk", smlua_func_mb64_level_write_chunk);
