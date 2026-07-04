@@ -6,15 +6,6 @@ local MB64_DISTRIBUTION_LEVEL_DIR = "../../mb64"
 local MB64_DEFAULT_PATH = "../../../assets/Gargamel's Getaway.mb64"
 local MB64_PACKAGED_LEVEL_DIR = "levels"
 local MB64_PACKAGED_LEVEL_PATH = "levels/e2e.mb64"
-local MB64_SEQ_SMS_SECRET_COURSE = 0x65
-local MB64_SEQ_SKYLOFT = 0x6B
-local MB64_SEQ_YI_CRYSTAL_CAVES = 0x6D
-local MB64_SEQ_MK8_RAINBOW_ROAD = 0x73
-local MB64_SEQ_BANK_CUSTOM = 0x25
-local MB64_SEQ_VOLUME_SMS_SECRET_COURSE = 80
-local MB64_SEQ_VOLUME_SKYLOFT = 70
-local MB64_SEQ_VOLUME_YI_CRYSTAL_CAVES = 80
-local MB64_SEQ_VOLUME_MK8_RAINBOW_ROAD = 75
 local MB64_PACKET_LEVEL_REQUEST = 6401
 local MB64_PACKET_LEVEL_CHUNK = 6402
 local MB64_TRANSFER_CHUNK_SIZE = 1700
@@ -158,14 +149,26 @@ local COLLISION_LINE_SIZE = 5.5
 
 local function register_mb64_music()
     if smlua_audio_utils_replace_sequence == nil then return end
-    -- The Ledge requests SMS Secret Course by MB64 music index.
-    smlua_audio_utils_replace_sequence(MB64_SEQ_SMS_SECRET_COURSE, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_SMS_SECRET_COURSE, "65_sms_secret_course")
-    -- Gargamel's Getaway requests Skyloft (Skyward Sword) by MB64 music index.
-    smlua_audio_utils_replace_sequence(MB64_SEQ_SKYLOFT, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_SKYLOFT, "6B_ss_skyloft")
-    -- MB64 music index 0x6D maps to Underground (Yoshi's Island).
-    smlua_audio_utils_replace_sequence(MB64_SEQ_YI_CRYSTAL_CAVES, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_YI_CRYSTAL_CAVES, "6D_yi_crystal_caves")
-    -- Chilled Chateau requests MK8 Rainbow Road by MB64 music index.
-    smlua_audio_utils_replace_sequence(MB64_SEQ_MK8_RAINBOW_ROAD, MB64_SEQ_BANK_CUSTOM, MB64_SEQ_VOLUME_MK8_RAINBOW_ROAD, "73_mk8_rainbow_road")
+    local bank = {
+        VANILLA_LEVEL = 0x15,
+        MB64_CUSTOM = 0x25,
+    }
+    local sequence = {
+        SMS_SECRET_COURSE = 0x65,
+        SKYLOFT = 0x6B,
+        YI_CRYSTAL_CAVES = 0x6D,
+        MK8_RAINBOW_ROAD = 0x73,
+    }
+    local music = {
+        HAZY_MAZE_CAVE = { seq = SEQ_LEVEL_UNDERGROUND, bank = bank.VANILLA_LEVEL, volume = 85, file = "0C_level_underground" },
+        SMS_SECRET_COURSE = { seq = sequence.SMS_SECRET_COURSE, bank = bank.MB64_CUSTOM, volume = 80, file = "65_sms_secret_course" },
+        SKYLOFT = { seq = sequence.SKYLOFT, bank = bank.MB64_CUSTOM, volume = 70, file = "6B_ss_skyloft" },
+        YI_CRYSTAL_CAVES = { seq = sequence.YI_CRYSTAL_CAVES, bank = bank.MB64_CUSTOM, volume = 80, file = "6D_yi_crystal_caves" },
+        MK8_RAINBOW_ROAD = { seq = sequence.MK8_RAINBOW_ROAD, bank = bank.MB64_CUSTOM, volume = 75, file = "73_mk8_rainbow_road" },
+    }
+    for _, item in pairs(music) do
+        smlua_audio_utils_replace_sequence(item.seq, item.bank, item.volume, item.file)
+    end
 end
 
 local function register_mb64_box_contents()

@@ -119,6 +119,11 @@ extern u32 perform_water_step(struct MarioState *m);
     "cpx=6003.672;cpy=3010.000;cpz=-4566.804;cfx=6006.467;cfy=2685.000;cfz=-3166.803;" \
     "cyaw=-32768;cnext=-32768;cmode=19;cdef=1;lpx=6003.671;lpy=3010.000;lpz=-4566.804;" \
     "lfx=6005.819;lfy=2684.355;lfz=-3166.952;lyaw=-32768;lnext=-32768;lroll=0;fov=45.000"
+#define MB64_E2E_ISSUE52_HOT_COOL_CAVE_SOLID_GROUND_POSE \
+    "mb64pose:v1;mx=3968.000;my=-512.000;mz=896.000;mpitch=0;mface=-32768;mroll=0;maction=205521409;" \
+    "cpx=3068.000;cpy=-212.000;cpz=896.000;cfx=3968.000;cfy=-387.000;cfz=610.698;" \
+    "cyaw=-16384;cnext=-16384;cmode=19;cdef=1;lpx=3068.000;lpy=-212.000;lpz=896.000;" \
+    "lfx=3967.936;lfy=-387.762;lfz=610.902;lyaw=-16384;lnext=-16384;lroll=0;fov=45.000"
 
 struct Mb64DebugPose {
     Vec3f marioPos;
@@ -137,6 +142,8 @@ struct Mb64DebugPose {
     s16 lakituRoll;
     f32 fov;
 };
+
+static f32 mb64_debug_pose_current_fov(void);
 
 static f32 sMb64E2eNonCollisionTileTop = -100000.0f;
 static f32 sMb64E2eNonCollisionFloorY = -100000.0f;
@@ -686,6 +693,17 @@ static s32 sMb64E2eFocusTileRot = -1;
 static s32 sMb64E2eFocusTileX = -1;
 static s32 sMb64E2eFocusTileY = -1;
 static s32 sMb64E2eFocusTileZ = -1;
+static s32 sMb64E2eGargamelWaterBoundaryPassed = -1;
+static s32 sMb64E2eGargamelWaterBoundaryWaterType = -1;
+static s32 sMb64E2eGargamelWaterBoundaryLandType = -1;
+static s32 sMb64E2eGargamelWaterBoundaryWaterX = -1;
+static s32 sMb64E2eGargamelWaterBoundaryWaterY = -1;
+static s32 sMb64E2eGargamelWaterBoundaryWaterZ = -1;
+static s32 sMb64E2eGargamelWaterBoundaryLandX = -1;
+static s32 sMb64E2eGargamelWaterBoundaryLandY = -1;
+static s32 sMb64E2eGargamelWaterBoundaryLandZ = -1;
+static s32 sMb64E2eGargamelWaterBoundaryDirX = 0;
+static s32 sMb64E2eGargamelWaterBoundaryDirZ = 0;
 
 static bool mb64_e2e_probe_flat_seam(void);
 static bool mb64_e2e_probe_walk_off_cliff(void);
@@ -786,6 +804,20 @@ static void mb64_e2e_clear_focus_tile(void) {
     sMb64E2eFocusTileX = -1;
     sMb64E2eFocusTileY = -1;
     sMb64E2eFocusTileZ = -1;
+}
+
+static void mb64_e2e_clear_gargamel_water_boundary(void) {
+    sMb64E2eGargamelWaterBoundaryPassed = -1;
+    sMb64E2eGargamelWaterBoundaryWaterType = -1;
+    sMb64E2eGargamelWaterBoundaryLandType = -1;
+    sMb64E2eGargamelWaterBoundaryWaterX = -1;
+    sMb64E2eGargamelWaterBoundaryWaterY = -1;
+    sMb64E2eGargamelWaterBoundaryWaterZ = -1;
+    sMb64E2eGargamelWaterBoundaryLandX = -1;
+    sMb64E2eGargamelWaterBoundaryLandY = -1;
+    sMb64E2eGargamelWaterBoundaryLandZ = -1;
+    sMb64E2eGargamelWaterBoundaryDirX = 0;
+    sMb64E2eGargamelWaterBoundaryDirZ = 0;
 }
 
 static bool mb64_e2e_target_matches(const char *target, const char *expected) {
@@ -1892,6 +1924,17 @@ void mb64_e2e_write_state(void) {
             "water_overlap_hi_z %d\n"
             "water_overlap_lower_y %d\n"
             "water_overlap_upper_y %d\n"
+            "gargamel_water_boundary_passed %d\n"
+            "gargamel_water_boundary_water_type %d\n"
+            "gargamel_water_boundary_land_type %d\n"
+            "gargamel_water_boundary_water_x %d\n"
+            "gargamel_water_boundary_water_y %d\n"
+            "gargamel_water_boundary_water_z %d\n"
+            "gargamel_water_boundary_land_x %d\n"
+            "gargamel_water_boundary_land_y %d\n"
+            "gargamel_water_boundary_land_z %d\n"
+            "gargamel_water_boundary_dir_x %d\n"
+            "gargamel_water_boundary_dir_z %d\n"
             "water_traversal_passed %d\n"
             "water_traversal_samples %d\n"
             "water_traversal_failures %d\n"
@@ -2454,6 +2497,17 @@ void mb64_e2e_write_state(void) {
             (int)waterOverlapHiZ,
             (int)waterOverlapLowerY,
             (int)waterOverlapUpperY,
+            sMb64E2eGargamelWaterBoundaryPassed,
+            sMb64E2eGargamelWaterBoundaryWaterType,
+            sMb64E2eGargamelWaterBoundaryLandType,
+            sMb64E2eGargamelWaterBoundaryWaterX,
+            sMb64E2eGargamelWaterBoundaryWaterY,
+            sMb64E2eGargamelWaterBoundaryWaterZ,
+            sMb64E2eGargamelWaterBoundaryLandX,
+            sMb64E2eGargamelWaterBoundaryLandY,
+            sMb64E2eGargamelWaterBoundaryLandZ,
+            sMb64E2eGargamelWaterBoundaryDirX,
+            sMb64E2eGargamelWaterBoundaryDirZ,
             sMb64E2eWaterTraversalPassed,
             sMb64E2eWaterTraversalSamples,
             sMb64E2eWaterTraversalFailures,
@@ -2844,6 +2898,7 @@ void mb64_e2e_write_state(void) {
             "camera_focus_x %.3f\n"
             "camera_focus_y %.3f\n"
             "camera_focus_z %.3f\n"
+            "camera_fov %.3f\n"
             "lakitu_pos_x %.3f\n"
             "lakitu_pos_y %.3f\n"
             "lakitu_pos_z %.3f\n"
@@ -2893,6 +2948,7 @@ void mb64_e2e_write_state(void) {
             hasCamera ? (double)gCurrentArea->camera->focus[0] : 0.0,
             hasCamera ? (double)gCurrentArea->camera->focus[1] : 0.0,
             hasCamera ? (double)gCurrentArea->camera->focus[2] : 0.0,
+            (double)mb64_debug_pose_current_fov(),
             (double)gLakituState.pos[0],
             (double)gLakituState.pos[1],
             (double)gLakituState.pos[2],
@@ -3950,6 +4006,7 @@ static void mb64_e2e_reset_runtime_proof_state(void) {
     sMb64E2eConveyorMotionProbeObject = NULL;
     sMb64E2eBreakableSecretTriggerProbeFrames = 0;
     sMb64E2eBreakableSecretTriggerProbeBox = NULL;
+    mb64_e2e_clear_gargamel_water_boundary();
     mb64_objects_e2e_set_onoff_state(MB64_ONOFF_COLOR_RED);
     sMb64E2eFocusLiveBullyYaw = 0x8000;
     gOverrideFOV = 0.0f;
@@ -7515,6 +7572,66 @@ static s32 mb64_e2e_unlock_secret_star_trigger_owners(void) {
     return unlocked;
 }
 
+static bool mb64_e2e_drive_hidden_star_trigger(struct Object *trigger) {
+    if (trigger == NULL ||
+        trigger->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+        !obj_has_behavior(trigger, bhvHiddenStarTrigger)) {
+        return false;
+    }
+
+    struct Object *previousObject = gCurrentObject;
+    gCurrentObject = trigger;
+    trigger->oInteractStatus |= INT_STATUS_INTERACTED;
+    bhv_hidden_star_trigger_loop();
+    gCurrentObject = previousObject;
+    return trigger->activeFlags == ACTIVE_FLAG_DEACTIVATED;
+}
+
+static bool mb64_e2e_attempt_locked_secret_star_trigger(void) {
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *trigger = &gObjectPool[i];
+        if (trigger->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj_has_behavior(trigger, bhvHiddenStarTrigger) &&
+            !mb64_objects_hidden_star_trigger_is_unlocked(trigger)) {
+            (void)mb64_e2e_drive_hidden_star_trigger(trigger);
+            return true;
+        }
+    }
+    return false;
+}
+
+static s32 mb64_e2e_collect_unlocked_secret_star_triggers(void) {
+    s32 collected = 0;
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *trigger = &gObjectPool[i];
+        if (trigger->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj_has_behavior(trigger, bhvHiddenStarTrigger) &&
+            mb64_objects_hidden_star_trigger_is_unlocked(trigger) &&
+            mb64_e2e_drive_hidden_star_trigger(trigger)) {
+            collected++;
+            break;
+        }
+    }
+    return collected;
+}
+
+static void mb64_e2e_drive_hidden_star_spawn(struct Object *hiddenStar) {
+    if (hiddenStar == NULL ||
+        hiddenStar->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+        !obj_has_behavior(hiddenStar, bhvHiddenStar)) {
+        return;
+    }
+
+    struct Object *previousObject = gCurrentObject;
+    gCurrentObject = hiddenStar;
+    bhv_hidden_star_loop();
+    if (hiddenStar->oAction == 1 && hiddenStar->oTimer <= 2) {
+        hiddenStar->oTimer = 3;
+    }
+    bhv_hidden_star_loop();
+    gCurrentObject = previousObject;
+}
+
 static bool mb64_e2e_probe_secret_star(void) {
     sMb64E2eSecretStarProbePassed = 0;
     sMb64E2eSecretStarProbeAuthoredTriggers =
@@ -7587,15 +7704,8 @@ static void mb64_e2e_update_secret_star(void) {
         sMb64E2eSecretStarProbeUnlockedOwners == 0 &&
         sMb64E2eSecretStarProbeFrames <= 18 &&
         (sMb64E2eSecretStarProbeFrames % 5) == 2) {
-        for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
-            struct Object *obj = &gObjectPool[i];
-            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
-                obj_has_behavior(obj, bhvHiddenStarTrigger) &&
-                !mb64_objects_hidden_star_trigger_is_unlocked(obj)) {
-                obj->oInteractStatus |= INT_STATUS_INTERACTED;
-                sMb64E2eSecretStarProbeBlockedTouchAttempts++;
-                break;
-            }
+        if (mb64_e2e_attempt_locked_secret_star_trigger()) {
+            sMb64E2eSecretStarProbeBlockedTouchAttempts++;
         }
     }
     if (sMb64E2eSecretStarProbeLockedTriggers > 0 &&
@@ -7610,14 +7720,7 @@ static void mb64_e2e_update_secret_star(void) {
     if ((sMb64E2eSecretStarProbeLockedTriggers == 0 ||
          sMb64E2eSecretStarProbeUnlockedOwners >= sMb64E2eSecretStarProbeLockedTriggers) &&
         (sMb64E2eSecretStarProbeFrames % 5) == 2) {
-        for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
-            struct Object *obj = &gObjectPool[i];
-            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
-                obj_has_behavior(obj, bhvHiddenStarTrigger)) {
-                obj->oInteractStatus |= INT_STATUS_INTERACTED;
-                break;
-            }
-        }
+        (void)mb64_e2e_collect_unlocked_secret_star_triggers();
     }
     sMb64E2eSecretStarProbeAreaSecrets =
         gCurrentArea != NULL ? gCurrentArea->numSecrets : -1;
@@ -7631,7 +7734,17 @@ static void mb64_e2e_update_secret_star(void) {
     if (hiddenStar != NULL) {
         sMb64E2eSecretStarProbeCounter = hiddenStar->oHiddenStarTriggerCounter;
         mb64_e2e_focus_secret_star_probe_object(hiddenStar, false);
+        if (sMb64E2eSecretStarProbeLiveTriggers == 0 &&
+            sMb64E2eSecretStarProbeCounter >= sMb64E2eSecretStarProbeAreaSecrets) {
+            mb64_e2e_drive_hidden_star_spawn(hiddenStar);
+        }
     }
+
+    sMb64E2eSecretStarProbeHiddenStars = count_objects_with_behavior(bhvHiddenStar);
+    sMb64E2eSecretStarProbeStarDelta =
+        count_objects_with_behavior(bhvStar) +
+        count_objects_with_behavior(bhvStarSpawnCoordinates) -
+        sMb64E2eSecretStarProbeStartStars;
 
     if (sMb64E2eSecretStarProbeLiveTriggers == 0 &&
         sMb64E2eSecretStarProbeStarDelta > 0 &&
@@ -13133,6 +13246,154 @@ static bool mb64_e2e_focus_hot_cool_cave_interior_wall(const char *target) {
     return true;
 }
 
+static bool mb64_e2e_focus_gargamel_water_boundary(const char *target) {
+    if (target == NULL || strcmp(target, "gargamel_water_boundary") != 0 ||
+        gMb64Level == NULL || gMb64Level->tiles == NULL ||
+        gMarioState == NULL || gMarioObject == NULL) {
+        return false;
+    }
+
+    static const struct {
+        s8 dx;
+        s8 dz;
+    } kDirs[] = {
+        { 1, 0 },
+        { -1, 0 },
+        { 0, 1 },
+        { 0, -1 },
+    };
+
+    const s32 gridMin = mb64_level_grid_min(gMb64Level);
+    const s32 gridSize = mb64_level_grid_size(gMb64Level);
+    const s32 center = gridMin + gridSize / 2;
+    const mb64_tile_t *bestWater = NULL;
+    const mb64_tile_t *bestLand = NULL;
+    s8 bestDx = 0;
+    s8 bestDz = 0;
+    s32 bestScore = -0x7fffffff;
+
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *water = &gMb64Level->tiles[i];
+        if (!mb64_tile_renders_water(gMb64Level, water)) {
+            continue;
+        }
+        for (u32 dirIndex = 0; dirIndex < ARRAY_COUNT(kDirs); dirIndex++) {
+            const s32 landX = (s32)water->x + kDirs[dirIndex].dx;
+            const s32 landZ = (s32)water->z + kDirs[dirIndex].dz;
+            if (landX < 0 || landX >= MB64_E2E_GRID_SIZE ||
+                landZ < 0 || landZ >= MB64_E2E_GRID_SIZE) {
+                continue;
+            }
+            const mb64_tile_t *land = mb64_e2e_tile_at((u8)landX, water->y, (u8)landZ);
+            if (land == NULL ||
+                mb64_tile_renders_water(gMb64Level, land) ||
+                !mb64_tile_has_terrain_collision(land)) {
+                continue;
+            }
+            const s32 edgeClearanceX = MIN((s32)water->x, (s32)(MB64_E2E_GRID_SIZE - 1 - water->x));
+            const s32 edgeClearanceZ = MIN((s32)water->z, (s32)(MB64_E2E_GRID_SIZE - 1 - water->z));
+            const s32 centerPenalty =
+                ABS((s32)water->x - center) * 3 +
+                ABS((s32)water->z - center) * 3;
+            const s32 score = MIN(edgeClearanceX, edgeClearanceZ) * 32 +
+                (s32)water->y * 16 - centerPenalty;
+            if (bestWater == NULL || score > bestScore) {
+                bestWater = water;
+                bestLand = land;
+                bestDx = kDirs[dirIndex].dx;
+                bestDz = kDirs[dirIndex].dz;
+                bestScore = score;
+            }
+        }
+    }
+
+    if (bestWater == NULL || bestLand == NULL) {
+        mb64_e2e_clear_gargamel_water_boundary();
+        sMb64E2eGargamelWaterBoundaryPassed = 0;
+        printf("[MB64_E2E] Gargamel water boundary focus failed: no water tile with adjacent solid non-water tile\n");
+        fflush(stdout);
+        return false;
+    }
+
+    const f32 waterCenterX = mb64_e2e_grid_x(bestWater->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 waterCenterZ = mb64_e2e_grid_z(bestWater->z) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 landCenterX = mb64_e2e_grid_x(bestLand->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 landCenterZ = mb64_e2e_grid_z(bestLand->z) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 focusX = (waterCenterX + landCenterX) * 0.5f;
+    const f32 focusY = mb64_e2e_grid_y(bestWater->y) + MB64_E2E_TILE_SCALE * 0.88f;
+    const f32 focusZ = (waterCenterZ + landCenterZ) * 0.5f;
+    Vec3f cameraOffset;
+    vec3f_set(cameraOffset,
+              (f32)bestDx * 760.0f + (f32)bestDz * 260.0f,
+              360.0f,
+              (f32)bestDz * 760.0f - (f32)bestDx * 260.0f);
+
+    vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+    vec3f_set(sMb64E2eFocusCameraOffset,
+              cameraOffset[0],
+              cameraOffset[1],
+              cameraOffset[2]);
+    vec3f_set(sMb64E2eFocusMarioPoint, landCenterX, focusY + 100.0f, landCenterZ);
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = true;
+    sMb64E2eForceFocusCameraOffset = true;
+    sMb64E2eFocusLivePokey = false;
+    sMb64E2eFocusLiveBulletBill = false;
+    sMb64E2eFocusLiveBully = false;
+    sMb64E2eFocusLiveFireSpinner = false;
+    sMb64E2eFocusLiveFireSpitter = false;
+    sMb64E2eFocusLiveBullyObject = NULL;
+    sMb64E2eFocusLiveFireSpinnerFlame = NULL;
+    sMb64E2eFocusLiveFireSpitterObject = NULL;
+    sMb64E2eFocusLiveFireSpitterFlame = NULL;
+    sMb64E2eFocusLiveCoinObject = NULL;
+    sMb64E2eFocusLiveStarObject = NULL;
+    sMb64E2eFocusLiveRfboxObject = NULL;
+    sMb64E2eFocusLiveMrIObject = NULL;
+    sMb64E2eFocusLiveMrIIris = NULL;
+    sMb64E2eFocusLiveThwompObject = NULL;
+    mb64_e2e_reset_enemy_loot_probe();
+    mb64_e2e_set_focus_tile(bestWater);
+    mb64_objects_set_e2e_terrain_visibility();
+    gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+    gOverrideFOV = 46.0f;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+
+    sMb64E2eGargamelWaterBoundaryWaterType = bestWater->type;
+    sMb64E2eGargamelWaterBoundaryLandType = bestLand->type;
+    sMb64E2eGargamelWaterBoundaryWaterX = bestWater->x;
+    sMb64E2eGargamelWaterBoundaryWaterY = bestWater->y;
+    sMb64E2eGargamelWaterBoundaryWaterZ = bestWater->z;
+    sMb64E2eGargamelWaterBoundaryLandX = bestLand->x;
+    sMb64E2eGargamelWaterBoundaryLandY = bestLand->y;
+    sMb64E2eGargamelWaterBoundaryLandZ = bestLand->z;
+    sMb64E2eGargamelWaterBoundaryDirX = bestDx;
+    sMb64E2eGargamelWaterBoundaryDirZ = bestDz;
+    sMb64E2eGargamelWaterBoundaryPassed =
+        mb64_collision_last_water_region_count() > 0 &&
+        mb64_collision_last_water_dropped_region_count() == 0 &&
+        mb64_collision_last_water_overlap_count() == 0 ? 1 : 0;
+
+    mb64_e2e_ack_focus(target);
+    printf("[MB64_E2E] focused Gargamel water boundary passed=%d water=(%u,%u,%u,type=%u) land=(%u,%u,%u,type=%u) dir=(%d,%d) regions=%u dropped=%u overlaps=%u camera_focus=(%.1f,%.1f,%.1f) offset=(%.1f,%.1f,%.1f)\n",
+           sMb64E2eGargamelWaterBoundaryPassed,
+           bestWater->x, bestWater->y, bestWater->z, bestWater->type,
+           bestLand->x, bestLand->y, bestLand->z, bestLand->type,
+           bestDx, bestDz,
+           mb64_collision_last_water_region_count(),
+           mb64_collision_last_water_dropped_region_count(),
+           mb64_collision_last_water_overlap_count(),
+           (double)sMb64E2eFocusPoint[0],
+           (double)sMb64E2eFocusPoint[1],
+           (double)sMb64E2eFocusPoint[2],
+           (double)sMb64E2eFocusCameraOffset[0],
+           (double)sMb64E2eFocusCameraOffset[1],
+           (double)sMb64E2eFocusCameraOffset[2]);
+    fflush(stdout);
+    return true;
+}
+
 static bool mb64_e2e_is_hidden_star_trigger_source(const mb64_obj_t *obj) {
     return obj != NULL &&
         (obj->type == MB64_OBJECT_TYPE_TRIGGER || obj->imbue == MB64_IMBUE_TRIGGER);
@@ -14232,6 +14493,8 @@ static bool mb64_e2e_focus_debug_pose_target(const char *target) {
         if (tile == NULL) {
             tile = mb64_e2e_find_focus_tile(target);
         }
+    } else if (strcmp(target, "hot_cool_cave_solid_ground") == 0) {
+        token = MB64_E2E_ISSUE52_HOT_COOL_CAVE_SOLID_GROUND_POSE;
     }
 
     if (token == NULL) {
@@ -14243,6 +14506,20 @@ static bool mb64_e2e_focus_debug_pose_target(const char *target) {
         printf("[MB64_E2E] focus pose target failed to parse target=%s\n", target);
         fflush(stdout);
         return false;
+    }
+
+    if (strcmp(target, "hot_cool_cave_solid_ground") == 0) {
+        struct Surface *floor = NULL;
+        f32 floorY = find_floor(
+            pose.marioPos[0], pose.marioPos[1] + 160.0f, pose.marioPos[2], &floor);
+        s32 gridX = -1;
+        s32 gridY = -1;
+        s32 gridZ = -1;
+        if (floor != NULL &&
+            mb64_e2e_world_to_grid(
+                pose.marioPos[0], floorY - 1.0f, pose.marioPos[2], &gridX, &gridY, &gridZ)) {
+            tile = mb64_e2e_tile_at((u8)gridX, gridY, (u8)gridZ);
+        }
     }
 
     vec3f_copy(sMb64E2eFocusPoint, pose.cameraFocus);
@@ -14364,6 +14641,10 @@ static void mb64_e2e_focus_object(void) {
     }
 
     if (mb64_e2e_focus_hot_cool_cave_interior_wall(target)) {
+        return;
+    }
+
+    if (mb64_e2e_focus_gargamel_water_boundary(target)) {
         return;
     }
 
@@ -14777,10 +15058,9 @@ static void mb64_e2e_focus_object(void) {
             gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        Vec3f desiredOffset = { 780.0f, 360.0f, 980.0f };
-        mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
-        sMb64E2eForceFocusCameraOffset = false;
-        gOverrideFOV = 42.0f;
+        vec3f_set(sMb64E2eFocusCameraOffset, 780.0f, 360.0f, 980.0f);
+        sMb64E2eForceFocusCameraOffset = true;
+        gOverrideFOV = 30.0f;
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
         mb64_e2e_schedule_focus_ack(target, 18);
@@ -15762,6 +16042,7 @@ void mb64_e2e_after_area_update(void) {
 
 void mb64_e2e_update_camera(void) {
     if (gCurrentArea == NULL) { return; }
+    mb64_e2e_update_commands();
     mb64_e2e_focus_object();
     update_camera(gCurrentArea->camera);
     mb64_e2e_spin_camera();
