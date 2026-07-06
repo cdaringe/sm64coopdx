@@ -25,6 +25,18 @@ struct AudioOverride {
 
 struct AudioOverride sAudioOverrides[MAX_AUDIO_OVERRIDE] = { 0 };
 
+static void smlua_audio_utils_reset_default_volume(u8 sequenceId) {
+#ifdef VERSION_EU
+    if (sequenceId >= SEQ_EVENT_CUTSCENE_LAKITU) {
+        sBackgroundMusicDefaultVolume[sequenceId] = 75;
+        return;
+    }
+    sBackgroundMusicDefaultVolume[sequenceId] = sBackgroundMusicDefaultVolumeDefault[sequenceId];
+#else
+    sound_reset_background_music_default_volume(sequenceId);
+#endif
+}
+
 static void smlua_audio_utils_reset(struct AudioOverride* override) {
     if (override == NULL) { return; }
 
@@ -48,19 +60,26 @@ static void smlua_audio_utils_reset(struct AudioOverride* override) {
 void smlua_audio_utils_reset_all(void) {
     audio_init();
     for (s32 i = 0; i < MAX_AUDIO_OVERRIDE; i++) {
-#ifdef VERSION_EU
-        if (sAudioOverrides[i].enabled) {
-            if (i >= SEQ_EVENT_CUTSCENE_LAKITU) {
-                sBackgroundMusicDefaultVolume[i] = 75;
-                return;
-            }
-            sBackgroundMusicDefaultVolume[i] = sBackgroundMusicDefaultVolumeDefault[i];
-        }
-#else
-        if (sAudioOverrides[i].enabled) { sound_reset_background_music_default_volume(i); }
-#endif
+        if (sAudioOverrides[i].enabled) { smlua_audio_utils_reset_default_volume(i); }
         smlua_audio_utils_reset(&sAudioOverrides[i]);
     }
+}
+
+void smlua_audio_utils_reset_sequence(u8 sequenceId) {
+    if (sequenceId >= MAX_AUDIO_OVERRIDE) {
+        LOG_LUA_LINE("Invalid sequenceId given to smlua_audio_utils_reset_sequence(): %d", sequenceId);
+        return;
+    }
+
+    if (sAudioOverrides[sequenceId].enabled) {
+        audio_init();
+        smlua_audio_utils_reset_default_volume(sequenceId);
+    }
+    smlua_audio_utils_reset(&sAudioOverrides[sequenceId]);
+}
+
+bool smlua_audio_utils_sequence_is_overridden(u8 sequenceId) {
+    return sequenceId < MAX_AUDIO_OVERRIDE && sAudioOverrides[sequenceId].enabled;
 }
 
 bool smlua_audio_utils_override(u8 sequenceId, s32* bankId, void** seqData) {

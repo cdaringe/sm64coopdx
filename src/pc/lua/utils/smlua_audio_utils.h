@@ -5,6 +5,10 @@
 
 /* |description|Resets all custom sequences back to vanilla|descriptionEnd| */
 void smlua_audio_utils_reset_all(void);
+/* |description|Resets one custom sequence back to vanilla|descriptionEnd| */
+void smlua_audio_utils_reset_sequence(u8 sequenceId);
+/* |description|Returns true if the sequence has a custom audio override|descriptionEnd| */
+bool smlua_audio_utils_sequence_is_overridden(u8 sequenceId);
 bool smlua_audio_utils_override(u8 sequenceId, s32* bankId, void** seqData);
 /* |description|Replaces the sequence corresponding to `sequenceId` with one called `m64Name`.m64 with `bankId` and `defaultVolume`|descriptionEnd| */
 void smlua_audio_utils_replace_sequence(u8 sequenceId, u8 bankId, u8 defaultVolume, const char* m64Name);

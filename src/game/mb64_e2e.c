@@ -22,6 +22,7 @@
 #include "camera.h"
 #include "mario.h"
 #include "mario_step.h"
+#include "hardcoded.h"
 #include "ingame_menu.h"
 #include "interaction.h"
 #include "behavior_actions.h"
@@ -48,6 +49,7 @@
 #include "mb64_units.h"
 #include "pc/network/network.h"
 #include "pc/network/network_player.h"
+#include "pc/lua/utils/smlua_audio_utils.h"
 
 extern struct Object *gCurrentObject;
 extern u32 perform_water_step(struct MarioState *m);
@@ -2234,6 +2236,11 @@ void mb64_e2e_write_state(void) {
             "mb64_music_expected_seq %u\n"
             "mb64_music_expected_args %u\n"
             "mb64_music_current_args %u\n"
+            "mb64_cap_music_wing_seq %u\n"
+            "mb64_cap_music_vanish_seq %u\n"
+            "mb64_cap_music_metal_seq %u\n"
+            "mb64_cap_music_powerup_overridden %u\n"
+            "mb64_cap_music_metal_overridden %u\n"
             "mb64_load_ms %u\n"
             "mb64_render_ms %u\n"
             "mb64_render_duplicate_faces %u\n"
@@ -2827,6 +2834,11 @@ void mb64_e2e_write_state(void) {
             (unsigned int)mb64_integration_music_sequence_for_e2e(gMb64Level->header.seq[0]),
             (unsigned int)SEQUENCE_ARGS(4, mb64_integration_music_sequence_for_e2e(gMb64Level->header.seq[0])),
             (unsigned int)get_current_background_music(),
+            (unsigned int)gLevelValues.wingCapSequence,
+            (unsigned int)gLevelValues.vanishCapSequence,
+            (unsigned int)gLevelValues.metalCapSequence,
+            smlua_audio_utils_sequence_is_overridden(SEQ_EVENT_POWERUP) ? 1u : 0u,
+            smlua_audio_utils_sequence_is_overridden(SEQ_EVENT_METAL_CAP) ? 1u : 0u,
             timing.loadMs,
             timing.renderMs,
             mb64_render_last_duplicate_face_count(),
@@ -13320,13 +13332,13 @@ static bool mb64_e2e_focus_gargamel_water_boundary(const char *target) {
     const f32 landCenterX = mb64_e2e_grid_x(bestLand->x) + MB64_E2E_TILE_HALF_SCALE;
     const f32 landCenterZ = mb64_e2e_grid_z(bestLand->z) + MB64_E2E_TILE_HALF_SCALE;
     const f32 focusX = (waterCenterX + landCenterX) * 0.5f;
-    const f32 focusY = mb64_e2e_grid_y(bestWater->y) + MB64_E2E_TILE_SCALE * 0.88f;
+    const f32 focusY = mb64_e2e_grid_y(bestWater->y) + MB64_E2E_TILE_SCALE * 0.72f;
     const f32 focusZ = (waterCenterZ + landCenterZ) * 0.5f;
     Vec3f cameraOffset;
     vec3f_set(cameraOffset,
-              (f32)bestDx * 760.0f + (f32)bestDz * 260.0f,
-              360.0f,
-              (f32)bestDz * 760.0f - (f32)bestDx * 260.0f);
+              (f32)bestDx * 560.0f + (f32)bestDz * 180.0f,
+              700.0f,
+              (f32)bestDz * 560.0f - (f32)bestDx * 180.0f);
 
     vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
     vec3f_set(sMb64E2eFocusCameraOffset,
@@ -13356,7 +13368,7 @@ static bool mb64_e2e_focus_gargamel_water_boundary(const char *target) {
     mb64_e2e_set_focus_tile(bestWater);
     mb64_objects_set_e2e_terrain_visibility();
     gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
-    gOverrideFOV = 46.0f;
+    gOverrideFOV = 34.0f;
     sMb64E2eFocusActive = true;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
 

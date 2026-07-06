@@ -30564,6 +30564,40 @@ int smlua_func_smlua_audio_utils_reset_all(lua_State* L) {
     return 1;
 }
 
+int smlua_func_smlua_audio_utils_reset_sequence(lua_State* L) {
+    if (L == NULL) { return 0; }
+
+    int top = lua_gettop(L);
+    if (top != 1) {
+        LOG_LUA_LINE("Improper param count for '%s': Expected %u, Received %u", "smlua_audio_utils_reset_sequence", 1, top);
+        return 0;
+    }
+
+    u8 sequenceId = smlua_to_integer(L, 1);
+    if (!gSmLuaConvertSuccess) { LOG_LUA("Failed to convert parameter %u for function '%s'", 1, "smlua_audio_utils_reset_sequence"); return 0; }
+
+    smlua_audio_utils_reset_sequence(sequenceId);
+
+    return 1;
+}
+
+int smlua_func_smlua_audio_utils_sequence_is_overridden(lua_State* L) {
+    if (L == NULL) { return 0; }
+
+    int top = lua_gettop(L);
+    if (top != 1) {
+        LOG_LUA_LINE("Improper param count for '%s': Expected %u, Received %u", "smlua_audio_utils_sequence_is_overridden", 1, top);
+        return 0;
+    }
+
+    u8 sequenceId = smlua_to_integer(L, 1);
+    if (!gSmLuaConvertSuccess) { LOG_LUA("Failed to convert parameter %u for function '%s'", 1, "smlua_audio_utils_sequence_is_overridden"); return 0; }
+
+    lua_pushboolean(L, smlua_audio_utils_sequence_is_overridden(sequenceId));
+
+    return 1;
+}
+
 int smlua_func_smlua_audio_utils_replace_sequence(lua_State* L) {
     if (L == NULL) { return 0; }
 
@@ -38984,6 +39018,8 @@ void smlua_bind_functions_autogen(void) {
 
     // smlua_audio_utils.h
     smlua_bind_function(L, "smlua_audio_utils_reset_all", smlua_func_smlua_audio_utils_reset_all);
+    smlua_bind_function(L, "smlua_audio_utils_reset_sequence", smlua_func_smlua_audio_utils_reset_sequence);
+    smlua_bind_function(L, "smlua_audio_utils_sequence_is_overridden", smlua_func_smlua_audio_utils_sequence_is_overridden);
     smlua_bind_function(L, "smlua_audio_utils_replace_sequence", smlua_func_smlua_audio_utils_replace_sequence);
     smlua_bind_function(L, "smlua_audio_utils_allocate_sequence", smlua_func_smlua_audio_utils_allocate_sequence);
     smlua_bind_function(L, "audio_stream_load", smlua_func_audio_stream_load);

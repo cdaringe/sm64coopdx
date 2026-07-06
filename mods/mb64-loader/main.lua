@@ -147,6 +147,17 @@ local COLLISION_HUD_PAD = 4
 local COLLISION_LOG_INTERVAL_FRAMES = 15
 local COLLISION_LINE_SIZE = 5.5
 
+local function restore_mb64_cap_music()
+    if gLevelValues ~= nil then
+        gLevelValues.wingCapSequence = SEQ_EVENT_POWERUP
+        gLevelValues.vanishCapSequence = SEQ_EVENT_POWERUP
+        gLevelValues.metalCapSequence = SEQ_EVENT_METAL_CAP
+    end
+    if smlua_audio_utils_reset_sequence == nil then return end
+    smlua_audio_utils_reset_sequence(SEQ_EVENT_POWERUP)
+    smlua_audio_utils_reset_sequence(SEQ_EVENT_METAL_CAP)
+end
+
 local function register_mb64_music()
     if smlua_audio_utils_replace_sequence == nil then return end
     local bank = {
@@ -613,6 +624,7 @@ local function do_load(source)
 
     local loadFn = hostSynced and mb64_load_host_synced_file or mb64_load_file
     if loadFn == nil then loadFn = mb64_load_file end
+    restore_mb64_cap_music()
     local starKey = nil
     if gStarTrackerEnabled then
         starKey = star_storage_key_for_path(gCurrentPath)
@@ -622,6 +634,7 @@ local function do_load(source)
     end
     local ok = loadFn(gCurrentPath)
     if ok then
+        restore_mb64_cap_music()
         gLevelInfo = mb64_get_loaded_level_info()
         if gStarTrackerEnabled and starKey ~= nil then
             gLoadedStarStorageKey = starKey
@@ -656,6 +669,7 @@ local function request_level_load(path, statusPrefix)
         return false
     end
     gCurrentPath = path
+    restore_mb64_cap_music()
     if gStarTrackerEnabled and mb64_seed_next_collected_star_mask ~= nil then
         local starKey = star_storage_key_for_path(gCurrentPath)
         if starKey ~= nil then
@@ -690,6 +704,7 @@ end
 local function request_host_synced_load(path, version)
     gAppliedHostLevelVersion = version
     gCurrentPath = path
+    restore_mb64_cap_music()
     enter_network_loading(version, basename(path), "syncing " .. basename(path))
     local requestFn = mb64_request_host_synced_load_file or mb64_request_load_file
     if requestFn ~= nil then
@@ -1311,6 +1326,7 @@ local function refresh_queued_load_status()
         end
     end
     gLoadStatus = "loaded " .. basename(gQueuedPath)
+    restore_mb64_cap_music()
     publish_host_level(gQueuedPath)
     if gQueuedHostSyncFreshSpawn then
         local np = gNetworkPlayers[0]
