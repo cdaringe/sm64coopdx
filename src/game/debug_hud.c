@@ -97,6 +97,11 @@ static bool mb64_env_flag_enabled(const char *name) {
     return value != NULL && value[0] != '\0' && strcmp(value, "0") != 0;
 }
 
+static bool mb64_compact_overlay_enabled(void) {
+    return mb64_env_flag_enabled("MB64_DEBUG_COMPACT_OVERLAY") ||
+        mb64_env_flag_enabled("MB64_DEBUG_OVERLAY");
+}
+
 static void render_mb64_perf_hud(void) {
     if (!mb64_env_flag_enabled("MB64_PERF_HUD")) { return; }
     if (gDjuiInMainMenu) { return; }
@@ -207,6 +212,11 @@ static void render_mb64_e2e_stamp(void) {
 
 void render_mb64_debug_hud(void) {
     if (mb64_integration_should_suppress_debug_hud()) { return; }
+
+    if (mb64_compact_overlay_enabled()) {
+        render_mb64_perf_hud();
+        return;
+    }
 
     render_mb64_e2e_stamp();
     render_mb64_perf_hud();
