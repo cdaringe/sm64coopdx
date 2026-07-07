@@ -1001,6 +1001,8 @@ void DynOS_Model_ClearPool(enum ModelPool aModelPool);
 //
 
 Gfx *DynOS_Gfx_GetWritableDisplayList(Gfx *aGfx);
+void DynOS_Gfx_BeginStaticGeoLayout();
+void DynOS_Gfx_EndStaticGeoLayout();
 Gfx *DynOS_Gfx_Get(const char *aName, u32 *outLength);
 const char *DynOS_Gfx_GetName(Gfx *aGfx);
 Gfx *DynOS_Gfx_Create(const char *aName, u32 aLength);

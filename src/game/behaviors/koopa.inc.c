@@ -900,7 +900,10 @@ static void koopa_the_quick_act_after_race(void) {
             }
         }
     } else if (o->parentObj->oKoopaRaceEndpointRaceStatus != 0) {
-        if (o->oKoopaTheQuickRaceIndex == 0) {
+        Vec3f mb64StarPos;
+        if (mb64_objects_koopa_the_quick_reward_star_pos(o, mb64StarPos)) {
+            spawn_default_star(mb64StarPos[0], mb64StarPos[1], mb64StarPos[2]);
+        } else if (o->oKoopaTheQuickRaceIndex == 0) {
             f32* starPos = gLevelValues.starPositions.KoopaBobStarPos;
             spawn_default_star(starPos[0], starPos[1], starPos[2]);
         } else {

@@ -29,6 +29,7 @@ void mb64_e2e_start_big_chill_bully_knockback_probe(void);
 void mb64_e2e_start_red_coin_ui_probe(void);
 void mb64_e2e_start_sign_dialog_probe(void);
 void mb64_e2e_start_red_coin_star_probe(void);
+void mb64_e2e_start_koopa_reward_star_probe(void);
 void mb64_e2e_start_secret_star_probe(void);
 void mb64_e2e_start_star_collection_probe(void);
 void mb64_e2e_start_all_stars_exit_prompt_probe(void);

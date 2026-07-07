@@ -65,6 +65,8 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     const mb64_obj_t *firstFlyGuy = NULL;
     const mb64_obj_t *firstMrI = NULL;
     const mb64_obj_t *firstFireSpitter = NULL;
+    const mb64_obj_t *firstFlamethrower = NULL;
+    const mb64_obj_t *firstMoneybag = NULL;
     const mb64_obj_t *firstPokey = NULL;
     const mb64_obj_t *highPokey = NULL;
     const mb64_obj_t *firstPiranha = NULL;
@@ -132,6 +134,12 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         }
         if (obj->type == MB64_OBJECT_TYPE_FIRE_SPITTER && firstFireSpitter == NULL) {
             firstFireSpitter = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_FLAMETHROWER && firstFlamethrower == NULL) {
+            firstFlamethrower = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_MONEYBAG && firstMoneybag == NULL) {
+            firstMoneybag = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_PIRANHA_PLANT && firstPiranha == NULL) {
             firstPiranha = obj;
@@ -307,6 +315,8 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     if (target != NULL && strcmp(target, "fly_guy") == 0) { return firstFlyGuy; }
     if (target != NULL && (strcmp(target, "mr_i") == 0 || strcmp(target, "mr_i_loot") == 0)) { return firstMrI; }
     if (target != NULL && strcmp(target, "fire_spitter") == 0) { return firstFireSpitter; }
+    if (target != NULL && strcmp(target, "flamethrower") == 0) { return firstFlamethrower; }
+    if (target != NULL && strcmp(target, "moneybag") == 0) { return firstMoneybag; }
     if (target != NULL && strcmp(target, "piranha") == 0) {
         return firstFirePiranha != NULL ? firstFirePiranha : firstPiranha;
     }
@@ -336,6 +346,9 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     if (target != NULL && strcmp(target, "on_off_block") == 0) { return firstOnOffBlock; }
     if (target != NULL && strcmp(target, "purple_switch") == 0) {
         return firstPurpleSwitch != NULL ? firstPurpleSwitch : chateauPurpleSwitchBlock;
+    }
+    if (target != NULL && strcmp(target, "purple_switch_hidden_box") == 0) {
+        return firstTimedBox;
     }
     if (target != NULL && strcmp(target, "chateau_on_off_block") == 0) {
         return chateauOnOffCapBlock != NULL ? chateauOnOffCapBlock : firstOnOffBlock;

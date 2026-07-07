@@ -188,6 +188,7 @@ MODEL_ALIASES = {
     "E_MODEL_MAKER_SHOWRUNNER_BALL": "MODEL_MAKER_SHOWRUNNER_BALL",
     "E_MODEL_MAKER_SHOWRUNNER_BALL_2": "MODEL_MAKER_SHOWRUNNER_BALL_2",
     "E_MODEL_MAKER_SHOWRUNNER_STAR": "MODEL_MAKER_SHOWRUNNER_STAR",
+    "E_MODEL_MAKER_FIREBAR": "MODEL_MAKER_FIREBAR",
     "E_MODEL_MAKER_TOAD": "MODEL_MAKER_TOAD",
     "E_MODEL_MAKER_TUXIE": "MODEL_MAKER_TUXIE",
     "E_MODEL_MAKER_UKIKI": "MODEL_MAKER_UKIKI",
@@ -274,6 +275,14 @@ GUARDED_LIBMB64_BEHAVIOR_ADAPTERS: dict[str, GuardedBehaviorAdapter] = {
             "mb64_exclamation_box_content(",
             "mb64_exclamation_box_should_explode(",
             "mb64_exclamation_box_should_respawn(",
+        }),
+    ),
+    "OBJECT_TYPE_FIRE_SPINNER": GuardedBehaviorAdapter(
+        "bhvLllRotatingBlockWithFireBars",
+        "bhvMb64FireSpinner",
+        frozenset({
+            "mb64_fire_spinner_config()",
+            "mb64_fire_spinner_flames_per_arm(",
         }),
     ),
     "OBJECT_TYPE_GREEN_COIN": GuardedBehaviorAdapter(

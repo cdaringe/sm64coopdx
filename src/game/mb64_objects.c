@@ -45,6 +45,7 @@
 #include "pc/lua/smlua_hooks.h"
 #include "pc/lua/utils/smlua_model_utils.h"
 #include "pc/network/sync_object.h"
+#include "data/dynos.c.h"
 #include "actors/common0.h"
 #include "actors/common1.h"
 #include "actors/group2.h"
@@ -68,6 +69,8 @@
 #include "actors/moleman3/geo_header.h"
 #include "actors/cobie2/geo_header.h"
 #include "actors/metalstar/geo_header.h"
+#include "actors/spooner/geo_header.h"
+#include "actors/spooner/collision_header.h"
 #include "actors/onoffblock1/geo_header.h"
 #include "actors/onoffblock2/geo_header.h"
 #include "actors/onoffblock/collision_header.h"
@@ -107,7 +110,9 @@ static struct GraphNodeDisplayList *mb64_cached_display_list_node(const Gfx *dis
 static void mb64_init_static_display_list_node(struct GraphNodeDisplayList *node, const Gfx *displayList, u8 layer);
 static struct GraphNodeDisplayList *mb64_woodplat_display_list_node_for_param(u8 bparam);
 static void mb64_apply_breakable_box_visual(struct Object *obj);
+static void mb64_apply_timed_box_visual(struct Object *obj);
 static void mb64_refresh_authored_breakable_box_small_visual(struct Object *obj);
+static u16 mb64_resolve_extended_model(enum ModelExtendedId extId);
 static void mb64_apply_coin_visual_for_extended(struct Object *obj, enum ModelExtendedId extId);
 static void mb64_apply_authored_coin_visual(struct Object *obj, const struct Mb64ObjectAdapter *adapter);
 static void mb64_apply_pokey_part_visual(struct Object *part);
@@ -442,7 +447,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_MR_I] = MB64_EXT_MODEL("mr_i", E_MODEL_MR_I, bhvMrI, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_SCUTTLEBUG] = MB64_EXT_MODEL("scuttlebug", E_MODEL_SCUTTLEBUG, bhvScuttlebug, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_BOWSER_BOMB] = MB64_EXT_MODEL("bowser_bomb", MB64_EXPECTED_BOWSER_BOMB_MODEL, bhvBowserBomb, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
-    [MB64_OBJECT_TYPE_FIRE_SPINNER] = MB64_EXT_MODEL("fire_spinner", E_MODEL_LLL_ROTATING_BLOCK_FIRE_BARS, bhvLllRotatingBlockWithFireBars, MB64_Y_OFFSET_NONE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_FIRE_SPINNER] = MB64_EXT_MODEL("fire_spinner", E_MODEL_MAKER_FIREBAR, bhvMb64FireSpinner, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_COIN_FORMATION] = MB64_SKIP_OBJECT("coin_formation"),
     [MB64_OBJECT_TYPE_RED_FLAME] = MB64_EXT_MODEL("red_flame", E_MODEL_RED_FLAME, bhvFlame, MB64_Y_OFFSET_90, 7.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_BLUE_FLAME] = MB64_EXT_MODEL("blue_flame", E_MODEL_BLUE_FLAME, bhvFlame, MB64_Y_OFFSET_90, 7.0f, MB64_OBJ_BILLBOARD),
@@ -560,34 +565,7 @@ static void mb64_set_object_extended_model(struct Object *obj, enum ModelExtende
     if (obj == NULL || extId == E_MODEL_NONE) {
         return;
     }
-
-    if (mb64_extended_model_uses_invisible_fallback(extId)) {
-        obj_set_model(obj, MODEL_NONE);
-        return;
-    }
-
-    if (mb64_extended_model_uses_compiled_geo(extId)) {
-        u16 nativeModel = MODEL_NONE;
-        if (mb64_loaded_native_model_for_extended(extId, &nativeModel)) {
-            obj_set_model(obj, nativeModel);
-            return;
-        }
-        obj_set_model(obj, MODEL_NONE);
-        return;
-    }
-
-    if (mb64_extended_model_requires_dynamic_load(extId)) {
-        obj_set_model(obj, smlua_model_util_load(extId));
-        return;
-    }
-
-    u16 nativeModel = MODEL_NONE;
-    if (mb64_loaded_native_model_for_extended(extId, &nativeModel)) {
-        obj_set_model(obj, nativeModel);
-        return;
-    }
-
-    obj_set_model(obj, smlua_model_util_load(extId));
+    obj_set_model(obj, mb64_resolve_extended_model(extId));
 }
 
 static void mb64_apply_bully_variant_semantics(struct Object *obj, u8 type) {
@@ -1056,6 +1034,21 @@ static bool mb64_coin_formation_offset(s32 index, s32 shape, Vec3i pos) {
     return spawnCoin;
 }
 
+static void mb64_place_coin_formation_part(struct Object *coin, const mb64_obj_t *src, const Vec3i rel) {
+    const s16 yaw = (s16)(src->rot * 0x4000);
+    coin->oFaceAnglePitch = 0;
+    coin->oFaceAngleYaw = yaw;
+    coin->oFaceAngleRoll = 0;
+    coin->oMoveAnglePitch = 0;
+    coin->oMoveAngleYaw = yaw;
+    coin->oMoveAngleRoll = 0;
+    coin->oPosX = mb64_object_x(src->x);
+    coin->oPosY = mb64_object_y(src->y, 0.0f);
+    coin->oPosZ = mb64_object_z(src->z);
+    obj_set_parent_relative_pos(coin, rel[0], rel[1], rel[2]);
+    obj_build_relative_transform(coin);
+}
+
 static enum ModelExtendedId mb64_coin_visual_model_for_type(u8 type) {
     switch (type) {
         case MB64_OBJECT_TYPE_COIN: return E_MODEL_YELLOW_COIN;
@@ -1136,14 +1129,10 @@ static u32 mb64_expand_coin_formation(const mb64_obj_t *src, u32 *failed, u32 *d
         if (coin != NULL) {
             coin->oBehParams2ndByte = index;
             coin->oBehParams = ((u32)index << 16);
-            coin->oPosX = mb64_object_x(src->x) + rel[0];
-            coin->oPosY = mb64_object_y(src->y, 0.0f) + rel[1];
-            coin->oPosZ = mb64_object_z(src->z) + rel[2];
+            mb64_place_coin_formation_part(coin, src, rel);
             coin->oHomeX = coin->oPosX;
             coin->oHomeY = coin->oPosY;
             coin->oHomeZ = coin->oPosZ;
-            coin->oFaceAngleYaw = (s16)(src->rot * 0x4000);
-            coin->oMoveAngleYaw = (s16)(src->rot * 0x4000);
             vec3f_set(coin->header.gfx.pos, coin->oPosX, coin->oPosY, coin->oPosZ);
             obj_scale(coin, coinAdapter->scale);
             obj_set_billboard(coin);
@@ -1287,6 +1276,17 @@ int mb64_objects_start_koopa_the_quick_race(struct Object *koopa) {
     return 1;
 }
 
+int mb64_objects_koopa_the_quick_reward_star_pos(struct Object *koopa, Vec3f out) {
+    if (out == NULL || mb64_objects_koopa_the_quick_trajectory(koopa) == NULL) {
+        return 0;
+    }
+    vec3f_set(out,
+              koopa->oPosX + sins(koopa->oFaceAngleYaw) * 200.0f,
+              koopa->oPosY + 400.0f,
+              koopa->oPosZ + coss(koopa->oFaceAngleYaw) * 200.0f);
+    return 1;
+}
+
 static void mb64_init_platform_trajectory(struct Object *obj, const mb64_obj_t *src) {
     struct Waypoint *path = mb64_trajectory_for_object(src);
     if (obj == NULL || path == NULL) {
@@ -1369,6 +1369,8 @@ static bool mb64_native_model_for_extended(enum ModelExtendedId extId, u16 *mode
         case E_MODEL_MAKER_SHOWRUNNER_BALL: *model = MODEL_MB64_MAKER_SHOWRUNNER_BALL; return true;
         case E_MODEL_MAKER_SHOWRUNNER_BALL_2: *model = MODEL_MB64_MAKER_SHOWRUNNER_BALL_2; return true;
         case E_MODEL_MAKER_SHOWRUNNER_STAR: *model = MODEL_MB64_MAKER_SHOWRUNNER_STAR; return true;
+        case E_MODEL_MAKER_FIREBAR: *model = MODEL_MB64_MAKER_FIREBAR; return true;
+        case E_MODEL_MAKER_FLAMETHROWER: *model = MODEL_MB64_MAKER_FLAMETHROWER; return true;
         case E_MODEL_ENEMY_LAKITU: *model = MODEL_ENEMY_LAKITU; return true;
         case E_MODEL_AMP: *model = MODEL_AMP; return true;
         case E_MODEL_BOO: *model = MODEL_BOO; return true;
@@ -1415,16 +1417,16 @@ static bool mb64_loaded_native_model_for_extended(enum ModelExtendedId extId, u1
     if (!mb64_native_model_for_extended(extId, &nativeModel)) {
         return false;
     }
-    const GeoLayout *compiledGeo = mb64_compiled_geo_for_extended(extId);
-    if (compiledGeo != NULL && dynos_model_get_id_from_asset((void *)compiledGeo) != nativeModel) {
-        return false;
-    }
     struct GraphNode *modelNode = dynos_model_get_geo(nativeModel);
     if (modelNode == NULL) {
         return false;
     }
     struct GraphNode *errorModel = dynos_model_get_geo(MODEL_ERROR_MODEL);
     if (errorModel != NULL && modelNode == errorModel) {
+        return false;
+    }
+    const GeoLayout *compiledGeo = mb64_compiled_geo_for_extended(extId);
+    if (compiledGeo != NULL && modelNode->georef != compiledGeo) {
         return false;
     }
     *model = nativeModel;
@@ -1499,6 +1501,7 @@ static const GeoLayout *mb64_compiled_geo_for_extended(enum ModelExtendedId extI
         case E_MODEL_MAKER_MASK: return billmask_geo;
         case E_MODEL_MAKER_MOLEMAN: return moleman3_geo;
         case E_MODEL_MAKER_COBIE: return cobie2_geo;
+        case E_MODEL_MAKER_FIREBAR: return spooner_geo;
         case E_MODEL_MAKER_FLAMETHROWER: return gooner_geo;
         case E_MODEL_MAKER_SHOWRUNNER_SPIKE: return srspike_geo;
         case E_MODEL_MAKER_SHOWRUNNER_BALL: return srball_1_geo;
@@ -1510,6 +1513,36 @@ static const GeoLayout *mb64_compiled_geo_for_extended(enum ModelExtendedId extI
 
 static bool mb64_extended_model_uses_compiled_geo(enum ModelExtendedId extId) {
     return mb64_compiled_geo_for_extended(extId) != NULL;
+}
+
+static bool mb64_load_native_compiled_model(enum ModelExtendedId extId, u16 *model) {
+    if (model == NULL) {
+        return false;
+    }
+
+    u16 nativeModel = MODEL_NONE;
+    if (!mb64_native_model_for_extended(extId, &nativeModel) || nativeModel == MODEL_NONE) {
+        return false;
+    }
+
+    if (mb64_loaded_native_model_for_extended(extId, model)) {
+        return true;
+    }
+
+    const GeoLayout *compiledGeo = mb64_compiled_geo_for_extended(extId);
+    if (compiledGeo == NULL) {
+        return false;
+    }
+
+    u32 id = nativeModel;
+    struct GraphNode *node = dynos_model_load_geo(&id, MODEL_POOL_LEVEL, (void *)compiledGeo, true);
+    struct GraphNode *errorModel = dynos_model_get_geo(MODEL_ERROR_MODEL);
+    if (node == NULL || (errorModel != NULL && node == errorModel)) {
+        return false;
+    }
+
+    *model = nativeModel;
+    return true;
 }
 
 static bool mb64_extended_model_uses_invisible_fallback(enum ModelExtendedId extId) {
@@ -2139,10 +2172,10 @@ static u16 mb64_resolve_extended_model(enum ModelExtendedId extId) {
     }
     if (mb64_extended_model_uses_compiled_geo(extId)) {
         u16 nativeModel = MODEL_NONE;
-        if (mb64_loaded_native_model_for_extended(extId, &nativeModel)) {
+        if (mb64_load_native_compiled_model(extId, &nativeModel)) {
             return nativeModel;
         }
-        return MODEL_NONE;
+        return smlua_model_util_load(extId);
     }
     if (mb64_extended_model_requires_dynamic_load(extId)) {
         return smlua_model_util_load(extId);
@@ -2208,9 +2241,12 @@ static void mb64_validate_expected_object_assets(void) {
             continue;
         }
         enum ModelExtendedId extId = (enum ModelExtendedId) adapter->model;
+        if (mb64_extended_model_uses_invisible_fallback(extId)) {
+            continue;
+        }
         if (mb64_extended_model_uses_compiled_geo(extId)) {
-            u16 nativeModel = MODEL_NONE;
-            if (!mb64_loaded_native_model_for_extended(extId, &nativeModel)) {
+            const u16 resolvedModel = mb64_resolve_extended_model(extId);
+            if (resolvedModel == MODEL_ERROR_MODEL) {
                 printf("[MB64_OBJECTS] EXPECTED_ASSET_UNSUPPORTED type=%u name=%s table_model=%d source=%d behavior_id=%d reason=compiled_geo_not_loaded\n",
                        i, adapter->name != NULL ? adapter->name : "unknown", adapter->model,
                        adapter->modelSource,
@@ -2705,6 +2741,20 @@ static void mb64_apply_breakable_box_visual(struct Object *obj) {
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
+static void mb64_apply_timed_box_visual(struct Object *obj) {
+    if (obj == NULL) {
+        return;
+    }
+    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
+        timedbox_hollowbox_mesh_layer_4,
+        LAYER_ALPHA);
+    obj->collisionData = (Collision *) segmented_to_virtual(sMb64BreakableBoxCollision);
+    obj->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
+    obj->oCollisionDistance = MB64_TILE_SCALE_F;
+    obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+}
+
 static void mb64_refresh_authored_breakable_box_small_visual(struct Object *obj) {
     if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
         obj->oMb64AuthoredType != MB64_OBJECT_TYPE_BBOX_SMALL) {
@@ -3108,6 +3158,18 @@ static struct ObjectHitbox sMb64BreakableBoxHitbox = {
 
 static struct ObjectHitbox sMb64RfboxHitbox = {
     .interactType = INTERACT_BREAKABLE,
+};
+
+static struct ObjectHitbox sMb64MoneybagHiddenHitbox = {
+    .interactType = INTERACT_DAMAGE,
+    .downOffset = 0,
+    .damageOrCoinValue = 2,
+    .health = 1,
+    .numLootCoins = 0,
+    .radius = 120,
+    .height = 60,
+    .hurtboxRadius = 100,
+    .hurtboxHeight = 50,
 };
 
 static u8 sMb64PokeyBodyPartAttackHandlers[] = {
@@ -3708,15 +3770,26 @@ void bhv_mb64_timed_block_loop(void) {
 
 static void mb64_fire_spinner_spawn_arm(const mb64_fire_spinner_config_t *config, s16 yaw) {
     const u8 flameCount = mb64_fire_spinner_flames_per_arm(o->oBehParams2ndByte);
+    const u16 resolvedFlameModel = mb64_resolve_extended_model(E_MODEL_RED_FLAME);
+    const u16 flameModel =
+        resolvedFlameModel != MODEL_NONE && resolvedFlameModel != MODEL_ERROR_MODEL
+            ? resolvedFlameModel
+            : MODEL_RED_FLAME;
     f32 xOffset = sins(yaw) * config->first_flame_distance;
     f32 zOffset = coss(yaw) * config->first_flame_distance;
 
     for (u8 i = 0; i < flameCount; i++) {
-        struct Object *flame = spawn_object(o, MODEL_RED_FLAME, bhvLllRotatingHexFlame);
+        struct Object *flame = spawn_object(o, flameModel, bhvLllRotatingHexFlame);
         if (flame != NULL) {
-            flame->oLllRotatingHexFlameUnkF4 += xOffset;
+            flame->oLllRotatingHexFlameUnkF4 = xOffset;
             flame->oLllRotatingHexFlameUnkF8 = o->oPosY - (2.0f * config->flame_y_offset);
-            flame->oLllRotatingHexFlameUnkFC += zOffset;
+            flame->oLllRotatingHexFlameUnkFC = zOffset;
+            flame->oHomeX = xOffset;
+            flame->oHomeY = o->oPosY + config->flame_y_offset;
+            flame->oHomeZ = zOffset;
+            flame->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+            flame->oDrawingDistance = o->oDrawingDistance;
+            flame->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
             obj_scale_xyz(flame, config->flame_scale, config->flame_scale, config->flame_scale);
         }
         xOffset += sins(yaw) * config->flame_spacing;
@@ -3750,6 +3823,113 @@ void bhv_mb64_fire_spinner_loop(void) {
             o->oAction = MB64_FIRE_SPINNER_ACT_INIT;
             break;
     }
+}
+
+static enum ModelExtendedId mb64_moneybag_hidden_coin_model(struct Object *obj) {
+    if (obj == NULL) {
+        return E_MODEL_YELLOW_COIN;
+    }
+
+    switch (obj->oImbue) {
+        case MB64_IMBUE_BLUE_COIN:
+            return E_MODEL_BLUE_COIN;
+        case MB64_IMBUE_RED_COIN:
+            return E_MODEL_RED_COIN;
+        case MB64_IMBUE_THREE_COINS:
+        case MB64_IMBUE_ONE_COIN:
+        case MB64_IMBUE_GREEN_COIN:
+        default:
+            return E_MODEL_YELLOW_COIN;
+    }
+}
+
+static void mb64_moneybag_hidden_apply_visual(struct Object *obj) {
+    if (obj == NULL) {
+        return;
+    }
+
+    mb64_apply_coin_visual_for_extended(obj, mb64_moneybag_hidden_coin_model(obj));
+    obj->header.gfx.node.flags |= GRAPH_RENDER_BILLBOARD | GRAPH_RENDER_ACTIVE;
+    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+}
+
+static void mb64_moneybag_hidden_init_for_mb64(struct Object *obj) {
+    if (obj->oImbue == MB64_IMBUE_NONE) {
+        obj->oImbue = MB64_IMBUE_THREE_COINS;
+        obj->oMb64AuthoredImbue = MB64_IMBUE_THREE_COINS;
+    }
+    obj->oGraphYOffset = 128.0f;
+    obj->oOpacity = 255;
+    obj_scale(obj, 1.0f);
+    mb64_moneybag_hidden_apply_visual(obj);
+
+    if (!sync_object_is_initialized(obj->oSyncID)) {
+        sync_object_init(obj, SYNC_DISTANCE_ONLY_EVENTS);
+        sync_object_init_field(obj, obj->oAction);
+        sync_object_init_field(obj, obj->oPrevAction);
+        sync_object_init_field(obj, obj->oTimer);
+        sync_object_init_field(obj, obj->oGraphYOffset);
+    }
+}
+
+int mb64_objects_moneybag_hidden_update(struct Object *obj) {
+    if (!mb64_integration_is_active() ||
+        obj == NULL ||
+        obj->oMb64AuthoredType != MB64_OBJECT_TYPE_MONEYBAG) {
+        return FALSE;
+    }
+
+    if (obj->oTimer == 0) {
+        mb64_moneybag_hidden_init_for_mb64(obj);
+    }
+
+    obj_set_hitbox(obj, &sMb64MoneybagHiddenHitbox);
+
+    if (obj->oAction == FAKE_MONEYBAG_COIN_ACT_IDLE) {
+        mb64_moneybag_hidden_apply_visual(obj);
+        if (gMarioObject != NULL &&
+            dist_between_objects(obj, gMarioObject) < 400.0f &&
+            sync_object_is_owned_locally(obj->oSyncID)) {
+            const u32 moneybagModel = mb64_resolve_extended_model(E_MODEL_MONEYBAG);
+            struct Object *moneybag = spawn_object(obj, moneybagModel, bhvMoneybag);
+            if (moneybag != NULL) {
+                moneybag->oImbue = obj->oImbue;
+                moneybag->oMb64AuthoredImbue = obj->oMb64AuthoredImbue;
+                moneybag->oMb64AuthoredType = MB64_OBJECT_TYPE_MONEYBAG;
+                moneybag->oBehParams = obj->oBehParams;
+                moneybag->oHomeX = obj->oHomeX;
+                moneybag->oHomeY = obj->oHomeY;
+                moneybag->oHomeZ = obj->oHomeZ;
+                sync_object_set_id(moneybag);
+                struct Object *spawnObjects[] = { moneybag };
+                u32 models[] = { moneybagModel };
+                network_send_spawn_objects(spawnObjects, models, 1);
+            }
+            cur_obj_play_sound_2(SOUND_ACTION_TELEPORT);
+            obj->oAction = FAKE_MONEYBAG_COIN_ACT_TRANSFORM;
+            network_send_object(obj);
+        }
+    } else if (obj->oAction == FAKE_MONEYBAG_COIN_ACT_TRANSFORM) {
+        f32 shrink = (f32)obj->oTimer * 0.06f;
+        if (shrink > 0.9f) {
+            shrink = 0.9f;
+        }
+        const f32 scale = 1.0f - shrink;
+        obj->oGraphYOffset -= 4.0f;
+        if (obj->oGraphYOffset < 0.0f) {
+            obj->oGraphYOffset = 0.0f;
+        }
+        obj_scale(obj, scale);
+        if (scale <= 0.12f) {
+            obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+            cur_obj_become_intangible();
+        } else {
+            mb64_moneybag_hidden_apply_visual(obj);
+        }
+    }
+
+    obj->oInteractStatus = 0;
+    return TRUE;
 }
 
 static s32 mb64_cur_obj_was_attacked_not_by_mario(void) {
@@ -5973,8 +6153,9 @@ static void mb64_hidden_breakable_box_actions(void) {
     if (obj == NULL) {
         return;
     }
-    obj_set_hitbox(obj, &sMb64RfboxHitbox);
-    cur_obj_set_model(smlua_model_util_load(E_MODEL_BREAKABLE_BOX_SMALL));
+    mb64_apply_timed_box_visual(obj);
+    mb64_apply_breakable_box_hitbox_spec();
+    obj_set_hitbox(obj, &sMb64BreakableBoxHitbox);
     if (obj->oAction == 0) {
         cur_obj_disable_rendering();
         cur_obj_become_intangible();
@@ -6229,6 +6410,7 @@ static bool mb64_object_is_owned_dynamic_child(const struct Object *obj) {
     }
     return obj_has_behavior((struct Object *)obj, bhvMb64PokeyBodyPart) ||
            obj_has_behavior((struct Object *)obj, bhvMrIBody) ||
+           obj_has_behavior((struct Object *)obj, bhvLllRotatingHexFlame) ||
            obj_has_behavior((struct Object *)obj, bhvSmallPiranhaFlame) ||
            obj_has_behavior((struct Object *)obj, bhvMb64BulletBill) ||
            mb64_object_is_star_reward_behavior((struct Object *)obj) ||

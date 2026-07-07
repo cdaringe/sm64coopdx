@@ -91,6 +91,7 @@ s16 obj_pitch_to_object(struct Object* obj, struct Object* target);
 s16 obj_angle_to_point(struct Object *obj, f32 pointX, f32 pointZ);
 s16 obj_turn_toward_object(struct Object *obj, struct Object *target, s16 angleIndex, s16 turnAmount);
 void obj_set_parent_relative_pos(struct Object *obj, s16 relX, s16 relY, s16 relZ);
+void obj_build_relative_transform(struct Object *obj);
 void obj_set_pos(struct Object *obj, s16 x, s16 y, s16 z);
 void obj_set_angle(struct Object *obj, s16 pitch, s16 yaw, s16 roll);
 void obj_set_move_angle(struct Object *obj, s16 pitch, s16 yaw, s16 roll);

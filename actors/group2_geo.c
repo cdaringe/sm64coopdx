@@ -30,6 +30,7 @@
 #include "chicken/geo.inc.c"
 #include "badge/geo.inc.c"
 #include "rfbox/geo.inc.c"
+#include "timedbox/geo.inc.c"
 #include "showrunner/geo.inc.c"
 #include "srspike/geo.inc.c"
 #include "srball_1/geo.inc.c"
@@ -40,6 +41,7 @@
 #include "moleman3/geo.inc.c"
 #include "cobie2/geo.inc.c"
 #include "gooner/geo.inc.c"
+#include "spooner/geo.inc.c"
 #include "imbuet/geo.inc.c"
 #define LAYER_COIN LAYER_ALPHA
 #define yellow_coin_geo mb64_coin_yellow_coin_geo

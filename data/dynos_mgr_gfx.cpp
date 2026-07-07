@@ -15,6 +15,17 @@ struct MapNode {
 // Maps read-only Gfx and Vtx buffers to their writable duplicates
 static std::map<const void *, struct MapNode> sRomToRamGfxVtxMap;
 static std::map<const void *, const void *> sRamToRomGfxVtxMap; // Reverse map for duplicate to vanilla lookup
+static u32 sStaticGeoLayoutLoadDepth = 0;
+
+void DynOS_Gfx_BeginStaticGeoLayout() {
+    sStaticGeoLayoutLoadDepth++;
+}
+
+void DynOS_Gfx_EndStaticGeoLayout() {
+    if (sStaticGeoLayoutLoadDepth > 0) {
+        sStaticGeoLayoutLoadDepth--;
+    }
+}
 
 static Vtx *DynOS_Vtx_Duplicate(Vtx *aVtx, u32 vtxCount, bool shouldDuplicate) {
     if (!aVtx) { return NULL; }
@@ -49,7 +60,7 @@ static Gfx *DynOS_Gfx_Duplicate(Gfx *aGfx, bool shouldDuplicate) {
 
     // Check if it's vanilla
     if (!shouldDuplicate) {
-        shouldDuplicate = (DynOS_Builtin_Gfx_GetFromData(aGfx) != NULL);
+        shouldDuplicate = (sStaticGeoLayoutLoadDepth > 0) || (DynOS_Builtin_Gfx_GetFromData(aGfx) != NULL);
     }
 
     // Duplicate display list

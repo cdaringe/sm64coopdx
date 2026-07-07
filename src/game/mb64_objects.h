@@ -2,6 +2,7 @@
 #define MB64_OBJECTS_H
 
 #include "mb64.h"
+#include "types.h"
 
 #define MB64_OBJECT_DEBUG_LABEL_CAPACITY 1024
 
@@ -79,11 +80,13 @@ int mb64_objects_step_authored_bully(struct Object *obj);
 int mb64_objects_is_spawned(const struct Object *obj);
 int mb64_objects_configure_koopa_the_quick(struct Object *koopa);
 int mb64_objects_start_koopa_the_quick_race(struct Object *koopa);
+int mb64_objects_koopa_the_quick_reward_star_pos(struct Object *koopa, Vec3f out);
 struct Waypoint *mb64_objects_koopa_the_quick_trajectory(struct Object *koopa);
 s32 mb64_objects_koopa_the_quick_trajectory_index(struct Object *koopa, struct Waypoint *waypoint);
 u32 mb64_objects_get_debug_labels(struct Mb64ObjectDebugLabel *labels, u32 capacity);
 u32 mb64_objects_count_authored_stars(const mb64_level_t *lvl);
 int mb64_objects_hidden_star_trigger_is_unlocked(struct Object *trigger);
+int mb64_objects_moneybag_hidden_update(struct Object *obj);
 void mb64_objects_get_spawn_diagnostics(struct Mb64ObjectSpawnDiagnostics *diag);
 void mb64_objects_get_network_diagnostics(struct Mb64ObjectNetworkDiagnostics *diag);
 const struct Mb64ObjectNetworkDiagnosticCount *mb64_objects_network_diagnostic(

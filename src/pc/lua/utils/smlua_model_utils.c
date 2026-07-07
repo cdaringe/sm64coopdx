@@ -499,6 +499,7 @@ struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO(E_MODEL_MAKER_TREE_6,                   spiky_tree_geo),
     MODEL_UTIL_GEO(E_MODEL_MAKER_PIPE,                     warp_pipe_geo),
     MODEL_UTIL_GEO(E_MODEL_MAKER_GRINDEL,                  ssl_geo_000734),
+    MODEL_UTIL_GEO(E_MODEL_MAKER_FIREBAR,                  spooner_geo),
     MODEL_UTIL_GEO(E_MODEL_MAKER_FLAMETHROWER,             gooner_geo),
     MODEL_UTIL_GEO(E_MODEL_MAKER_IMBUE_TRIGGER,            imbuet_geo),
 };

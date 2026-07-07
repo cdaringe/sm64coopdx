@@ -44,6 +44,7 @@
 #include "chicken/anims/table.inc.c"
 #include "badge/model.inc.c"
 #include "rfbox/model.inc.c"
+#include "timedbox/model.inc.c"
 #include "showrunner/model.inc.c"
 #include "showrunner/anims/data.inc.c"
 #include "showrunner/anims/table.inc.c"
@@ -60,6 +61,8 @@
 #include "cobie2/anims/table.inc.c"
 #include "gooner/model.inc.c"
 #include "gooner/collision.inc.c"
+#include "spooner/model.inc.c"
+#include "spooner/collision.inc.c"
 #include "imbuet/model.inc.c"
 
 #define coin_seg3_dl_start mb64_coin_seg3_dl_start

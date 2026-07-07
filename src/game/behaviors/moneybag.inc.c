@@ -224,6 +224,10 @@ void bhv_moneybag_loop(void) {
 }
 
 void bhv_moneybag_hidden_loop(void) {
+    if (mb64_objects_moneybag_hidden_update(o)) {
+        return;
+    }
+
     obj_set_hitbox(o, &sMoneybagHiddenHitbox);
 
     if (!sync_object_is_initialized(o->oSyncID)) {

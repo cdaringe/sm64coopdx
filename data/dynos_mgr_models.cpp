@@ -80,6 +80,13 @@ static struct GraphNode *DynOS_Model_CheckMap(int index, u32* aId, void* aAsset,
     return NULL;
 }
 
+static bool DynOS_Model_IsStaticGeoLayout(void* aAsset) {
+    const GeoLayout* geo = (const GeoLayout*)aAsset;
+    return geo != NULL &&
+        (DynOS_Builtin_Actor_GetFromData(geo) != NULL ||
+         DynOS_Builtin_LvlGeo_GetFromData(geo) != NULL);
+}
+
 static struct GraphNode* DynOS_Model_LoadCommonInternal(u32* aId, enum ModelPool aModelPool, void* aAsset, u8 aLayer, struct GraphNode* aGraphNode, bool aDeDuplicate, enum ModelLoadType mlt) {
     // sanity check pool
     if (aModelPool >= MODEL_POOL_MAX) { return NULL; }
@@ -104,9 +111,13 @@ static struct GraphNode* DynOS_Model_LoadCommonInternal(u32* aId, enum ModelPool
     // load geo
     auto& map = sAssetMap[aModelPool];
     switch (mlt) {
-        case MLT_GEO:
+        case MLT_GEO: {
+            bool staticGeoLayout = DynOS_Model_IsStaticGeoLayout(aAsset);
+            if (staticGeoLayout) { DynOS_Gfx_BeginStaticGeoLayout(); }
             node = process_geo_layout(sModelPools[aModelPool], aAsset);
+            if (staticGeoLayout) { DynOS_Gfx_EndStaticGeoLayout(); }
             break;
+        }
         case MLT_DL:
             node = (struct GraphNode *) init_graph_node_display_list(sModelPools[aModelPool], NULL, aLayer, aAsset);
             break;

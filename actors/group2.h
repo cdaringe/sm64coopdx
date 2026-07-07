@@ -63,6 +63,7 @@ extern const struct AnimationTable bully_seg5_anims_0500470C;
 #include "chicken/geo_header.h"
 #include "badge/geo_header.h"
 #include "rfbox/geo_header.h"
+#include "timedbox/geo_header.h"
 #include "showrunner/geo_header.h"
 #include "srspike/geo_header.h"
 #include "srball_1/geo_header.h"
@@ -73,6 +74,8 @@ extern const struct AnimationTable bully_seg5_anims_0500470C;
 #include "moleman3/geo_header.h"
 #include "cobie2/geo_header.h"
 #include "gooner/geo_header.h"
+#include "spooner/geo_header.h"
+#include "spooner/collision_header.h"
 #include "imbuet/geo_header.h"
 extern const GeoLayout mb64_green_coin_geo[];
 extern const Gfx mb64_coin_seg3_dl_yellow_0[];

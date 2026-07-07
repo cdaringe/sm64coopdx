@@ -1,4 +1,5 @@
 -- name: MB64 Level Loader
+-- incompatible: romhack
 -- description: Load Mario Builder 64 (.mb64) levels into sm64coopdx.\nUse the mod menu to choose a level. For automated runs, set MB64_LEVEL or MB64_LEVEL_PATH before enabling this mod.\nThe loaded level data is available to other mods via mb64_get_loaded_level_info().
 
 local MB64_EXTERNAL_LEVEL_DIR = "../../../assets"
@@ -57,11 +58,21 @@ local gE2eCommandFile = mb64_get_env("MB64_E2E_COMMAND_FILE")
 local gE2eFocusFile = mb64_get_env("MB64_E2E_FOCUS_FILE")
 local gE2eFocusObjects = mb64_get_env("MB64_E2E_FOCUS_OBJECTS")
 local gE2eFocusTarget = mb64_get_env("MB64_E2E_FOCUS_TARGET")
+local gE2eFocusDebug = mb64_get_env("MB64_E2E_FOCUS_DEBUG") == "1"
+local gLastE2eFocusDispatchWarningFrame = -10000
+local gLastE2eFocusEmptyPollFrame = -10000
+local gLastE2eFocusPollDebugFrame = -10000
+local gE2eFocusConfigLogged = false
 local gE2eCameraSpinEnv = mb64_get_env("MB64_E2E_CAMERA_SPIN")
 local gE2eCameraSpinStepEnv = mb64_get_env("MB64_E2E_CAMERA_SPIN_STEP")
 local gPackagedLevelPath = nil
 local gPackagedAutoload = mb64_get_env("MB64_E2E_PACKAGED_AUTOLOAD") ~= nil
 local gShouldAutoLoad = gEnvLevelPath ~= nil
+local gLoaderState = {
+    autoLoadRequested = false,
+    modMenuRegistrationAttempted = false,
+    modMenuRegistered = false,
+}
 local gSelectorAutoPlay = mb64_get_env("MB64_E2E_LEVEL_SELECTOR_AUTOPLAY") ~= nil
 local gE2eGodMode = mb64_get_env("MB64_E2E_GOD_MODE") ~= nil
 local gE2eHudEnabled = mb64_get_env("MB64_E2E_BUILD_ID") ~= nil
@@ -71,6 +82,15 @@ local gE2eHudEnabled = mb64_get_env("MB64_E2E_BUILD_ID") ~= nil
 local gE2eCleanVisualHud = mb64_get_env("MB64_E2E_CLEAN_VISUAL_HUD") == "1"
     or (mb64_get_env("MB64_E2E_STATE_FILE") ~= nil and mb64_get_env("MB64_E2E_KEEP_LOADER_HUD") ~= "1")
 local gShowDebugHud = mb64_get_env("MB64_DEBUG_HUD") == "1" or (gE2eHudEnabled and not gE2eCleanVisualHud)
+local gCompactOverlay = {
+    enabled = mb64_get_env("MB64_DEBUG_COMPACT_OVERLAY") == "1" or mb64_get_env("MB64_DEBUG_OVERLAY") == "1",
+    x = 4,
+    y = 50,
+    width = 150,
+    scale = 0.20,
+    lineH = 7,
+    pad = 3,
+}
 local gCollisionDebug = mb64_get_env("MB64_COLLISION_DEBUG") == "1"
 local gObjectDebug = mb64_get_env("MB64_OBJECT_DEBUG") == "1"
 local gStarTrackerEnabled = mod_storage_load_bool ~= nil and mod_storage_load_bool("star_tracker_enabled", true) or true
@@ -165,6 +185,7 @@ local function register_mb64_music()
         MB64_CUSTOM = 0x25,
     }
     local sequence = {
+        FARM = 0x25,
         SMS_SECRET_COURSE = 0x65,
         SKYLOFT = 0x6B,
         YI_CRYSTAL_CAVES = 0x6D,
@@ -172,6 +193,7 @@ local function register_mb64_music()
     }
     local music = {
         HAZY_MAZE_CAVE = { seq = SEQ_LEVEL_UNDERGROUND, bank = bank.VANILLA_LEVEL, volume = 85, file = "0C_level_underground" },
+        LONELY_FLOATING_FARM = { seq = sequence.FARM, bank = bank.MB64_CUSTOM, volume = 80, file = "25_farm" },
         SMS_SECRET_COURSE = { seq = sequence.SMS_SECRET_COURSE, bank = bank.MB64_CUSTOM, volume = 80, file = "65_sms_secret_course" },
         SKYLOFT = { seq = sequence.SKYLOFT, bank = bank.MB64_CUSTOM, volume = 70, file = "6B_ss_skyloft" },
         YI_CRYSTAL_CAVES = { seq = sequence.YI_CRYSTAL_CAVES, bank = bank.MB64_CUSTOM, volume = 80, file = "6D_yi_crystal_caves" },
@@ -202,6 +224,14 @@ end
 local function mb64_multiplayer_log(message)
     local line = "[MB64_MULTIPLAYER] " .. message
     log_to_console(line, CONSOLE_MESSAGE_INFO)
+    if print ~= nil then
+        print(line)
+    end
+end
+
+local function mb64_e2e_focus_log(message, level)
+    local line = "[MB64_E2E_FOCUS] " .. message
+    log_to_console(line, level or CONSOLE_MESSAGE_INFO)
     if print ~= nil then
         print(line)
     end
@@ -691,6 +721,18 @@ local function request_level_load(path, statusPrefix)
     return do_load("host")
 end
 
+function gLoaderState.maybeRequestAutoloadLevel(source)
+    if not gShouldAutoLoad or gLoaderState.autoLoadRequested or gQueuedPath ~= nil or gLevelInfo ~= nil then return end
+    if not is_host_authority() then
+        gLoadStatus = "waiting for host"
+        return
+    end
+    if request_level_load(gCurrentPath, "queued") then
+        gLoaderState.autoLoadRequested = true
+        log_to_console("[MB64] Auto-load queued from " .. source, CONSOLE_MESSAGE_INFO)
+    end
+end
+
 local function level_file_matches(path, expectedSize, expectedHash)
     if path == nil or path == "" or expectedHash == nil or expectedHash == "" then return false end
     if mb64_level_file_info == nil then return false end
@@ -780,63 +822,86 @@ load_selected = function()
     gCloseMenuAfterClick = true
 end
 
-refresh_levels()
+function gLoaderState.registerModMenu()
+    refresh_levels()
 
-hook_mod_menu_text("MB64 levels")
+    hook_mod_menu_text("MB64 levels")
 
-for i = 1, #gLevels do
-    local levelIndex = i
-    gLevelButtonHooks[levelIndex] = hook_mod_menu_button_left(level_menu_label(gLevels[levelIndex]), function()
-        select_level(levelIndex)
-        sync_level_menu_highlight()
-        load_selected()
+    for i = 1, #gLevels do
+        local levelIndex = i
+        gLevelButtonHooks[levelIndex] = hook_mod_menu_button_left(level_menu_label(gLevels[levelIndex]), function()
+            select_level(levelIndex)
+            sync_level_menu_highlight()
+            load_selected()
+        end)
+        update_level_button_accessory(gLevelButtonHooks[levelIndex], gLevels[levelIndex])
+    end
+
+    hook_mod_menu_inputbox("Level directory", gLevelDir, 256, function(newDir)
+        gLevelDir = newDir
+        refresh_levels()
     end)
-    update_level_button_accessory(gLevelButtonHooks[levelIndex], gLevels[levelIndex])
+
+    hook_mod_menu_inputbox("Level path", gCurrentPath, 256, function(newPath)
+        gCurrentPath = newPath
+    end)
+
+    hook_mod_menu_checkbox("Show MB64 debug HUD", gShowDebugHud, function(_, value)
+        gShowDebugHud = value
+    end)
+
+    hook_mod_menu_checkbox("Show MB64 collision probe", gCollisionDebug, function(_, value)
+        gCollisionDebug = value
+    end)
+
+    hook_mod_menu_checkbox("Show MB64 object labels", gObjectDebug, function(_, value)
+        gObjectDebug = value
+    end)
+
+    hook_mod_menu_checkbox("Show MB64 star tracker", gStarTrackerEnabled, function(_, value)
+        gStarTrackerEnabled = value
+        if mod_storage_save_bool ~= nil then
+            mod_storage_save_bool("star_tracker_enabled", value)
+        end
+        refresh_levels()
+        sync_level_menu_highlight()
+        refresh_level_button_labels()
+    end)
+
+    hook_mod_menu_checkbox("Sort MB64 by completion", gStarTrackerSortByCompletion, function(_, value)
+        gStarTrackerSortByCompletion = value
+        if mod_storage_save_bool ~= nil then
+            mod_storage_save_bool("star_tracker_sort_by_completion", value)
+        end
+        refresh_levels()
+        sync_level_menu_highlight()
+        refresh_level_button_labels()
+    end)
 end
 
-hook_mod_menu_inputbox("Level directory", gLevelDir, 256, function(newDir)
-    gLevelDir = newDir
-    refresh_levels()
-end)
-
-hook_mod_menu_inputbox("Level path", gCurrentPath, 256, function(newPath)
-    gCurrentPath = newPath
-end)
-
-hook_mod_menu_checkbox("Show MB64 debug HUD", gShowDebugHud, function(_, value)
-    gShowDebugHud = value
-end)
-
-hook_mod_menu_checkbox("Show MB64 collision probe", gCollisionDebug, function(_, value)
-    gCollisionDebug = value
-end)
-
-hook_mod_menu_checkbox("Show MB64 object labels", gObjectDebug, function(_, value)
-    gObjectDebug = value
-end)
-
-hook_mod_menu_checkbox("Show MB64 star tracker", gStarTrackerEnabled, function(_, value)
-    gStarTrackerEnabled = value
-    if mod_storage_save_bool ~= nil then
-        mod_storage_save_bool("star_tracker_enabled", value)
+function gLoaderState.tryRegisterModMenu(source)
+    if gLoaderState.modMenuRegistered or gLoaderState.modMenuRegistrationAttempted then return end
+    if hook_mod_menu_text == nil
+        or hook_mod_menu_button_left == nil
+        or hook_mod_menu_inputbox == nil
+        or hook_mod_menu_checkbox == nil then
+        return
     end
-    refresh_levels()
-    sync_level_menu_highlight()
-    refresh_level_button_labels()
-end)
 
-hook_mod_menu_checkbox("Sort MB64 by completion", gStarTrackerSortByCompletion, function(_, value)
-    gStarTrackerSortByCompletion = value
-    if mod_storage_save_bool ~= nil then
-        mod_storage_save_bool("star_tracker_sort_by_completion", value)
+    gLoaderState.modMenuRegistrationAttempted = true
+    local ok, err = pcall(gLoaderState.registerModMenu)
+    if ok then
+        gLoaderState.modMenuRegistered = true
+    else
+        log_to_console("[MB64] mod menu registration failed from " .. tostring(source) .. ": " .. tostring(err), CONSOLE_MESSAGE_ERROR)
     end
-    refresh_levels()
-    sync_level_menu_highlight()
-    refresh_level_button_labels()
-end)
+end
+
+gLoaderState.tryRegisterModMenu("load")
 
 local function on_mods_loaded()
     gModsReady = true
+    gLoaderState.tryRegisterModMenu("mods-loaded")
     register_mb64_music()
     register_mb64_box_contents()
     if gPackagedLevelPath == nil then
@@ -855,16 +920,13 @@ local function on_mods_loaded()
         gPlayerSyncTable[0].infiniteLives = true
         log_to_console("[MB64_E2E] enabled Cheats godMode/infiniteLives", CONSOLE_MESSAGE_INFO)
     end
-    if gShouldAutoLoad and is_host_authority() then
-        request_level_load(gCurrentPath, "queued")
-    elseif gShouldAutoLoad then
-        gLoadStatus = "waiting for host"
-    end
+    gLoaderState.maybeRequestAutoloadLevel("mods-loaded")
 end
 hook_event(HOOK_ON_MODS_LOADED, on_mods_loaded)
 
 local function on_sync_valid()
     if is_host_authority() then
+        gLoaderState.maybeRequestAutoloadLevel("sync-valid")
         republish_host_level()
     else
         apply_host_level_sync()
@@ -942,6 +1004,57 @@ local function read_e2e_focus_request()
     end
 
     return nil, nil
+end
+
+local function dispatch_e2e_focus_request()
+    local target, serial = read_e2e_focus_request()
+    if gE2eFocusDebug and gE2eFocusFile ~= nil and
+        gFrameCount - gLastE2eFocusPollDebugFrame > 120 then
+        gLastE2eFocusPollDebugFrame = gFrameCount
+        local raw = nil
+        if mb64_e2e_read_focus_file ~= nil then
+            raw = mb64_e2e_read_focus_file(gE2eFocusFile)
+        end
+        mb64_e2e_focus_log(string.format(
+            "poll file=%s raw=%s target=%s serial=%s last=%s/%s",
+            tostring(gE2eFocusFile), tostring(raw), tostring(target), tostring(serial),
+            tostring(gLastE2eFocusTarget), tostring(gLastE2eFocusSerial)),
+            CONSOLE_MESSAGE_INFO)
+    end
+    if target == nil or target == "" or
+        (target == gLastE2eFocusTarget and serial == gLastE2eFocusSerial) then
+        if gE2eFocusDebug and target == nil and gE2eFocusFile ~= nil and
+            gFrameCount - gLastE2eFocusEmptyPollFrame > 120 then
+            gLastE2eFocusEmptyPollFrame = gFrameCount
+            local raw = nil
+            if mb64_e2e_read_focus_file ~= nil then
+                raw = mb64_e2e_read_focus_file(gE2eFocusFile)
+            end
+            mb64_e2e_focus_log(string.format("poll-empty file=%s raw=%s",
+                tostring(gE2eFocusFile), tostring(raw)), CONSOLE_MESSAGE_INFO)
+        end
+        return
+    end
+
+    if mb64_e2e_request_focus == nil then
+        if gFrameCount - gLastE2eFocusDispatchWarningFrame > 60 then
+            gLastE2eFocusDispatchWarningFrame = gFrameCount
+            mb64_e2e_focus_log(string.format("missing mb64_e2e_request_focus target=%s serial=%d file=%s",
+                tostring(target), tonumber(serial) or 0, tostring(gE2eFocusFile)), CONSOLE_MESSAGE_ERROR)
+        end
+        return
+    end
+
+    gLastE2eFocusTarget = target
+    gLastE2eFocusSerial = serial
+    mb64_e2e_focus_log(string.format("dispatch target=%s serial=%d", target, tonumber(serial) or 0), CONSOLE_MESSAGE_INFO)
+    if target == "e2e-idle" and mb64_e2e_clear_focus ~= nil then
+        mb64_e2e_clear_focus()
+    elseif target == "gameplay" and mb64_e2e_release_focus_to_gameplay ~= nil then
+        mb64_e2e_release_focus_to_gameplay()
+    else
+        mb64_e2e_request_focus(target, serial)
+    end
 end
 
 local function set_vec3f(vec, x, y, z)
@@ -1030,6 +1143,13 @@ end
 
 local function update_selector()
     gFrameCount = gFrameCount + 1
+    if not gE2eFocusConfigLogged and gE2eHudEnabled then
+        gE2eFocusConfigLogged = true
+        mb64_e2e_focus_log(string.format(
+            "config file=%s env_target=%s objects=%s read_binding=%s request_binding=%s",
+            tostring(gE2eFocusFile), tostring(gE2eFocusTarget), tostring(gE2eFocusObjects),
+            tostring(mb64_e2e_read_focus_file ~= nil), tostring(mb64_e2e_request_focus ~= nil)), CONSOLE_MESSAGE_INFO)
+    end
     if gCloseMenuAfterClick then
         gCloseMenuAfterClick = false
         if mb64_close_active_menu ~= nil then
@@ -1038,21 +1158,7 @@ local function update_selector()
     end
     update_selector_shortcut()
     maybe_start_peer_death_plane_probe("update")
-    if mb64_e2e_request_focus ~= nil then
-        local target, serial = read_e2e_focus_request()
-        if target ~= nil and target ~= "" and
-            (target ~= gLastE2eFocusTarget or serial ~= gLastE2eFocusSerial) then
-            gLastE2eFocusTarget = target
-            gLastE2eFocusSerial = serial
-            if target == "e2e-idle" and mb64_e2e_clear_focus ~= nil then
-                mb64_e2e_clear_focus()
-            elseif target == "gameplay" and mb64_e2e_release_focus_to_gameplay ~= nil then
-                mb64_e2e_release_focus_to_gameplay()
-            else
-                mb64_e2e_request_focus(target, serial)
-            end
-        end
-    end
+    dispatch_e2e_focus_request()
     if gE2eCommandFile ~= nil and mb64_e2e_read_command ~= nil then
         local command = mb64_e2e_read_command()
         if command ~= nil then
@@ -1134,6 +1240,8 @@ local function update_selector()
                     mb64_e2e_start_sign_dialog_probe()
                 elseif command:match("^red%-coin%-star%-probe") ~= nil and mb64_e2e_start_red_coin_star_probe ~= nil then
                     mb64_e2e_start_red_coin_star_probe()
+                elseif command:match("^koopa%-reward%-star%-probe") ~= nil and mb64_e2e_start_koopa_reward_star_probe ~= nil then
+                    mb64_e2e_start_koopa_reward_star_probe()
                 elseif command:match("^secret%-star%-probe") ~= nil and mb64_e2e_start_secret_star_probe ~= nil then
                     mb64_e2e_start_secret_star_probe()
                 elseif command:match("^star%-collection%-probe") ~= nil and mb64_e2e_start_star_collection_probe ~= nil then
@@ -1676,8 +1784,90 @@ local function render_network_loading()
     djui_hud_print_text(hud_text(gLoadStatus), 58, 126, 0.26)
 end
 
+function gCompactOverlay.clip(value, maxLen)
+    local text = hud_text(tostring(value or ""))
+    if #text <= maxLen then return text end
+    return string.sub(text, 1, maxLen - 1) .. "+"
+end
+
+function gCompactOverlay.num(value)
+    return tostring(math.floor((tonumber(value) or 0) + 0.5))
+end
+
+function gCompactOverlay.vec3(vec)
+    if vec == nil then return "0 0 0" end
+    return gCompactOverlay.num(vec.x) .. " " .. gCompactOverlay.num(vec.y) .. " " .. gCompactOverlay.num(vec.z)
+end
+
+function gCompactOverlay.angleY(angle)
+    if angle == nil then return "0" end
+    return gCompactOverlay.num(angle.y)
+end
+
+function gCompactOverlay.sections()
+    local m = gMarioStates[0]
+    return {
+        {
+            id = "level",
+            rows = {
+                { "MB64", gCompactOverlay.clip(mb64_level_stem(gCurrentPath), 20) },
+                { "STAT", gCompactOverlay.clip(gLoadStatus, 20) },
+                { "FOCUS", gCompactOverlay.clip(gE2eFocusTarget or "-", 20) },
+            },
+        },
+        {
+            id = "mario",
+            rows = {
+                { "MXYZ", m ~= nil and gCompactOverlay.vec3(m.pos) or "0 0 0" },
+                { "MYAW", m ~= nil and gCompactOverlay.angleY(m.faceAngle) or "0" },
+                { "ACT", m ~= nil and gCompactOverlay.num(m.action) or "0" },
+            },
+        },
+        {
+            id = "camera",
+            rows = {
+                { "CXYZ", gCompactOverlay.vec3(gLakituState.pos) },
+                { "CFCS", gCompactOverlay.vec3(gLakituState.focus) },
+                { "CYAW", gCompactOverlay.num(gLakituState.yaw) },
+            },
+        },
+    }
+end
+
+function gCompactOverlay.render()
+    if not gCompactOverlay.enabled then return end
+
+    local sections = gCompactOverlay.sections()
+    local totalRows = 0
+    for i = 1, #sections do
+        totalRows = totalRows + #sections[i].rows + 1
+    end
+    local height = totalRows * gCompactOverlay.lineH + gCompactOverlay.pad * 2
+
+    djui_hud_set_resolution(RESOLUTION_N64)
+    djui_hud_set_font(FONT_ALIASED)
+    djui_hud_set_color(8, 10, 12, 205)
+    djui_hud_render_rect(gCompactOverlay.x, gCompactOverlay.y, gCompactOverlay.width, height)
+
+    local y = gCompactOverlay.y + gCompactOverlay.pad
+    for i = 1, #sections do
+        djui_hud_set_color(93, 204, 181, 255)
+        djui_hud_print_text(string.upper(sections[i].id), gCompactOverlay.x + gCompactOverlay.pad, y, gCompactOverlay.scale)
+        y = y + gCompactOverlay.lineH
+        for j = 1, #sections[i].rows do
+            local row = sections[i].rows[j]
+            djui_hud_set_color(195, 203, 215, 255)
+            djui_hud_print_text(row[1], gCompactOverlay.x + gCompactOverlay.pad, y, gCompactOverlay.scale)
+            djui_hud_set_color(255, 255, 255, 255)
+            djui_hud_print_text(row[2], gCompactOverlay.x + 34, y, gCompactOverlay.scale)
+            y = y + gCompactOverlay.lineH
+        end
+    end
+end
+
 local function on_hud_render()
     if not gShowDebugHud then
+        gCompactOverlay.render()
         render_network_loading()
         render_collision_debug()
         render_object_debug()
@@ -1685,7 +1875,7 @@ local function on_hud_render()
     end
 
     djui_hud_set_resolution(RESOLUTION_N64)
-    djui_hud_set_font(FONT_NORMAL)
+    djui_hud_set_font(gCompactOverlay.enabled and FONT_ALIASED or FONT_NORMAL)
 
     local status = hud_text("MB64 " .. gLoadStatus)
     local statusWidth = djui_hud_measure_text(status) * HUD_STATUS_SCALE + 12
@@ -1708,6 +1898,7 @@ local function on_hud_render()
         djui_hud_print_text(summary, HUD_STATUS_X, HUD_SUMMARY_Y, HUD_SUMMARY_SCALE)
     end
 
+    gCompactOverlay.render()
     render_network_loading()
     render_collision_debug()
     render_object_debug()

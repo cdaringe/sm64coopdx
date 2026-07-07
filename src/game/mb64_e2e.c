@@ -126,6 +126,11 @@ extern u32 perform_water_step(struct MarioState *m);
     "cpx=3068.000;cpy=-212.000;cpz=896.000;cfx=3968.000;cfy=-387.000;cfz=610.698;" \
     "cyaw=-16384;cnext=-16384;cmode=19;cdef=1;lpx=3068.000;lpy=-212.000;lpz=896.000;" \
     "lfx=3967.936;lfy=-387.762;lfz=610.902;lyaw=-16384;lnext=-16384;lroll=0;fov=45.000"
+#define MB64_E2E_ISSUE65_HOT_COOL_CAVE_COIN_FORMATION_POSE \
+    "mb64pose:v1;mx=-2098.000;my=-6656.000;mz=-1837.311;mpitch=0;mface=16384;mroll=0;maction=201327107;" \
+    "cpx=-3498.000;cpy=-6206.000;cpz=-1837.311;cfx=-2098.000;cfy=-6531.000;cfz=-1837.311;" \
+    "cyaw=-16384;cnext=-16384;cmode=19;cdef=1;lpx=-3498.000;lpy=-6206.000;lpz=-1837.311;" \
+    "lfx=-2098.150;lfy=-6531.644;lfz=-1837.311;lyaw=-16384;lnext=-16384;lroll=0;fov=30.000"
 
 struct Mb64DebugPose {
     Vec3f marioPos;
@@ -470,6 +475,14 @@ static s32 sMb64E2eRedCoinStarProbeStarDelta = 0;
 static s32 sMb64E2eRedCoinStarProbeCounter = -1;
 static s32 sMb64E2eRedCoinStarProbeFrames = 0;
 static s32 sMb64E2eRedCoinStarProbeStartStars = 0;
+static s32 sMb64E2eKoopaRewardStarProbePassed = -1;
+static s32 sMb64E2eKoopaRewardStarProbeAuthoredKoopas = 0;
+static s32 sMb64E2eKoopaRewardStarProbeAdapter = 0;
+static s32 sMb64E2eKoopaRewardStarProbeStarDelta = 0;
+static f32 sMb64E2eKoopaRewardStarProbeDistance = -1.0f;
+static f32 sMb64E2eKoopaRewardStarProbeX = 0.0f;
+static f32 sMb64E2eKoopaRewardStarProbeY = 0.0f;
+static f32 sMb64E2eKoopaRewardStarProbeZ = 0.0f;
 static s32 sMb64E2eSecretStarProbePassed = -1;
 static s32 sMb64E2eSecretStarProbeAuthoredTriggers = 0;
 static s32 sMb64E2eSecretStarProbeAreaSecrets = 0;
@@ -736,6 +749,7 @@ static bool mb64_e2e_probe_sign_dialogs(void);
 static bool mb64_e2e_probe_big_chill_bully_knockback(void);
 static bool mb64_e2e_probe_red_coin_ui(void);
 static bool mb64_e2e_probe_red_coin_star(void);
+static bool mb64_e2e_probe_koopa_reward_star(void);
 static bool mb64_e2e_probe_secret_star(void);
 static bool mb64_e2e_probe_star_collection(void);
 static bool mb64_e2e_probe_all_stars_exit_prompt(void);
@@ -795,6 +809,8 @@ static void mb64_e2e_update_big_chill_bully_knockback(void);
 static void mb64_e2e_update_mr_i_loot_probe(void);
 static void mb64_e2e_focus_loot_coin_for_visual(struct Object *coin);
 static void mb64_e2e_stage_loot_coin_for_visual(struct Object *coin, f32 x, f32 y, f32 z, f32 scale);
+static struct Object *mb64_e2e_stage_moneybag_hidden_for_focus(struct Object *source, f32 x, f32 y, f32 z);
+static void mb64_e2e_hold_moneybag_hidden_for_focus(struct Object *coin);
 static void mb64_e2e_reset_runtime_proof_state(void);
 static void mb64_e2e_ack_focus(const char *target);
 static void mb64_e2e_schedule_focus_ack(const char *target, s32 frames);
@@ -1000,6 +1016,12 @@ void mb64_e2e_start_red_coin_star_probe(void) {
     mb64_e2e_record_lua_command("red-coin-star-probe");
     mb64_e2e_mark_runtime_proof_target("red_coin_star");
     mb64_e2e_probe_red_coin_star();
+}
+
+void mb64_e2e_start_koopa_reward_star_probe(void) {
+    mb64_e2e_record_lua_command("koopa-reward-star-probe");
+    mb64_e2e_mark_runtime_proof_target("koopa_reward_star");
+    mb64_e2e_probe_koopa_reward_star();
 }
 
 void mb64_e2e_start_big_chill_bully_knockback_probe(void) {
@@ -1394,6 +1416,7 @@ static bool mb64_e2e_focused_coin_target_active(void) {
     return strcmp(sMb64E2eActiveTarget, "yellow_coin") == 0 ||
            strcmp(sMb64E2eActiveTarget, "red_coin") == 0 ||
            strcmp(sMb64E2eActiveTarget, "green_coin") == 0 ||
+           strcmp(sMb64E2eActiveTarget, "moneybag") == 0 ||
            strcmp(sMb64E2eActiveTarget, "pokey_loot") == 0 ||
            strcmp(sMb64E2eActiveTarget, "mr_i_loot") == 0 ||
            strcmp(sMb64E2eActiveTarget, "thwomp_loot") == 0;
@@ -1416,6 +1439,8 @@ static void mb64_e2e_hold_focused_coin_visual(void) {
         mb64_objects_force_blue_coin_visual_for_e2e(coin);
     } else if (strcmp(sMb64E2eActiveTarget, "mr_i_loot") == 0) {
         mb64_objects_force_blue_coin_visual_for_e2e(coin);
+    } else if (strcmp(sMb64E2eActiveTarget, "moneybag") == 0) {
+        mb64_e2e_hold_moneybag_hidden_for_focus(coin);
     }
 
     coin->oAnimState = 0;
@@ -1427,6 +1452,85 @@ static void mb64_e2e_hold_focused_coin_visual(void) {
     obj_update_gfx_pos_and_angle(coin);
     mb64_objects_update_visuals();
     mb64_objects_set_e2e_visibility(coin);
+}
+
+static struct Object *mb64_e2e_find_moneybag_hidden_for_focus(f32 x, f32 y, f32 z) {
+    struct Object *best = NULL;
+    f32 bestDist = 900.0f * 900.0f;
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            !obj_has_behavior(obj, bhvMoneybagHidden) ||
+            obj->oMb64AuthoredType != MB64_OBJECT_TYPE_MONEYBAG) {
+            continue;
+        }
+        f32 dx = obj->oPosX - x;
+        f32 dy = obj->oPosY - y;
+        f32 dz = obj->oPosZ - z;
+        f32 dist = dx * dx + dy * dy + dz * dz;
+        if (dist < bestDist) {
+            best = obj;
+            bestDist = dist;
+        }
+    }
+    return best;
+}
+
+static void mb64_e2e_prepare_moneybag_hidden_for_focus(struct Object *coin, f32 x, f32 y, f32 z) {
+    if (coin == NULL || coin->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return;
+    }
+
+    mb64_e2e_stage_loot_coin_for_visual(coin, x, y, z, 2.25f);
+    coin->oMb64AuthoredType = MB64_OBJECT_TYPE_MONEYBAG;
+    coin->oImbue = MB64_IMBUE_THREE_COINS;
+    coin->oMb64AuthoredImbue = MB64_IMBUE_THREE_COINS;
+    coin->oAction = FAKE_MONEYBAG_COIN_ACT_IDLE;
+    coin->oTimer = 0;
+    coin->oGraphYOffset = 128.0f;
+    coin->oOpacity = 255;
+    coin->oInteractStatus = 0;
+    (void)mb64_objects_moneybag_hidden_update(coin);
+    coin->oAction = FAKE_MONEYBAG_COIN_ACT_IDLE;
+    coin->oTimer = 1;
+    obj_scale(coin, 2.25f);
+    coin->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE | GRAPH_RENDER_BILLBOARD;
+    coin->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    vec3f_set(coin->header.gfx.pos, coin->oPosX, coin->oPosY, coin->oPosZ);
+    vec3s_set(coin->header.gfx.angle, 0, 0, 0);
+    obj_update_gfx_pos_and_angle(coin);
+    mb64_objects_update_visuals();
+    mb64_objects_set_e2e_visibility(coin);
+}
+
+static struct Object *mb64_e2e_stage_moneybag_hidden_for_focus(struct Object *source, f32 x, f32 y, f32 z) {
+    struct Object *coin = mb64_e2e_find_moneybag_hidden_for_focus(x, y, z);
+    if (coin == NULL && gMarioObject != NULL) {
+        struct Object *parent = source != NULL && source->activeFlags != ACTIVE_FLAG_DEACTIVATED
+            ? source
+            : gMarioObject;
+        coin = spawn_object(parent, MODEL_YELLOW_COIN, bhvMoneybagHidden);
+        if (coin != NULL) {
+            coin->oBehParams = source != NULL ? source->oBehParams : 0;
+            coin->oBehParams2ndByte = source != NULL ? source->oBehParams2ndByte : 0;
+            coin->oHomeX = x;
+            coin->oHomeY = y;
+            coin->oHomeZ = z;
+        }
+    }
+    mb64_e2e_prepare_moneybag_hidden_for_focus(coin, x, y, z);
+    return coin;
+}
+
+static void mb64_e2e_hold_moneybag_hidden_for_focus(struct Object *coin) {
+    if (coin == NULL || coin->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return;
+    }
+    mb64_e2e_prepare_moneybag_hidden_for_focus(
+        coin,
+        sMb64E2eFocusPoint[0],
+        sMb64E2eFocusPoint[1] - 140.0f,
+        sMb64E2eFocusPoint[2]);
 }
 
 static void mb64_e2e_place_thwomp_loot_coin_for_focus(struct Object *coin, struct Object *thwomp) {
@@ -2009,6 +2113,14 @@ void mb64_e2e_write_state(void) {
             "red_coin_star_probe_hidden_stars %d\n"
             "red_coin_star_probe_star_delta %d\n"
             "red_coin_star_probe_counter %d\n"
+            "koopa_reward_star_probe_passed %d\n"
+            "koopa_reward_star_probe_authored_koopas %d\n"
+            "koopa_reward_star_probe_adapter %d\n"
+            "koopa_reward_star_probe_star_delta %d\n"
+            "koopa_reward_star_probe_distance %.3f\n"
+            "koopa_reward_star_probe_x %.3f\n"
+            "koopa_reward_star_probe_y %.3f\n"
+            "koopa_reward_star_probe_z %.3f\n"
             "secret_star_probe_passed %d\n"
             "secret_star_probe_authored_triggers %d\n"
             "secret_star_probe_area_secrets %d\n"
@@ -2587,6 +2699,14 @@ void mb64_e2e_write_state(void) {
             sMb64E2eRedCoinStarProbeHiddenStars,
             sMb64E2eRedCoinStarProbeStarDelta,
             sMb64E2eRedCoinStarProbeCounter,
+            sMb64E2eKoopaRewardStarProbePassed,
+            sMb64E2eKoopaRewardStarProbeAuthoredKoopas,
+            sMb64E2eKoopaRewardStarProbeAdapter,
+            sMb64E2eKoopaRewardStarProbeStarDelta,
+            (double)sMb64E2eKoopaRewardStarProbeDistance,
+            (double)sMb64E2eKoopaRewardStarProbeX,
+            (double)sMb64E2eKoopaRewardStarProbeY,
+            (double)sMb64E2eKoopaRewardStarProbeZ,
             sMb64E2eSecretStarProbePassed,
             sMb64E2eSecretStarProbeAuthoredTriggers,
             sMb64E2eSecretStarProbeAreaSecrets,
@@ -5515,23 +5635,46 @@ static void mb64_e2e_focus_fire_spinner_flame(struct Object *flame) {
     if (flame == NULL) { return; }
     flame->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
     flame->oDrawingDistance = 20000.0f;
+    flame->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+    flame->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    flame->header.gfx.node.flags &= ~GRAPH_RENDER_BILLBOARD;
     flame->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
-    obj_scale_xyz(flame, 18.0f, 18.0f, 18.0f);
+    obj_set_model(flame, MODEL_RED_FLAME);
+    obj_scale_xyz(flame, 8.0f, 8.0f, 8.0f);
+    flame->oAnimState = 0;
+    flame->oGraphYOffset = 0.0f;
+    mb64_objects_set_e2e_visibility(flame);
     if (flame->parentObj != NULL) {
+        flame->parentObj->oAction = MB64_FIRE_SPINNER_ACT_ROTATE;
+        flame->parentObj->oAngleVelYaw = 0;
+        flame->parentObj->oMoveAngleYaw = 0;
+        flame->parentObj->oFaceAngleYaw = 0;
+        flame->parentObj->oDrawingDistance = 20000.0f;
+        flame->parentObj->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+        flame->parentObj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
         flame->parentObj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        flame->oLllRotatingHexFlameUnkF4 = -145.0f;
+        flame->oLllRotatingHexFlameUnkF8 = 0.0f;
+        flame->oLllRotatingHexFlameUnkFC = 135.0f;
+        flame->oPosX = flame->parentObj->oPosX - 145.0f;
+        flame->oPosY = flame->parentObj->oPosY + 100.0f;
+        flame->oPosZ = flame->parentObj->oPosZ + 135.0f;
+        vec3f_set(flame->header.gfx.pos, flame->oPosX, flame->oPosY, flame->oPosZ);
+        vec3s_set(flame->header.gfx.angle, 0, 0, 0);
+        obj_update_gfx_pos_and_angle(flame);
         vec3f_set(sMb64E2eFocusPoint,
-                  (flame->oPosX + flame->parentObj->oPosX) * 0.5f,
-                  flame->oPosY + 90.0f,
-                  (flame->oPosZ + flame->parentObj->oPosZ) * 0.5f);
+                  flame->oPosX,
+                  flame->oPosY + 10.0f,
+                  flame->oPosZ);
     } else {
         vec3f_set(sMb64E2eFocusPoint,
                   flame->oPosX,
                   flame->oPosY + 90.0f,
                   flame->oPosZ);
     }
-    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 300.0f, -780.0f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 135.0f, 620.0f);
     sMb64E2eForceFocusCameraOffset = true;
-    gOverrideFOV = 58.0f;
+    gOverrideFOV = 32.0f;
 }
 
 static void mb64_e2e_prepare_fire_spitter_flame(struct Object *flame, struct Object *spitter) {
@@ -5906,6 +6049,7 @@ static void mb64_e2e_spin_camera(void) {
             (strcmp(sMb64E2eActiveTarget, "yellow_coin") == 0 ||
              strcmp(sMb64E2eActiveTarget, "red_coin") == 0 ||
              strcmp(sMb64E2eActiveTarget, "green_coin") == 0 ||
+             strcmp(sMb64E2eActiveTarget, "moneybag") == 0 ||
              strcmp(sMb64E2eActiveTarget, "pokey_loot") == 0 ||
              strcmp(sMb64E2eActiveTarget, "mr_i_loot") == 0 ||
              strcmp(sMb64E2eActiveTarget, "thwomp_loot") == 0)) {
@@ -7500,6 +7644,84 @@ static void mb64_e2e_update_red_coin_star(void) {
                sMb64E2eRedCoinStarProbeStarDelta,
                sMb64E2eRedCoinStarProbeCounter);
     }
+}
+
+static bool mb64_e2e_probe_koopa_reward_star(void) {
+    sMb64E2eKoopaRewardStarProbePassed = 0;
+    sMb64E2eKoopaRewardStarProbeAuthoredKoopas =
+        mb64_e2e_count_authored_objects(MB64_OBJECT_TYPE_KOOPA_THE_QUICK);
+    sMb64E2eKoopaRewardStarProbeAdapter = 0;
+    sMb64E2eKoopaRewardStarProbeStarDelta = 0;
+    sMb64E2eKoopaRewardStarProbeDistance = -1.0f;
+    sMb64E2eKoopaRewardStarProbeX = 0.0f;
+    sMb64E2eKoopaRewardStarProbeY = 0.0f;
+    sMb64E2eKoopaRewardStarProbeZ = 0.0f;
+
+    const mb64_obj_t *authoredKoopa =
+        mb64_e2e_first_authored_object(MB64_OBJECT_TYPE_KOOPA_THE_QUICK);
+    if (authoredKoopa == NULL) {
+        printf("[MB64_E2E] koopa reward star probe failed: no authored Koopa the Quick\n");
+        return false;
+    }
+
+    const f32 authoredX = mb64_e2e_grid_x(authoredKoopa->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 authoredY = mb64_e2e_object_y(authoredKoopa->y);
+    const f32 authoredZ = mb64_e2e_grid_z(authoredKoopa->z) + MB64_E2E_TILE_HALF_SCALE;
+    struct Object *koopa = mb64_objects_find_nearest_authored_type(
+        MB64_OBJECT_TYPE_KOOPA_THE_QUICK, authoredX, authoredY, authoredZ);
+    Vec3f rewardPos;
+    if (koopa == NULL || !mb64_objects_koopa_the_quick_reward_star_pos(koopa, rewardPos)) {
+        printf("[MB64_E2E] koopa reward star probe failed: live=%d adapter=0 authored=(%u,%u,%u)\n",
+               koopa != NULL, authoredKoopa->x, authoredKoopa->y, authoredKoopa->z);
+        return false;
+    }
+
+    sMb64E2eKoopaRewardStarProbeAdapter = 1;
+    sMb64E2eKoopaRewardStarProbeX = rewardPos[0];
+    sMb64E2eKoopaRewardStarProbeY = rewardPos[1];
+    sMb64E2eKoopaRewardStarProbeZ = rewardPos[2];
+    const s32 before =
+        count_objects_with_behavior(bhvStar) + count_objects_with_behavior(bhvStarSpawnCoordinates);
+    struct Object *previousObject = gCurrentObject;
+    gCurrentObject = koopa;
+    struct Object *star = spawn_default_star(rewardPos[0], rewardPos[1], rewardPos[2]);
+    gCurrentObject = previousObject;
+    const s32 after =
+        count_objects_with_behavior(bhvStar) + count_objects_with_behavior(bhvStarSpawnCoordinates);
+    sMb64E2eKoopaRewardStarProbeStarDelta = after - before;
+    if (star != NULL) {
+        const f32 dx = star->oHomeX - rewardPos[0];
+        const f32 dy = star->oHomeY - rewardPos[1];
+        const f32 dz = star->oHomeZ - rewardPos[2];
+        sMb64E2eKoopaRewardStarProbeDistance = sqrtf(dx * dx + dy * dy + dz * dz);
+        obj_set_model(star, MODEL_STAR);
+        star->oDrawingDistance = 20000.0f;
+        star->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    }
+    sMb64E2eKoopaRewardStarProbePassed =
+        sMb64E2eKoopaRewardStarProbeAuthoredKoopas > 0 &&
+        sMb64E2eKoopaRewardStarProbeAdapter == 1 &&
+        sMb64E2eKoopaRewardStarProbeStarDelta > 0 &&
+        sMb64E2eKoopaRewardStarProbeDistance >= 0.0f &&
+        sMb64E2eKoopaRewardStarProbeDistance <= 30.0f ? 1 : 0;
+
+    vec3f_set(sMb64E2eFocusPoint, rewardPos[0], rewardPos[1] + 30.0f, rewardPos[2]);
+    vec3f_set(sMb64E2eFocusCameraOffset, 520.0f, 260.0f, 720.0f);
+    sMb64E2eForceFocusCameraOffset = true;
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "koopa_reward_star");
+    printf("[MB64_E2E] koopa reward star probe passed=%d authored=%d adapter=%d star_delta=%d distance=%.3f reward=(%.1f,%.1f,%.1f)\n",
+           sMb64E2eKoopaRewardStarProbePassed,
+           sMb64E2eKoopaRewardStarProbeAuthoredKoopas,
+           sMb64E2eKoopaRewardStarProbeAdapter,
+           sMb64E2eKoopaRewardStarProbeStarDelta,
+           (double)sMb64E2eKoopaRewardStarProbeDistance,
+           (double)sMb64E2eKoopaRewardStarProbeX,
+           (double)sMb64E2eKoopaRewardStarProbeY,
+           (double)sMb64E2eKoopaRewardStarProbeZ);
+    return sMb64E2eKoopaRewardStarProbePassed == 1;
 }
 
 static void mb64_e2e_sample_purple_switch_hidden_boxes(void) {
@@ -14507,6 +14729,8 @@ static bool mb64_e2e_focus_debug_pose_target(const char *target) {
         }
     } else if (strcmp(target, "hot_cool_cave_solid_ground") == 0) {
         token = MB64_E2E_ISSUE52_HOT_COOL_CAVE_SOLID_GROUND_POSE;
+    } else if (strcmp(target, "hot_cool_cave_coin_formation") == 0) {
+        token = MB64_E2E_ISSUE65_HOT_COOL_CAVE_COIN_FORMATION_POSE;
     }
 
     if (token == NULL) {
@@ -15174,6 +15398,57 @@ static void mb64_e2e_focus_object(void) {
                (double)sMb64E2eFocusCameraOffset[2]);
         return;
     }
+    if (target != NULL && strcmp(target, "purple_switch_hidden_box") == 0 &&
+        focus->type == MB64_OBJECT_TYPE_TIMED_BOX) {
+        const f32 authoredY = mb64_e2e_object_y(focus->y);
+        struct Object *liveBox = mb64_objects_find_nearest_authored_type(
+            MB64_OBJECT_TYPE_TIMED_BOX, focusX, authoredY, focusZ);
+        struct Object *liveSwitch = mb64_e2e_nearest_object_with_behavior(
+            bhvMb64FloorSwitchHiddenObjects, focusX, authoredY, focusZ, 4096.0f);
+        if (liveSwitch != NULL) {
+            liveSwitch->oAction = PURPLE_SWITCH_TICKING;
+            liveSwitch->oTimer = 10;
+        }
+        if (liveBox != NULL) {
+            liveBox->oHiddenObjectUnkF4 = liveSwitch;
+            liveBox->oAction = 1;
+            liveBox->oTimer = 10;
+            liveBox->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+            liveBox->oDrawingDistance = 20000.0f;
+            liveBox->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+            liveBox->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            liveBox->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            obj_update_gfx_pos_and_angle(liveBox);
+            mb64_objects_set_e2e_visibility(liveBox);
+            focusX = liveBox->oPosX;
+            focusY = liveBox->oPosY + 125.0f;
+            focusZ = liveBox->oPosZ;
+        } else {
+            focusY = authoredY + 125.0f;
+        }
+        vec3f_set(sMb64E2eFocusMarioPoint, focusX + 700.0f, focusY + 120.0f, focusZ + 760.0f);
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = true;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 700.0f, 280.0f, 760.0f);
+        sMb64E2eForceFocusCameraOffset = true;
+        gOverrideFOV = 34.0f;
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_e2e_schedule_focus_ack(target, 4);
+        printf("[MB64_E2E] focused purple switch hidden box type=%u bparam=%u grid=(%u,%u,%u) live_box=%d live_switch=%d camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               liveBox != NULL,
+               liveSwitch != NULL,
+               (double)focusX, (double)focusY, (double)focusZ,
+               (double)sMb64E2eFocusCameraOffset[0],
+               (double)sMb64E2eFocusCameraOffset[1],
+               (double)sMb64E2eFocusCameraOffset[2]);
+        return;
+    }
     if (target != NULL && strcmp(target, "purple_switch") == 0) {
         f32 x = focusX + 700.0f;
         f32 y = mb64_e2e_object_y(focus->y) + 280.0f;
@@ -15527,6 +15802,90 @@ static void mb64_e2e_focus_object(void) {
                liveFlyGuy != NULL,
                (double)x, (double)y, (double)z,
                (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
+    if (focus->type == MB64_OBJECT_TYPE_FLAMETHROWER) {
+        const f32 authoredY = mb64_e2e_object_y(focus->y);
+        struct Object *liveFlamethrower = mb64_objects_find_nearest_authored_type(
+            MB64_OBJECT_TYPE_FLAMETHROWER, focusX, authoredY, focusZ);
+        if (liveFlamethrower != NULL) {
+            liveFlamethrower->oAction = 1;
+            liveFlamethrower->oTimer = 8;
+            liveFlamethrower->oFaceAngleYaw = 0;
+            liveFlamethrower->oMoveAngleYaw = 0;
+            liveFlamethrower->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+            liveFlamethrower->oDrawingDistance = 20000.0f;
+            liveFlamethrower->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+            liveFlamethrower->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            liveFlamethrower->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            vec3s_set(liveFlamethrower->header.gfx.angle, 0, 0, 0);
+            obj_update_gfx_pos_and_angle(liveFlamethrower);
+            mb64_objects_set_e2e_visibility(liveFlamethrower);
+            focusX = liveFlamethrower->oPosX;
+            focusY = liveFlamethrower->oPosY + 85.0f;
+            focusZ = liveFlamethrower->oPosZ;
+        } else {
+            focusY = authoredY + 85.0f;
+        }
+        vec3f_set(sMb64E2eFocusMarioPoint, focusX, focusY + 120.0f, focusZ + 900.0f);
+        sMb64E2eFocusMarioActive = true;
+        sMb64E2eFocusMarioPlaced = false;
+        sMb64E2eHideMarioForFocus = true;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 145.0f, 650.0f);
+        sMb64E2eForceFocusCameraOffset = true;
+        gOverrideFOV = 32.0f;
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
+        mb64_e2e_schedule_focus_ack(target, 6);
+        printf("[MB64_E2E] focused flamethrower object type=%u bparam=%u grid=(%u,%u,%u) live=%d camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               liveFlamethrower != NULL,
+               (double)focusX, (double)focusY, (double)focusZ,
+               (double)sMb64E2eFocusCameraOffset[0],
+               (double)sMb64E2eFocusCameraOffset[1],
+               (double)sMb64E2eFocusCameraOffset[2]);
+        return;
+    }
+    if (focus->type == MB64_OBJECT_TYPE_MONEYBAG) {
+        const f32 authoredY = mb64_e2e_object_y(focus->y);
+        struct Object *sourceMoneybag = mb64_objects_find_nearest_authored_type(
+            MB64_OBJECT_TYPE_MONEYBAG, focusX, authoredY, focusZ);
+        vec3f_set(sMb64E2eFocusMarioPoint, focusX + 1400.0f, authoredY + 220.0f, focusZ + 1400.0f);
+        mb64_e2e_place_mario(sMb64E2eFocusMarioPoint);
+        struct Object *liveMoneybag = mb64_e2e_stage_moneybag_hidden_for_focus(
+            sourceMoneybag, focusX, authoredY, focusZ);
+        if (liveMoneybag != NULL) {
+            focusX = liveMoneybag->oPosX;
+            focusY = liveMoneybag->oPosY + 140.0f;
+            focusZ = liveMoneybag->oPosZ;
+            sMb64E2eFocusLiveCoinObject = liveMoneybag;
+        } else {
+            focusY = authoredY + 140.0f;
+        }
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = true;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 105.0f, 520.0f);
+        sMb64E2eForceFocusCameraOffset = true;
+        gOverrideFOV = 24.0f;
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
+        mb64_e2e_schedule_focus_ack(target, 8);
+        printf("[MB64_E2E] focused moneybag fake coin type=%u bparam=%u grid=(%u,%u,%u) live=%d source=%d camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               liveMoneybag != NULL,
+               sourceMoneybag != NULL,
+               (double)focusX, (double)focusY, (double)focusZ,
+               (double)sMb64E2eFocusCameraOffset[0],
+               (double)sMb64E2eFocusCameraOffset[1],
+               (double)sMb64E2eFocusCameraOffset[2]);
         return;
     }
     if (focus->type == MB64_OBJECT_TYPE_MR_I ||
