@@ -546,6 +546,8 @@ static s32 sMb64E2ePurpleSwitchBoxProbeSwitches = 0;
 static s32 sMb64E2ePurpleSwitchBoxProbeBoxes = 0;
 static s32 sMb64E2ePurpleSwitchBoxProbeVisibleBoxes = 0;
 static s32 sMb64E2ePurpleSwitchBoxProbeLinkedBoxes = 0;
+static s32 sMb64E2ePurpleSwitchBoxProbeSolidCorkBoxes = 0;
+static s32 sMb64E2ePurpleSwitchBoxProbeHollowBoxes = 0;
 static s32 sMb64E2ePurpleSwitchBoxProbeSwitchAction = -1;
 static s32 sMb64E2eExclamationBoxContentProbePassed = -1;
 static s32 sMb64E2eExclamationBoxContentProbeFrames = 0;
@@ -2180,6 +2182,8 @@ void mb64_e2e_write_state(void) {
             "purple_switch_box_probe_boxes %d\n"
             "purple_switch_box_probe_visible_boxes %d\n"
             "purple_switch_box_probe_linked_boxes %d\n"
+            "purple_switch_box_probe_solid_cork_boxes %d\n"
+            "purple_switch_box_probe_hollow_boxes %d\n"
             "purple_switch_box_probe_switch_action %d\n"
             "exclamation_box_content_probe_passed %d\n"
             "exclamation_box_content_probe_boxes_hit %d\n"
@@ -2786,6 +2790,8 @@ void mb64_e2e_write_state(void) {
             sMb64E2ePurpleSwitchBoxProbeBoxes,
             sMb64E2ePurpleSwitchBoxProbeVisibleBoxes,
             sMb64E2ePurpleSwitchBoxProbeLinkedBoxes,
+            sMb64E2ePurpleSwitchBoxProbeSolidCorkBoxes,
+            sMb64E2ePurpleSwitchBoxProbeHollowBoxes,
             sMb64E2ePurpleSwitchBoxProbeSwitchAction,
             sMb64E2eExclamationBoxContentProbePassed,
             sMb64E2eExclamationBoxContentProbeBoxesHit,
@@ -7733,6 +7739,8 @@ static void mb64_e2e_sample_purple_switch_hidden_boxes(void) {
     sMb64E2ePurpleSwitchBoxProbeBoxes = 0;
     sMb64E2ePurpleSwitchBoxProbeVisibleBoxes = 0;
     sMb64E2ePurpleSwitchBoxProbeLinkedBoxes = 0;
+    sMb64E2ePurpleSwitchBoxProbeSolidCorkBoxes = 0;
+    sMb64E2ePurpleSwitchBoxProbeHollowBoxes = 0;
     sMb64E2ePurpleSwitchBoxProbeSwitchAction = -1;
 
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
@@ -7765,6 +7773,12 @@ static void mb64_e2e_sample_purple_switch_hidden_boxes(void) {
         }
         if (obj->oAction == 1 && (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0) {
             sMb64E2ePurpleSwitchBoxProbeVisibleBoxes++;
+            if (mb64_objects_uses_cork_box_visual(obj)) {
+                sMb64E2ePurpleSwitchBoxProbeSolidCorkBoxes++;
+            }
+            if (mb64_objects_uses_timed_box_visual(obj)) {
+                sMb64E2ePurpleSwitchBoxProbeHollowBoxes++;
+            }
         }
     }
 }
@@ -8425,11 +8439,13 @@ static bool mb64_e2e_probe_purple_switch_hidden_boxes(void) {
     sMb64E2ePurpleSwitchBoxProbePassed = -1;
     sMb64E2ePurpleSwitchBoxProbeFrames = 40;
     mb64_e2e_sample_purple_switch_hidden_boxes();
-    printf("[MB64_E2E] purple switch hidden box probe started switches=%d boxes=%d linked=%d visible=%d switchAction=%d\n",
+    printf("[MB64_E2E] purple switch hidden box probe started switches=%d boxes=%d linked=%d visible=%d solidCork=%d hollow=%d switchAction=%d\n",
            sMb64E2ePurpleSwitchBoxProbeSwitches,
            sMb64E2ePurpleSwitchBoxProbeBoxes,
            sMb64E2ePurpleSwitchBoxProbeLinkedBoxes,
            sMb64E2ePurpleSwitchBoxProbeVisibleBoxes,
+           sMb64E2ePurpleSwitchBoxProbeSolidCorkBoxes,
+           sMb64E2ePurpleSwitchBoxProbeHollowBoxes,
            sMb64E2ePurpleSwitchBoxProbeSwitchAction);
     return sMb64E2ePurpleSwitchBoxProbeSwitches > 0 &&
            sMb64E2ePurpleSwitchBoxProbeBoxes > 0;
@@ -8446,6 +8462,8 @@ static void mb64_e2e_update_purple_switch_hidden_boxes(void) {
         sMb64E2ePurpleSwitchBoxProbeBoxes > 0 &&
         sMb64E2ePurpleSwitchBoxProbeLinkedBoxes > 0 &&
         sMb64E2ePurpleSwitchBoxProbeVisibleBoxes > 0 &&
+        sMb64E2ePurpleSwitchBoxProbeSolidCorkBoxes == sMb64E2ePurpleSwitchBoxProbeVisibleBoxes &&
+        sMb64E2ePurpleSwitchBoxProbeHollowBoxes == 0 &&
         sMb64E2ePurpleSwitchBoxProbeSwitchAction == PURPLE_SWITCH_TICKING) {
         sMb64E2ePurpleSwitchBoxProbePassed = 1;
     } else if (--sMb64E2ePurpleSwitchBoxProbeFrames <= 0) {
@@ -8453,12 +8471,14 @@ static void mb64_e2e_update_purple_switch_hidden_boxes(void) {
     }
 
     if (sMb64E2ePurpleSwitchBoxProbePassed >= 0) {
-        printf("[MB64_E2E] purple switch hidden box probe passed=%d switches=%d boxes=%d linked=%d visible=%d switchAction=%d\n",
+        printf("[MB64_E2E] purple switch hidden box probe passed=%d switches=%d boxes=%d linked=%d visible=%d solidCork=%d hollow=%d switchAction=%d\n",
                sMb64E2ePurpleSwitchBoxProbePassed,
                sMb64E2ePurpleSwitchBoxProbeSwitches,
                sMb64E2ePurpleSwitchBoxProbeBoxes,
                sMb64E2ePurpleSwitchBoxProbeLinkedBoxes,
                sMb64E2ePurpleSwitchBoxProbeVisibleBoxes,
+               sMb64E2ePurpleSwitchBoxProbeSolidCorkBoxes,
+               sMb64E2ePurpleSwitchBoxProbeHollowBoxes,
                sMb64E2ePurpleSwitchBoxProbeSwitchAction);
     }
 }

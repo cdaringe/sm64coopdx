@@ -144,6 +144,8 @@ int mb64_objects_e2e_coin_visual_matches_blue(const struct Object *obj);
 int mb64_objects_e2e_is_thwomp_family(const struct Object *obj);
 u32 mb64_objects_e2e_visible_hidden_secret_star_holders(void);
 void mb64_objects_get_hidden_star_gate_diagnostics(struct Mb64HiddenStarGateDiagnostics *diag);
+int mb64_objects_uses_cork_box_visual(const struct Object *obj);
+int mb64_objects_uses_timed_box_visual(const struct Object *obj);
 u32 mb64_objects_e2e_stale_track_prunes(void);
 
 #endif /* MB64_OBJECTS_H */

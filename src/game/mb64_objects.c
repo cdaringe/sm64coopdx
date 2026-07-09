@@ -110,7 +110,6 @@ static struct GraphNodeDisplayList *mb64_cached_display_list_node(const Gfx *dis
 static void mb64_init_static_display_list_node(struct GraphNodeDisplayList *node, const Gfx *displayList, u8 layer);
 static struct GraphNodeDisplayList *mb64_woodplat_display_list_node_for_param(u8 bparam);
 static void mb64_apply_breakable_box_visual(struct Object *obj);
-static void mb64_apply_timed_box_visual(struct Object *obj);
 static void mb64_refresh_authored_breakable_box_small_visual(struct Object *obj);
 static u16 mb64_resolve_extended_model(enum ModelExtendedId extId);
 static void mb64_apply_coin_visual_for_extended(struct Object *obj, enum ModelExtendedId extId);
@@ -2741,20 +2740,6 @@ static void mb64_apply_breakable_box_visual(struct Object *obj) {
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
-static void mb64_apply_timed_box_visual(struct Object *obj) {
-    if (obj == NULL) {
-        return;
-    }
-    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
-        timedbox_hollowbox_mesh_layer_4,
-        LAYER_ALPHA);
-    obj->collisionData = (Collision *) segmented_to_virtual(sMb64BreakableBoxCollision);
-    obj->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
-    obj->oCollisionDistance = MB64_TILE_SCALE_F;
-    obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
-    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
-}
-
 static void mb64_refresh_authored_breakable_box_small_visual(struct Object *obj) {
     if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
         obj->oMb64AuthoredType != MB64_OBJECT_TYPE_BBOX_SMALL) {
@@ -2763,6 +2748,20 @@ static void mb64_refresh_authored_breakable_box_small_visual(struct Object *obj)
 
     mb64_apply_breakable_box_visual(obj);
     obj_scale(obj, 0.31f);
+}
+
+int mb64_objects_uses_cork_box_visual(const struct Object *obj) {
+    return obj != NULL &&
+        obj->header.gfx.sharedChild == (struct GraphNode *) mb64_cached_display_list_node(
+            sMb64BreakableBoxCorkDisplayList,
+            LAYER_OPAQUE);
+}
+
+int mb64_objects_uses_timed_box_visual(const struct Object *obj) {
+    return obj != NULL &&
+        obj->header.gfx.sharedChild == (struct GraphNode *) mb64_cached_display_list_node(
+            timedbox_hollowbox_mesh_layer_4,
+            LAYER_ALPHA);
 }
 
 static void mb64_apply_exclamation_box_visual(struct Object *obj) {
@@ -6153,7 +6152,7 @@ static void mb64_hidden_breakable_box_actions(void) {
     if (obj == NULL) {
         return;
     }
-    mb64_apply_timed_box_visual(obj);
+    mb64_apply_breakable_box_visual(obj);
     mb64_apply_breakable_box_hitbox_spec();
     obj_set_hitbox(obj, &sMb64BreakableBoxHitbox);
     if (obj->oAction == 0) {
