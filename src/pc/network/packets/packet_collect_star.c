@@ -6,6 +6,7 @@
 #include "object_constants.h"
 #include "game/interaction.h"
 #include "game/memory.h"
+#include "game/mb64_integration.h"
 #include "game/object_helpers.h"
 #include "game/save_file.h"
 #include "pc/lua/smlua_hooks.h"
@@ -107,7 +108,9 @@ void network_receive_collect_star(struct Packet* p) {
     gCurrAreaIndex           = lastAreaIndex;
     gSaveFileUsingBackupSlot = lastBackupSlot;
 
-    s32 numStars = save_file_get_total_star_count(gCurrSaveFileNum - 1, COURSE_MIN - 1, COURSE_MAX - 1);
+    s32 numStars = mb64_integration_is_active()
+        ? mb64_integration_collected_star_count()
+        : save_file_get_total_star_count(gCurrSaveFileNum - 1, COURSE_MIN - 1, COURSE_MAX - 1);
     for (s32 i = 0; i < MAX_PLAYERS; i++) {
         gMarioStates[i].numStars = numStars;
     }

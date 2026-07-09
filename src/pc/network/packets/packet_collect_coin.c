@@ -6,9 +6,11 @@
 #include "course_table.h"
 #include "game/hardcoded.h"
 #include "game/interaction.h"
+#include "game/mb64_integration.h"
 #include "engine/math_util.h"
 #include "game/memory.h"
 #include "game/object_helpers.h"
+#include "pc/network/sync_object.h"
 #include "pc/lua/smlua_hooks.h"
 #include "pc/debuglog.h"
 
@@ -49,9 +51,24 @@ static struct Object* find_nearest_coin(const BehaviorScript *behavior, f32* pos
     return closestObj;
 }
 
+static struct Object* find_coin_by_sync_id(u32 syncId, const BehaviorScript *behavior, s32 coinValue) {
+    if (syncId == 0) { return NULL; }
+    struct SyncObject *syncObject = sync_object_get(syncId);
+    if (syncObject == NULL || syncObject->o == NULL) { return NULL; }
+
+    struct Object *obj = syncObject->o;
+    if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) { return NULL; }
+    behavior = smlua_override_behavior(behavior);
+    uintptr_t *behaviorAddr = segmented_to_virtual(behavior);
+    if (obj->behavior != behaviorAddr) { return NULL; }
+    if (obj->oDamageOrCoinValue != coinValue) { return NULL; }
+    return obj;
+}
+
 void network_send_collect_coin(struct Object* o) {
     if (gNetworkPlayerLocal == NULL || !gNetworkPlayerLocal->currAreaSyncValid) { return; }
     u32 behaviorId = get_id_from_behavior(o->behavior);
+    u32 syncId = mb64_integration_is_active() ? o->oSyncID : 0;
 
     struct Packet p = { 0 };
     packet_init(&p, PACKET_COLLECT_COIN, true, PLMT_LEVEL);
@@ -60,6 +77,7 @@ void network_send_collect_coin(struct Object* o) {
     packet_write(&p, &gMarioStates[0].numCoins, sizeof(s16));
     packet_write(&p, &o->oDamageOrCoinValue, sizeof(s32));
     packet_write(&p, &gCurrAreaIndex, sizeof(s16));
+    packet_write(&p, &syncId, sizeof(u32));
 
     network_send(&p);
 }
@@ -72,12 +90,14 @@ void network_receive_collect_coin(struct Packet* p) {
     s16 numCoins = 0;
     s32 coinValue = 0;
     s16 areaIndex = 0;
+    u32 syncId = 0;
 
     packet_read(p, &behaviorId, sizeof(u32));
     packet_read(p, &pos, sizeof(f32) * 3);
     packet_read(p, &numCoins, sizeof(s16));
     packet_read(p, &coinValue, sizeof(s32));
     packet_read(p, &areaIndex, sizeof(s16));
+    packet_read(p, &syncId, sizeof(u32));
 
     if (areaIndex == gCurrAreaIndex) {
         const void* behavior = get_behavior_from_id(behaviorId);
@@ -87,7 +107,12 @@ void network_receive_collect_coin(struct Packet* p) {
 
         // find the coin
         float minDist = (behavior == smlua_override_behavior(bhvRedCoin)) ? 200 : 1000;
-        struct Object* coin = find_nearest_coin(behavior, pos, coinValue, minDist);
+        struct Object* coin = mb64_integration_is_active()
+            ? find_coin_by_sync_id(syncId, behavior, coinValue)
+            : NULL;
+        if (coin == NULL) {
+            coin = find_nearest_coin(behavior, pos, coinValue, minDist);
+        }
         if (coin == NULL) { goto SANITY_CHECK_COINS; }
 
         // destroy coin

@@ -13,6 +13,7 @@ local MB64_TRANSFER_CHUNK_SIZE = 1700
 local MB64_SELECTOR_SHORTCUT_PRESSES = 4
 local MB64_SELECTOR_SHORTCUT_WINDOW_FRAMES = 150
 local MB64_SELECTOR_SHORTCUT_COOLDOWN_FRAMES = 60
+local MB64_QUEUED_LOAD_RETRY_FRAMES = 120
 local MB64_STAR_TRACKER_EMPTY_MASK = "0000000000000000"
 local MB64_EXCLAMATION_BOX_WING_CAP = 0
 local MB64_EXCLAMATION_BOX_METAL_CAP = 1
@@ -27,6 +28,8 @@ gGlobalSyncTable.mb64ActiveLevelName = gGlobalSyncTable.mb64ActiveLevelName or "
 gGlobalSyncTable.mb64ActiveLevelSize = gGlobalSyncTable.mb64ActiveLevelSize or 0
 gGlobalSyncTable.mb64ActiveLevelHash = gGlobalSyncTable.mb64ActiveLevelHash or ""
 gGlobalSyncTable.mb64ActiveLevelVersion = gGlobalSyncTable.mb64ActiveLevelVersion or 0
+gGlobalSyncTable.mb64CollectedStarMask = gGlobalSyncTable.mb64CollectedStarMask or MB64_STAR_TRACKER_EMPTY_MASK
+gGlobalSyncTable.mb64CollectedStarMaskVersion = gGlobalSyncTable.mb64CollectedStarMaskVersion or 0
 
 local function packaged_level_path()
     if mb64_active_mod_file_path ~= nil then
@@ -67,6 +70,7 @@ local gE2eCameraSpinEnv = mb64_get_env("MB64_E2E_CAMERA_SPIN")
 local gE2eCameraSpinStepEnv = mb64_get_env("MB64_E2E_CAMERA_SPIN_STEP")
 local gPackagedLevelPath = nil
 local gPackagedAutoload = mb64_get_env("MB64_E2E_PACKAGED_AUTOLOAD") ~= nil
+local gE2eLocalLoad = mb64_get_env("MB64_E2E_LOCAL_LOAD") == "1"
 local gShouldAutoLoad = gEnvLevelPath ~= nil
 local gLoaderState = {
     autoLoadRequested = false,
@@ -181,7 +185,9 @@ end
 local function register_mb64_music()
     if smlua_audio_utils_replace_sequence == nil then return end
     local bank = {
-        VANILLA_LEVEL = 0x15,
+        LEVEL_UNDERGROUND = 0x15,
+        MENU_STAR_SELECT = 0x0D,
+        MENU_TITLE_SCREEN = 0x11,
         MB64_CUSTOM = 0x25,
     }
     local sequence = {
@@ -192,9 +198,9 @@ local function register_mb64_music()
         MK8_RAINBOW_ROAD = 0x73,
     }
     local music = {
-        HAZY_MAZE_CAVE = { seq = SEQ_LEVEL_UNDERGROUND, bank = bank.VANILLA_LEVEL, volume = 85, file = "0C_level_underground" },
-        LONELY_FLOATING_FARM = { seq = sequence.FARM, bank = bank.MB64_CUSTOM, volume = 80, file = "25_farm" },
-        SMS_SECRET_COURSE = { seq = sequence.SMS_SECRET_COURSE, bank = bank.MB64_CUSTOM, volume = 80, file = "65_sms_secret_course" },
+        HAZY_MAZE_CAVE = { seq = SEQ_LEVEL_UNDERGROUND, bank = bank.LEVEL_UNDERGROUND, volume = 85, file = "0C_level_underground" },
+        LONELY_FLOATING_FARM = { seq = sequence.FARM, bank = bank.MENU_STAR_SELECT, volume = 80, file = "25_farm" },
+        SMS_SECRET_COURSE = { seq = sequence.SMS_SECRET_COURSE, bank = bank.MENU_TITLE_SCREEN, volume = 80, file = "65_sms_secret_course" },
         SKYLOFT = { seq = sequence.SKYLOFT, bank = bank.MB64_CUSTOM, volume = 70, file = "6B_ss_skyloft" },
         YI_CRYSTAL_CAVES = { seq = sequence.YI_CRYSTAL_CAVES, bank = bank.MB64_CUSTOM, volume = 80, file = "6D_yi_crystal_caves" },
         MK8_RAINBOW_ROAD = { seq = sequence.MK8_RAINBOW_ROAD, bank = bank.MB64_CUSTOM, volume = 75, file = "73_mk8_rainbow_road" },
@@ -317,6 +323,15 @@ local function saved_star_mask_for_key(key)
     return normalize_star_mask(mod_storage_load(key, MB64_STAR_TRACKER_EMPTY_MASK))
 end
 
+function gLoaderState.currentCollectedStarMask()
+    if mb64_get_collected_star_mask == nil then return MB64_STAR_TRACKER_EMPTY_MASK end
+    return normalize_star_mask(mb64_get_collected_star_mask())
+end
+
+function gLoaderState.hostSyncedStarMask()
+    return normalize_star_mask(gGlobalSyncTable.mb64CollectedStarMask or MB64_STAR_TRACKER_EMPTY_MASK)
+end
+
 local function level_star_progress(level)
     level = hydrate_level_metadata(level)
     local total = tonumber(level ~= nil and level.totalStars or 0) or 0
@@ -417,9 +432,18 @@ local function is_host_authority()
     return network_is_server == nil or network_is_server()
 end
 
+function gLoaderState.publishHostStarMask(mask)
+    if not is_host_authority() then return end
+    local normalized = normalize_star_mask(mask or gLoaderState.currentCollectedStarMask())
+    if normalize_star_mask(gGlobalSyncTable.mb64CollectedStarMask) == normalized then return end
+    gGlobalSyncTable.mb64CollectedStarMask = normalized
+    gGlobalSyncTable.mb64CollectedStarMaskVersion = (tonumber(gGlobalSyncTable.mb64CollectedStarMaskVersion) or 0) + 1
+end
+
 local function publish_host_level(path)
     if not is_host_authority() then return end
     local info = mb64_level_file_info ~= nil and mb64_level_file_info(path or "") or nil
+    gLoaderState.publishHostStarMask()
     gGlobalSyncTable.mb64ActiveLevelPath = path or ""
     gGlobalSyncTable.mb64ActiveLevelName = basename(path or "")
     gGlobalSyncTable.mb64ActiveLevelSize = info ~= nil and info.exists and (tonumber(info.size) or 0) or 0
@@ -647,9 +671,11 @@ end
 local function do_load(source)
     local hostSynced = source == "host_sync"
     if not hostSynced and not is_host_authority() then
-        gLoadStatus = "waiting for host"
-        log_to_console("[MB64] Clients cannot load MB64 levels directly; waiting for host", CONSOLE_MESSAGE_INFO)
-        return false
+        if not gE2eLocalLoad then
+            gLoadStatus = "waiting for host"
+            log_to_console("[MB64] Clients cannot load MB64 levels directly; waiting for host", CONSOLE_MESSAGE_INFO)
+            return false
+        end
     end
 
     local loadFn = hostSynced and mb64_load_host_synced_file or mb64_load_file
@@ -658,8 +684,11 @@ local function do_load(source)
     local starKey = nil
     if gStarTrackerEnabled then
         starKey = star_storage_key_for_path(gCurrentPath)
-        if starKey ~= nil and mb64_seed_next_collected_star_mask ~= nil then
-            mb64_seed_next_collected_star_mask(saved_star_mask_for_key(starKey))
+        if mb64_seed_next_collected_star_mask ~= nil then
+            local seedMask = hostSynced and gLoaderState.hostSyncedStarMask() or (starKey ~= nil and saved_star_mask_for_key(starKey) or nil)
+            if seedMask ~= nil then
+                mb64_seed_next_collected_star_mask(seedMask)
+            end
         end
     end
     local ok = loadFn(gCurrentPath)
@@ -693,7 +722,7 @@ end
 
 local function request_level_load(path, statusPrefix)
     if path == nil or path == "" then return false end
-    if not is_host_authority() then
+    if not is_host_authority() and not gE2eLocalLoad then
         gLoadStatus = "waiting for host"
         log_to_console("[MB64] Clients cannot load MB64 levels directly; waiting for host", CONSOLE_MESSAGE_INFO)
         return false
@@ -723,7 +752,7 @@ end
 
 function gLoaderState.maybeRequestAutoloadLevel(source)
     if not gShouldAutoLoad or gLoaderState.autoLoadRequested or gQueuedPath ~= nil or gLevelInfo ~= nil then return end
-    if not is_host_authority() then
+    if not is_host_authority() and not gE2eLocalLoad then
         gLoadStatus = "waiting for host"
         return
     end
@@ -751,10 +780,7 @@ local function request_host_synced_load(path, version)
     local requestFn = mb64_request_host_synced_load_file or mb64_request_load_file
     if requestFn ~= nil then
         if gStarTrackerEnabled and mb64_seed_next_collected_star_mask ~= nil then
-            local starKey = star_storage_key_for_path(gCurrentPath)
-            if starKey ~= nil then
-                mb64_seed_next_collected_star_mask(saved_star_mask_for_key(starKey))
-            end
+            mb64_seed_next_collected_star_mask(gLoaderState.hostSyncedStarMask())
         end
         local ok = requestFn(gCurrentPath)
         if ok then
@@ -933,6 +959,17 @@ local function on_sync_valid()
     end
 end
 hook_event(HOOK_ON_SYNC_VALID, on_sync_valid)
+
+local function retry_pending_autoload()
+    if gShouldAutoLoad and gQueuedPath ~= nil and gLevelInfo == nil
+        and gFrameCount - gQueuedFrame > MB64_QUEUED_LOAD_RETRY_FRAMES then
+        gQueuedPath = nil
+        gQueuedHostSyncFreshSpawn = false
+        gLoaderState.autoLoadRequested = false
+    end
+    gLoaderState.maybeRequestAutoloadLevel("update")
+end
+hook_event(HOOK_UPDATE, retry_pending_autoload)
 
 local function on_player_connected()
     republish_host_level()
@@ -1168,7 +1205,9 @@ local function update_selector()
                 log_to_console(string.format("[MB64_E2E_COMMAND] role=%s command=%s", is_host_authority() and "host" or "client", command), CONSOLE_MESSAGE_INFO)
                 local path = command:match("^load:(.+)$")
                 if path ~= nil and path ~= "" then
-                    request_level_load(path, "queued")
+                    if not request_level_load(path, "queued") then
+                        gLastE2eCommand = ""
+                    end
                 elseif command == "selector" then
                     acknowledge_menu_selector("command")
                 elseif command == "selector-load" or command:match("^selector%-load:") ~= nil then
@@ -1332,6 +1371,31 @@ local function update_host_level_transfer()
 end
 hook_event(HOOK_UPDATE, update_host_level_transfer)
 
+function gLoaderState.applyHostStarMask(source)
+    if is_host_authority() or mb64_set_collected_star_mask == nil then return end
+    local version = tonumber(gGlobalSyncTable.mb64ActiveLevelVersion) or 0
+    if version <= 0 then return end
+    local mask = gLoaderState.hostSyncedStarMask()
+    if gLoaderState.currentCollectedStarMask() == mask then return end
+
+    mb64_set_collected_star_mask(mask)
+    gLoadedStarMask = mask
+    if gLevelInfo ~= nil then
+        gLevelInfo.collected_star_mask = mask
+        gLevelInfo.collected_stars = star_mask_count(mask)
+    end
+    mb64_multiplayer_log(string.format(
+        "role=client event=star-mask-applied source=%s version=%d mask=%s",
+        tostring(source or "sync"), version, mask))
+end
+
+hook_on_sync_table_change(gGlobalSyncTable, "mb64CollectedStarMaskVersion", 0, function()
+    gLoaderState.applyHostStarMask("mask-version")
+end)
+hook_on_sync_table_change(gGlobalSyncTable, "mb64CollectedStarMask", 0, function()
+    gLoaderState.applyHostStarMask("mask")
+end)
+
 local function on_host_level_packet(data)
     if data == nil then return end
     local id = tonumber(data.id) or 0
@@ -1437,6 +1501,7 @@ local function refresh_queued_load_status()
     restore_mb64_cap_music()
     publish_host_level(gQueuedPath)
     if gQueuedHostSyncFreshSpawn then
+        gLoaderState.applyHostStarMask("queued-load-complete")
         local np = gNetworkPlayers[0]
         local level = np ~= nil and np.currLevelNum or LEVEL_BOB
         local area = np ~= nil and np.currAreaIndex or 1
@@ -1464,6 +1529,7 @@ local function update_star_tracker_progress()
     local info = mb64_get_loaded_level_info ~= nil and mb64_get_loaded_level_info() or nil
     if info == nil then return end
     local mask = normalize_star_mask(info.collected_star_mask or (mb64_get_collected_star_mask ~= nil and mb64_get_collected_star_mask() or nil))
+    gLoaderState.publishHostStarMask(mask)
     if mask == gLoadedStarMask then return end
     gLoadedStarMask = mask
     if mod_storage_save ~= nil then
@@ -1475,11 +1541,11 @@ local function update_star_tracker_progress()
 end
 hook_event(HOOK_UPDATE, update_star_tracker_progress)
 
-local function fmt_num(n)
+function gLoaderState.fmtNum(n)
     return string.format("%.0f", tonumber(n) or 0)
 end
 
-local function collision_probe_blocked(probe)
+function gLoaderState.collisionProbeBlocked(probe)
     if probe == nil then return false end
     local intended = tonumber(probe.intendedMag) or 0
     local speed = math.abs(tonumber(probe.forwardVel) or 0)
@@ -1490,9 +1556,7 @@ local function collision_probe_blocked(probe)
         or (pushX + pushZ > 0.5)
 end
 
-local collision_debug_line
-
-local function update_collision_stuck_logging(probe)
+function gLoaderState.updateCollisionStuckLogging(probe)
     if probe == nil then return end
     local frame = tonumber(probe.frame) or 0
     local intended = tonumber(probe.intendedMag) or 0
@@ -1517,10 +1581,10 @@ local function update_collision_stuck_logging(probe)
     if frame - gCollisionStuckStartFrame < 20 or moved > 20 then return end
     if frame - gCollisionStuckLastLogFrame < 30 then return end
     gCollisionStuckLastLogFrame = frame
-    log_to_console("MB64_COLLISION_STUCK " .. collision_debug_line(probe), CONSOLE_MESSAGE_INFO)
+    log_to_console("MB64_COLLISION_STUCK " .. gLoaderState.collisionDebugLine(probe), CONSOLE_MESSAGE_INFO)
 end
 
-local function collision_probe_signature(probe)
+function gLoaderState.collisionProbeSignature(probe)
     if probe == nil then return "" end
     local wall = (probe.walls or {})[1] or (probe.aheadWalls or {})[1] or {}
     return string.format("%d:%d:%d:%s:%s:%s:%s:%s:%s:%s:%s",
@@ -1529,7 +1593,7 @@ local function collision_probe_signature(probe)
         tonumber(probe.gridZ) or -1,
         tostring(probe.wallCount or 0),
         tostring(probe.aheadWallCount or 0),
-        fmt_num(probe.aheadWallDistance),
+        gLoaderState.fmtNum(probe.aheadWallDistance),
         tostring(wall.type or "none"),
         tostring(wall.v1x or "none"),
         tostring(wall.v1y or "none"),
@@ -1537,7 +1601,7 @@ local function collision_probe_signature(probe)
         tostring(wall.object and "object" or "terrain"))
 end
 
-function collision_debug_line(probe)
+function gLoaderState.collisionDebugLine(probe)
     if probe == nil then return "MB64 COLLISION PROBE UNAVAILABLE" end
     local walls = probe.walls or {}
     local aheadWalls = probe.aheadWalls or {}
@@ -1546,7 +1610,7 @@ function collision_debug_line(probe)
     return string.format(
         "MB64_COLLISION frame=%d pos=(%s,%s,%s) grid=(%d,%d,%d) tile=(type=%s mat=%s rot=%s solid=%s) floor=(y=%s type=%s n=%.3f,%.3f,%.3f) walls=%d ahead=(walls=%d dist=%s probe=%s,%s,%s push=%.1f,%.1f yaw=%d dir=%.3f,%.3f) blocker=(type=%s obj=%s n=%.3f,%.3f,%.3f source=%s,%s,%s closest=%s,%s,%s gap=%s plane=%s v1=%s,%s,%s v2=%s,%s,%s v3=%s,%s,%s) push=(%.1f,%.1f) action=%08X input=%.1f speed=%.1f",
         tonumber(probe.frame) or 0,
-        fmt_num(probe.x), fmt_num(probe.y), fmt_num(probe.z),
+        gLoaderState.fmtNum(probe.x), gLoaderState.fmtNum(probe.y), gLoaderState.fmtNum(probe.z),
         tonumber(probe.gridX) or -1,
         tonumber(probe.gridY) or -1,
         tonumber(probe.gridZ) or -1,
@@ -1554,15 +1618,15 @@ function collision_debug_line(probe)
         tostring(probe.tileResolvedMat or probe.tileMat or "none"),
         tostring(probe.tileRot or "none"),
         probe.tileSolid and "Y" or "N",
-        fmt_num(probe.floorY),
+        gLoaderState.fmtNum(probe.floorY),
         tostring(floor.type or "none"),
         tonumber(floor.nx) or 0,
         tonumber(floor.ny) or 0,
         tonumber(floor.nz) or 0,
         tonumber(probe.wallCount) or 0,
         tonumber(probe.aheadWallCount) or 0,
-        fmt_num(probe.aheadWallDistance),
-        fmt_num(probe.aheadProbeX), fmt_num(probe.aheadProbeY), fmt_num(probe.aheadProbeZ),
+        gLoaderState.fmtNum(probe.aheadWallDistance),
+        gLoaderState.fmtNum(probe.aheadProbeX), gLoaderState.fmtNum(probe.aheadProbeY), gLoaderState.fmtNum(probe.aheadProbeZ),
         tonumber(probe.aheadWallPushX) or 0,
         tonumber(probe.aheadWallPushZ) or 0,
         tonumber(probe.probeYaw) or 0,
@@ -1573,12 +1637,12 @@ function collision_debug_line(probe)
         tonumber(wall.nx) or 0,
         tonumber(wall.ny) or 0,
         tonumber(wall.nz) or 0,
-        fmt_num(probe.blockerSourceX), fmt_num(probe.blockerSourceY), fmt_num(probe.blockerSourceZ),
-        fmt_num(probe.blockerClosestX), fmt_num(probe.blockerClosestY), fmt_num(probe.blockerClosestZ),
-        fmt_num(probe.blockerGap), fmt_num(probe.blockerPlaneOffset),
-        fmt_num(wall.v1x), fmt_num(wall.v1y), fmt_num(wall.v1z),
-        fmt_num(wall.v2x), fmt_num(wall.v2y), fmt_num(wall.v2z),
-        fmt_num(wall.v3x), fmt_num(wall.v3y), fmt_num(wall.v3z),
+        gLoaderState.fmtNum(probe.blockerSourceX), gLoaderState.fmtNum(probe.blockerSourceY), gLoaderState.fmtNum(probe.blockerSourceZ),
+        gLoaderState.fmtNum(probe.blockerClosestX), gLoaderState.fmtNum(probe.blockerClosestY), gLoaderState.fmtNum(probe.blockerClosestZ),
+        gLoaderState.fmtNum(probe.blockerGap), gLoaderState.fmtNum(probe.blockerPlaneOffset),
+        gLoaderState.fmtNum(wall.v1x), gLoaderState.fmtNum(wall.v1y), gLoaderState.fmtNum(wall.v1z),
+        gLoaderState.fmtNum(wall.v2x), gLoaderState.fmtNum(wall.v2y), gLoaderState.fmtNum(wall.v2z),
+        gLoaderState.fmtNum(wall.v3x), gLoaderState.fmtNum(wall.v3y), gLoaderState.fmtNum(wall.v3z),
         tonumber(probe.wallPushX) or 0,
         tonumber(probe.wallPushZ) or 0,
         tonumber(probe.action) or 0,
@@ -1586,24 +1650,24 @@ function collision_debug_line(probe)
         tonumber(probe.forwardVel) or 0)
 end
 
-local function update_collision_debug_logging()
+function gLoaderState.updateCollisionDebugLogging()
     if not gCollisionDebug or mb64_get_collision_probe == nil then return end
     local probe = mb64_get_collision_probe()
     if probe == nil then return end
     local frame = tonumber(probe.frame) or 0
     local hasWall = (tonumber(probe.wallCount) or 0) > 0
     local hasAheadWall = (tonumber(probe.aheadWallCount) or 0) > 0
-    update_collision_stuck_logging(probe)
-    if not hasWall and not hasAheadWall and not collision_probe_blocked(probe) then return end
-    local signature = collision_probe_signature(probe)
+    gLoaderState.updateCollisionStuckLogging(probe)
+    if not hasWall and not hasAheadWall and not gLoaderState.collisionProbeBlocked(probe) then return end
+    local signature = gLoaderState.collisionProbeSignature(probe)
     if signature == gLastCollisionDebugSignature and frame - gLastCollisionDebugLogFrame < COLLISION_LOG_INTERVAL_FRAMES then return end
     gLastCollisionDebugSignature = signature
     gLastCollisionDebugLogFrame = frame
-    log_to_console(collision_debug_line(probe), CONSOLE_MESSAGE_INFO)
+    log_to_console(gLoaderState.collisionDebugLine(probe), CONSOLE_MESSAGE_INFO)
 end
-hook_event(HOOK_UPDATE, update_collision_debug_logging)
+hook_event(HOOK_UPDATE, gLoaderState.updateCollisionDebugLogging)
 
-local function render_text_panel(lines, x, y, scale, lineH)
+function gLoaderState.renderTextPanel(lines, x, y, scale, lineH)
     local maxWidth = 0
     for i = 1, #lines do
         maxWidth = math.max(maxWidth, djui_hud_measure_text(lines[i]) * scale)
@@ -1617,7 +1681,7 @@ local function render_text_panel(lines, x, y, scale, lineH)
     end
 end
 
-local function screen_point(x, y, z)
+function gLoaderState.screenPoint(x, y, z)
     local out = { x = 0, y = 0, z = 0 }
     if not djui_hud_world_pos_to_screen_pos({ x = x, y = y, z = z }, out) then
         return nil
@@ -1625,51 +1689,51 @@ local function screen_point(x, y, z)
     return out
 end
 
-local function render_projected_line(a, b, r, g, bl, alpha, size)
+function gLoaderState.renderProjectedLine(a, b, r, g, bl, alpha, size)
     if a == nil or b == nil then return end
     djui_hud_set_color(r, g, bl, alpha)
     djui_hud_render_line(a.x, a.y, b.x, b.y, size)
     djui_hud_set_rotation(0, 0, 0)
 end
 
-local function render_surface_edges(surface, r, g, b, alpha, size)
+function gLoaderState.renderSurfaceEdges(surface, r, g, b, alpha, size)
     if surface == nil or surface.v1x == nil then return false end
-    local p1 = screen_point(surface.v1x, surface.v1y, surface.v1z)
-    local p2 = screen_point(surface.v2x, surface.v2y, surface.v2z)
-    local p3 = screen_point(surface.v3x, surface.v3y, surface.v3z)
-    render_projected_line(p1, p2, r, g, b, alpha, size)
-    render_projected_line(p2, p3, r, g, b, alpha, size)
-    render_projected_line(p3, p1, r, g, b, alpha, size)
+    local p1 = gLoaderState.screenPoint(surface.v1x, surface.v1y, surface.v1z)
+    local p2 = gLoaderState.screenPoint(surface.v2x, surface.v2y, surface.v2z)
+    local p3 = gLoaderState.screenPoint(surface.v3x, surface.v3y, surface.v3z)
+    gLoaderState.renderProjectedLine(p1, p2, r, g, b, alpha, size)
+    gLoaderState.renderProjectedLine(p2, p3, r, g, b, alpha, size)
+    gLoaderState.renderProjectedLine(p3, p1, r, g, b, alpha, size)
     return p1 ~= nil or p2 ~= nil or p3 ~= nil
 end
 
-local function render_surface_normal(surface, r, g, b, alpha)
+function gLoaderState.renderSurfaceNormal(surface, r, g, b, alpha)
     if surface == nil or surface.v1x == nil or surface.nx == nil then return end
     local cx = ((tonumber(surface.v1x) or 0) + (tonumber(surface.v2x) or 0) + (tonumber(surface.v3x) or 0)) / 3
     local cy = ((tonumber(surface.v1y) or 0) + (tonumber(surface.v2y) or 0) + (tonumber(surface.v3y) or 0)) / 3
     local cz = ((tonumber(surface.v1z) or 0) + (tonumber(surface.v2z) or 0) + (tonumber(surface.v3z) or 0)) / 3
-    local p1 = screen_point(cx, cy, cz)
-    local p2 = screen_point(cx + (tonumber(surface.nx) or 0) * 120, cy + (tonumber(surface.ny) or 0) * 120, cz + (tonumber(surface.nz) or 0) * 120)
-    render_projected_line(p1, p2, r, g, b, alpha, COLLISION_LINE_SIZE + 1)
+    local p1 = gLoaderState.screenPoint(cx, cy, cz)
+    local p2 = gLoaderState.screenPoint(cx + (tonumber(surface.nx) or 0) * 120, cy + (tonumber(surface.ny) or 0) * 120, cz + (tonumber(surface.nz) or 0) * 120)
+    gLoaderState.renderProjectedLine(p1, p2, r, g, b, alpha, COLLISION_LINE_SIZE + 1)
 end
 
-local function render_surface_cross(surface, r, g, b, alpha)
+function gLoaderState.renderSurfaceCross(surface, r, g, b, alpha)
     if surface == nil or surface.v1x == nil then return end
     local cx = ((tonumber(surface.v1x) or 0) + (tonumber(surface.v2x) or 0) + (tonumber(surface.v3x) or 0)) / 3
     local cy = ((tonumber(surface.v1y) or 0) + (tonumber(surface.v2y) or 0) + (tonumber(surface.v3y) or 0)) / 3
     local cz = ((tonumber(surface.v1z) or 0) + (tonumber(surface.v2z) or 0) + (tonumber(surface.v3z) or 0)) / 3
-    render_projected_line(screen_point(cx - 55, cy, cz), screen_point(cx + 55, cy, cz), r, g, b, alpha, COLLISION_LINE_SIZE + 2)
-    render_projected_line(screen_point(cx, cy - 55, cz), screen_point(cx, cy + 55, cz), r, g, b, alpha, COLLISION_LINE_SIZE + 2)
+    gLoaderState.renderProjectedLine(gLoaderState.screenPoint(cx - 55, cy, cz), gLoaderState.screenPoint(cx + 55, cy, cz), r, g, b, alpha, COLLISION_LINE_SIZE + 2)
+    gLoaderState.renderProjectedLine(gLoaderState.screenPoint(cx, cy - 55, cz), gLoaderState.screenPoint(cx, cy + 55, cz), r, g, b, alpha, COLLISION_LINE_SIZE + 2)
 end
 
-local function render_world_cross(x, y, z, r, g, b, alpha, size)
+function gLoaderState.renderWorldCross(x, y, z, r, g, b, alpha, size)
     local half = size or 35
-    render_projected_line(screen_point(x - half, y, z), screen_point(x + half, y, z), r, g, b, alpha, COLLISION_LINE_SIZE + 1)
-    render_projected_line(screen_point(x, y - half, z), screen_point(x, y + half, z), r, g, b, alpha, COLLISION_LINE_SIZE + 1)
-    render_projected_line(screen_point(x, y, z - half), screen_point(x, y, z + half), r, g, b, alpha, COLLISION_LINE_SIZE + 1)
+    gLoaderState.renderProjectedLine(gLoaderState.screenPoint(x - half, y, z), gLoaderState.screenPoint(x + half, y, z), r, g, b, alpha, COLLISION_LINE_SIZE + 1)
+    gLoaderState.renderProjectedLine(gLoaderState.screenPoint(x, y - half, z), gLoaderState.screenPoint(x, y + half, z), r, g, b, alpha, COLLISION_LINE_SIZE + 1)
+    gLoaderState.renderProjectedLine(gLoaderState.screenPoint(x, y, z - half), gLoaderState.screenPoint(x, y, z + half), r, g, b, alpha, COLLISION_LINE_SIZE + 1)
 end
 
-local function render_collision_geometry(probe)
+function gLoaderState.renderCollisionGeometry(probe)
     if probe == nil then return end
     local floor = probe.floor or {}
     local walls = probe.walls or {}
@@ -1684,36 +1748,36 @@ local function render_collision_geometry(probe)
     local cy = tonumber(probe.blockerClosestY)
     local cz = tonumber(probe.blockerClosestZ)
     if (tonumber(probe.aheadWallDistance) or 0) > 0 then
-        render_projected_line(screen_point(mx, my, mz), screen_point(px, py, pz), 0, 210, 255, 255, COLLISION_LINE_SIZE)
-        render_world_cross(px, py, pz, 0, 210, 255, 255, 24)
+        gLoaderState.renderProjectedLine(gLoaderState.screenPoint(mx, my, mz), gLoaderState.screenPoint(px, py, pz), 0, 210, 255, 255, COLLISION_LINE_SIZE)
+        gLoaderState.renderWorldCross(px, py, pz, 0, 210, 255, 255, 24)
     end
     for i = 1, #walls do
         if walls[i] ~= nil then
-            render_surface_edges(walls[i], 255, 0, 0, 255, COLLISION_LINE_SIZE + 1)
-            render_surface_normal(walls[i], 255, 230, 0, 255)
+            gLoaderState.renderSurfaceEdges(walls[i], 255, 0, 0, 255, COLLISION_LINE_SIZE + 1)
+            gLoaderState.renderSurfaceNormal(walls[i], 255, 230, 0, 255)
         end
     end
     for i = 1, #aheadWalls do
         if aheadWalls[i] ~= nil then
             if #walls > 0 then
-                render_surface_edges(aheadWalls[i], 255, 70, 0, 150, COLLISION_LINE_SIZE)
+                gLoaderState.renderSurfaceEdges(aheadWalls[i], 255, 70, 0, 150, COLLISION_LINE_SIZE)
             end
             if cx ~= nil and cy ~= nil and cz ~= nil then
-                render_projected_line(screen_point(px, py, pz), screen_point(cx, cy, cz), 255, 170, 0, 255, COLLISION_LINE_SIZE + 1)
-                render_world_cross(cx, cy, cz, 255, 70, 0, 255, 34)
+                gLoaderState.renderProjectedLine(gLoaderState.screenPoint(px, py, pz), gLoaderState.screenPoint(cx, cy, cz), 255, 170, 0, 255, COLLISION_LINE_SIZE + 1)
+                gLoaderState.renderWorldCross(cx, cy, cz, 255, 70, 0, 255, 34)
             else
-                render_surface_cross(aheadWalls[i], 255, 70, 0, 255)
+                gLoaderState.renderSurfaceCross(aheadWalls[i], 255, 70, 0, 255)
             end
         end
     end
-    render_surface_edges(floor, 0, 255, 80, 220, COLLISION_LINE_SIZE)
+    gLoaderState.renderSurfaceEdges(floor, 0, 255, 80, 220, COLLISION_LINE_SIZE)
 end
 
-local function render_collision_debug()
+function gLoaderState.renderCollisionDebug()
     if not gCollisionDebug or mb64_get_collision_probe == nil then return end
     local probe = mb64_get_collision_probe()
     if probe == nil then return end
-    render_collision_geometry(probe)
+    gLoaderState.renderCollisionGeometry(probe)
     local floor = probe.floor or {}
     local walls = probe.walls or {}
     local aheadWalls = probe.aheadWalls or {}
@@ -1721,7 +1785,7 @@ local function render_collision_debug()
     local status = "CLEAR"
     if (tonumber(probe.wallCount) or 0) > 0 then
         status = "CONTACT WALL"
-    elseif collision_probe_blocked(probe) then
+    elseif gLoaderState.collisionProbeBlocked(probe) then
         status = "PUSHED"
     elseif (tonumber(probe.aheadWallCount) or 0) > 0 then
         status = "LOOKAHEAD WALL"
@@ -1729,15 +1793,15 @@ local function render_collision_debug()
     local lines = {
         string.format("MB64 COLLISION %s", status),
         string.format("CYAN PROBE  ORANGE HIT  RED CONTACT"),
-        string.format("POS %s %s %s GRID %d %d %d", fmt_num(probe.x), fmt_num(probe.y), fmt_num(probe.z), tonumber(probe.gridX) or -1, tonumber(probe.gridY) or -1, tonumber(probe.gridZ) or -1),
-        string.format("WALLS current=%d ahead=%d look=%s gap=%s", tonumber(probe.wallCount) or 0, tonumber(probe.aheadWallCount) or 0, fmt_num(probe.aheadWallDistance), fmt_num(probe.blockerGap)),
+        string.format("POS %s %s %s GRID %d %d %d", gLoaderState.fmtNum(probe.x), gLoaderState.fmtNum(probe.y), gLoaderState.fmtNum(probe.z), tonumber(probe.gridX) or -1, tonumber(probe.gridY) or -1, tonumber(probe.gridZ) or -1),
+        string.format("WALLS current=%d ahead=%d look=%s gap=%s", tonumber(probe.wallCount) or 0, tonumber(probe.aheadWallCount) or 0, gLoaderState.fmtNum(probe.aheadWallDistance), gLoaderState.fmtNum(probe.blockerGap)),
         string.format("BLOCKER type=%s obj=%s n=%.2f %.2f %.2f", tostring(wall.type or "none"), wall.object and "Y" or "N", tonumber(wall.nx) or 0, tonumber(wall.ny) or 0, tonumber(wall.nz) or 0),
         string.format("PUSH cur %.1f %.1f ahead %.1f %.1f", tonumber(probe.wallPushX) or 0, tonumber(probe.wallPushZ) or 0, tonumber(probe.aheadWallPushX) or 0, tonumber(probe.aheadWallPushZ) or 0),
     }
-    render_text_panel(lines, COLLISION_HUD_X, COLLISION_HUD_Y, COLLISION_HUD_SCALE, COLLISION_HUD_LINE_H)
+    gLoaderState.renderTextPanel(lines, COLLISION_HUD_X, COLLISION_HUD_Y, COLLISION_HUD_SCALE, COLLISION_HUD_LINE_H)
 end
 
-local function render_object_debug()
+function gLoaderState.renderObjectDebug()
     if not gObjectDebug or mb64_get_object_debug_labels == nil then return end
     local labels = mb64_get_object_debug_labels()
     if labels == nil then return end
@@ -1750,7 +1814,7 @@ local function render_object_debug()
         local sz = tonumber(label.z)
         local text = hud_text(label.text or "")
         if sx ~= nil and sy ~= nil and sz ~= nil and text ~= "" then
-            local p = screen_point(sx, sy, sz)
+            local p = gLoaderState.screenPoint(sx, sy, sz)
             if p ~= nil then
                 local scale = 0.28
                 local width = djui_hud_measure_text(text) * scale + 6
@@ -1763,7 +1827,7 @@ local function render_object_debug()
     end
 end
 
-local function render_network_loading()
+function gLoaderState.renderNetworkLoading()
     if not gNetworkLoadingActive then return end
 
     djui_hud_set_resolution(RESOLUTION_N64)
@@ -1865,12 +1929,12 @@ function gCompactOverlay.render()
     end
 end
 
-local function on_hud_render()
+function gLoaderState.onHudRender()
     if not gShowDebugHud then
         gCompactOverlay.render()
-        render_network_loading()
-        render_collision_debug()
-        render_object_debug()
+        gLoaderState.renderNetworkLoading()
+        gLoaderState.renderCollisionDebug()
+        gLoaderState.renderObjectDebug()
         return
     end
 
@@ -1899,8 +1963,8 @@ local function on_hud_render()
     end
 
     gCompactOverlay.render()
-    render_network_loading()
-    render_collision_debug()
-    render_object_debug()
+    gLoaderState.renderNetworkLoading()
+    gLoaderState.renderCollisionDebug()
+    gLoaderState.renderObjectDebug()
 end
-hook_event(HOOK_ON_HUD_RENDER, on_hud_render)
+hook_event(HOOK_ON_HUD_RENDER, gLoaderState.onHudRender)

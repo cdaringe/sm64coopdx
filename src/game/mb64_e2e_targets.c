@@ -67,6 +67,7 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     const mb64_obj_t *firstFireSpitter = NULL;
     const mb64_obj_t *firstFlamethrower = NULL;
     const mb64_obj_t *firstMoneybag = NULL;
+    const mb64_obj_t *firstLakitu = NULL;
     const mb64_obj_t *firstPokey = NULL;
     const mb64_obj_t *highPokey = NULL;
     const mb64_obj_t *firstPiranha = NULL;
@@ -140,6 +141,9 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         }
         if (obj->type == MB64_OBJECT_TYPE_MONEYBAG && firstMoneybag == NULL) {
             firstMoneybag = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_LAKITU && firstLakitu == NULL) {
+            firstLakitu = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_PIRANHA_PLANT && firstPiranha == NULL) {
             firstPiranha = obj;
@@ -317,6 +321,7 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     if (target != NULL && strcmp(target, "fire_spitter") == 0) { return firstFireSpitter; }
     if (target != NULL && strcmp(target, "flamethrower") == 0) { return firstFlamethrower; }
     if (target != NULL && strcmp(target, "moneybag") == 0) { return firstMoneybag; }
+    if (target != NULL && strcmp(target, "lakitu") == 0) { return firstLakitu; }
     if (target != NULL && strcmp(target, "piranha") == 0) {
         return firstFirePiranha != NULL ? firstFirePiranha : firstPiranha;
     }

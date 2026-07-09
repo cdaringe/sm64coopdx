@@ -1456,6 +1456,7 @@ static bool mb64_extended_model_requires_dynamic_load(enum ModelExtendedId extId
         case E_MODEL_KING_BOBOMB:
         case E_MODEL_BOWSER_BOMB:
         case E_MODEL_PENGUIN:
+        case E_MODEL_ENEMY_LAKITU:
         case E_MODEL_SPINDRIFT:
         case E_MODEL_MR_BLIZZARD:
         case E_MODEL_SNUFIT:
@@ -2680,6 +2681,15 @@ static void mb64_apply_noteblock_visual(struct Object *obj) {
     obj->oCollisionDistance = MB64_TILE_SCALE;
     obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+}
+
+static void mb64_apply_bullet_bill_cannon_collision_semantics(struct Object *obj) {
+    if (obj == NULL) {
+        return;
+    }
+
+    obj->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
+    obj->oCollisionDistance = MB64_TILE_HALF_SCALE_F;
 }
 
 static void mb64_apply_conveyor_visual(struct Object *obj) {
@@ -6410,6 +6420,8 @@ static bool mb64_object_is_owned_dynamic_child(const struct Object *obj) {
     return obj_has_behavior((struct Object *)obj, bhvMb64PokeyBodyPart) ||
            obj_has_behavior((struct Object *)obj, bhvMrIBody) ||
            obj_has_behavior((struct Object *)obj, bhvLllRotatingHexFlame) ||
+           obj_has_behavior((struct Object *)obj, bhvCloud) ||
+           obj_has_behavior((struct Object *)obj, bhvCloudPart) ||
            obj_has_behavior((struct Object *)obj, bhvSmallPiranhaFlame) ||
            obj_has_behavior((struct Object *)obj, bhvMb64BulletBill) ||
            mb64_object_is_star_reward_behavior((struct Object *)obj) ||
@@ -8503,6 +8515,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         }
         obj_scale(obj, scale);
         if (src->type == MB64_OBJECT_TYPE_BULLET_BILL) {
+            mb64_apply_bullet_bill_cannon_collision_semantics(obj);
             mb64_spawn_bullet_bill_child(obj);
         }
         if (src->type == MB64_OBJECT_TYPE_BUTTON || src->type == MB64_OBJECT_TYPE_ON_OFF_BLOCK) {

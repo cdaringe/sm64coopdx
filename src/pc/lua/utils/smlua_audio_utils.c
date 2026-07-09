@@ -82,6 +82,13 @@ bool smlua_audio_utils_sequence_is_overridden(u8 sequenceId) {
     return sequenceId < MAX_AUDIO_OVERRIDE && sAudioOverrides[sequenceId].enabled;
 }
 
+u8 smlua_audio_utils_sequence_override_bank(u8 sequenceId) {
+    if (sequenceId >= MAX_AUDIO_OVERRIDE || !sAudioOverrides[sequenceId].enabled) {
+        return 0xFF;
+    }
+    return sAudioOverrides[sequenceId].bank;
+}
+
 bool smlua_audio_utils_override(u8 sequenceId, s32* bankId, void** seqData) {
     if (sequenceId >= MAX_AUDIO_OVERRIDE) { return false; }
     struct AudioOverride* override = &sAudioOverrides[sequenceId];
