@@ -41,6 +41,7 @@
 #include "actors/moleman3/anim_header.h"
 #include "actors/cobie2/anim_header.h"
 #include "actors/motos/header.h"
+#include "actors/gooner/collision_header.h"
 #include "actors/showrunner/anim_header.h"
 
 #include "levels/bbh/header.h"
@@ -674,6 +675,36 @@ const BehaviorScript bhvMb64BreakableBoxFragment[] = {
     OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
     BEGIN_LOOP(),
         CALL_NATIVE(bhv_mb64_breakable_box_fragment_loop),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_flamethrower_loop(void);
+extern void bhv_mb64_flamethrower_flame_loop(void);
+const BehaviorScript bhvMb64Flamethrower[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    ID(id_bhvMb64Flamethrower),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    SET_HOME(),
+    SET_FLOAT(oCollisionDistance, 200),
+    LOAD_COLLISION_DATA(gooner_collision),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_flamethrower_loop),
+        CALL_NATIVE(load_object_collision_model),
+    END_LOOP(),
+};
+
+const BehaviorScript bhvMb64FlamethrowerFlame[] = {
+    BEGIN(OBJ_LIST_GENACTOR),
+    ID(id_bhvMb64FlamethrowerFlame),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    SET_INTERACT_TYPE(INTERACT_FLAME),
+    SET_HITBOX_WITH_OFFSET(/*Radius*/ 50, /*Height*/ 25, /*Downwards offset*/ 25),
+    BILLBOARD(),
+    SET_HOME(),
+    SET_INT(oIntangibleTimer, 0),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_flamethrower_flame_loop),
+        ADD_INT(oAnimState, 1),
     END_LOOP(),
 };
 

@@ -61,6 +61,8 @@ extern const BehaviorScript bhvMb64HammerBro[];
 extern const BehaviorScript bhvMb64Hammer[];
 extern const BehaviorScript bhvMb64FireBro[];
 extern const BehaviorScript bhvMb64FireBroBall[];
+extern const BehaviorScript bhvMb64Flamethrower[];
+extern const BehaviorScript bhvMb64FlamethrowerFlame[];
 extern const BehaviorScript bhvMb64Phantasm[];
 extern const BehaviorScript bhvMb64Motos[];
 extern const BehaviorScript bhvMb64MotosHand[];

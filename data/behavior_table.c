@@ -572,6 +572,8 @@ const struct BehaviorTableEntry gBehaviorTable[id_bhv_max_count] = {
     BHV_ENTRY(bhvMb64ExclamationBox),
     BHV_ENTRY(bhvMb64FireBro),
     BHV_ENTRY(bhvMb64FireBroBall),
+    BHV_ENTRY(bhvMb64Flamethrower),
+    BHV_ENTRY(bhvMb64FlamethrowerFlame),
     BHV_ENTRY(bhvMb64FireSpinner),
     BHV_ENTRY(bhvMb64FloorSwitchHiddenObjects),
     BHV_ENTRY(bhvMb64GreenCoin),

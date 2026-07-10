@@ -451,7 +451,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_RED_FLAME] = MB64_EXT_MODEL("red_flame", E_MODEL_RED_FLAME, bhvFlame, MB64_Y_OFFSET_90, 7.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_BLUE_FLAME] = MB64_EXT_MODEL("blue_flame", E_MODEL_BLUE_FLAME, bhvFlame, MB64_Y_OFFSET_90, 7.0f, MB64_OBJ_BILLBOARD),
     [MB64_OBJECT_TYPE_FIRE_SPITTER] = MB64_EXT_MODEL("fire_spitter", E_MODEL_BOWLING_BALL, bhvFireSpitter, MB64_Y_OFFSET_HALF_TILE, 0.2f, MB64_OBJ_BILLBOARD),
-    [MB64_OBJECT_TYPE_FLAMETHROWER] = MB64_EXT_MODEL("flamethrower", E_MODEL_MAKER_FLAMETHROWER, bhvFlamethrower, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
+    [MB64_OBJECT_TYPE_FLAMETHROWER] = MB64_EXT_MODEL("flamethrower", E_MODEL_MAKER_FLAMETHROWER, bhvMb64Flamethrower, MB64_Y_OFFSET_HALF_TILE, 1.0f, 0),
     [MB64_OBJECT_TYPE_SPINDRIFT] = MB64_EXT_MODEL("spindrift", E_MODEL_SPINDRIFT, bhvSpindrift, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_MR_BLIZZARD] = MB64_EXT_MODEL("mr_blizzard", E_MODEL_MR_BLIZZARD, bhvMrBlizzard, MB64_Y_OFFSET_NONE, 1.0f, 0),
     [MB64_OBJECT_TYPE_MONEYBAG] = MB64_EXT_MODEL("moneybag", E_MODEL_MONEYBAG, bhvMoneybagHidden, MB64_Y_OFFSET_NONE, 1.0f, 0),
@@ -1548,6 +1548,8 @@ static const GeoLayout *mb64_compiled_geo_for_extended(enum ModelExtendedId extI
         case E_MODEL_MAKER_COBIE: return cobie2_geo;
         case E_MODEL_MAKER_FIREBAR: return spooner_geo;
         case E_MODEL_MAKER_FLAMETHROWER: return gooner_geo;
+        case E_MODEL_RED_FLAME: return red_flame_geo;
+        case E_MODEL_BLUE_FLAME: return blue_flame_geo;
         case E_MODEL_MAKER_SHOWRUNNER_SPIKE: return srspike_geo;
         case E_MODEL_MAKER_SHOWRUNNER_BALL: return srball_1_geo;
         case E_MODEL_MAKER_SHOWRUNNER_BALL_2: return srball_2_geo;
@@ -3897,6 +3899,101 @@ void bhv_mb64_fire_spinner_loop(void) {
             o->oAction = MB64_FIRE_SPINNER_ACT_INIT;
             break;
     }
+}
+
+static u16 mb64_resolve_flamethrower_flame_model(uint8_t variant) {
+    const enum ModelExtendedId extendedModel =
+        mb64_flamethrower_flame_model(variant) == MB64_FLAMETHROWER_FLAME_MODEL_BLUE
+            ? E_MODEL_BLUE_FLAME
+            : E_MODEL_RED_FLAME;
+    const u16 resolvedModel = mb64_resolve_extended_model(extendedModel);
+    if (resolvedModel != MODEL_NONE && resolvedModel != MODEL_ERROR_MODEL) {
+        return resolvedModel;
+    }
+    return extendedModel == E_MODEL_BLUE_FLAME ? MODEL_BLUE_FLAME : MODEL_RED_FLAME;
+}
+
+void bhv_mb64_flamethrower_loop(void) {
+    const mb64_flamethrower_config_t *config = mb64_flamethrower_config();
+    const uint8_t variant = o->oBehParams2ndByte;
+
+    if (!sync_object_is_initialized(o->oSyncID)) {
+        sync_object_init(o, SYNC_DISTANCE_ONLY_EVENTS);
+        sync_object_init_field(o, o->oAction);
+        sync_object_init_field(o, o->oTimer);
+        sync_object_init_field(o, o->oFlameThowerUnk110);
+    }
+
+    switch (o->oAction) {
+        case MB64_FLAMETHROWER_ACT_IDLE:
+            if (o->oDistanceToMario < config->activation_distance) {
+                o->oAction = MB64_FLAMETHROWER_ACT_BLOW_FIRE;
+                network_send_object(o);
+            }
+            break;
+
+        case MB64_FLAMETHROWER_ACT_BLOW_FIRE: {
+            const int lifetime = mb64_flamethrower_flame_lifetime(o->oTimer);
+            const float forwardVelocity = mb64_flamethrower_forward_velocity(variant);
+            const u16 model = mb64_resolve_flamethrower_flame_model(variant);
+            if (o->oTimer >= config->taper_end_frame) {
+                o->oAction = MB64_FLAMETHROWER_ACT_COOLDOWN;
+            }
+            o->oFlameThowerUnk110 = lifetime;
+            struct Object *flame = spawn_object_relative(
+                variant, 0, config->flame_spawn_y_offset, 0,
+                o, model, bhvMb64FlamethrowerFlame);
+            if (flame != NULL) {
+                flame->oForwardVel = forwardVelocity;
+                flame->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+                flame->oDrawingDistance = o->oDrawingDistance;
+            }
+            cur_obj_play_sound_1(SOUND_AIR_BLOW_FIRE);
+            break;
+        }
+
+        case MB64_FLAMETHROWER_ACT_COOLDOWN:
+            if (o->oTimer > config->cooldown_frames) {
+                o->oAction = MB64_FLAMETHROWER_ACT_IDLE;
+            }
+            break;
+    }
+}
+
+void bhv_mb64_flamethrower_flame_loop(void) {
+    const mb64_flamethrower_config_t *config = mb64_flamethrower_config();
+    const uint8_t variant = o->oBehParams2ndByte;
+
+    if (o->oTimer == 0) {
+        o->oAnimState = (s32)(random_float() * 10.0f);
+        obj_translate_xyz_random(o, config->random_translation_diameter);
+    }
+
+    const float scale = mb64_flamethrower_flame_scale(variant, o->oTimer, o->oForwardVel);
+    int remainingTime = o->parentObj != NULL ? o->parentObj->oFlameThowerUnk110 : 0;
+    if (variant == MB64_FLAMETHROWER_VARIANT_TALL_HITBOX) {
+        o->hitboxHeight = config->tall_hitbox_height;
+        o->hitboxDownOffset = config->tall_hitbox_down_offset;
+        o->oVelY = config->tall_fall_velocity;
+        cur_obj_update_floor_height();
+        if (o->oPosY - 25.0f * scale < o->oFloorHeight) {
+            o->oVelY = 0.0f;
+            o->oPosY = o->oFloorHeight + 25.0f * scale;
+        }
+        remainingTime = (int)(remainingTime / 1.2f);
+    }
+
+    obj_scale(o, scale);
+    if (variant == MB64_FLAMETHROWER_VARIANT_UPWARDS) {
+        o->oPosY += o->oForwardVel;
+    } else {
+        cur_obj_move_using_fvel_and_gravity();
+    }
+
+    if (o->oTimer > remainingTime) {
+        obj_mark_for_deletion(o);
+    }
+    o->oInteractStatus = MB64_INTERACT_NONE;
 }
 
 static enum ModelExtendedId mb64_moneybag_hidden_coin_model(struct Object *obj) {
@@ -6554,6 +6651,7 @@ static bool mb64_object_is_owned_dynamic_child(const struct Object *obj) {
     return obj_has_behavior((struct Object *)obj, bhvMb64PokeyBodyPart) ||
            obj_has_behavior((struct Object *)obj, bhvMrIBody) ||
            obj_has_behavior((struct Object *)obj, bhvLllRotatingHexFlame) ||
+           obj_has_behavior((struct Object *)obj, bhvMb64FlamethrowerFlame) ||
            obj_has_behavior((struct Object *)obj, bhvCloud) ||
            obj_has_behavior((struct Object *)obj, bhvCloudPart) ||
            obj_has_behavior((struct Object *)obj, bhvSpiny) ||

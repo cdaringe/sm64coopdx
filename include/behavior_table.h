@@ -563,6 +563,8 @@ enum BehaviorId {
     id_bhvMb64ExclamationBox,
     id_bhvMb64FireBro,
     id_bhvMb64FireBroBall,
+    id_bhvMb64Flamethrower,
+    id_bhvMb64FlamethrowerFlame,
     id_bhvMb64FireSpinner,
     id_bhvMb64FloorSwitchHiddenObjects,
     id_bhvMb64GreenCoin,

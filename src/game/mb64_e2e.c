@@ -2131,6 +2131,109 @@ static void mb64_e2e_update_thwomp_loot_probe(void) {
     }
 }
 
+struct Mb64E2eFlamethrowerDiagnostics {
+    s32 emitterLive;
+    s32 flameCount;
+    s32 drawableCount;
+    s32 attachedCount;
+    s32 nearEmitterCount;
+    f32 minForwardDistance;
+    f32 maxForwardDistance;
+};
+
+static void mb64_e2e_flamethrower_diagnostics(
+    struct Mb64E2eFlamethrowerDiagnostics *diag) {
+    memset(diag, 0, sizeof(*diag));
+    diag->minForwardDistance = -1.0f;
+    if (!sMb64E2eFocusActive || strcmp(sMb64E2eActiveTarget, "flamethrower") != 0) {
+        return;
+    }
+
+    struct Object *emitter = mb64_objects_find_nearest_authored_type(
+        MB64_OBJECT_TYPE_FLAMETHROWER,
+        sMb64E2eFocusPoint[0], sMb64E2eFocusPoint[1], sMb64E2eFocusPoint[2]);
+    if (emitter == NULL || emitter->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+        !obj_has_behavior(emitter, bhvMb64Flamethrower)) {
+        return;
+    }
+    diag->emitterLive = 1;
+    const mb64_flamethrower_config_t *config = mb64_flamethrower_config();
+    const f32 nearDistance = mb64_flamethrower_forward_velocity(emitter->oBehParams2ndByte) * 2.0f;
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *flame = &gObjectPool[i];
+        if (flame->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            !obj_has_behavior(flame, bhvMb64FlamethrowerFlame)) {
+            continue;
+        }
+        diag->flameCount++;
+        if (flame->header.gfx.sharedChild != NULL &&
+            flame->header.gfx.areaIndex == gCurrAreaIndex &&
+            (flame->activeFlags & (ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM)) == 0 &&
+            (flame->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
+            (flame->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0) {
+            diag->drawableCount++;
+        }
+        if (flame->parentObj != emitter) {
+            continue;
+        }
+        diag->attachedCount++;
+        const f32 dx = flame->oPosX - emitter->oPosX;
+        const f32 dz = flame->oPosZ - emitter->oPosZ;
+        const f32 forwardDistance = dx * sins(emitter->oMoveAngleYaw) +
+            dz * coss(emitter->oMoveAngleYaw);
+        if (diag->minForwardDistance < 0.0f || forwardDistance < diag->minForwardDistance) {
+            diag->minForwardDistance = forwardDistance;
+        }
+        if (forwardDistance > diag->maxForwardDistance) {
+            diag->maxForwardDistance = forwardDistance;
+        }
+        f32 yOffset = flame->oPosY - emitter->oPosY - config->flame_spawn_y_offset;
+        if (yOffset < 0.0f) { yOffset = -yOffset; }
+        if (forwardDistance >= -20.0f && forwardDistance <= nearDistance && yOffset <= 80.0f) {
+            diag->nearEmitterCount++;
+        }
+    }
+}
+
+static void mb64_e2e_hold_focused_flamethrower(void) {
+    if (!sMb64E2eFocusActive || strcmp(sMb64E2eActiveTarget, "flamethrower") != 0) {
+        return;
+    }
+
+    struct Object *emitter = mb64_objects_find_nearest_authored_type(
+        MB64_OBJECT_TYPE_FLAMETHROWER,
+        sMb64E2eFocusPoint[0], sMb64E2eFocusPoint[1], sMb64E2eFocusPoint[2]);
+    if (emitter == NULL || emitter->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+        !obj_has_behavior(emitter, bhvMb64Flamethrower)) {
+        return;
+    }
+
+    const mb64_flamethrower_config_t *config = mb64_flamethrower_config();
+    if (emitter->oAction != MB64_FLAMETHROWER_ACT_BLOW_FIRE ||
+        emitter->oTimer >= config->steady_flame_lifetime * 2) {
+        emitter->oAction = MB64_FLAMETHROWER_ACT_BLOW_FIRE;
+        emitter->oTimer = config->steady_flame_lifetime;
+    }
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *flame = &gObjectPool[i];
+        const bool isController =
+            flame->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            flame->parentObj == emitter &&
+            obj_has_behavior(flame, bhvMb64FlamethrowerFlame);
+        if (!isController) {
+            continue;
+        }
+        flame->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+        flame->oDrawingDistance = 20000.0f;
+        flame->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+        flame->header.gfx.areaIndex = gCurrAreaIndex;
+        flame->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+        flame->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        flame->header.gfx.skipInViewCheck = true;
+        obj_update_gfx_pos_and_angle(flame);
+    }
+}
+
 void mb64_e2e_write_state(void) {
     static int sFrameSkip = 0;
     static f32 sMinY = 0.0f;
@@ -2218,6 +2321,8 @@ void mb64_e2e_write_state(void) {
     const u8 mb64MusicOverrideEnabled = smlua_audio_utils_sequence_is_overridden(mb64MusicSeq) ? 1u : 0u;
     const u8 mb64MusicOverrideBank = smlua_audio_utils_sequence_override_bank(mb64MusicSeq);
     const bool hasCamera = gCurrentArea != NULL && gCurrentArea->camera != NULL;
+    struct Mb64E2eFlamethrowerDiagnostics flamethrowerDiag;
+    mb64_e2e_flamethrower_diagnostics(&flamethrowerDiag);
     const bool hasFocusedFireSpitterFlame =
         sMb64E2eFocusLiveFireSpitterFlame != NULL &&
         sMb64E2eFocusLiveFireSpitterFlame->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
@@ -3809,6 +3914,21 @@ void mb64_e2e_write_state(void) {
             sMb64E2eThwompLootDeathTriggered,
             sMb64E2eThwompLootCoinSpawned,
             sMb64E2eThwompLootCoinDrawable);
+    fprintf(fp,
+            "focus_live_flamethrower %d\n"
+            "focus_live_flamethrower_flames %d\n"
+            "focus_drawable_flamethrower_flames %d\n"
+            "focus_attached_flamethrower_flames %d\n"
+            "focus_near_flamethrower_flames %d\n"
+            "focus_flamethrower_min_forward %.3f\n"
+            "focus_flamethrower_max_forward %.3f\n",
+            flamethrowerDiag.emitterLive,
+            flamethrowerDiag.flameCount,
+            flamethrowerDiag.drawableCount,
+            flamethrowerDiag.attachedCount,
+            flamethrowerDiag.nearEmitterCount,
+            (double)flamethrowerDiag.minForwardDistance,
+            (double)flamethrowerDiag.maxForwardDistance);
     fclose(fp);
 }
 
@@ -18189,11 +18309,28 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
     if (focus->type == MB64_OBJECT_TYPE_FLAMETHROWER) {
+        const f32 authoredFocusX = focusX;
         const f32 authoredY = mb64_e2e_object_y(focus->y);
+        const f32 authoredFocusZ = focusZ;
+        const mb64_tile_t *stageTile = NULL;
+        Vec3f stagePoint = { authoredFocusX, authoredY, authoredFocusZ };
+        if (mb64_e2e_find_open_focus_floor(stagePoint, &stageTile)) {
+            mb64_e2e_set_focus_tile(stageTile);
+            focusX = stagePoint[0];
+            focusZ = stagePoint[2];
+        } else {
+            mb64_e2e_clear_focus_tile();
+        }
         struct Object *liveFlamethrower = mb64_objects_find_nearest_authored_type(
-            MB64_OBJECT_TYPE_FLAMETHROWER, focusX, authoredY, focusZ);
+            MB64_OBJECT_TYPE_FLAMETHROWER, authoredFocusX, authoredY, authoredFocusZ);
         if (liveFlamethrower != NULL) {
-            liveFlamethrower->oAction = 1;
+            liveFlamethrower->oPosX = focusX;
+            liveFlamethrower->oPosY = stagePoint[1] + 800.0f;
+            liveFlamethrower->oPosZ = focusZ;
+            liveFlamethrower->oHomeX = liveFlamethrower->oPosX;
+            liveFlamethrower->oHomeY = liveFlamethrower->oPosY;
+            liveFlamethrower->oHomeZ = liveFlamethrower->oPosZ;
+            liveFlamethrower->oAction = MB64_FLAMETHROWER_ACT_BLOW_FIRE;
             liveFlamethrower->oTimer = 8;
             liveFlamethrower->oFaceAngleYaw = 0;
             liveFlamethrower->oMoveAngleYaw = 0;
@@ -18211,17 +18348,17 @@ static void mb64_e2e_focus_object(void) {
         } else {
             focusY = authoredY + 85.0f;
         }
-        vec3f_set(sMb64E2eFocusMarioPoint, focusX, focusY + 120.0f, focusZ + 900.0f);
+        vec3f_set(sMb64E2eFocusMarioPoint, focusX + 900.0f, focusY + 120.0f, focusZ);
         sMb64E2eFocusMarioActive = true;
         sMb64E2eFocusMarioPlaced = false;
         sMb64E2eHideMarioForFocus = true;
         if (gMarioObject != NULL) {
             gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
-        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 145.0f, 650.0f);
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ + 760.0f);
+        vec3f_set(sMb64E2eFocusCameraOffset, -1500.0f, 250.0f, 0.0f);
         sMb64E2eForceFocusCameraOffset = true;
-        gOverrideFOV = 32.0f;
+        gOverrideFOV = 50.0f;
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
         mb64_e2e_schedule_focus_ack(target, 6);
@@ -18762,6 +18899,7 @@ void mb64_e2e_before_area_update(void) {
     mb64_e2e_hold_death_bubble_probe();
     mb64_e2e_hold_secret_star_visual(false);
     mb64_e2e_hold_focused_lakitu();
+    mb64_e2e_hold_focused_flamethrower();
     if (sMb64E2eGameplayReleaseFrames > 0) {
         mb64_e2e_release_to_gameplay();
         sMb64E2eGameplayReleaseFrames--;
@@ -18822,6 +18960,7 @@ void mb64_e2e_after_area_update(void) {
     mb64_e2e_update_koopa_reward_star();
     mb64_e2e_update_lakitu_throw();
     mb64_e2e_hold_focused_lakitu();
+    mb64_e2e_hold_focused_flamethrower();
     mb64_e2e_hold_lakitu_throw_projectile();
     mb64_e2e_hold_focused_coin_visual();
     mb64_e2e_update_breakable_secret_trigger();
