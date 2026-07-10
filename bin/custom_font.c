@@ -61,6 +61,10 @@ ALIGNED8 const u8 texture_font_aliased[] = {
 #include "textures/custom_font/custom_font_aliased.rgba32.inc.c"
 };
 
+ALIGNED8 const u8 texture_font_mono[] = {
+#include "textures/custom_font/custom_font_mono.rgba32.inc.c"
+};
+
 const f32 font_aliased_widths[] = {
 /*        !        "        #        $        %        &        '        (        )        *        +        ,        -        .        /        */
           7,      12,      14,      12,      14,      16,       8,      10,      10,      12,      14,       8,      12,       8,      10,

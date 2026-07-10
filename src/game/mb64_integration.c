@@ -19,6 +19,7 @@
 #include "mb64_render.h"
 #include "mb64_collision.h"
 #include "mb64_objects.h"
+#include "mb64_network.h"
 #include "mb64_e2e.h"
 #include "mb64_tile_types.h"
 #include "mb64_units.h"
@@ -492,6 +493,9 @@ int mb64_integration_update(void) {
     }
     const u32 objectsStartMs = mb64_integration_now_ms();
     mb64_objects_spawn(gMb64Level);
+    if (!moveMario) {
+        mb64_network_note_host_synced_load();
+    }
     const u32 objectsMs = mb64_integration_now_ms() - objectsStartMs;
     sMb64IntegrationTiming.objectsMs = objectsMs;
     sMb64IntegrationTiming.activeAreaTotalMs = mb64_integration_now_ms() - applyStartMs;
@@ -519,6 +523,7 @@ void mb64_integration_before_area_update(void) {
 void mb64_integration_after_area_update(void) {
     const u64 objectStartUs = mb64_integration_time_us();
     mb64_objects_update_visuals();
+    mb64_network_after_object_update();
     const u64 e2eStartUs = mb64_integration_time_us();
     mb64_e2e_after_area_update();
     const u64 endUs = mb64_integration_time_us();

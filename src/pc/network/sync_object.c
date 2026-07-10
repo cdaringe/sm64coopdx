@@ -125,6 +125,52 @@ void sync_object_forget_last_reliable_packet(u32 syncId) {
     so->lastReliablePacket.error = true;
 }
 
+bool sync_object_rebind_id(struct Object* o, u32 syncId) {
+    if (o == NULL || syncId == 0) {
+        return false;
+    }
+
+    struct SyncObject* so = sync_object_get(syncId);
+    if (so != NULL && so->o != o) {
+        if (!so->forgetting && so->o != NULL &&
+            so->o->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            so->o->oSyncID == syncId) {
+            return false;
+        }
+    }
+    if (so != NULL && so->forgetting) {
+        struct SyncObjectForgetEntry* prev = NULL;
+        struct SyncObjectForgetEntry* entry = sForgetList;
+        while (entry != NULL) {
+            if (entry->so == so) {
+                if (prev != NULL) {
+                    prev->next = entry->next;
+                } else {
+                    sForgetList = entry->next;
+                }
+                free(entry);
+                break;
+            }
+            prev = entry;
+            entry = entry->next;
+        }
+    }
+    if (so != NULL) {
+        if (so->o != NULL && so->o != o && so->o->oSyncID == syncId) {
+            so->o->oSyncID = 0;
+        }
+        so->forgetting = false;
+        so->extendedModelId = 0xFFFF;
+    }
+
+    o->oSyncID = syncId;
+    if (!sync_object_set_id(o)) {
+        return false;
+    }
+    area_remove_sync_ids_remove(syncId);
+    return true;
+}
+
 struct SyncObject* sync_object_init(struct Object *o, float maxSyncDistance) {
     if (!o) { return NULL; }
 

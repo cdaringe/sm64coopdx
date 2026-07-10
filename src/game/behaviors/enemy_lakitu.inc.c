@@ -125,7 +125,8 @@ static void enemy_lakitu_sub_act_no_spiny(void) {
                && abs_angle_diff(angleToPlayer, o->oFaceAngleYaw) < 0x4000) {
 
         if (marioState && marioState->playerIndex == 0) {
-            struct Object* spiny = spawn_object(o, MODEL_SPINY_BALL, bhvSpiny);
+            u32 spinyModel = mb64_objects_enemy_lakitu_projectile_model(o, MODEL_SPINY_BALL);
+            struct Object* spiny = spawn_object(o, spinyModel, bhvSpiny);
             if (spiny != NULL) {
                 o->prevObj = spiny;
                 spiny->oAction = SPINY_ACT_HELD_BY_LAKITU;
@@ -138,7 +139,7 @@ static void enemy_lakitu_sub_act_no_spiny(void) {
 
                 sync_object_set_id(spiny);
                 struct Object* spawn_objects[] = { spiny };
-                u32 models[] = { MODEL_SPINY_BALL };
+                u32 models[] = { spinyModel };
                 network_send_spawn_objects(spawn_objects, models, 1);
             }
         }

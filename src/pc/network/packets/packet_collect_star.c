@@ -7,6 +7,7 @@
 #include "game/interaction.h"
 #include "game/memory.h"
 #include "game/mb64_integration.h"
+#include "game/mb64_network.h"
 #include "game/object_helpers.h"
 #include "game/save_file.h"
 #include "pc/lua/smlua_hooks.h"
@@ -92,7 +93,10 @@ void network_receive_collect_star(struct Packet* p) {
 
     const void* behavior = get_behavior_from_id(behaviorId);
 
-    save_file_collect_star_or_key(coinScore, starIndex, 1);
+    const bool mb64Active = mb64_integration_is_active();
+    if (!mb64Active) {
+        save_file_collect_star_or_key(coinScore, starIndex, 1);
+    }
 
     struct NetworkPlayer* np = gNetworkPlayerLocal;
     bool levelAreaMismatch = ((np == NULL)
@@ -108,11 +112,22 @@ void network_receive_collect_star(struct Packet* p) {
     gCurrAreaIndex           = lastAreaIndex;
     gSaveFileUsingBackupSlot = lastBackupSlot;
 
-    s32 numStars = mb64_integration_is_active()
+    bool mb64StarPacketApplied = false;
+    if (mb64Active && !levelAreaMismatch && starIndex >= 0 && starIndex < 64) {
+        mb64_integration_collect_star((u8)starIndex);
+        mb64StarPacketApplied = true;
+    }
+    s32 numStars = mb64Active
         ? mb64_integration_collected_star_count()
         : save_file_get_total_star_count(gCurrSaveFileNum - 1, COURSE_MIN - 1, COURSE_MAX - 1);
     for (s32 i = 0; i < MAX_PLAYERS; i++) {
         gMarioStates[i].numStars = numStars;
+    }
+    if (mb64StarPacketApplied) {
+        mb64_network_note_star_packet_applied(
+            mb64_integration_collected_star_mask(),
+            numStars,
+            gMarioStates[0].numStars);
     }
 
     if (!levelAreaMismatch) {

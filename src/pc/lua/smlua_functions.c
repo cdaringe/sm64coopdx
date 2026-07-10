@@ -1892,6 +1892,12 @@ int smlua_func_mb64_e2e_start_koopa_reward_star_probe(lua_State* L) {
     return 0;
 }
 
+int smlua_func_mb64_e2e_start_lakitu_throw_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_lakitu_throw_probe();
+    return 0;
+}
+
 int smlua_func_mb64_e2e_start_red_coin_ui_probe(lua_State* L) {
     if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
     mb64_e2e_start_red_coin_ui_probe();
@@ -1913,6 +1919,18 @@ int smlua_func_mb64_e2e_start_secret_star_probe(lua_State* L) {
 int smlua_func_mb64_e2e_start_star_collection_probe(lua_State* L) {
     if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
     mb64_e2e_start_star_collection_probe();
+    return 0;
+}
+
+int smlua_func_mb64_e2e_start_network_probes(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_network_probes();
+    return 0;
+}
+
+int smlua_func_mb64_e2e_stop_network_probes(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_stop_network_probes();
     return 0;
 }
 
@@ -2192,8 +2210,11 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_start_sign_dialog_probe", smlua_func_mb64_e2e_start_sign_dialog_probe);
     smlua_bind_function(L, "mb64_e2e_start_red_coin_star_probe", smlua_func_mb64_e2e_start_red_coin_star_probe);
     smlua_bind_function(L, "mb64_e2e_start_koopa_reward_star_probe", smlua_func_mb64_e2e_start_koopa_reward_star_probe);
+    smlua_bind_function(L, "mb64_e2e_start_lakitu_throw_probe", smlua_func_mb64_e2e_start_lakitu_throw_probe);
     smlua_bind_function(L, "mb64_e2e_start_secret_star_probe", smlua_func_mb64_e2e_start_secret_star_probe);
     smlua_bind_function(L, "mb64_e2e_start_star_collection_probe", smlua_func_mb64_e2e_start_star_collection_probe);
+    smlua_bind_function(L, "mb64_e2e_start_network_probes", smlua_func_mb64_e2e_start_network_probes);
+    smlua_bind_function(L, "mb64_e2e_stop_network_probes", smlua_func_mb64_e2e_stop_network_probes);
     smlua_bind_function(L, "mb64_e2e_start_all_stars_exit_prompt_probe", smlua_func_mb64_e2e_start_all_stars_exit_prompt_probe);
     smlua_bind_function(L, "mb64_e2e_start_purple_switch_hidden_box_probe", smlua_func_mb64_e2e_start_purple_switch_hidden_box_probe);
     smlua_bind_function(L, "mb64_e2e_start_exclamation_box_content_probe", smlua_func_mb64_e2e_start_exclamation_box_content_probe);

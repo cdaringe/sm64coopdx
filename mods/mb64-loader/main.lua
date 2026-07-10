@@ -90,10 +90,14 @@ local gCompactOverlay = {
     enabled = mb64_get_env("MB64_DEBUG_COMPACT_OVERLAY") == "1" or mb64_get_env("MB64_DEBUG_OVERLAY") == "1",
     x = 4,
     y = 50,
-    width = 150,
-    scale = 0.20,
-    lineH = 7,
-    pad = 3,
+    scale = 0.215,
+    lineH = 6.25,
+    padX = 3,
+    padY = 2,
+    sectionBarW = 1,
+    sectionGap = 2,
+    columnGap = 4,
+    measuredWidth = 0,
 }
 local gCollisionDebug = mb64_get_env("MB64_COLLISION_DEBUG") == "1"
 local gObjectDebug = mb64_get_env("MB64_OBJECT_DEBUG") == "1"
@@ -1281,10 +1285,16 @@ local function update_selector()
                     mb64_e2e_start_red_coin_star_probe()
                 elseif command:match("^koopa%-reward%-star%-probe") ~= nil and mb64_e2e_start_koopa_reward_star_probe ~= nil then
                     mb64_e2e_start_koopa_reward_star_probe()
+                elseif command:match("^lakitu%-throw%-probe") ~= nil and mb64_e2e_start_lakitu_throw_probe ~= nil then
+                    mb64_e2e_start_lakitu_throw_probe()
                 elseif command:match("^secret%-star%-probe") ~= nil and mb64_e2e_start_secret_star_probe ~= nil then
                     mb64_e2e_start_secret_star_probe()
                 elseif command:match("^star%-collection%-probe") ~= nil and mb64_e2e_start_star_collection_probe ~= nil then
                     mb64_e2e_start_star_collection_probe()
+                elseif command:match("^network%-probes%-stop") ~= nil and mb64_e2e_stop_network_probes ~= nil then
+                    mb64_e2e_stop_network_probes()
+                elseif command:match("^network%-probes") ~= nil and mb64_e2e_start_network_probes ~= nil then
+                    mb64_e2e_start_network_probes()
                 elseif command:match("^all%-stars%-exit%-prompt%-probe") ~= nil and mb64_e2e_start_all_stars_exit_prompt_probe ~= nil then
                     mb64_e2e_start_all_stars_exit_prompt_probe()
                 elseif command:match("^purple%-switch%-hidden%-box%-probe") ~= nil and mb64_e2e_start_purple_switch_hidden_box_probe ~= nil then
@@ -1873,14 +1883,16 @@ function gCompactOverlay.sections()
     return {
         {
             id = "level",
+            color = { 93, 204, 181 },
             rows = {
-                { "MB64", gCompactOverlay.clip(mb64_level_stem(gCurrentPath), 20) },
+                { "LEVEL", gCompactOverlay.clip(mb64_level_stem(gCurrentPath), 20) },
                 { "STAT", gCompactOverlay.clip(gLoadStatus, 20) },
                 { "FOCUS", gCompactOverlay.clip(gE2eFocusTarget or "-", 20) },
             },
         },
         {
             id = "mario",
+            color = { 244, 197, 66 },
             rows = {
                 { "MXYZ", m ~= nil and gCompactOverlay.vec3(m.pos) or "0 0 0" },
                 { "MYAW", m ~= nil and gCompactOverlay.angleY(m.faceAngle) or "0" },
@@ -1889,6 +1901,7 @@ function gCompactOverlay.sections()
         },
         {
             id = "camera",
+            color = { 111, 177, 255 },
             rows = {
                 { "CXYZ", gCompactOverlay.vec3(gLakituState.pos) },
                 { "CFCS", gCompactOverlay.vec3(gLakituState.focus) },
@@ -1903,27 +1916,52 @@ function gCompactOverlay.render()
 
     local sections = gCompactOverlay.sections()
     local totalRows = 0
-    for i = 1, #sections do
-        totalRows = totalRows + #sections[i].rows + 1
-    end
-    local height = totalRows * gCompactOverlay.lineH + gCompactOverlay.pad * 2
+    local labelWidth = 0
+    local valueWidth = 0
 
     djui_hud_set_resolution(RESOLUTION_N64)
-    djui_hud_set_font(FONT_ALIASED)
-    djui_hud_set_color(8, 10, 12, 205)
-    djui_hud_render_rect(gCompactOverlay.x, gCompactOverlay.y, gCompactOverlay.width, height)
-
-    local y = gCompactOverlay.y + gCompactOverlay.pad
+    djui_hud_set_font(FONT_MONO)
     for i = 1, #sections do
-        djui_hud_set_color(93, 204, 181, 255)
-        djui_hud_print_text(string.upper(sections[i].id), gCompactOverlay.x + gCompactOverlay.pad, y, gCompactOverlay.scale)
-        y = y + gCompactOverlay.lineH
+        totalRows = totalRows + #sections[i].rows
+        for j = 1, #sections[i].rows do
+            local row = sections[i].rows[j]
+            labelWidth = math.max(labelWidth, djui_hud_measure_text(row[1]) * gCompactOverlay.scale)
+            valueWidth = math.max(valueWidth, djui_hud_measure_text(row[2]) * gCompactOverlay.scale)
+        end
+    end
+    local contentWidth = gCompactOverlay.sectionBarW
+        + gCompactOverlay.sectionGap
+        + labelWidth
+        + gCompactOverlay.columnGap
+        + valueWidth
+    local measuredWidth = math.ceil(gCompactOverlay.padX * 2 + contentWidth)
+    gCompactOverlay.measuredWidth = math.max(gCompactOverlay.measuredWidth, measuredWidth)
+    local height = totalRows * gCompactOverlay.lineH + gCompactOverlay.padY * 2
+
+    djui_hud_set_color(8, 10, 12, 205)
+    djui_hud_render_rect(gCompactOverlay.x, gCompactOverlay.y, gCompactOverlay.measuredWidth, height)
+
+    local y = gCompactOverlay.y + gCompactOverlay.padY
+    local textX = gCompactOverlay.x
+        + gCompactOverlay.padX
+        + gCompactOverlay.sectionBarW
+        + gCompactOverlay.sectionGap
+    for i = 1, #sections do
+        local section = sections[i]
+        local sectionHeight = #section.rows * gCompactOverlay.lineH
+        djui_hud_set_color(section.color[1], section.color[2], section.color[3], 255)
+        djui_hud_render_rect(
+            gCompactOverlay.x + gCompactOverlay.padX,
+            y,
+            gCompactOverlay.sectionBarW,
+            sectionHeight
+        )
         for j = 1, #sections[i].rows do
             local row = sections[i].rows[j]
             djui_hud_set_color(195, 203, 215, 255)
-            djui_hud_print_text(row[1], gCompactOverlay.x + gCompactOverlay.pad, y, gCompactOverlay.scale)
+            djui_hud_print_text(row[1], textX, y, gCompactOverlay.scale)
             djui_hud_set_color(255, 255, 255, 255)
-            djui_hud_print_text(row[2], gCompactOverlay.x + 34, y, gCompactOverlay.scale)
+            djui_hud_print_text(row[2], textX + labelWidth + gCompactOverlay.columnGap, y, gCompactOverlay.scale)
             y = y + gCompactOverlay.lineH
         end
     end
@@ -1939,7 +1977,7 @@ function gLoaderState.onHudRender()
     end
 
     djui_hud_set_resolution(RESOLUTION_N64)
-    djui_hud_set_font(gCompactOverlay.enabled and FONT_ALIASED or FONT_NORMAL)
+    djui_hud_set_font(gCompactOverlay.enabled and FONT_MONO or FONT_NORMAL)
 
     local status = hud_text("MB64 " .. gLoadStatus)
     local statusWidth = djui_hud_measure_text(status) * HUD_STATUS_SCALE + 12

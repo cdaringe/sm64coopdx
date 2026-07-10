@@ -42,6 +42,7 @@
 #include "mb64_tile_types.h"
 #include "mb64_integration.h"
 #include "mb64_collision.h"
+#include "mb64_network.h"
 #include "mb64_objects.h"
 #include "mb64_render.h"
 #include "mb64_e2e.h"
@@ -49,10 +50,15 @@
 #include "mb64_units.h"
 #include "pc/network/network.h"
 #include "pc/network/network_player.h"
+#include "pc/network/packets/packet.h"
+#include "pc/network/sync_object.h"
 #include "pc/lua/utils/smlua_audio_utils.h"
+#include "pc/lua/utils/smlua_model_utils.h"
+#include "actors/blaster/collision_header.h"
 
 extern struct Object *gCurrentObject;
 extern u32 perform_water_step(struct MarioState *m);
+s32 obj_has_model_extended(struct Object *obj, enum ModelExtendedId modelId);
 void bhv_mb64_fire_spinner_loop(void);
 
 #define MB64_E2E_GRID_SIZE MB64_GRID_SIZE
@@ -85,6 +91,13 @@ void bhv_mb64_fire_spinner_loop(void);
 #define MB64_E2E_DEATH_RESET_PHASE_IDLE 0
 #define MB64_E2E_DEATH_RESET_PHASE_COLLECT 1
 #define MB64_E2E_DEATH_RESET_PHASE_DIE 2
+#define MB64_E2E_NETWORK_SHELL_RIDDEN_ACTION 1
+#define MB64_E2E_NETWORK_SHELL_MOUNT_FRAME 15
+#define MB64_E2E_NETWORK_SHELL_OLD_SYNC_DISTANCE 500.0f
+#define MB64_E2E_NETWORK_SHELL_TEST_DISTANCE 900.0f
+#define MB64_E2E_NETWORK_SHELL_EXPECTED_SYNC_DISTANCE 12000.0f
+#define MB64_E2E_NETWORK_GREEN_COIN_COLLECT_FRAME 45
+#define MB64_E2E_NETWORK_GREEN_COIN_X_OFFSET 2500.0f
 #define MB64_E2E_EXCLAMATION_BOX_PROBE_FRAMES 240
 #define MB64_E2E_EXCLAMATION_BOX_PRE_HIT_FRAMES 120
 #define MB64_E2E_EXCLAMATION_BOX_HIT_FRAMES 30
@@ -98,22 +111,28 @@ void bhv_mb64_fire_spinner_loop(void);
 #define MB64_E2E_BREAKABLE_SECRET_TRIGGER_PROBE_FRAMES 80
 #define MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_TRIANGLES 1
 #define MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_MIST 1
-#define MB64_E2E_LAKITU_STAGE_Y_OFFSET 320.0f
-#define MB64_E2E_LAKITU_FOCUS_Y_OFFSET 85.0f
-#define MB64_E2E_LAKITU_CLOUD_Y_OFFSET 4.0f
-#define MB64_E2E_LAKITU_CLOUD_SCALE 4.0f
+#define MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_ANIMATION_FRAMES 6
+#define MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_DRAWABLE_TRIANGLES 10
+#define MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_FRAGMENT_DISTANCE 120.0f
+#define MB64_E2E_LAKITU_STAGE_Y_OFFSET 145.0f
+#define MB64_E2E_LAKITU_FOCUS_Y_OFFSET 42.0f
+#define MB64_E2E_LAKITU_CLOUD_SCALE 2.0f
 #define MB64_E2E_LAKITU_CLOUD_PART_COUNT 5
-#define MB64_E2E_LAKITU_CLOUD_PART_SCALE 10.0f
-#define MB64_E2E_LAKITU_CLOUD_PART_SPREAD 120.0f
-#define MB64_E2E_LAKITU_CLOUD_PART_FORWARD 250.0f
-#define MB64_E2E_LAKITU_CLOUD_PROXY_HOME_Y -31864.0f
-#define MB64_E2E_LAKITU_CAMERA_X_OFFSET 220.0f
-#define MB64_E2E_LAKITU_CAMERA_Y_OFFSET 125.0f
-#define MB64_E2E_LAKITU_CAMERA_Z_OFFSET 320.0f
-#define MB64_E2E_LAKITU_CAMERA_FOV 42.0f
+#define MB64_E2E_LAKITU_CAMERA_X_OFFSET 0.0f
+#define MB64_E2E_LAKITU_CAMERA_Y_OFFSET 72.0f
+#define MB64_E2E_LAKITU_CAMERA_Z_OFFSET 330.0f
+#define MB64_E2E_LAKITU_CAMERA_FOV 30.0f
 #define MB64_E2E_LAKITU_OCCLUDER_CLEAR_TILES 5
 #define MB64_E2E_LAKITU_OBJECT_CLEAR_RADIUS 700.0f
 #define MB64_E2E_LAKITU_OBJECT_CLEAR_Y 500.0f
+#define MB64_E2E_KOOPA_REWARD_STAR_SETTLED_ACTION 3
+#define MB64_E2E_KOOPA_REWARD_STAR_SETTLED_TIMER 20
+#define MB64_E2E_KOOPA_REWARD_STAR_SETTLED_TOLERANCE 10.0f
+#define MB64_E2E_KOOPA_REWARD_STAR_TIMEOUT_FRAMES 240
+#define MB64_E2E_LAKITU_THROW_TIMEOUT_FRAMES 120
+#define MB64_E2E_LAKITU_THROW_VISUAL_HOLD_FRAMES 240
+#define MB64_E2E_LAKITU_THROW_PROJECTILE_X_OFFSET -82.0f
+#define MB64_E2E_LAKITU_THROW_PROJECTILE_Y_OFFSET 92.0f
 #define MB64_E2E_THWOMP_LOOT_COIN_Y_OFFSET 520.0f
 #define MB64_E2E_THWOMP_LOOT_COIN_Z_OFFSET 220.0f
 #define MB64_E2E_THWOMP_LOOT_COIN_SCALE 1.25f
@@ -124,6 +143,7 @@ void bhv_mb64_fire_spinner_loop(void);
 #define MB64_E2E_POLE_CLIMB_PROBE_FRAMES 90
 #define MB64_E2E_SHOWRUNNER_CHILD_PROBE_FRAMES 230
 #define MB64_E2E_SECRET_STAR_VISUAL_HOLD_FRAMES 240
+#define MB64_E2E_DEATH_BUBBLE_VISUAL_HOLD_FRAMES 900
 #define MB64_E2E_FIRE_SPITTER_FLAME_PITCH 0x1000
 #define MB64_E2E_DIALOG_SELECTOR_COUNT 256
 #define MB64_DEBUG_POSE_DEFAULT_INTERVAL 30
@@ -376,6 +396,12 @@ static f32 sMb64E2eBulletBillCannonProbeFloorGap = 10000.0f;
 static f32 sMb64E2eBulletBillCannonProbeX = 0.0f;
 static f32 sMb64E2eBulletBillCannonProbeY = 0.0f;
 static f32 sMb64E2eBulletBillCannonProbeZ = 0.0f;
+static f32 sMb64E2eBulletBillCannonProbeStandY = 0.0f;
+static f32 sMb64E2eBulletBillCannonProbeMaxYDrift = 0.0f;
+static s32 sMb64E2eBulletBillCannonProbeStableFrames = 0;
+static s32 sMb64E2eBulletBillCannonProbePlatformLossFrames = 0;
+static s32 sMb64E2eBulletBillCannonProbeAuthoredCount = 0;
+static s32 sMb64E2eBulletBillCannonProbeStaged = 0;
 static s32 sMb64E2eBulletBillCannonProbeFrames = 0;
 static struct Object *sMb64E2eBulletBillCannonProbeObject = NULL;
 static s32 sMb64E2eLevelBoundsProbePassed = -1;
@@ -516,6 +542,26 @@ static f32 sMb64E2eKoopaRewardStarProbeDistance = -1.0f;
 static f32 sMb64E2eKoopaRewardStarProbeX = 0.0f;
 static f32 sMb64E2eKoopaRewardStarProbeY = 0.0f;
 static f32 sMb64E2eKoopaRewardStarProbeZ = 0.0f;
+static s32 sMb64E2eKoopaRewardStarProbeSettled = 0;
+static s32 sMb64E2eKoopaRewardStarProbeAction = -1;
+static s32 sMb64E2eKoopaRewardStarProbeTimer = -1;
+static f32 sMb64E2eKoopaRewardStarProbeSettledDistance = -1.0f;
+static f32 sMb64E2eKoopaRewardStarProbeKoopaDistance = -1.0f;
+static s32 sMb64E2eKoopaRewardStarProbeFrames = 0;
+static struct Object *sMb64E2eKoopaRewardStarProbeKoopa = NULL;
+static struct Object *sMb64E2eKoopaRewardStarProbeStar = NULL;
+static s32 sMb64E2eLakituThrowProbePassed = -1;
+static s32 sMb64E2eLakituThrowProbeAuthoredLakitus = 0;
+static s32 sMb64E2eLakituThrowProbeSpawned = 0;
+static s32 sMb64E2eLakituThrowProbeBehaviorSpiny = 0;
+static s32 sMb64E2eLakituThrowProbeExpectedModel = 0;
+static s32 sMb64E2eLakituThrowProbeYoshiModel = 0;
+static s32 sMb64E2eLakituThrowProbeThrownAction = 0;
+static s32 sMb64E2eLakituThrowProbeCloudParts = 0;
+static s32 sMb64E2eLakituThrowProbeFrames = 0;
+static s32 sMb64E2eLakituThrowVisualHoldFrames = 0;
+static struct Object *sMb64E2eLakituThrowProbeLakitu = NULL;
+static struct Object *sMb64E2eLakituThrowProbeProjectile = NULL;
 static s32 sMb64E2eSecretStarProbePassed = -1;
 static s32 sMb64E2eSecretStarProbeAuthoredTriggers = 0;
 static s32 sMb64E2eSecretStarProbeAreaSecrets = 0;
@@ -553,6 +599,9 @@ static s32 sMb64E2eStarCollectionProbeCollectedBefore = -1;
 static s32 sMb64E2eStarCollectionProbeCollectedAfter = -1;
 static s32 sMb64E2eStarCollectionProbeCountBefore = -1;
 static s32 sMb64E2eStarCollectionProbeCountAfter = -1;
+static u32 sMb64E2eStarCollectionProbeMaskAfterLo = 0;
+static u32 sMb64E2eStarCollectionProbeMaskAfterHi = 0;
+static s32 sMb64E2eStarCollectionProbeMarioStarsAfter = -1;
 static s32 sMb64E2eStarCollectionProbeVanillaFlagsBefore = -1;
 static s32 sMb64E2eStarCollectionProbeVanillaFlagsAfter = -1;
 static s32 sMb64E2eStarCollectionProbeVanillaFlagsUnchanged = 0;
@@ -677,6 +726,10 @@ static s32 sMb64E2eBreakableSecretTriggerProbeTrianglesBefore = -1;
 static s32 sMb64E2eBreakableSecretTriggerProbeTrianglesAfter = -1;
 static s32 sMb64E2eBreakableSecretTriggerProbeMistBefore = -1;
 static s32 sMb64E2eBreakableSecretTriggerProbeMistAfter = -1;
+static s32 sMb64E2eBreakableSecretTriggerProbeAnimationFrames = 0;
+static s32 sMb64E2eBreakableSecretTriggerProbeDrawableTriangles = 0;
+static f32 sMb64E2eBreakableSecretTriggerProbeMaxFragmentDistance = 0.0f;
+static Vec3f sMb64E2eBreakableSecretTriggerProbeBoxPosition = { 0.0f, 0.0f, 0.0f };
 static struct Object *sMb64E2eBreakableSecretTriggerProbeBox = NULL;
 static s32 sMb64E2eWoodplatProbePassed = -1;
 static s32 sMb64E2eWoodplatProbeStarted = 0;
@@ -722,6 +775,24 @@ static s32 sMb64E2eNetworkLoadingActive = 0;
 static s32 sMb64E2eNetworkLoadingVersion = 0;
 static u32 sMb64E2eNetworkLoadingDownloadedBytes = 0;
 static u32 sMb64E2eNetworkLoadingTotalBytes = 0;
+static struct Object *sMb64E2eNetworkShellProbeObject = NULL;
+static s32 sMb64E2eNetworkShellProbeFrames = 0;
+static s32 sMb64E2eNetworkShellProbePassed = -1;
+static s32 sMb64E2eNetworkShellProbeRemoteRider = 0;
+static u32 sMb64E2eNetworkShellProbeSyncId = 0;
+static f32 sMb64E2eNetworkShellProbeDistance = 0.0f;
+static f32 sMb64E2eNetworkShellProbeMaxSyncDistance = 0.0f;
+static s32 sMb64E2eNetworkShellProbeGraphActive = 0;
+static s32 sMb64E2eNetworkShellProbeInvisible = 1;
+static s32 sMb64E2eNetworkShellProbeExpectedModel = 0;
+static f32 sMb64E2eNetworkShellProbeScale = 0.0f;
+static struct Object *sMb64E2eNetworkGreenCoinProbeObject = NULL;
+static s32 sMb64E2eNetworkGreenCoinProbeFrames = 0;
+static s32 sMb64E2eNetworkGreenCoinProbePassed = -1;
+static u32 sMb64E2eNetworkGreenCoinProbeSyncId = 0;
+static s32 sMb64E2eNetworkGreenCoinProbeValue = 0;
+static bool sMb64E2eNetworkProbesArmed = false;
+static bool sMb64E2eNetworkProbesStopped = false;
 static s32 sMb64E2eTraversalNudgeFrames = 0;
 static f32 sMb64E2eTraversalNudgeZ = 0.0f;
 static bool sMb64E2eFocusMarioPlaced = false;
@@ -744,6 +815,8 @@ static s32 sMb64E2ePendingFocusAckFrames = 0;
 static u16 sMb64E2eCameraSpinYaw = 0;
 static struct Object *sMb64E2eFocusLiveRfboxObject = NULL;
 static struct Object *sMb64E2eFocusLiveLakituObject = NULL;
+static s32 sMb64E2eLakituPreviousEnvFx = ENVFX_MODE_NO_OVERRIDE;
+static bool sMb64E2eLakituEnvFxDisabled = false;
 static s32 sMb64E2eFocusTileType = -1;
 static s32 sMb64E2eFocusTileMat = -1;
 static s32 sMb64E2eFocusTileRot = -1;
@@ -792,6 +865,7 @@ static bool mb64_e2e_probe_big_chill_bully_knockback(void);
 static bool mb64_e2e_probe_red_coin_ui(void);
 static bool mb64_e2e_probe_red_coin_star(void);
 static bool mb64_e2e_probe_koopa_reward_star(void);
+static bool mb64_e2e_probe_lakitu_throw(void);
 static bool mb64_e2e_probe_secret_star(void);
 static bool mb64_e2e_probe_star_collection(void);
 static bool mb64_e2e_probe_all_stars_exit_prompt(void);
@@ -843,8 +917,13 @@ static void mb64_e2e_update_woodplat_collision_child(void);
 static void mb64_e2e_update_woodplat_water(void);
 static void mb64_e2e_update_pole_climb(void);
 static void mb64_e2e_update_showrunner_children(void);
+static void mb64_e2e_update_network_shell_probe(void);
+static void mb64_e2e_update_network_green_coin_probe(void);
 static void mb64_e2e_update_red_coin_ui(void);
 static void mb64_e2e_update_red_coin_star(void);
+static void mb64_e2e_update_koopa_reward_star(void);
+static void mb64_e2e_update_lakitu_throw(void);
+static void mb64_e2e_hold_lakitu_throw_projectile(void);
 static void mb64_e2e_update_secret_star(void);
 static void mb64_e2e_update_star_collection(void);
 static void mb64_e2e_update_all_stars_exit_prompt(void);
@@ -858,9 +937,7 @@ static void mb64_e2e_hold_moneybag_hidden_for_focus(struct Object *coin);
 static void mb64_e2e_move_object_graph_node_to_tail(struct Object *obj);
 static void mb64_e2e_hold_focused_lakitu(void);
 static bool mb64_e2e_is_lakitu_cloud_family(struct Object *obj, struct Object *lakitu);
-static bool mb64_e2e_is_lakitu_cloud_proxy(struct Object *obj);
 static struct Object *mb64_e2e_find_lakitu_cloud_root(struct Object *lakitu);
-static void mb64_e2e_ensure_lakitu_cloud_proxy(struct Object *lakitu);
 static s32 mb64_e2e_count_lakitu_clouds(struct Object *lakitu);
 static s32 mb64_e2e_count_lakitu_cloud_family(struct Object *lakitu);
 static s32 mb64_e2e_count_break_mist_particles(void);
@@ -918,6 +995,22 @@ static void mb64_e2e_cancel_noteblock_bounce_probe(void) {
     sMb64E2eNoteblockProbeFrames = 0;
     sMb64E2eNoteblockProbePlacementReady = 0;
     sMb64E2eNoteblockProbeBlock = NULL;
+}
+
+static void mb64_e2e_disable_lakitu_envfx(void) {
+    if (!sMb64E2eLakituEnvFxDisabled) {
+        sMb64E2eLakituPreviousEnvFx = gOverrideEnvFx;
+        sMb64E2eLakituEnvFxDisabled = true;
+    }
+    gOverrideEnvFx = ENVFX_MODE_NONE;
+}
+
+static void mb64_e2e_restore_lakitu_envfx(void) {
+    if (!sMb64E2eLakituEnvFxDisabled) {
+        return;
+    }
+    gOverrideEnvFx = sMb64E2eLakituPreviousEnvFx;
+    sMb64E2eLakituEnvFxDisabled = false;
 }
 
 static void mb64_e2e_cancel_conflicting_runtime_proofs(const char *target) {
@@ -1078,6 +1171,12 @@ void mb64_e2e_start_koopa_reward_star_probe(void) {
     mb64_e2e_record_lua_command("koopa-reward-star-probe");
     mb64_e2e_mark_runtime_proof_target("koopa_reward_star");
     mb64_e2e_probe_koopa_reward_star();
+}
+
+void mb64_e2e_start_lakitu_throw_probe(void) {
+    mb64_e2e_record_lua_command("lakitu-throw-probe");
+    mb64_e2e_mark_runtime_proof_target("lakitu_throw");
+    mb64_e2e_probe_lakitu_throw();
 }
 
 void mb64_e2e_start_big_chill_bully_knockback_probe(void) {
@@ -1242,7 +1341,6 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_onoff_block_collision();
     mb64_e2e_update_conveyor_motion();
     mb64_e2e_update_breakable_secret_trigger();
-    mb64_e2e_update_bullet_bill_cannon_probe();
     mb64_e2e_update_woodplat_collision_child();
     mb64_e2e_update_woodplat_water();
     mb64_e2e_update_water_behavior_traversal();
@@ -1258,6 +1356,238 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_secret_star();
     mb64_e2e_update_star_collection();
     mb64_e2e_update_all_stars_exit_prompt();
+}
+
+static bool mb64_e2e_network_shell_probe_enabled(void) {
+    const char *enabled = getenv("MB64_E2E_NETWORK_SHELL_PROBE");
+    return enabled != NULL && enabled[0] == '1';
+}
+
+void mb64_e2e_start_network_probes(void) {
+    mb64_e2e_record_lua_command("network-probes");
+    if (gNetworkType != NT_SERVER) {
+        return;
+    }
+    sMb64E2eNetworkShellProbeObject = NULL;
+    sMb64E2eNetworkShellProbeFrames = 0;
+    sMb64E2eNetworkShellProbePassed = -1;
+    sMb64E2eNetworkGreenCoinProbeObject = NULL;
+    sMb64E2eNetworkGreenCoinProbeFrames = 0;
+    sMb64E2eNetworkGreenCoinProbePassed = -1;
+    sMb64E2eNetworkProbesStopped = false;
+    sMb64E2eNetworkProbesArmed = true;
+}
+
+void mb64_e2e_stop_network_probes(void) {
+    mb64_e2e_record_lua_command("network-probes-stop");
+    sMb64E2eNetworkProbesArmed = false;
+    sMb64E2eNetworkProbesStopped = true;
+}
+
+static bool sMb64E2eFocusActive;
+static bool sMb64E2eFocusMarioActive;
+static bool sMb64E2eHideMarioForFocus;
+static bool sMb64E2eForceFocusCameraOffset;
+static Vec3f sMb64E2eFocusPoint;
+static Vec3f sMb64E2eFocusCameraOffset;
+
+static void mb64_e2e_update_network_shell_probe(void) {
+    if (!mb64_e2e_network_shell_probe_enabled() ||
+        sMb64E2eNetworkProbesStopped ||
+        !mb64_integration_is_active() ||
+        network_player_connected_count() < 2 ||
+        gMarioState == NULL || gMarioObject == NULL) {
+        return;
+    }
+
+    if (gNetworkType == NT_SERVER) {
+        if (!sMb64E2eNetworkProbesArmed) {
+            return;
+        }
+        if (sMb64E2eNetworkShellProbePassed == 0) {
+            return;
+        }
+        if (sMb64E2eNetworkShellProbeObject == NULL ||
+            sMb64E2eNetworkShellProbeObject->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+            struct Object *shell = spawn_object(gMarioObject, MODEL_KOOPA_SHELL, bhvKoopaShell);
+            if (shell == NULL) {
+                sMb64E2eNetworkShellProbePassed = 0;
+                return;
+            }
+            obj_copy_pos_and_angle(shell, gMarioObject);
+            shell->oMb64AuthoredType = MB64_OBJECT_TYPE_KOOPA;
+            mb64_network_configure_ridable(shell);
+            mb64_network_send_spawned_object(shell, MODEL_KOOPA_SHELL);
+            sMb64E2eNetworkShellProbeObject = shell;
+            sMb64E2eNetworkShellProbeSyncId = shell->oSyncID;
+            sMb64E2eNetworkShellProbeFrames = 1;
+            sMb64E2eNetworkShellProbePassed = -1;
+            printf("[MB64_MULTIPLAYER] role=server event=shell-probe-spawn sync_id=%u\n",
+                   shell->oSyncID);
+            return;
+        }
+
+        struct Object *shell = sMb64E2eNetworkShellProbeObject;
+        sMb64E2eNetworkShellProbeFrames++;
+        mb64_network_configure_ridable(shell);
+        struct SyncObject *so = sync_object_get(shell->oSyncID);
+        sMb64E2eNetworkShellProbeMaxSyncDistance = so != NULL ? so->maxSyncDistance : 0.0f;
+        if (sMb64E2eNetworkShellProbeFrames >= MB64_E2E_NETWORK_SHELL_MOUNT_FRAME) {
+            shell->oAction = MB64_E2E_NETWORK_SHELL_RIDDEN_ACTION;
+            shell->heldByPlayerIndex = gMarioState->playerIndex;
+            gMarioState->riddenObj = shell;
+            if (!(gMarioState->action & ACT_FLAG_RIDING_SHELL)) {
+                set_mario_action(gMarioState, ACT_RIDING_SHELL_GROUND, 0);
+            }
+            if (sMb64E2eNetworkShellProbeFrames == MB64_E2E_NETWORK_SHELL_MOUNT_FRAME ||
+                (sMb64E2eNetworkShellProbeFrames % 15) == 0) {
+                mb64_network_send_state_event(shell);
+            }
+            sMb64E2eNetworkShellProbePassed =
+                shell->oSyncID != 0 &&
+                sMb64E2eNetworkShellProbeMaxSyncDistance >=
+                    MB64_E2E_NETWORK_SHELL_EXPECTED_SYNC_DISTANCE;
+        }
+        return;
+    }
+
+    if (gNetworkType != NT_CLIENT) {
+        return;
+    }
+
+    struct MarioState *remoteMario = NULL;
+    for (u8 i = 1; i < MAX_PLAYERS; i++) {
+        if (gMarioStates[i].marioObj != NULL) {
+            remoteMario = &gMarioStates[i];
+            break;
+        }
+    }
+    if (remoteMario == NULL) {
+        return;
+    }
+
+    if (sMb64E2eNetworkShellProbePassed != 1) {
+        gMarioState->pos[0] = remoteMario->pos[0] + MB64_E2E_NETWORK_SHELL_TEST_DISTANCE;
+        gMarioState->pos[1] = remoteMario->pos[1];
+        gMarioState->pos[2] = remoteMario->pos[2];
+        vec3f_copy(gMarioObject->header.gfx.pos, gMarioState->pos);
+        gMarioObject->oPosX = gMarioState->pos[0];
+        gMarioObject->oPosY = gMarioState->pos[1];
+        gMarioObject->oPosZ = gMarioState->pos[2];
+    }
+
+    struct Object *shell = remoteMario->riddenObj;
+    if (shell == NULL) {
+        for (struct SyncObject *candidate = sync_object_get_first(); candidate != NULL;
+             candidate = sync_object_get_next()) {
+            struct Object *obj = candidate->o;
+            if (obj != NULL && obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+                obj_has_behavior(obj, bhvKoopaShell) &&
+                obj->oAction == MB64_E2E_NETWORK_SHELL_RIDDEN_ACTION &&
+                obj->heldByPlayerIndex == remoteMario->playerIndex) {
+                shell = obj;
+                break;
+            }
+        }
+    }
+    if (shell == NULL || !obj_has_behavior(shell, bhvKoopaShell)) {
+        return;
+    }
+    struct SyncObject *so = sync_object_get(shell->oSyncID);
+    sMb64E2eNetworkShellProbeObject = shell;
+    sMb64E2eNetworkShellProbeRemoteRider = 1;
+    sMb64E2eNetworkShellProbeSyncId = shell->oSyncID;
+    sMb64E2eNetworkShellProbeDistance = dist_between_objects(shell, gMarioObject);
+    sMb64E2eNetworkShellProbeMaxSyncDistance = so != NULL ? so->maxSyncDistance : 0.0f;
+    sMb64E2eNetworkShellProbeGraphActive =
+        (shell->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0;
+    sMb64E2eNetworkShellProbeInvisible =
+        (shell->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) != 0;
+    sMb64E2eNetworkShellProbeExpectedModel =
+        obj_has_model_extended(shell, E_MODEL_KOOPA_SHELL) != 0;
+    sMb64E2eNetworkShellProbeScale = shell->header.gfx.scale[0];
+    vec3f_set(sMb64E2eFocusPoint,
+              (shell->oPosX + remoteMario->pos[0]) * 0.5f,
+              shell->oPosY + 90.0f,
+              (shell->oPosZ + remoteMario->pos[2]) * 0.5f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 420.0f, 210.0f, 620.0f);
+    sMb64E2eForceFocusCameraOffset = true;
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusActive = true;
+    gOverrideFOV = 34.0f;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "network_shell");
+    sMb64E2eNetworkShellProbePassed =
+        (remoteMario->action & ACT_FLAG_RIDING_SHELL) != 0 &&
+        shell->oAction == MB64_E2E_NETWORK_SHELL_RIDDEN_ACTION &&
+        shell->oSyncID != 0 &&
+        sMb64E2eNetworkShellProbeDistance > MB64_E2E_NETWORK_SHELL_OLD_SYNC_DISTANCE &&
+        sMb64E2eNetworkShellProbeMaxSyncDistance >=
+            MB64_E2E_NETWORK_SHELL_EXPECTED_SYNC_DISTANCE &&
+        sMb64E2eNetworkShellProbeGraphActive == 1 &&
+        sMb64E2eNetworkShellProbeInvisible == 0 &&
+        sMb64E2eNetworkShellProbeExpectedModel == 1 &&
+        sMb64E2eNetworkShellProbeScale >= 0.95f &&
+        sMb64E2eNetworkShellProbeScale <= 1.05f;
+}
+
+static bool mb64_e2e_network_green_coin_probe_enabled(void) {
+    const char *enabled = getenv("MB64_E2E_NETWORK_GREEN_COIN_PROBE");
+    return enabled != NULL && enabled[0] == '1';
+}
+
+static void mb64_e2e_update_network_green_coin_probe(void) {
+    if (!mb64_e2e_network_green_coin_probe_enabled() ||
+        !mb64_integration_is_active() ||
+        gNetworkType != NT_SERVER ||
+        !sMb64E2eNetworkProbesArmed ||
+        network_player_connected_count() < 2 ||
+        gMarioObject == NULL ||
+        sMb64E2eNetworkGreenCoinProbePassed >= 0) {
+        return;
+    }
+
+    if (sMb64E2eNetworkGreenCoinProbeObject == NULL) {
+        struct Object *coin = mb64_objects_stage_green_coin_for_e2e(
+            gMarioObject->oPosX + MB64_E2E_NETWORK_GREEN_COIN_X_OFFSET,
+            gMarioObject->oPosY + 80.0f,
+            gMarioObject->oPosZ,
+            0);
+        if (coin == NULL) {
+            sMb64E2eNetworkGreenCoinProbePassed = 0;
+            return;
+        }
+        coin->oMb64AuthoredType = MB64_OBJECT_TYPE_GREEN_COIN;
+        mb64_network_send_spawned_object(coin, MODEL_NONE);
+        sMb64E2eNetworkGreenCoinProbeObject = coin;
+        sMb64E2eNetworkGreenCoinProbeSyncId = coin->oSyncID;
+        sMb64E2eNetworkGreenCoinProbeFrames = 1;
+        printf("[MB64_MULTIPLAYER] role=server event=green-coin-probe-spawn sync_id=%u\n",
+               coin->oSyncID);
+        return;
+    }
+
+    struct Object *coin = sMb64E2eNetworkGreenCoinProbeObject;
+    if (coin->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        sMb64E2eNetworkGreenCoinProbePassed = 0;
+        return;
+    }
+    sMb64E2eNetworkGreenCoinProbeFrames++;
+    sMb64E2eNetworkGreenCoinProbeValue = coin->oDamageOrCoinValue;
+    if (sMb64E2eNetworkGreenCoinProbeFrames < MB64_E2E_NETWORK_GREEN_COIN_COLLECT_FRAME) {
+        return;
+    }
+
+    network_send_collect_coin(coin);
+    coin->oInteractStatus = INT_STATUS_INTERACTED;
+    sMb64E2eNetworkGreenCoinProbePassed =
+        coin->oSyncID != 0 &&
+        obj_has_behavior(coin, bhvMb64GreenCoin) &&
+        coin->oDamageOrCoinValue == (s32)mb64_green_coin_config()->damage_or_coin_value;
+    printf("[MB64_MULTIPLAYER] role=server event=green-coin-probe-collect sync_id=%u value=%d passed=%d\n",
+           coin->oSyncID,
+           coin->oDamageOrCoinValue,
+           sMb64E2eNetworkGreenCoinProbePassed);
 }
 
 static bool sMb64E2eFocusActive = false;
@@ -1774,6 +2104,8 @@ void mb64_e2e_write_state(void) {
 
     struct Mb64ObjectNetworkDiagnostics objectDiag;
     mb64_objects_get_network_diagnostics(&objectDiag);
+    struct Mb64NetworkDiagnostics networkDiag;
+    mb64_network_get_diagnostics(&networkDiag);
     struct Mb64ObjectSpawnDiagnostics spawnDiag;
     mb64_objects_get_spawn_diagnostics(&spawnDiag);
     const struct Mb64ObjectNetworkDiagnosticCount *bullyDiag =
@@ -1841,6 +2173,9 @@ void mb64_e2e_write_state(void) {
         sMb64E2eFocusLiveLakituObject->header.gfx.sharedChild != NULL &&
         (sMb64E2eFocusLiveLakituObject->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
         (sMb64E2eFocusLiveLakituObject->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0;
+    const bool hasFocusedLakituExpectedModel =
+        hasFocusedLakitu &&
+        mb64_objects_enemy_lakitu_uses_expected_model(sMb64E2eFocusLiveLakituObject);
     const s32 focusedLakituClouds = hasFocusedLakitu
         ? mb64_e2e_count_lakitu_clouds(sMb64E2eFocusLiveLakituObject)
         : 0;
@@ -2056,6 +2391,12 @@ void mb64_e2e_write_state(void) {
             "bullet_bill_cannon_probe_x %.3f\n"
             "bullet_bill_cannon_probe_y %.3f\n"
             "bullet_bill_cannon_probe_z %.3f\n"
+            "bullet_bill_cannon_probe_stand_y %.3f\n"
+            "bullet_bill_cannon_probe_max_y_drift %.3f\n"
+            "bullet_bill_cannon_probe_stable_frames %d\n"
+            "bullet_bill_cannon_probe_platform_loss_frames %d\n"
+            "bullet_bill_cannon_probe_authored_count %d\n"
+            "bullet_bill_cannon_probe_staged %d\n"
             "level_bounds_probe_passed %d\n"
             "level_bounds_probe_clamped %d\n"
             "level_bounds_probe_ground_step %d\n"
@@ -2205,6 +2546,19 @@ void mb64_e2e_write_state(void) {
             "koopa_reward_star_probe_x %.3f\n"
             "koopa_reward_star_probe_y %.3f\n"
             "koopa_reward_star_probe_z %.3f\n"
+            "koopa_reward_star_probe_settled %d\n"
+            "koopa_reward_star_probe_action %d\n"
+            "koopa_reward_star_probe_timer %d\n"
+            "koopa_reward_star_probe_settled_distance %.3f\n"
+            "koopa_reward_star_probe_koopa_distance %.3f\n"
+            "lakitu_throw_probe_passed %d\n"
+            "lakitu_throw_probe_authored_lakitus %d\n"
+            "lakitu_throw_probe_spawned %d\n"
+            "lakitu_throw_probe_behavior_spiny %d\n"
+            "lakitu_throw_probe_expected_model %d\n"
+            "lakitu_throw_probe_yoshi_model %d\n"
+            "lakitu_throw_probe_thrown_action %d\n"
+            "lakitu_throw_probe_cloud_parts %d\n"
             "secret_star_probe_passed %d\n"
             "secret_star_probe_authored_triggers %d\n"
             "secret_star_probe_area_secrets %d\n"
@@ -2236,6 +2590,9 @@ void mb64_e2e_write_state(void) {
             "star_collection_probe_collected_after %d\n"
             "star_collection_probe_count_before %d\n"
             "star_collection_probe_count_after %d\n"
+            "star_collection_probe_mask_after_lo %u\n"
+            "star_collection_probe_mask_after_hi %u\n"
+            "star_collection_probe_mario_stars_after %d\n"
             "star_collection_probe_vanilla_flags_before %d\n"
             "star_collection_probe_vanilla_flags_after %d\n"
             "star_collection_probe_vanilla_flags_unchanged %d\n"
@@ -2341,6 +2698,9 @@ void mb64_e2e_write_state(void) {
             "breakable_secret_trigger_probe_triangles_after %d\n"
             "breakable_secret_trigger_probe_mist_before %d\n"
             "breakable_secret_trigger_probe_mist_after %d\n"
+            "breakable_secret_trigger_probe_animation_frames %d\n"
+            "breakable_secret_trigger_probe_drawable_triangles %d\n"
+            "breakable_secret_trigger_probe_max_fragment_distance %.3f\n"
             "woodplat_probe_passed %d\n"
             "woodplat_probe_started %d\n"
             "woodplat_probe_controllers %d\n"
@@ -2400,6 +2760,34 @@ void mb64_e2e_write_state(void) {
             "network_type %d\n"
             "network_players %u\n"
             "server_stay_in_level_after_star %u\n"
+            "mb64_network_initial_assigned %u\n"
+            "mb64_network_initial_finalized %u\n"
+            "mb64_network_initial_retired %u\n"
+            "mb64_network_behavior_sync_preserved %u\n"
+            "mb64_network_sync_id_collisions %u\n"
+            "mb64_network_area_resync_requests %u\n"
+            "mb64_network_star_packets_applied %u\n"
+            "mb64_network_star_packet_mask_lo %u\n"
+            "mb64_network_star_packet_mask_hi %u\n"
+            "mb64_network_star_packet_count %d\n"
+            "mb64_network_star_packet_mario_stars %d\n"
+            "mb64_network_coin_packets_applied %u\n"
+            "mb64_network_coin_packet_sync_id %u\n"
+            "mb64_network_coin_packet_matched_sync_id %u\n"
+            "mb64_network_coin_packet_value %d\n"
+            "mb64_network_coin_packet_exact_match %u\n"
+            "mb64_network_green_coin_probe_passed %d\n"
+            "mb64_network_green_coin_probe_sync_id %u\n"
+            "mb64_network_green_coin_probe_value %d\n"
+            "mb64_network_shell_probe_passed %d\n"
+            "mb64_network_shell_probe_remote_rider %d\n"
+            "mb64_network_shell_probe_sync_id %u\n"
+            "mb64_network_shell_probe_distance %.3f\n"
+            "mb64_network_shell_probe_max_sync_distance %.3f\n"
+            "mb64_network_shell_probe_graph_active %d\n"
+            "mb64_network_shell_probe_invisible %d\n"
+            "mb64_network_shell_probe_expected_model %d\n"
+            "mb64_network_shell_probe_scale %.3f\n"
             "mb64_loaded_path %s\n"
             "mb64_objects_active %u\n"
             "mb64_objects_synced %u\n"
@@ -2663,6 +3051,12 @@ void mb64_e2e_write_state(void) {
             (double)sMb64E2eBulletBillCannonProbeX,
             (double)sMb64E2eBulletBillCannonProbeY,
             (double)sMb64E2eBulletBillCannonProbeZ,
+            (double)sMb64E2eBulletBillCannonProbeStandY,
+            (double)sMb64E2eBulletBillCannonProbeMaxYDrift,
+            sMb64E2eBulletBillCannonProbeStableFrames,
+            sMb64E2eBulletBillCannonProbePlatformLossFrames,
+            sMb64E2eBulletBillCannonProbeAuthoredCount,
+            sMb64E2eBulletBillCannonProbeStaged,
             sMb64E2eLevelBoundsProbePassed,
             sMb64E2eLevelBoundsProbeClamped,
             sMb64E2eLevelBoundsProbeGroundStep,
@@ -2812,6 +3206,19 @@ void mb64_e2e_write_state(void) {
             (double)sMb64E2eKoopaRewardStarProbeX,
             (double)sMb64E2eKoopaRewardStarProbeY,
             (double)sMb64E2eKoopaRewardStarProbeZ,
+            sMb64E2eKoopaRewardStarProbeSettled,
+            sMb64E2eKoopaRewardStarProbeAction,
+            sMb64E2eKoopaRewardStarProbeTimer,
+            (double)sMb64E2eKoopaRewardStarProbeSettledDistance,
+            (double)sMb64E2eKoopaRewardStarProbeKoopaDistance,
+            sMb64E2eLakituThrowProbePassed,
+            sMb64E2eLakituThrowProbeAuthoredLakitus,
+            sMb64E2eLakituThrowProbeSpawned,
+            sMb64E2eLakituThrowProbeBehaviorSpiny,
+            sMb64E2eLakituThrowProbeExpectedModel,
+            sMb64E2eLakituThrowProbeYoshiModel,
+            sMb64E2eLakituThrowProbeThrownAction,
+            sMb64E2eLakituThrowProbeCloudParts,
             sMb64E2eSecretStarProbePassed,
             sMb64E2eSecretStarProbeAuthoredTriggers,
             sMb64E2eSecretStarProbeAreaSecrets,
@@ -2863,6 +3270,9 @@ void mb64_e2e_write_state(void) {
             sMb64E2eStarCollectionProbeCollectedAfter,
             sMb64E2eStarCollectionProbeCountBefore,
             sMb64E2eStarCollectionProbeCountAfter,
+            sMb64E2eStarCollectionProbeMaskAfterLo,
+            sMb64E2eStarCollectionProbeMaskAfterHi,
+            sMb64E2eStarCollectionProbeMarioStarsAfter,
             sMb64E2eStarCollectionProbeVanillaFlagsBefore,
             sMb64E2eStarCollectionProbeVanillaFlagsAfter,
             sMb64E2eStarCollectionProbeVanillaFlagsUnchanged,
@@ -2968,6 +3378,9 @@ void mb64_e2e_write_state(void) {
             sMb64E2eBreakableSecretTriggerProbeTrianglesAfter,
             sMb64E2eBreakableSecretTriggerProbeMistBefore,
             sMb64E2eBreakableSecretTriggerProbeMistAfter,
+            sMb64E2eBreakableSecretTriggerProbeAnimationFrames,
+            sMb64E2eBreakableSecretTriggerProbeDrawableTriangles,
+            (double)sMb64E2eBreakableSecretTriggerProbeMaxFragmentDistance,
             sMb64E2eWoodplatProbePassed,
             sMb64E2eWoodplatProbeStarted,
             sMb64E2eWoodplatProbeControllers,
@@ -3027,6 +3440,34 @@ void mb64_e2e_write_state(void) {
             (int)gNetworkType,
             (unsigned int)network_player_connected_count(),
             (unsigned int)gServerSettings.stayInLevelAfterStar,
+            networkDiag.initialObjectsAssigned,
+            networkDiag.initialObjectsFinalized,
+            networkDiag.initialObjectsRetiredBeforeFinalize,
+            networkDiag.behaviorSyncDefinitionsPreserved,
+            networkDiag.syncIdCollisions,
+            networkDiag.areaResyncRequests,
+            networkDiag.starPacketsApplied,
+            networkDiag.lastStarPacketMaskLo,
+            networkDiag.lastStarPacketMaskHi,
+            networkDiag.lastStarPacketCount,
+            networkDiag.lastStarPacketMarioStars,
+            networkDiag.coinPacketsApplied,
+            networkDiag.lastCoinPacketSyncId,
+            networkDiag.lastCoinPacketMatchedSyncId,
+            networkDiag.lastCoinPacketValue,
+            networkDiag.lastCoinPacketExactMatch,
+            sMb64E2eNetworkGreenCoinProbePassed,
+            sMb64E2eNetworkGreenCoinProbeSyncId,
+            sMb64E2eNetworkGreenCoinProbeValue,
+            sMb64E2eNetworkShellProbePassed,
+            sMb64E2eNetworkShellProbeRemoteRider,
+            sMb64E2eNetworkShellProbeSyncId,
+            (double)sMb64E2eNetworkShellProbeDistance,
+            (double)sMb64E2eNetworkShellProbeMaxSyncDistance,
+            sMb64E2eNetworkShellProbeGraphActive,
+            sMb64E2eNetworkShellProbeInvisible,
+            sMb64E2eNetworkShellProbeExpectedModel,
+            (double)sMb64E2eNetworkShellProbeScale,
             mb64_integration_loaded_path(),
             objectDiag.liveObjectCount,
             objectDiag.syncedObjectCount,
@@ -3157,6 +3598,7 @@ void mb64_e2e_write_state(void) {
             "focus_live_fire_spitter_flame %d\n"
             "focus_live_lakitu %d\n"
             "focus_live_lakitu_drawable %d\n"
+            "focus_live_lakitu_model_expected %d\n"
             "focus_live_lakitu_clouds %d\n"
             "focus_live_thwomp %d\n"
             "focus_live_thwomp_drawable %d\n"
@@ -3211,6 +3653,7 @@ void mb64_e2e_write_state(void) {
             hasFocusedFireSpitterFlame ? 1 : 0,
             hasFocusedLakitu ? 1 : 0,
             hasFocusedLakituDrawable ? 1 : 0,
+            hasFocusedLakituExpectedModel ? 1 : 0,
             focusedLakituClouds,
             sMb64E2eFocusLiveThwompObject != NULL &&
                 sMb64E2eFocusLiveThwompObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
@@ -3304,6 +3747,7 @@ static bool mb64_e2e_place_mario(Vec3f pos);
 static bool mb64_e2e_place_mario_exact(Vec3f pos, s16 yaw);
 static void mb64_e2e_set_valid_camera_offset(Vec3f focus, Vec3f desired);
 static bool mb64_e2e_find_open_focus_floor(Vec3f outPos, const mb64_tile_t **outTile);
+static bool mb64_e2e_find_dry_open_focus_floor(Vec3f outPos, const mb64_tile_t **outTile);
 static bool mb64_e2e_find_lakitu_focus_floor(Vec3f outPos, const mb64_tile_t **outTile);
 static void mb64_e2e_ack_focus(const char *target);
 static void mb64_e2e_schedule_focus_ack(const char *target, s32 frames);
@@ -4233,6 +4677,7 @@ static void mb64_e2e_restore_mario_state(void) {
 }
 
 static void mb64_e2e_reset_runtime_proof_state(void) {
+    mb64_e2e_restore_lakitu_envfx();
     sMb64E2eFocusActive = false;
     sMb64E2eFocusMarioActive = false;
     sMb64E2eHideMarioForFocus = false;
@@ -4243,6 +4688,13 @@ static void mb64_e2e_reset_runtime_proof_state(void) {
     sMb64E2eFocusLiveFireSpitter = false;
     sMb64E2eForceFocusCameraOffset = false;
     sMb64E2eKoopaRewardStarFocusHoldFrames = 0;
+    sMb64E2eKoopaRewardStarProbeFrames = 0;
+    sMb64E2eKoopaRewardStarProbeKoopa = NULL;
+    sMb64E2eKoopaRewardStarProbeStar = NULL;
+    sMb64E2eLakituThrowProbeFrames = 0;
+    sMb64E2eLakituThrowVisualHoldFrames = 0;
+    sMb64E2eLakituThrowProbeLakitu = NULL;
+    sMb64E2eLakituThrowProbeProjectile = NULL;
     sMb64E2eFocusLiveBullyObject = NULL;
     sMb64E2eFocusLiveFireSpinnerFlame = NULL;
     sMb64E2eFocusLiveFireSpitterObject = NULL;
@@ -4324,6 +4776,7 @@ static void mb64_e2e_ack_focus(const char *target) {
 }
 
 static void mb64_e2e_invalidate_live_focus_after_object_respawn(void) {
+    mb64_e2e_restore_lakitu_envfx();
     sMb64E2eFocusActive = false;
     sMb64E2eFocusMarioActive = false;
     sMb64E2eHideMarioForFocus = false;
@@ -4334,6 +4787,13 @@ static void mb64_e2e_invalidate_live_focus_after_object_respawn(void) {
     sMb64E2eFocusLiveFireSpitter = false;
     sMb64E2eForceFocusCameraOffset = false;
     sMb64E2eKoopaRewardStarFocusHoldFrames = 0;
+    sMb64E2eKoopaRewardStarProbeFrames = 0;
+    sMb64E2eKoopaRewardStarProbeKoopa = NULL;
+    sMb64E2eKoopaRewardStarProbeStar = NULL;
+    sMb64E2eLakituThrowProbeFrames = 0;
+    sMb64E2eLakituThrowVisualHoldFrames = 0;
+    sMb64E2eLakituThrowProbeLakitu = NULL;
+    sMb64E2eLakituThrowProbeProjectile = NULL;
     sMb64E2eFocusLiveBullyObject = NULL;
     sMb64E2eFocusLiveFireSpinnerFlame = NULL;
     sMb64E2eFocusLiveFireSpitterObject = NULL;
@@ -7220,7 +7680,10 @@ static s32 mb64_e2e_count_lakitu_clouds(struct Object *lakitu) {
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
         struct Object *obj = &gObjectPool[i];
         if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
-            !mb64_e2e_is_lakitu_cloud_family(obj, lakitu) ||
+            obj->parentObj == NULL ||
+            obj->parentObj->parentObj != lakitu ||
+            !obj_has_behavior(obj->parentObj, bhvCloud) ||
+            !obj_has_behavior(obj, bhvCloudPart) ||
             obj->header.gfx.sharedChild == NULL ||
             (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) != 0) {
             continue;
@@ -7242,18 +7705,7 @@ static bool mb64_e2e_is_lakitu_cloud_family(struct Object *obj, struct Object *l
         obj->parentObj->parentObj == lakitu &&
         obj_has_behavior(obj->parentObj, bhvCloud) &&
         obj_has_behavior(obj, bhvCloudPart);
-    const bool isLakituCloudProxy =
-        obj->parentObj != NULL &&
-        obj->parentObj->parentObj == lakitu &&
-        obj_has_behavior(obj->parentObj, bhvCloud) &&
-        mb64_e2e_is_lakitu_cloud_proxy(obj);
-    return isLakituCloud || isLakituCloudPart || isLakituCloudProxy;
-}
-
-static bool mb64_e2e_is_lakitu_cloud_proxy(struct Object *obj) {
-    return obj != NULL &&
-        (obj_has_behavior(obj, bhvCloudPart) || obj_has_behavior(obj, bhvStaticObject)) &&
-        obj->oHomeY == MB64_E2E_LAKITU_CLOUD_PROXY_HOME_Y;
+    return isLakituCloud || isLakituCloudPart;
 }
 
 static struct Object *mb64_e2e_find_lakitu_cloud_root(struct Object *lakitu) {
@@ -7270,48 +7722,6 @@ static struct Object *mb64_e2e_find_lakitu_cloud_root(struct Object *lakitu) {
         }
     }
     return NULL;
-}
-
-static void mb64_e2e_ensure_lakitu_cloud_proxy(struct Object *lakitu) {
-    struct Object *cloud = mb64_e2e_find_lakitu_cloud_root(lakitu);
-    if (cloud == NULL) {
-        return;
-    }
-    cloud->parentObj = lakitu;
-    cloud->oAction = CLOUD_ACT_MAIN;
-    cloud->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
-    cloud->oDrawingDistance = 20000.0f;
-    cloud->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
-    cloud->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
-    cloud->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
-
-    s32 proxyCount = 0;
-    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
-        struct Object *obj = &gObjectPool[i];
-        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
-            obj->parentObj == cloud &&
-            mb64_e2e_is_lakitu_cloud_proxy(obj)) {
-            proxyCount++;
-        }
-    }
-
-    for (s32 i = proxyCount; i < MB64_E2E_LAKITU_CLOUD_PART_COUNT; i++) {
-        struct Object *proxy = spawn_object_relative_with_scale(
-            i, 0, 0, 0, MB64_E2E_LAKITU_CLOUD_PART_SCALE, cloud, MODEL_MIST, bhvCloudPart);
-        if (proxy == NULL) {
-            continue;
-        }
-        proxy->oHomeY = MB64_E2E_LAKITU_CLOUD_PROXY_HOME_Y;
-        proxy->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
-        proxy->oDrawingDistance = 20000.0f;
-        proxy->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
-        proxy->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
-        proxy->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
-        proxy->oAnimState = 3;
-        proxy->oOpacity = 255;
-        obj_set_billboard(proxy);
-        obj_update_gfx_pos_and_angle(proxy);
-    }
 }
 
 static s32 mb64_e2e_count_lakitu_cloud_family(struct Object *lakitu) {
@@ -7387,55 +7797,17 @@ static void mb64_e2e_position_lakitu_cloud_family(struct Object *lakitu) {
                 gCurrentObject = previousObject;
             }
             obj->oCloudCenterX = lakitu->oPosX;
-            obj->oCloudCenterY = lakitu->oPosY + MB64_E2E_LAKITU_CLOUD_Y_OFFSET;
-            obj->oPosX = obj->oCloudCenterX;
-            obj->oPosY = obj->oCloudCenterY;
+            obj->oCloudCenterY = lakitu->oPosY;
             obj->oPosZ = lakitu->oPosZ;
             obj->oMoveAngleYaw = lakitu->oFaceAngleYaw;
             obj->oFaceAngleYaw = lakitu->oFaceAngleYaw;
             obj_update_gfx_pos_and_angle(obj);
             mb64_e2e_move_object_graph_node_to_tail(obj);
-        } else if (obj_has_behavior(obj, bhvCloudPart) || mb64_e2e_is_lakitu_cloud_proxy(obj)) {
-            s32 partIndex = obj->oBehParams2ndByte;
-            if (partIndex < 0 || partIndex >= MB64_E2E_LAKITU_CLOUD_PART_COUNT) {
-                partIndex = 0;
-            }
-
-            f32 cameraX = sMb64E2eFocusCameraOffset[0];
-            f32 cameraZ = sMb64E2eFocusCameraOffset[2];
-            f32 cameraDist = sqrtf(sqr(cameraX) + sqr(cameraZ));
-            if (cameraDist < 1.0f) {
-                cameraX = 0.0f;
-                cameraZ = 1.0f;
-                cameraDist = 1.0f;
-            }
-            const f32 forwardX = cameraX / cameraDist;
-            const f32 forwardZ = cameraZ / cameraDist;
-            const f32 rightX = forwardZ;
-            const f32 rightZ = -forwardX;
-            const f32 side =
-                (partIndex == 1 || partIndex == 3) ? -1.0f :
-                (partIndex == 2 || partIndex == 4) ? 1.0f : 0.0f;
-            const f32 forward =
-                (partIndex == 3 || partIndex == 4) ? MB64_E2E_LAKITU_CLOUD_PART_FORWARD * 1.18f :
-                (partIndex == 0) ? MB64_E2E_LAKITU_CLOUD_PART_FORWARD * 0.82f :
-                MB64_E2E_LAKITU_CLOUD_PART_FORWARD;
-            const f32 spread = (partIndex == 3 || partIndex == 4)
-                ? MB64_E2E_LAKITU_CLOUD_PART_SPREAD * 0.62f
-                : MB64_E2E_LAKITU_CLOUD_PART_SPREAD;
-
-            obj_scale(obj, MB64_E2E_LAKITU_CLOUD_PART_SCALE);
-            obj->oAnimState = 3;
-            obj->oOpacity = 255;
-            obj->oPosX = lakitu->oPosX + side * spread * rightX + forward * forwardX;
-            obj->oPosY = lakitu->oPosY + MB64_E2E_LAKITU_CLOUD_Y_OFFSET;
-            obj->oPosZ = lakitu->oPosZ + side * spread * rightZ + forward * forwardZ;
-            obj->oMoveAngleYaw = lakitu->oFaceAngleYaw;
-            obj->oFaceAngleYaw = lakitu->oFaceAngleYaw;
-            if (mb64_e2e_is_lakitu_cloud_proxy(obj)) {
-                obj_set_model(obj, MODEL_MIST);
-                obj_set_billboard(obj);
-            }
+        } else if (obj_has_behavior(obj, bhvCloudPart)) {
+            struct Object *previousObject = gCurrentObject;
+            gCurrentObject = obj;
+            bhv_cloud_part_update();
+            gCurrentObject = previousObject;
             obj_update_gfx_pos_and_angle(obj);
             mb64_e2e_move_object_graph_node_to_tail(obj);
         } else {
@@ -7451,9 +7823,6 @@ static void mb64_e2e_force_lakitu_cloud_visible(struct Object *lakitu) {
         return;
     }
 
-    if (lakitu->header.gfx.sharedChild == NULL) {
-        obj_set_model(lakitu, MODEL_ENEMY_LAKITU);
-    }
     if (mb64_e2e_count_lakitu_cloud_family(lakitu) == 0) {
         struct Object *cloud = spawn_object_relative_with_scale(
             CLOUD_BP_LAKITU_CLOUD, 0, 0, 0, MB64_E2E_LAKITU_CLOUD_SCALE, lakitu, MODEL_MIST, bhvCloud);
@@ -7481,7 +7850,6 @@ static void mb64_e2e_force_lakitu_cloud_visible(struct Object *lakitu) {
     lakitu->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     mb64_e2e_pose_lakitu_for_focus(lakitu);
     obj_update_gfx_pos_and_angle(lakitu);
-    mb64_e2e_ensure_lakitu_cloud_proxy(lakitu);
     mb64_e2e_position_lakitu_cloud_family(lakitu);
 
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
@@ -7497,7 +7865,6 @@ static void mb64_e2e_force_lakitu_cloud_visible(struct Object *lakitu) {
         obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
         obj_update_gfx_pos_and_angle(obj);
     }
-    mb64_e2e_ensure_lakitu_cloud_proxy(lakitu);
     mb64_e2e_position_lakitu_cloud_family(lakitu);
 }
 
@@ -7509,13 +7876,15 @@ static s32 mb64_e2e_count_break_mist_particles(void) {
 static void mb64_e2e_hold_focused_lakitu(void) {
     struct Object *lakitu = sMb64E2eFocusLiveLakituObject;
     if (!sMb64E2eFocusActive ||
-        !mb64_e2e_target_matches(sMb64E2eActiveTarget, "lakitu") ||
+        (!mb64_e2e_target_matches(sMb64E2eActiveTarget, "lakitu") &&
+         !mb64_e2e_target_matches(sMb64E2eActiveTarget, "lakitu_throw")) ||
         lakitu == NULL ||
         lakitu->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
         !obj_has_behavior(lakitu, bhvEnemyLakitu)) {
         return;
     }
 
+    mb64_e2e_disable_lakitu_envfx();
     lakitu->oPosX = sMb64E2eFocusPoint[0];
     lakitu->oPosY = sMb64E2eFocusPoint[1] - MB64_E2E_LAKITU_FOCUS_Y_OFFSET;
     lakitu->oPosZ = sMb64E2eFocusPoint[2];
@@ -8143,7 +8512,7 @@ static void mb64_e2e_update_red_coin_star(void) {
 }
 
 static bool mb64_e2e_probe_koopa_reward_star(void) {
-    sMb64E2eKoopaRewardStarProbePassed = 0;
+    sMb64E2eKoopaRewardStarProbePassed = -1;
     sMb64E2eKoopaRewardStarProbeAuthoredKoopas =
         mb64_e2e_count_authored_objects(MB64_OBJECT_TYPE_KOOPA_THE_QUICK);
     sMb64E2eKoopaRewardStarProbeAdapter = 0;
@@ -8152,10 +8521,19 @@ static bool mb64_e2e_probe_koopa_reward_star(void) {
     sMb64E2eKoopaRewardStarProbeX = 0.0f;
     sMb64E2eKoopaRewardStarProbeY = 0.0f;
     sMb64E2eKoopaRewardStarProbeZ = 0.0f;
+    sMb64E2eKoopaRewardStarProbeSettled = 0;
+    sMb64E2eKoopaRewardStarProbeAction = -1;
+    sMb64E2eKoopaRewardStarProbeTimer = -1;
+    sMb64E2eKoopaRewardStarProbeSettledDistance = -1.0f;
+    sMb64E2eKoopaRewardStarProbeKoopaDistance = -1.0f;
+    sMb64E2eKoopaRewardStarProbeFrames = 0;
+    sMb64E2eKoopaRewardStarProbeKoopa = NULL;
+    sMb64E2eKoopaRewardStarProbeStar = NULL;
 
     const mb64_obj_t *authoredKoopa =
         mb64_e2e_first_authored_object(MB64_OBJECT_TYPE_KOOPA_THE_QUICK);
     if (authoredKoopa == NULL) {
+        sMb64E2eKoopaRewardStarProbePassed = 0;
         printf("[MB64_E2E] koopa reward star probe failed: no authored Koopa the Quick\n");
         return false;
     }
@@ -8167,6 +8545,7 @@ static bool mb64_e2e_probe_koopa_reward_star(void) {
         MB64_OBJECT_TYPE_KOOPA_THE_QUICK, authoredX, authoredY, authoredZ);
     Vec3f rewardPos;
     if (koopa == NULL || !mb64_objects_koopa_the_quick_reward_star_pos(koopa, rewardPos)) {
+        sMb64E2eKoopaRewardStarProbePassed = 0;
         printf("[MB64_E2E] koopa reward star probe failed: live=%d adapter=0 authored=(%u,%u,%u)\n",
                koopa != NULL, authoredKoopa->x, authoredKoopa->y, authoredKoopa->z);
         return false;
@@ -8197,30 +8576,37 @@ static bool mb64_e2e_probe_koopa_reward_star(void) {
         star->oDrawingDistance = 20000.0f;
         star->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     }
-    sMb64E2eKoopaRewardStarProbePassed =
-        sMb64E2eKoopaRewardStarProbeAuthoredKoopas > 0 &&
-        sMb64E2eKoopaRewardStarProbeAdapter == 1 &&
-        sMb64E2eKoopaRewardStarProbeStarDelta > 0 &&
-        sMb64E2eKoopaRewardStarProbeDistance >= 0.0f &&
-        sMb64E2eKoopaRewardStarProbeDistance <= 30.0f ? 1 : 0;
+    if (star == NULL) {
+        sMb64E2eKoopaRewardStarProbePassed = 0;
+        printf("[MB64_E2E] koopa reward star probe failed: reward star did not spawn\n");
+        return false;
+    }
+
+    sMb64E2eKoopaRewardStarProbeKoopa = koopa;
+    sMb64E2eKoopaRewardStarProbeStar = star;
+    sMb64E2eKoopaRewardStarProbeFrames = 1;
+    koopa->oForwardVel = 0.0f;
+    koopa->oVelY = 0.0f;
+    koopa->oDrawingDistance = 20000.0f;
+    koopa->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    koopa->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 
     vec3f_set(sMb64E2eFocusPoint,
               (koopa->oPosX + rewardPos[0]) * 0.5f,
-              koopa->oPosY + 520.0f,
+              koopa->oPosY + 220.0f,
               (koopa->oPosZ + rewardPos[2]) * 0.5f);
     vec3f_set(sMb64E2eFocusCameraOffset,
-              950.0f,
-              880.0f,
-              -1250.0f);
+              520.0f,
+              320.0f,
+              -720.0f);
     sMb64E2eForceFocusCameraOffset = true;
     sMb64E2eFocusMarioActive = false;
     sMb64E2eHideMarioForFocus = true;
     sMb64E2eFocusActive = true;
-    sMb64E2eKoopaRewardStarFocusHoldFrames = 120;
-    gOverrideFOV = 35.0f;
+    sMb64E2eKoopaRewardStarFocusHoldFrames = 0;
+    gOverrideFOV = 32.0f;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "koopa_reward_star");
-    printf("[MB64_E2E] koopa reward star probe passed=%d authored=%d adapter=%d star_delta=%d distance=%.3f reward=(%.1f,%.1f,%.1f)\n",
-           sMb64E2eKoopaRewardStarProbePassed,
+    printf("[MB64_E2E] koopa reward star probe started authored=%d adapter=%d star_delta=%d home_distance=%.3f reward=(%.1f,%.1f,%.1f)\n",
            sMb64E2eKoopaRewardStarProbeAuthoredKoopas,
            sMb64E2eKoopaRewardStarProbeAdapter,
            sMb64E2eKoopaRewardStarProbeStarDelta,
@@ -8228,7 +8614,295 @@ static bool mb64_e2e_probe_koopa_reward_star(void) {
            (double)sMb64E2eKoopaRewardStarProbeX,
            (double)sMb64E2eKoopaRewardStarProbeY,
            (double)sMb64E2eKoopaRewardStarProbeZ);
-    return sMb64E2eKoopaRewardStarProbePassed == 1;
+    return true;
+}
+
+static void mb64_e2e_update_koopa_reward_star(void) {
+    if (sMb64E2eKoopaRewardStarProbeFrames <= 0 ||
+        sMb64E2eKoopaRewardStarProbePassed >= 0) {
+        return;
+    }
+
+    sMb64E2eKoopaRewardStarProbeFrames++;
+    struct Object *koopa = sMb64E2eKoopaRewardStarProbeKoopa;
+    struct Object *star = sMb64E2eKoopaRewardStarProbeStar;
+    if (koopa == NULL || star == NULL ||
+        koopa->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+        star->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        sMb64E2eKoopaRewardStarProbePassed = 0;
+        sMb64E2eKoopaRewardStarProbeFrames = 0;
+        printf("[MB64_E2E] koopa reward star probe failed: live koopa/star disappeared before settlement\n");
+        return;
+    }
+
+    koopa->oForwardVel = 0.0f;
+    koopa->oVelY = 0.0f;
+    koopa->oDrawingDistance = 20000.0f;
+    koopa->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    koopa->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    star->oDrawingDistance = 20000.0f;
+    star->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    star->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+
+    sMb64E2eKoopaRewardStarProbeAction = star->oAction;
+    sMb64E2eKoopaRewardStarProbeTimer = star->oTimer;
+    const f32 homeDx = star->oPosX - star->oHomeX;
+    const f32 homeDy = star->oPosY - star->oHomeY;
+    const f32 homeDz = star->oPosZ - star->oHomeZ;
+    sMb64E2eKoopaRewardStarProbeSettledDistance =
+        sqrtf(homeDx * homeDx + homeDy * homeDy + homeDz * homeDz);
+    const f32 koopaDx = star->oPosX - koopa->oPosX;
+    const f32 koopaDy = star->oPosY - koopa->oPosY;
+    const f32 koopaDz = star->oPosZ - koopa->oPosZ;
+    sMb64E2eKoopaRewardStarProbeKoopaDistance =
+        sqrtf(koopaDx * koopaDx + koopaDy * koopaDy + koopaDz * koopaDz);
+
+    const bool settled =
+        star->oAction == MB64_E2E_KOOPA_REWARD_STAR_SETTLED_ACTION &&
+        star->oTimer >= MB64_E2E_KOOPA_REWARD_STAR_SETTLED_TIMER &&
+        sMb64E2eKoopaRewardStarProbeSettledDistance <=
+            MB64_E2E_KOOPA_REWARD_STAR_SETTLED_TOLERANCE;
+    if (settled) {
+        sMb64E2eKoopaRewardStarProbeSettled = 1;
+        sMb64E2eKoopaRewardStarProbePassed =
+            sMb64E2eKoopaRewardStarProbeAuthoredKoopas > 0 &&
+            sMb64E2eKoopaRewardStarProbeAdapter == 1 &&
+            sMb64E2eKoopaRewardStarProbeStarDelta > 0 &&
+            sMb64E2eKoopaRewardStarProbeDistance >= 0.0f &&
+            sMb64E2eKoopaRewardStarProbeDistance <= 30.0f ? 1 : 0;
+        sMb64E2eKoopaRewardStarProbeFrames = 0;
+        sMb64E2eKoopaRewardStarFocusHoldFrames = 240;
+        mb64_objects_set_e2e_visibility(star);
+        koopa->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+        koopa->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        printf("[MB64_E2E] koopa reward star settled passed=%d action=%d timer=%d home_distance=%.3f koopa_distance=%.3f\n",
+               sMb64E2eKoopaRewardStarProbePassed,
+               sMb64E2eKoopaRewardStarProbeAction,
+               sMb64E2eKoopaRewardStarProbeTimer,
+               (double)sMb64E2eKoopaRewardStarProbeSettledDistance,
+               (double)sMb64E2eKoopaRewardStarProbeKoopaDistance);
+    } else if (sMb64E2eKoopaRewardStarProbeFrames > MB64_E2E_KOOPA_REWARD_STAR_TIMEOUT_FRAMES) {
+        sMb64E2eKoopaRewardStarProbePassed = 0;
+        sMb64E2eKoopaRewardStarProbeFrames = 0;
+        printf("[MB64_E2E] koopa reward star probe failed to settle action=%d timer=%d home_distance=%.3f\n",
+               sMb64E2eKoopaRewardStarProbeAction,
+               sMb64E2eKoopaRewardStarProbeTimer,
+               (double)sMb64E2eKoopaRewardStarProbeSettledDistance);
+    }
+}
+
+static struct Object *mb64_e2e_find_lakitu_projectile(struct Object *lakitu) {
+    if (lakitu == NULL) {
+        return NULL;
+    }
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj->parentObj == lakitu &&
+            obj_has_behavior(obj, bhvSpiny)) {
+            return obj;
+        }
+    }
+    return NULL;
+}
+
+static bool mb64_e2e_probe_lakitu_throw(void) {
+    sMb64E2eLakituThrowProbePassed = -1;
+    sMb64E2eLakituThrowProbeAuthoredLakitus =
+        mb64_e2e_count_authored_objects(MB64_OBJECT_TYPE_LAKITU);
+    sMb64E2eLakituThrowProbeSpawned = 0;
+    sMb64E2eLakituThrowProbeBehaviorSpiny = 0;
+    sMb64E2eLakituThrowProbeExpectedModel = 0;
+    sMb64E2eLakituThrowProbeYoshiModel = 0;
+    sMb64E2eLakituThrowProbeThrownAction = 0;
+    sMb64E2eLakituThrowProbeCloudParts = 0;
+    sMb64E2eLakituThrowProbeFrames = 0;
+    sMb64E2eLakituThrowVisualHoldFrames = 0;
+    sMb64E2eLakituThrowProbeLakitu = NULL;
+    sMb64E2eLakituThrowProbeProjectile = NULL;
+
+    const mb64_obj_t *authoredLakitu =
+        mb64_e2e_first_authored_object(MB64_OBJECT_TYPE_LAKITU);
+    if (authoredLakitu == NULL || gMarioObject == NULL) {
+        sMb64E2eLakituThrowProbePassed = 0;
+        printf("[MB64_E2E] lakitu throw probe failed: authored=%d mario=%d\n",
+               authoredLakitu != NULL, gMarioObject != NULL);
+        return false;
+    }
+
+    const f32 authoredX = mb64_e2e_grid_x(authoredLakitu->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 authoredY = mb64_e2e_object_y(authoredLakitu->y);
+    const f32 authoredZ = mb64_e2e_grid_z(authoredLakitu->z) + MB64_E2E_TILE_HALF_SCALE;
+    struct Object *lakitu = mb64_objects_find_nearest_authored_type(
+        MB64_OBJECT_TYPE_LAKITU, authoredX, authoredY, authoredZ);
+    if (lakitu == NULL) {
+        sMb64E2eLakituThrowProbePassed = 0;
+        printf("[MB64_E2E] lakitu throw probe failed: no live authored Lakitu\n");
+        return false;
+    }
+
+    Vec3f stagePoint = { authoredX, authoredY, authoredZ };
+    const mb64_tile_t *stageTile = NULL;
+    if (mb64_e2e_find_lakitu_focus_floor(stagePoint, &stageTile)) {
+        mb64_e2e_set_focus_tile(stageTile);
+        lakitu->oPosX = stagePoint[0];
+        lakitu->oPosY = stagePoint[1] + MB64_E2E_LAKITU_STAGE_Y_OFFSET;
+        lakitu->oPosZ = stagePoint[2];
+    }
+    lakitu->oHomeX = lakitu->oPosX;
+    lakitu->oHomeY = lakitu->oPosY;
+    lakitu->oHomeZ = lakitu->oPosZ;
+    lakitu->oAction = ENEMY_LAKITU_ACT_MAIN;
+    lakitu->oSubAction = ENEMY_LAKITU_SUB_ACT_NO_SPINY;
+    lakitu->oEnemyLakituSpinyCooldown = 0;
+    lakitu->oEnemyLakituNumSpinies = 0;
+    lakitu->oForwardVel = 0.0f;
+    lakitu->oVelY = 0.0f;
+    lakitu->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    lakitu->oDrawingDistance = 20000.0f;
+    lakitu->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+    lakitu->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    lakitu->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+
+    Vec3f marioPoint = { lakitu->oPosX, lakitu->oPosY - 80.0f, lakitu->oPosZ + 360.0f };
+    mb64_e2e_place_mario(marioPoint);
+    lakitu->oFaceAngleYaw = obj_angle_to_object(lakitu, gMarioObject);
+    lakitu->oMoveAngleYaw = lakitu->oFaceAngleYaw;
+
+    struct Object *previousObject = gCurrentObject;
+    gCurrentObject = lakitu;
+    bhv_enemy_lakitu_update();
+    gCurrentObject = previousObject;
+
+    sMb64E2eLakituThrowProbeLakitu = lakitu;
+    sMb64E2eLakituThrowProbeProjectile = lakitu->prevObj != NULL
+        ? lakitu->prevObj
+        : mb64_e2e_find_lakitu_projectile(lakitu);
+    sMb64E2eLakituThrowProbeFrames = 1;
+    sMb64E2eFocusLiveLakituObject = lakitu;
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = true;
+    gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+    vec3f_set(sMb64E2eFocusPoint,
+              lakitu->oPosX,
+              lakitu->oPosY + MB64_E2E_LAKITU_FOCUS_Y_OFFSET,
+              lakitu->oPosZ);
+    vec3f_set(sMb64E2eFocusCameraOffset,
+              MB64_E2E_LAKITU_CAMERA_X_OFFSET,
+              MB64_E2E_LAKITU_CAMERA_Y_OFFSET,
+              MB64_E2E_LAKITU_CAMERA_Z_OFFSET);
+    sMb64E2eForceFocusCameraOffset = true;
+    sMb64E2eFocusActive = true;
+    gOverrideFOV = MB64_E2E_LAKITU_CAMERA_FOV;
+    mb64_e2e_disable_lakitu_envfx();
+    mb64_e2e_force_lakitu_cloud_visible(lakitu);
+    printf("[MB64_E2E] lakitu throw probe started authored=%d live=1 projectile=%d\n",
+           sMb64E2eLakituThrowProbeAuthoredLakitus,
+           sMb64E2eLakituThrowProbeProjectile != NULL);
+    return true;
+}
+
+static void mb64_e2e_hold_lakitu_throw_projectile(void) {
+    struct Object *lakitu = sMb64E2eLakituThrowProbeLakitu;
+    struct Object *projectile = sMb64E2eLakituThrowProbeProjectile;
+    if (!sMb64E2eFocusActive ||
+        !mb64_e2e_target_matches(sMb64E2eActiveTarget, "lakitu_throw") ||
+        lakitu == NULL || projectile == NULL ||
+        lakitu->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+        projectile->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return;
+    }
+
+    projectile->oPosX = lakitu->oPosX + MB64_E2E_LAKITU_THROW_PROJECTILE_X_OFFSET;
+    projectile->oPosY = lakitu->oPosY + MB64_E2E_LAKITU_THROW_PROJECTILE_Y_OFFSET;
+    projectile->oPosZ = lakitu->oPosZ;
+    projectile->oForwardVel = 0.0f;
+    projectile->oVelY = 0.0f;
+    projectile->oDrawingDistance = 20000.0f;
+    projectile->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+    projectile->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    projectile->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    vec3f_set(projectile->header.gfx.pos,
+              projectile->oPosX,
+              projectile->oPosY,
+              projectile->oPosZ);
+    obj_update_gfx_pos_and_angle(projectile);
+}
+
+static void mb64_e2e_update_lakitu_throw(void) {
+    if (sMb64E2eLakituThrowProbePassed == 1) {
+        if (sMb64E2eLakituThrowVisualHoldFrames > 0) {
+            sMb64E2eLakituThrowVisualHoldFrames--;
+            mb64_e2e_hold_lakitu_throw_projectile();
+        }
+        return;
+    }
+    if (sMb64E2eLakituThrowProbeFrames <= 0 ||
+        sMb64E2eLakituThrowProbePassed == 0) {
+        return;
+    }
+
+    sMb64E2eLakituThrowProbeFrames++;
+    struct Object *lakitu = sMb64E2eLakituThrowProbeLakitu;
+    struct Object *projectile = sMb64E2eLakituThrowProbeProjectile;
+    if (projectile == NULL || projectile->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        projectile = mb64_e2e_find_lakitu_projectile(lakitu);
+        sMb64E2eLakituThrowProbeProjectile = projectile;
+    }
+    if (lakitu == NULL || lakitu->activeFlags == ACTIVE_FLAG_DEACTIVATED || projectile == NULL) {
+        if (sMb64E2eLakituThrowProbeFrames > MB64_E2E_LAKITU_THROW_TIMEOUT_FRAMES) {
+            sMb64E2eLakituThrowProbePassed = 0;
+            sMb64E2eLakituThrowProbeFrames = 0;
+            printf("[MB64_E2E] lakitu throw probe failed: behavior did not spawn a projectile\n");
+        }
+        return;
+    }
+
+    sMb64E2eLakituThrowProbeSpawned = 1;
+    sMb64E2eLakituThrowProbeBehaviorSpiny = obj_has_behavior(projectile, bhvSpiny) ? 1 : 0;
+    sMb64E2eLakituThrowProbeExpectedModel =
+        mb64_objects_enemy_lakitu_projectile_uses_expected_model(projectile);
+    sMb64E2eLakituThrowProbeYoshiModel =
+        mb64_objects_enemy_lakitu_projectile_uses_yoshi_model(projectile);
+
+    if (projectile->oAction == SPINY_ACT_HELD_BY_LAKITU) {
+        lakitu->prevObj = NULL;
+        struct Object *previousObject = gCurrentObject;
+        gCurrentObject = projectile;
+        bhv_spiny_update();
+        gCurrentObject = previousObject;
+    }
+    sMb64E2eLakituThrowProbeThrownAction =
+        projectile->oAction == SPINY_ACT_THROWN_BY_LAKITU ? 1 : 0;
+    mb64_e2e_force_lakitu_cloud_visible(lakitu);
+    sMb64E2eLakituThrowProbeCloudParts = mb64_e2e_count_lakitu_clouds(lakitu);
+
+    if (sMb64E2eLakituThrowProbeThrownAction == 1) {
+        sMb64E2eLakituThrowProbePassed =
+            sMb64E2eLakituThrowProbeAuthoredLakitus > 0 &&
+            sMb64E2eLakituThrowProbeSpawned == 1 &&
+            sMb64E2eLakituThrowProbeBehaviorSpiny == 1 &&
+            sMb64E2eLakituThrowProbeExpectedModel == 1 &&
+            sMb64E2eLakituThrowProbeYoshiModel == 0 &&
+            sMb64E2eLakituThrowProbeCloudParts >= MB64_E2E_LAKITU_CLOUD_PART_COUNT ? 1 : 0;
+        sMb64E2eLakituThrowProbeFrames = 0;
+        sMb64E2eLakituThrowVisualHoldFrames = MB64_E2E_LAKITU_THROW_VISUAL_HOLD_FRAMES;
+        mb64_objects_set_e2e_visibility(lakitu);
+        mb64_e2e_force_lakitu_cloud_visible(lakitu);
+        mb64_e2e_hold_lakitu_throw_projectile();
+        printf("[MB64_E2E] lakitu throw probe passed=%d spawned=%d behavior_spiny=%d expected_model=%d yoshi_model=%d thrown=%d cloud_parts=%d\n",
+               sMb64E2eLakituThrowProbePassed,
+               sMb64E2eLakituThrowProbeSpawned,
+               sMb64E2eLakituThrowProbeBehaviorSpiny,
+               sMb64E2eLakituThrowProbeExpectedModel,
+               sMb64E2eLakituThrowProbeYoshiModel,
+               sMb64E2eLakituThrowProbeThrownAction,
+               sMb64E2eLakituThrowProbeCloudParts);
+    } else if (sMb64E2eLakituThrowProbeFrames > MB64_E2E_LAKITU_THROW_TIMEOUT_FRAMES) {
+        sMb64E2eLakituThrowProbePassed = 0;
+        sMb64E2eLakituThrowProbeFrames = 0;
+        printf("[MB64_E2E] lakitu throw probe failed: projectile never entered thrown action\n");
+    }
 }
 
 static void mb64_e2e_sample_purple_switch_hidden_boxes(void) {
@@ -8570,6 +9244,10 @@ static bool mb64_e2e_probe_breakable_secret_trigger(void) {
     sMb64E2eBreakableSecretTriggerProbeMistBefore = mb64_e2e_count_break_mist_particles();
     sMb64E2eBreakableSecretTriggerProbeMistAfter =
         sMb64E2eBreakableSecretTriggerProbeMistBefore;
+    sMb64E2eBreakableSecretTriggerProbeAnimationFrames = 0;
+    sMb64E2eBreakableSecretTriggerProbeDrawableTriangles = 0;
+    sMb64E2eBreakableSecretTriggerProbeMaxFragmentDistance = 0.0f;
+    vec3f_set(sMb64E2eBreakableSecretTriggerProbeBoxPosition, 0.0f, 0.0f, 0.0f);
     sMb64E2eBreakableSecretTriggerProbeBox = NULL;
 
     const mb64_obj_t *authored = mb64_e2e_find_breakable_secret_box_authored();
@@ -8602,6 +9280,8 @@ static bool mb64_e2e_probe_breakable_secret_trigger(void) {
     sMb64E2eBreakableSecretTriggerProbeBoxActiveAfter = 1;
     sMb64E2eBreakableSecretTriggerProbeCorkVisualBefore =
         mb64_objects_uses_cork_box_visual(box) ? 1 : 0;
+    vec3f_set(sMb64E2eBreakableSecretTriggerProbeBoxPosition,
+              box->oPosX, box->oPosY, box->oPosZ);
 
     mb64_e2e_restore_mario_state();
     Vec3f pos = { box->oPosX - 220.0f, box->oPosY + 90.0f, box->oPosZ + 220.0f };
@@ -8657,6 +9337,35 @@ static void mb64_e2e_update_breakable_secret_trigger(void) {
         sMb64E2eBreakableSecretTriggerProbeMistAfter = mistNow;
     }
 
+    s32 drawableTriangles = 0;
+    f32 maxFragmentDistance = 0.0f;
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *fragment = &gObjectPool[i];
+        if (fragment->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            !obj_has_behavior(fragment, bhvBreakBoxTriangle) ||
+            fragment->header.gfx.sharedChild == NULL ||
+            (fragment->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) == 0 ||
+            (fragment->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) != 0) {
+            continue;
+        }
+        drawableTriangles++;
+        const f32 dx = fragment->oPosX - sMb64E2eBreakableSecretTriggerProbeBoxPosition[0];
+        const f32 dz = fragment->oPosZ - sMb64E2eBreakableSecretTriggerProbeBoxPosition[2];
+        const f32 distance = sqrtf(dx * dx + dz * dz);
+        if (distance > maxFragmentDistance) {
+            maxFragmentDistance = distance;
+        }
+    }
+    if (drawableTriangles > 0) {
+        sMb64E2eBreakableSecretTriggerProbeAnimationFrames++;
+    }
+    if (drawableTriangles > sMb64E2eBreakableSecretTriggerProbeDrawableTriangles) {
+        sMb64E2eBreakableSecretTriggerProbeDrawableTriangles = drawableTriangles;
+    }
+    if (maxFragmentDistance > sMb64E2eBreakableSecretTriggerProbeMaxFragmentDistance) {
+        sMb64E2eBreakableSecretTriggerProbeMaxFragmentDistance = maxFragmentDistance;
+    }
+
     const bool passed =
         sMb64E2eBreakableSecretTriggerProbeCounterBefore >= 0 &&
         sMb64E2eBreakableSecretTriggerProbeCounterAfter ==
@@ -8669,7 +9378,13 @@ static void mb64_e2e_update_breakable_secret_trigger(void) {
                 MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_TRIANGLES &&
         sMb64E2eBreakableSecretTriggerProbeMistAfter >=
             sMb64E2eBreakableSecretTriggerProbeMistBefore +
-                MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_MIST;
+                MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_MIST &&
+        sMb64E2eBreakableSecretTriggerProbeAnimationFrames >=
+            MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_ANIMATION_FRAMES &&
+        sMb64E2eBreakableSecretTriggerProbeDrawableTriangles >=
+            MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_DRAWABLE_TRIANGLES &&
+        sMb64E2eBreakableSecretTriggerProbeMaxFragmentDistance >=
+            MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_FRAGMENT_DISTANCE;
     if (passed) {
         sMb64E2eBreakableSecretTriggerProbePassed = 1;
     } else if (--sMb64E2eBreakableSecretTriggerProbeFrames <= 0) {
@@ -8677,7 +9392,7 @@ static void mb64_e2e_update_breakable_secret_trigger(void) {
     }
 
     if (sMb64E2eBreakableSecretTriggerProbePassed >= 0) {
-        printf("[MB64_E2E] breakable secret trigger probe passed=%d counter=%d->%d locked_before=%d live_triggers=%d owner_imbue=%d box_active=%d cork_visual=%d triangles=%d->%d mist=%d->%d\n",
+        printf("[MB64_E2E] breakable secret trigger probe passed=%d counter=%d->%d locked_before=%d live_triggers=%d owner_imbue=%d box_active=%d cork_visual=%d triangles=%d->%d mist=%d->%d animation_frames=%d drawable_triangles=%d max_fragment_distance=%.1f\n",
                sMb64E2eBreakableSecretTriggerProbePassed,
                sMb64E2eBreakableSecretTriggerProbeCounterBefore,
                sMb64E2eBreakableSecretTriggerProbeCounterAfter,
@@ -8689,7 +9404,10 @@ static void mb64_e2e_update_breakable_secret_trigger(void) {
                sMb64E2eBreakableSecretTriggerProbeTrianglesBefore,
                sMb64E2eBreakableSecretTriggerProbeTrianglesAfter,
                sMb64E2eBreakableSecretTriggerProbeMistBefore,
-               sMb64E2eBreakableSecretTriggerProbeMistAfter);
+               sMb64E2eBreakableSecretTriggerProbeMistAfter,
+               sMb64E2eBreakableSecretTriggerProbeAnimationFrames,
+               sMb64E2eBreakableSecretTriggerProbeDrawableTriangles,
+               (double)sMb64E2eBreakableSecretTriggerProbeMaxFragmentDistance);
     }
 }
 
@@ -8703,6 +9421,9 @@ static bool mb64_e2e_probe_star_collection(void) {
     sMb64E2eStarCollectionProbeCollectedAfter = -1;
     sMb64E2eStarCollectionProbeCountBefore = -1;
     sMb64E2eStarCollectionProbeCountAfter = -1;
+    sMb64E2eStarCollectionProbeMaskAfterLo = 0;
+    sMb64E2eStarCollectionProbeMaskAfterHi = 0;
+    sMb64E2eStarCollectionProbeMarioStarsAfter = -1;
     sMb64E2eStarCollectionProbeVanillaFlagsBefore =
         (s32)save_file_get_star_flags(gCurrSaveFileNum - 1, gCurrCourseNum - 1);
     sMb64E2eStarCollectionProbeVanillaFlagsAfter =
@@ -8780,6 +9501,10 @@ static void mb64_e2e_update_star_collection(void) {
         sMb64E2eStarCollectionProbeStarIndex >= 0 &&
         mb64_integration_star_is_collected((u8)sMb64E2eStarCollectionProbeStarIndex) ? 1 : 0;
     sMb64E2eStarCollectionProbeCountAfter = mb64_integration_collected_star_count();
+    const u64 collectedMask = mb64_integration_collected_star_mask();
+    sMb64E2eStarCollectionProbeMaskAfterLo = (u32)(collectedMask & 0xFFFFFFFFu);
+    sMb64E2eStarCollectionProbeMaskAfterHi = (u32)(collectedMask >> 32);
+    sMb64E2eStarCollectionProbeMarioStarsAfter = gMarioStates[0].numStars;
     sMb64E2eStarCollectionProbeVanillaFlagsAfter =
         (s32)save_file_get_star_flags(gCurrSaveFileNum - 1, gCurrCourseNum - 1);
     sMb64E2eStarCollectionProbeVanillaFlagsUnchanged =
@@ -8797,6 +9522,7 @@ static void mb64_e2e_update_star_collection(void) {
         sMb64E2eStarCollectionProbeCollectedBefore == 0 &&
         sMb64E2eStarCollectionProbeCollectedAfter == 1 &&
         sMb64E2eStarCollectionProbeCountAfter == sMb64E2eStarCollectionProbeCountBefore + 1 &&
+        sMb64E2eStarCollectionProbeMarioStarsAfter == sMb64E2eStarCollectionProbeCountAfter &&
         sMb64E2eStarCollectionProbeVanillaFlagsUnchanged == 1 &&
         sMb64E2eStarCollectionProbeInteractResult == 1 &&
         sMb64E2eStarCollectionProbeMarioAction == ACT_STAR_DANCE_NO_EXIT &&
@@ -10166,6 +10892,22 @@ static bool mb64_e2e_probe_onoff_block_collision(void) {
     }
 
     struct Object *block = sMb64E2eOnOffBlockProbeBlock;
+    f32 stageX = block->oPosX;
+    f32 stageY = block->oPosY;
+    f32 stageZ = block->oPosZ;
+    mb64_collision_last_spawn_pos(&stageX, &stageY, &stageZ);
+    block->oPosX = stageX - 320.0f;
+    block->oPosY = stageY + 5000.0f;
+    block->oPosZ = stageZ - 480.0f;
+    block->oHomeX = block->oPosX;
+    block->oHomeY = block->oPosY;
+    block->oHomeZ = block->oPosZ;
+    block->oDrawingDistance = 20000.0f;
+    block->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+    block->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    block->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    obj_update_gfx_pos_and_angle(block);
+    mb64_objects_set_e2e_visibility(block);
     sMb64E2eOnOffBlockProbeBlockX = block->oPosX;
     sMb64E2eOnOffBlockProbeBlockY = block->oPosY;
     sMb64E2eOnOffBlockProbeBlockZ = block->oPosZ;
@@ -10186,7 +10928,8 @@ static bool mb64_e2e_probe_onoff_block_collision(void) {
 
     vec3f_set(sMb64E2eFocusPoint, block->oPosX, block->oPosY + 140.0f, block->oPosZ);
     vec3f_set(sMb64E2eFocusMarioPoint, pos[0], pos[1], pos[2]);
-    vec3f_set(sMb64E2eFocusCameraOffset, 560.0f, 300.0f, 660.0f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 760.0f, 420.0f, 980.0f);
+    sMb64E2eForceFocusCameraOffset = true;
     sMb64E2eFocusMarioActive = true;
     sMb64E2eFocusMarioPlaced = true;
     sMb64E2eHideMarioForFocus = false;
@@ -10423,6 +11166,13 @@ static void mb64_e2e_reset_bullet_bill_cannon_probe(void) {
     sMb64E2eBulletBillCannonProbeX = 0.0f;
     sMb64E2eBulletBillCannonProbeY = 0.0f;
     sMb64E2eBulletBillCannonProbeZ = 0.0f;
+    sMb64E2eBulletBillCannonProbeStandY = 0.0f;
+    sMb64E2eBulletBillCannonProbeMaxYDrift = 0.0f;
+    sMb64E2eBulletBillCannonProbeStableFrames = 0;
+    sMb64E2eBulletBillCannonProbePlatformLossFrames = 0;
+    sMb64E2eBulletBillCannonProbeAuthoredCount =
+        mb64_e2e_count_authored_objects(MB64_OBJECT_TYPE_BULLET_BILL);
+    sMb64E2eBulletBillCannonProbeStaged = 0;
     sMb64E2eBulletBillCannonProbeFrames = 0;
     sMb64E2eBulletBillCannonProbeObject = NULL;
 }
@@ -10546,6 +11296,7 @@ static bool mb64_e2e_start_bullet_bill_cannon_probe(struct Object *cannon, const
         mb64_e2e_place_mario_exact(standPos, cannon->oFaceAngleYaw);
         mb64_e2e_seed_grounded_mario_state(floor, floorHeight);
         set_mario_action(gMarioState, ACT_IDLE, 0);
+        sMb64E2eBulletBillCannonProbeStandY = gMarioState->pos[1];
     }
     mb64_e2e_sample_bullet_bill_cannon_probe();
 
@@ -10572,6 +11323,60 @@ static bool mb64_e2e_start_bullet_bill_cannon_probe(struct Object *cannon, const
     return true;
 }
 
+static bool mb64_e2e_stage_bullet_bill_cannon_probe(const char *target) {
+    Vec3f stagePoint = { 0.0f, 0.0f, 0.0f };
+    const mb64_tile_t *stageTile = NULL;
+    if (!mb64_e2e_find_dry_open_focus_floor(stagePoint, &stageTile)) {
+        return false;
+    }
+
+    const u16 model = smlua_model_util_load(E_MODEL_MB64_BILL_MAKER);
+    struct Object *cannon = spawn_object_abs_with_rot(
+        gMarioObject,
+        0,
+        model,
+        bhvMb64BulletBillCannon,
+        (s16)stagePoint[0],
+        (s16)(stagePoint[1] + MB64_E2E_TILE_HALF_SCALE),
+        (s16)stagePoint[2],
+        0,
+        0,
+        0);
+    if (cannon == NULL) {
+        return false;
+    }
+
+    const mb64_bullet_bill_config_t *config = mb64_bullet_bill_config();
+    cannon->oHomeX = cannon->oPosX;
+    cannon->oHomeY = cannon->oPosY;
+    cannon->oHomeZ = cannon->oPosZ;
+    cannon->oMb64AuthoredType = MB64_OBJECT_TYPE_BULLET_BILL;
+    cannon->collisionData = (Collision *)segmented_to_virtual(blaster_collision);
+    cannon->oFlags |= OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE;
+    if (config->cannon_exact_tile_size) {
+        cannon->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
+    }
+    cannon->oCollisionDistance = config->cannon_collision_distance;
+    cannon->oDrawingDistance = 20000.0f;
+    cannon->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    cannon->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    obj_scale(cannon, 1.0f);
+    obj_update_gfx_pos_and_angle(cannon);
+    mb64_e2e_set_focus_tile(stageTile);
+
+    if (!mb64_e2e_start_bullet_bill_cannon_probe(cannon, target)) {
+        return false;
+    }
+    sMb64E2eBulletBillCannonProbeStaged = 1;
+    printf("[MB64_E2E] staged bullet bill cannon probe authored_count=%d level=%s cannon=(%.1f,%.1f,%.1f)\n",
+           sMb64E2eBulletBillCannonProbeAuthoredCount,
+           mb64_integration_loaded_path(),
+           (double)cannon->oPosX,
+           (double)cannon->oPosY,
+           (double)cannon->oPosZ);
+    return true;
+}
+
 static void mb64_e2e_update_bullet_bill_cannon_probe(void) {
     if (sMb64E2eBulletBillCannonProbeFrames <= 0 ||
         sMb64E2eBulletBillCannonProbePassed >= 0) {
@@ -10582,25 +11387,60 @@ static void mb64_e2e_update_bullet_bill_cannon_probe(void) {
     if (cannon == NULL || cannon->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
         sMb64E2eBulletBillCannonProbePassed = 0;
     } else {
-        mb64_e2e_force_load_bullet_bill_cannon_collision(cannon);
         mb64_e2e_sample_bullet_bill_cannon_probe();
 
+        struct Surface *floor = NULL;
+        const f32 floorHeight = find_floor(
+            gMarioState->pos[0], gMarioState->pos[1] + 160.0f,
+            gMarioState->pos[2], &floor);
+        const bool standingOnCannon = floor != NULL && floor->object == cannon &&
+            gMarioObject->platform == cannon &&
+            absf(gMarioState->pos[1] - floorHeight) <= 4.0f;
+        const f32 yDrift = absf(
+            gMarioState->pos[1] - sMb64E2eBulletBillCannonProbeStandY);
+        if (yDrift > sMb64E2eBulletBillCannonProbeMaxYDrift) {
+            sMb64E2eBulletBillCannonProbeMaxYDrift = yDrift;
+        }
+        if (standingOnCannon) {
+            sMb64E2eBulletBillCannonProbeStableFrames++;
+        } else {
+            if (sMb64E2eBulletBillCannonProbePlatformLossFrames == 0) {
+                fprintf(stderr, "[MB64_E2E] bullet bill cannon first platform loss surfaces=%u floor=%p floor_object=%p platform=%p mario=(%.1f,%.1f,%.1f) floor_height=%.1f action=0x%x cannon_flags=0x%x cannon_active=0x%x\n",
+                       cannon->numSurfaces,
+                       (void *)floor,
+                       floor != NULL ? (void *)floor->object : NULL,
+                       (void *)gMarioObject->platform,
+                       (double)gMarioState->pos[0],
+                       (double)gMarioState->pos[1],
+                       (double)gMarioState->pos[2],
+                       (double)floorHeight,
+                       gMarioState->action,
+                       cannon->oFlags,
+                       cannon->activeFlags);
+                fflush(stderr);
+            }
+            sMb64E2eBulletBillCannonProbePlatformLossFrames++;
+        }
+
         const bool distanceMatches =
-            absf(sMb64E2eBulletBillCannonProbeCollisionDistance - MB64_E2E_TILE_HALF_SCALE) <= 0.5f;
-        if (sMb64E2eBulletBillCannonProbeExactTile == 1 &&
+            absf(sMb64E2eBulletBillCannonProbeCollisionDistance -
+                 mb64_bullet_bill_config()->cannon_collision_distance) <= 0.5f;
+        if (--sMb64E2eBulletBillCannonProbeFrames <= 0 &&
+            sMb64E2eBulletBillCannonProbeExactTile ==
+                (mb64_bullet_bill_config()->cannon_exact_tile_size ? 1 : 0) &&
             distanceMatches &&
             sMb64E2eBulletBillCannonProbeSurfaces > 0 &&
-            (sMb64E2eBulletBillCannonProbeFloorIsCannon ||
-             sMb64E2eBulletBillCannonProbePlatformIsCannon) &&
-            sMb64E2eBulletBillCannonProbeFloorGap <= 40.0f) {
+            sMb64E2eBulletBillCannonProbeStableFrames >= 40 &&
+            sMb64E2eBulletBillCannonProbePlatformLossFrames == 0 &&
+            sMb64E2eBulletBillCannonProbeMaxYDrift <= 4.0f) {
             sMb64E2eBulletBillCannonProbePassed = 1;
-        } else if (--sMb64E2eBulletBillCannonProbeFrames <= 0) {
+        } else if (sMb64E2eBulletBillCannonProbeFrames <= 0) {
             sMb64E2eBulletBillCannonProbePassed = 0;
         }
     }
 
     if (sMb64E2eBulletBillCannonProbePassed >= 0) {
-        printf("[MB64_E2E] bullet bill cannon probe passed=%d exact=%d surfaces=%d floor=%d platform=%d surface=%d collision_distance=%.1f gap=%.1f cannon=(%.1f,%.1f,%.1f)\n",
+        printf("[MB64_E2E] bullet bill cannon probe passed=%d exact=%d surfaces=%d floor=%d platform=%d surface=%d collision_distance=%.1f gap=%.1f stable=%d loss=%d max_y_drift=%.1f cannon=(%.1f,%.1f,%.1f)\n",
                sMb64E2eBulletBillCannonProbePassed,
                sMb64E2eBulletBillCannonProbeExactTile,
                sMb64E2eBulletBillCannonProbeSurfaces,
@@ -10609,6 +11449,9 @@ static void mb64_e2e_update_bullet_bill_cannon_probe(void) {
                sMb64E2eBulletBillCannonProbeSurfaceType,
                (double)sMb64E2eBulletBillCannonProbeCollisionDistance,
                (double)sMb64E2eBulletBillCannonProbeFloorGap,
+               sMb64E2eBulletBillCannonProbeStableFrames,
+               sMb64E2eBulletBillCannonProbePlatformLossFrames,
+               (double)sMb64E2eBulletBillCannonProbeMaxYDrift,
                (double)sMb64E2eBulletBillCannonProbeX,
                (double)sMb64E2eBulletBillCannonProbeY,
                (double)sMb64E2eBulletBillCannonProbeZ);
@@ -12239,7 +13082,7 @@ static bool mb64_e2e_probe_death_bubble(void) {
     sMb64E2eDeathBubbleProbeSharedChild = 0;
     sMb64E2eDeathBubbleProbeSharedChildType = -1;
     sMb64E2eDeathBubbleProbeScale = 0.0f;
-    sMb64E2eDeathBubbleProbeFrames = 240;
+    sMb64E2eDeathBubbleProbeFrames = MB64_E2E_DEATH_BUBBLE_VISUAL_HOLD_FRAMES;
     sMb64E2eDeathBubbleProbeVisibleFrames = 0;
     sMb64E2eDeathBubbleProbeLogged = 0;
 
@@ -14837,7 +15680,8 @@ static bool mb64_e2e_focus_hidden_star_gate(const char *target) {
     return true;
 }
 
-static bool mb64_e2e_find_open_focus_floor(Vec3f outPos, const mb64_tile_t **outTile) {
+static bool mb64_e2e_find_open_focus_floor_internal(
+    Vec3f outPos, const mb64_tile_t **outTile, bool requireDry) {
     if (gMb64Level == NULL || gMb64Level->tiles == NULL || outPos == NULL) {
         return false;
     }
@@ -14859,6 +15703,10 @@ static bool mb64_e2e_find_open_focus_floor(Vec3f outPos, const mb64_tile_t **out
         const f32 floorY = find_floor(x, mb64_e2e_grid_y(tile->y + 2), z, &floor);
         if (floor == NULL || floorY < -10000.0f ||
             absf(floorY - mb64_e2e_grid_y(tile->y + 1)) > 80.0f) {
+            continue;
+        }
+        const f32 waterY = mb64_collision_find_water_level(x, floorY + 180.0f, z);
+        if (requireDry && waterY > floorY + 80.0f) {
             continue;
         }
 
@@ -14885,6 +15733,14 @@ static bool mb64_e2e_find_open_focus_floor(Vec3f outPos, const mb64_tile_t **out
         *outTile = bestTile;
     }
     return true;
+}
+
+static bool mb64_e2e_find_open_focus_floor(Vec3f outPos, const mb64_tile_t **outTile) {
+    return mb64_e2e_find_open_focus_floor_internal(outPos, outTile, false);
+}
+
+static bool mb64_e2e_find_dry_open_focus_floor(Vec3f outPos, const mb64_tile_t **outTile) {
+    return mb64_e2e_find_open_focus_floor_internal(outPos, outTile, true);
 }
 
 static bool mb64_e2e_lakitu_tile_near_visual_occluder(const mb64_tile_t *tile) {
@@ -15802,10 +16658,19 @@ static void mb64_e2e_focus_object(void) {
     if (sMb64E2eKoopaRewardStarFocusHoldFrames > 0 &&
         mb64_e2e_target_matches(sMb64E2eActiveTarget, "koopa_reward_star")) {
         sMb64E2eKoopaRewardStarFocusHoldFrames--;
+        if (sMb64E2eKoopaRewardStarProbeStar != NULL &&
+            sMb64E2eKoopaRewardStarProbeKoopa != NULL &&
+            sMb64E2eKoopaRewardStarProbeStar->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            sMb64E2eKoopaRewardStarProbeKoopa->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+            mb64_objects_set_e2e_visibility(sMb64E2eKoopaRewardStarProbeStar);
+            sMb64E2eKoopaRewardStarProbeKoopa->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            sMb64E2eKoopaRewardStarProbeKoopa->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        }
         return;
     }
     if (sMb64E2eFocusActive && target != NULL && target[0] != '\0' &&
         (strncmp(sMb64E2eActiveTarget, target, sizeof(sMb64E2eActiveTarget)) != 0)) {
+        mb64_e2e_restore_lakitu_envfx();
         sMb64E2eFocusActive = false;
         sMb64E2eFocusMarioActive = false;
         sMb64E2eHideMarioForFocus = false;
@@ -15893,6 +16758,12 @@ static void mb64_e2e_focus_object(void) {
     }
 
     if (mb64_e2e_focus_hill_sand_clipping(target)) {
+        return;
+    }
+
+    if (target != NULL && strcmp(target, "bullet_bill_maker") == 0 &&
+        mb64_e2e_find_focus_object(target) == NULL &&
+        mb64_e2e_stage_bullet_bill_cannon_probe(target)) {
         return;
     }
 
@@ -16140,6 +17011,7 @@ static void mb64_e2e_focus_object(void) {
     f32 focusY = mb64_e2e_grid_y(focus->y) + 120.0f;
     f32 focusZ = mb64_e2e_grid_z(focus->z) + MB64_E2E_TILE_HALF_SCALE;
     if (focus->type == MB64_OBJECT_TYPE_LAKITU) {
+        mb64_e2e_disable_lakitu_envfx();
         const f32 authoredFocusX = focusX;
         const f32 authoredFocusY = mb64_e2e_object_y(focus->y);
         const f32 authoredFocusZ = focusZ;
@@ -16418,8 +17290,12 @@ static void mb64_e2e_focus_object(void) {
             MB64_OBJECT_TYPE_RFBOX, focusX, mb64_e2e_object_y(focus->y), focusZ);
         if (liveRfbox != NULL) {
             f32 stageX = focusX;
-            f32 stageY = mb64_e2e_object_y(focus->y) + 900.0f;
+            f32 stageY = mb64_e2e_object_y(focus->y);
             f32 stageZ = focusZ;
+            mb64_collision_last_spawn_pos(&stageX, &stageY, &stageZ);
+            stageX -= 320.0f;
+            stageY += 5000.0f;
+            stageZ -= 480.0f;
             liveRfbox->oPosX = stageX;
             liveRfbox->oPosY = stageY;
             liveRfbox->oPosZ = stageZ;
@@ -16447,10 +17323,9 @@ static void mb64_e2e_focus_object(void) {
             gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        Vec3f desiredOffset = { 620.0f, 260.0f, 900.0f };
-        mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, desiredOffset);
+        vec3f_set(sMb64E2eFocusCameraOffset, 760.0f, 420.0f, 980.0f);
         sMb64E2eForceFocusCameraOffset = true;
-        gOverrideFOV = 38.0f;
+        gOverrideFOV = 45.0f;
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
         mb64_e2e_schedule_focus_ack(target, 30);
@@ -16514,6 +17389,16 @@ static void mb64_e2e_focus_object(void) {
             liveSwitch->oTimer = 10;
         }
         if (liveBox != NULL) {
+            f32 spawnX = focusX;
+            f32 spawnY = authoredY;
+            f32 spawnZ = focusZ;
+            mb64_collision_last_spawn_pos(&spawnX, &spawnY, &spawnZ);
+            liveBox->oPosX = spawnX - 320.0f;
+            liveBox->oPosY = spawnY + 5000.0f;
+            liveBox->oPosZ = spawnZ - 480.0f;
+            liveBox->oHomeX = liveBox->oPosX;
+            liveBox->oHomeY = liveBox->oPosY;
+            liveBox->oHomeZ = liveBox->oPosZ;
             liveBox->oHiddenObjectUnkF4 = liveSwitch;
             liveBox->oAction = 1;
             liveBox->oTimer = 10;
@@ -16537,16 +17422,19 @@ static void mb64_e2e_focus_object(void) {
             gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        vec3f_set(sMb64E2eFocusCameraOffset, 700.0f, 280.0f, 760.0f);
+        vec3f_set(sMb64E2eFocusCameraOffset, 760.0f, 420.0f, 980.0f);
         sMb64E2eForceFocusCameraOffset = true;
-        gOverrideFOV = 34.0f;
+        gOverrideFOV = 45.0f;
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
         mb64_e2e_schedule_focus_ack(target, 4);
-        printf("[MB64_E2E] focused purple switch hidden box type=%u bparam=%u grid=(%u,%u,%u) live_box=%d live_switch=%d camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
+        printf("[MB64_E2E] focused purple switch hidden box type=%u bparam=%u grid=(%u,%u,%u) live_box=%d live_switch=%d staged=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                liveBox != NULL,
                liveSwitch != NULL,
+               liveBox != NULL ? (double)liveBox->oPosX : (double)focusX,
+               liveBox != NULL ? (double)liveBox->oPosY : (double)authoredY,
+               liveBox != NULL ? (double)liveBox->oPosZ : (double)focusZ,
                (double)focusX, (double)focusY, (double)focusZ,
                (double)sMb64E2eFocusCameraOffset[0],
                (double)sMb64E2eFocusCameraOffset[1],
@@ -17533,12 +18421,18 @@ void mb64_e2e_before_area_update(void) {
 
 void mb64_e2e_after_area_update(void) {
     mb64_e2e_apply_god_mode();
+    mb64_e2e_update_network_shell_probe();
+    mb64_e2e_update_network_green_coin_probe();
     mb64_e2e_hold_exclamation_box_content_box();
     mb64_e2e_hold_exclamation_box_content_cap();
     mb64_e2e_hold_death_bubble_probe();
     mb64_e2e_hold_secret_star_visual(true);
+    mb64_e2e_update_koopa_reward_star();
+    mb64_e2e_update_lakitu_throw();
     mb64_e2e_hold_focused_lakitu();
+    mb64_e2e_hold_lakitu_throw_projectile();
     mb64_e2e_hold_focused_coin_visual();
+    mb64_e2e_update_bullet_bill_cannon_probe();
     mb64_e2e_debug_pose_apply_replay();
 }
 

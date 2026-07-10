@@ -320,6 +320,57 @@ static const struct DjuiFont sDjuiFontSpecial = {
     .char_width           = djui_font_special_char_width,
 };
 
+  //////////////////////////////////////////////
+ // font 7 (high-resolution monospace font) //
+//////////////////////////////////////////////
+
+#define DJUI_MONO_FIRST_CHAR '!'
+#define DJUI_MONO_LAST_CHAR  '~'
+#define DJUI_MONO_COLUMNS    32
+#define DJUI_MONO_CELL_SIZE  32
+
+static void djui_font_mono_render_char(const char* text) {
+    u8 c = (u8) *text;
+    if (c == ' ') { return; }
+    if (c < DJUI_MONO_FIRST_CHAR || c > DJUI_MONO_LAST_CHAR) {
+        c = '?';
+    }
+
+    u32 index = c - DJUI_MONO_FIRST_CHAR;
+    u32 tx = index % DJUI_MONO_COLUMNS;
+    u32 ty = index / DJUI_MONO_COLUMNS;
+    extern ALIGNED8 const Texture texture_font_mono[];
+    djui_gfx_render_texture_tile_font(
+        texture_font_mono,
+        1024,
+        128,
+        G_IM_FMT_RGBA,
+        G_IM_SIZ_32b,
+        tx * DJUI_MONO_CELL_SIZE,
+        ty * DJUI_MONO_CELL_SIZE,
+        DJUI_MONO_CELL_SIZE,
+        DJUI_MONO_CELL_SIZE
+    );
+}
+
+static f32 djui_font_mono_char_width(UNUSED const char* text) {
+    return 0.625f;
+}
+
+static const struct DjuiFont sDjuiFontMono = {
+    .charWidth            = 0.625f,
+    .charHeight           = 1.0f,
+    .lineHeight           = 0.75f,
+    .xOffset              = 0.0f,
+    .yOffset              = 0.0f,
+    .defaultFontScale     = 32.0f,
+    .textBeginDisplayList = NULL,
+    .render_begin         = djui_gfx_render_texture_tile_font_begin,
+    .render_char          = djui_font_mono_render_char,
+    .render_end           = djui_gfx_render_texture_tile_font_end,
+    .char_width           = djui_font_mono_char_width,
+};
+
   ///////////////
  // font list //
 ///////////////
@@ -331,5 +382,6 @@ const struct DjuiFont* gDjuiFonts[] = {
     &sDjuiFontAliased,
     &sDjuiFontCustomHud,
     &sDjuiFontCustomHudRecolor,
-    &sDjuiFontSpecial
+    &sDjuiFontSpecial,
+    &sDjuiFontMono
 };

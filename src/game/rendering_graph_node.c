@@ -74,7 +74,7 @@ static s32 mb64_is_allowed_render_object(void) {
     if (mb64_is_player_render_object()) {
         return TRUE;
     }
-    return mb64_objects_is_spawned(gCurGraphNodeProcessingObject);
+    return mb64_objects_is_render_allowed(gCurGraphNodeProcessingObject);
 }
 
 f32 gProjectionMaxNearValue = 5;

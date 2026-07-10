@@ -89,6 +89,7 @@
 #include "mb64_collision.h"
 #include "mb64_e2e.h"
 #include "mb64_integration.h"
+#include "mb64_network.h"
 #include "mb64_tile_types.h"
 #include "mb64_units.h"
 
@@ -97,9 +98,6 @@
 #endif
 
 #define MB64_INTERACT_NONE 0
-#define MB64_OBJECT_SYNC_ID_BASE 2048
-#define MB64_OBJECT_SYNC_ID_LIMIT (SYNC_ID_BLOCK_SIZE - 1)
-#define MB64_OBJECT_SYNC_DISTANCE 12000.0f
 #define MB64_THWOMP_DROP_STAR_HEIGHT 384.0f
 #define MB64_THWOMP_E2E_DEATH_PLANE_OFFSET_Y 25.0f
 
@@ -349,6 +347,8 @@ static struct Object *sSpawnedObjects[MB64_OBJECT_LIMIT];
 static enum ModelExtendedId sSpawnedObjectVisualModels[MB64_OBJECT_LIMIT];
 static const BehaviorScript *sSpawnedObjectExpectedBehaviors[MB64_OBJECT_LIMIT];
 static s32 sSpawnedObjectExpectedTypes[MB64_OBJECT_LIMIT];
+static u32 sSpawnedObjectInitialSyncIds[MB64_OBJECT_LIMIT];
+static bool sSpawnedObjectNetworkFinalizeFailureLogged[MB64_OBJECT_LIMIT];
 static u32 sSpawnedObjectCount = 0;
 static struct Object *sRuntimeCoinVisualObjects[OBJECT_POOL_CAPACITY];
 static enum ModelExtendedId sRuntimeCoinVisualModels[OBJECT_POOL_CAPACITY];
@@ -510,6 +510,7 @@ enum {
     MB64_TRACKED_OBJECT_EXCLAMATION_BOX_CONTENT = -3,
     MB64_TRACKED_OBJECT_RUNTIME_COIN = -4,
     MB64_TRACKED_OBJECT_RUNTIME_BLUE_COIN = -5,
+    MB64_TRACKED_OBJECT_BULLET_BILL_CHILD = -6,
 };
 
 static const char *mb64_imbue_name(u8 imbue) {
@@ -1061,10 +1062,15 @@ static void mb64_track_spawned_object(struct Object *obj, enum ModelExtendedId v
     if (obj == NULL || sSpawnedObjectCount >= MB64_OBJECT_LIMIT) {
         return;
     }
+    (void)mb64_network_prepare_initial_object(obj);
     sSpawnedObjects[sSpawnedObjectCount] = obj;
     sSpawnedObjectVisualModels[sSpawnedObjectCount] = visualModel;
     sSpawnedObjectExpectedBehaviors[sSpawnedObjectCount] = expectedBehavior;
     sSpawnedObjectExpectedTypes[sSpawnedObjectCount] = expectedType;
+    sSpawnedObjectInitialSyncIds[sSpawnedObjectCount] =
+        obj->oSyncID >= MB64_NETWORK_INITIAL_SYNC_ID_BASE &&
+        obj->oSyncID <= MB64_NETWORK_INITIAL_SYNC_ID_LIMIT ? obj->oSyncID : 0;
+    sSpawnedObjectNetworkFinalizeFailureLogged[sSpawnedObjectCount] = false;
     sSpawnedObjectCount++;
 }
 
@@ -1076,6 +1082,8 @@ static void mb64_clear_spawned_object_slot(u32 index) {
     sSpawnedObjectVisualModels[index] = E_MODEL_NONE;
     sSpawnedObjectExpectedBehaviors[index] = NULL;
     sSpawnedObjectExpectedTypes[index] = 0;
+    sSpawnedObjectInitialSyncIds[index] = 0;
+    sSpawnedObjectNetworkFinalizeFailureLogged[index] = false;
 }
 
 static bool mb64_tracked_object_matches(u32 index) {
@@ -1284,6 +1292,43 @@ int mb64_objects_koopa_the_quick_reward_star_pos(struct Object *koopa, Vec3f out
               koopa->oPosY + 400.0f,
               koopa->oPosZ + coss(koopa->oFaceAngleYaw) * 200.0f);
     return 1;
+}
+
+static bool mb64_object_uses_extended_model(struct Object *obj, enum ModelExtendedId extId) {
+    if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return false;
+    }
+
+    const u16 model = mb64_resolve_extended_model(extId);
+    struct GraphNode *expected = dynos_model_get_geo(model);
+    return expected != NULL && obj->header.gfx.sharedChild != NULL &&
+        (obj->header.gfx.sharedChild == expected ||
+         obj->header.gfx.sharedChild->georef == expected->georef);
+}
+
+u32 mb64_objects_enemy_lakitu_projectile_model(struct Object *lakitu, u32 fallbackModel) {
+    if (lakitu == NULL ||
+        !mb64_integration_is_active() ||
+        lakitu->oMb64AuthoredType != MB64_OBJECT_TYPE_LAKITU) {
+        return fallbackModel;
+    }
+
+    const u16 model = mb64_resolve_extended_model(E_MODEL_SPINY_BALL);
+    return model != MODEL_NONE && model != MODEL_ERROR_MODEL ? model : fallbackModel;
+}
+
+int mb64_objects_enemy_lakitu_uses_expected_model(struct Object *lakitu) {
+    return lakitu != NULL &&
+        lakitu->oMb64AuthoredType == MB64_OBJECT_TYPE_LAKITU &&
+        mb64_object_uses_extended_model(lakitu, E_MODEL_ENEMY_LAKITU);
+}
+
+int mb64_objects_enemy_lakitu_projectile_uses_expected_model(struct Object *projectile) {
+    return mb64_object_uses_extended_model(projectile, E_MODEL_SPINY_BALL);
+}
+
+int mb64_objects_enemy_lakitu_projectile_uses_yoshi_model(struct Object *projectile) {
+    return mb64_object_uses_extended_model(projectile, E_MODEL_YOSHI);
 }
 
 static void mb64_init_platform_trajectory(struct Object *obj, const mb64_obj_t *src) {
@@ -2140,6 +2185,26 @@ void mb64_objects_e2e_set_onoff_state(u8 state) {
 
 void mb64_objects_update_visuals(void) {
     for (u32 i = 0; i < sSpawnedObjectCount; i++) {
+        struct Object *obj = sSpawnedObjects[i];
+        const u32 initialSyncId = sSpawnedObjectInitialSyncIds[i];
+        const bool finalized = obj != NULL &&
+            obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj->oSyncID == initialSyncId &&
+            mb64_network_finalize_initial_object(obj, sSpawnedObjectExpectedTypes[i]);
+        if (!finalized && initialSyncId != 0 &&
+            (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+             obj->oSyncID != initialSyncId)) {
+            mb64_network_retire_initial_object(initialSyncId);
+        } else if (obj != NULL && initialSyncId != 0 && !finalized &&
+                   !sSpawnedObjectNetworkFinalizeFailureLogged[i]) {
+            printf("[MB64_NETWORK] finalize-pending slot=%u sync_id=%u authored_type=%d behavior=%d active=%d\n",
+                   i,
+                   obj->oSyncID,
+                   sSpawnedObjectExpectedTypes[i],
+                   get_id_from_behavior(obj->behavior),
+                   obj->activeFlags);
+            sSpawnedObjectNetworkFinalizeFailureLogged[i] = true;
+        }
         if (!mb64_tracked_object_matches(i)) {
             if (sSpawnedObjects[i] != NULL) {
                 sMb64TrackedObjectStalePrunes++;
@@ -2147,7 +2212,6 @@ void mb64_objects_update_visuals(void) {
             mb64_clear_spawned_object_slot(i);
             continue;
         }
-        struct Object *obj = sSpawnedObjects[i];
         if (sSpawnedObjectVisualModels[i] != E_MODEL_NONE) {
             mb64_apply_coin_visual_for_extended(obj, sSpawnedObjectVisualModels[i]);
         } else {
@@ -2688,8 +2752,11 @@ static void mb64_apply_bullet_bill_cannon_collision_semantics(struct Object *obj
         return;
     }
 
-    obj->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
-    obj->oCollisionDistance = MB64_TILE_HALF_SCALE_F;
+    const mb64_bullet_bill_config_t *config = mb64_bullet_bill_config();
+    if (config->cannon_exact_tile_size) {
+        obj->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
+    }
+    obj->oCollisionDistance = config->cannon_collision_distance;
 }
 
 static void mb64_apply_conveyor_visual(struct Object *obj) {
@@ -2858,15 +2925,11 @@ static void mb64_exclamation_box_register_spawned_content(
         ? get_id_from_behavior(expectedBehavior)
         : id_bhvSpawnedStar;
     if (behaviorId != id_bhvSpawnedStar) {
-        sync_object_set_id(spawned);
+        mb64_network_send_spawned_object(spawned, model);
         struct SyncObject *syncObject = sync_object_get(spawned->oSyncID);
         if (syncObject != NULL) {
             syncObject->extendedModelId = modelToken;
         }
-
-        struct Object *spawnObjects[] = { spawned };
-        u32 models[] = { model };
-        network_send_spawn_objects(spawnObjects, models, 1);
     }
 }
 
@@ -3014,7 +3077,9 @@ static void mb64_exclamation_box_act_scaling(void) {
 static void mb64_exclamation_box_act_explode(void) {
     const mb64_exclamation_box_content_t *content =
         mb64_current_exclamation_box_content(o->oBehParams2ndByte);
-    mb64_exclamation_box_spawn_contents();
+    if (mb64_network_is_local_authority(o)) {
+        mb64_exclamation_box_spawn_contents();
+    }
     spawn_mist_particles_variable(0, 0, 46.0f);
     spawn_triangle_break_particles(20, 139, 0.3f, o->oAnimState);
     create_sound_spawner(SOUND_GENERAL_BREAK_BOX);
@@ -3909,10 +3974,7 @@ int mb64_objects_moneybag_hidden_update(struct Object *obj) {
                 moneybag->oHomeX = obj->oHomeX;
                 moneybag->oHomeY = obj->oHomeY;
                 moneybag->oHomeZ = obj->oHomeZ;
-                sync_object_set_id(moneybag);
-                struct Object *spawnObjects[] = { moneybag };
-                u32 models[] = { moneybagModel };
-                network_send_spawn_objects(spawnObjects, models, 1);
+                mb64_network_send_spawned_object(moneybag, moneybagModel);
             }
             cur_obj_play_sound_2(SOUND_ACTION_TELEPORT);
             obj->oAction = FAKE_MONEYBAG_COIN_ACT_TRANSFORM;
@@ -4232,7 +4294,8 @@ static void mb64_hammer_bro_throw_hammer(const mb64_hammer_bro_config_t *config)
     struct Object *hammer;
     u16 hammerModel = mb64_model_for_token("MODEL_HAMMER");
 
-    if (!mb64_hammer_bro_can_throw(gMarioState->pos[1], o->oPosY)) {
+    if (!mb64_network_is_local_authority(o) ||
+        !mb64_hammer_bro_can_throw(gMarioState->pos[1], o->oPosY)) {
         return;
     }
 
@@ -4251,6 +4314,7 @@ static void mb64_hammer_bro_throw_hammer(const mb64_hammer_bro_config_t *config)
     hammer->oPosY += mb64_hammer_bro_projectile_y_offset(0.0f);
     hammer->oTimer = 0;
     hammer->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    mb64_network_send_spawned_object(hammer, hammerModel);
     cur_obj_play_sound_2(SOUND_OBJ_KOOPA_DAMAGE);
 }
 
@@ -4341,7 +4405,8 @@ static void mb64_fire_bro_throw_fireball(const mb64_fire_bro_config_t *config) {
     struct Object *fireball;
     u32 models[] = { MODEL_RED_FLAME };
 
-    if (!mb64_fire_bro_can_throw(gMarioState->pos[1], o->oPosY)) {
+    if (!mb64_network_is_local_authority(o) ||
+        !mb64_fire_bro_can_throw(gMarioState->pos[1], o->oPosY)) {
         return;
     }
 
@@ -4355,8 +4420,7 @@ static void mb64_fire_bro_throw_fireball(const mb64_fire_bro_config_t *config) {
     fireball->oForwardVel = config->fireball_forward_vel;
     fireball->oPosY += config->projectile_y_offset;
     fireball->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
-    sync_object_set_id(fireball);
-    network_send_spawn_objects(&fireball, models, 1);
+    mb64_network_send_spawned_object(fireball, models[0]);
     cur_obj_play_sound_2(SOUND_OBJ_KOOPA_DAMAGE);
     cur_obj_play_sound_2(SOUND_OBJ_FLAME_BLOWN);
 }
@@ -4511,6 +4575,9 @@ static void mb64_phantasm_apply_hitbox(const mb64_phantasm_config_t *config, boo
 }
 
 static void mb64_phantasm_spawn_fireball(const mb64_phantasm_config_t *config) {
+    if (!mb64_network_is_local_authority(o)) {
+        return;
+    }
     struct Object *fireball = spawn_object(o, MODEL_RED_FLAME, bhvMb64FireBroBall);
     u32 models[] = { MODEL_RED_FLAME };
 
@@ -4523,8 +4590,7 @@ static void mb64_phantasm_spawn_fireball(const mb64_phantasm_config_t *config) {
     fireball->oForwardVel = config->fireball_forward_vel;
     fireball->oPosY += config->fireball_y_offset;
     fireball->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
-    sync_object_set_id(fireball);
-    network_send_spawn_objects(&fireball, models, 1);
+    mb64_network_send_spawned_object(fireball, models[0]);
     cur_obj_play_sound_2(SOUND_OBJ_FLAME_BLOWN);
 }
 
@@ -4709,7 +4775,8 @@ static void mb64_showrunner_enter_spike_attack(const mb64_showrunner_config_t *c
         cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_IDLE);
         cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_SPIKE);
     }
-    if (mb64_showrunner_should_spawn_spike(o->oTimer)) {
+    if (mb64_showrunner_should_spawn_spike(o->oTimer) &&
+        mb64_network_is_local_authority(o)) {
         spike = spawn_object(o, spikeModel, bhvMb64ShowrunnerSpike);
         if (spike != NULL) {
             spike->oPosX = o->oMb64ShowrunnerSpikeX;
@@ -4724,8 +4791,7 @@ static void mb64_showrunner_enter_spike_attack(const mb64_showrunner_config_t *c
             if (floor != NULL && floor->type == SURFACE_DEATH_PLANE) {
                 obj_mark_for_deletion(spike);
             } else {
-                sync_object_set_id(spike);
-                network_send_spawn_objects(&spike, &spikeModel, 1);
+                mb64_network_send_spawned_object(spike, spikeModel);
             }
         }
         o->oMb64ShowrunnerSpikeX += sins(o->oAngleToMario) * config->spike_step_offset;
@@ -4751,20 +4817,23 @@ static void mb64_showrunner_handle_tennis(const mb64_showrunner_config_t *config
     }
     o->oMoveAngleYaw = approach_s16_asymptotic(o->oMoveAngleYaw, o->oAngleVelYaw, 4);
 
-    if (mb64_showrunner_should_start_tennis_projectile(o->oTimer)) {
+    if (mb64_showrunner_should_start_tennis_projectile(o->oTimer) &&
+        mb64_network_is_local_authority(o)) {
         cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_IDLE);
         cur_obj_init_animation_with_sound(MB64_SHOWRUNNER_ANIM_BLOCK);
         cur_obj_play_sound_2(SOUND_OBJ_MRI_SHOOT);
         tennis = spawn_object(o, tennisModel, bhvMb64ShowrunnerTennis);
         if (tennis != NULL) {
             tennis->oPosY += config->tennis_projectile_y_offset;
-            sync_object_set_id(tennis);
-            network_send_spawn_objects(&tennis, &tennisModel, 1);
+            mb64_network_send_spawned_object(tennis, tennisModel);
         }
     }
 }
 
 static void mb64_showrunner_spawn_phantasm_release_flames(const mb64_showrunner_config_t *config) {
+    if (!mb64_network_is_local_authority(o)) {
+        return;
+    }
     u32 flameModel = MODEL_BLUE_FLAME;
     for (s32 i = 0; i < config->phantasm_release_flame_count; i++) {
         struct Object *flame = spawn_object(o, MODEL_BLUE_FLAME, bhvMb64ShowrunnerFlame);
@@ -4776,12 +4845,14 @@ static void mb64_showrunner_spawn_phantasm_release_flames(const mb64_showrunner_
         flame->oMoveAngleYaw = (s16)(i * config->phantasm_release_flame_angle_step);
         flame->oFaceAngleYaw = flame->oMoveAngleYaw;
         obj_scale(flame, config->thwomp_flame_scale);
-        sync_object_set_id(flame);
-        network_send_spawn_objects(&flame, &flameModel, 1);
+        mb64_network_send_spawned_object(flame, flameModel);
     }
 }
 
 static void mb64_showrunner_spawn_ballerina_projectile(const mb64_showrunner_config_t *config) {
+    if (!mb64_network_is_local_authority(o)) {
+        return;
+    }
     u32 projectileModel = mb64_resolve_extended_model(E_MODEL_MAKER_SHOWRUNNER_STAR);
     struct Object *projectile = spawn_object(o, projectileModel, bhvMb64CosmicProjectile);
     if (projectile == NULL) {
@@ -4790,8 +4861,7 @@ static void mb64_showrunner_spawn_ballerina_projectile(const mb64_showrunner_con
     projectile->oPosY = o->oPosY + random_float() * config->ballerina_projectile_y_range;
     projectile->oMoveAngleYaw = random_u16();
     projectile->oMoveAnglePitch = 0;
-    sync_object_set_id(projectile);
-    network_send_spawn_objects(&projectile, &projectileModel, 1);
+    mb64_network_send_spawned_object(projectile, projectileModel);
 }
 
 void bhv_mb64_showrunner_loop(void) {
@@ -5053,10 +5123,11 @@ void bhv_mb64_showrunner_tennis_loop(void) {
         return;
     }
 
-    trail = spawn_object(o, trailModel, bhvMb64ShowrunnerTennisTrail);
+    trail = mb64_network_is_local_authority(o)
+        ? spawn_object(o, trailModel, bhvMb64ShowrunnerTennisTrail)
+        : NULL;
     if (trail != NULL) {
-        sync_object_set_id(trail);
-        network_send_spawn_objects(&trail, &trailModel, 1);
+        mb64_network_send_spawned_object(trail, trailModel);
     }
 
     switch (o->oAction) {
@@ -5166,6 +5237,9 @@ void bhv_mb64_motos_hand_loop(void) {
 }
 
 static void mb64_motos_spawn_blue_coin(const mb64_motos_config_t *config) {
+    if (!mb64_network_is_local_authority(o)) {
+        return;
+    }
     struct Object *coin = spawn_object(o, MODEL_BLUE_COIN, bhvMb64BlueCoinMotos);
 
     if (coin == NULL) {
@@ -5179,6 +5253,7 @@ static void mb64_motos_spawn_blue_coin(const mb64_motos_config_t *config) {
     coin->oMoveAngleYaw = o->oAngleToMario + random_float() * 1024.0f;
     mb64_mark_runtime_blue_coin(coin);
     mb64_apply_coin_visual_for_extended(coin, E_MODEL_BLUE_COIN);
+    mb64_network_send_spawned_object(coin, MODEL_BLUE_COIN);
 }
 
 static void mb64_motos_death(const mb64_motos_config_t *config) {
@@ -5499,6 +5574,17 @@ void bhv_mb64_breakable_box_init(void) {
     sync_object_init(o, SYNC_DISTANCE_ONLY_DEATH);
 }
 
+static void mb64_breakable_box_spawn_break_effect(
+    const mb64_breakable_box_config_t *config) {
+    spawn_mist_particles_variable(0, 0, config->break_coin_radius);
+    spawn_triangle_break_particles(
+        config->break_triangle_count,
+        MODEL_DIRT_ANIMATION,
+        config->break_triangle_size,
+        config->break_triangle_anim_state);
+    obj_mark_for_deletion(o);
+}
+
 void bhv_mb64_breakable_box_loop(void) {
     const mb64_breakable_box_config_t *config = mb64_breakable_box_config();
 
@@ -5511,7 +5597,7 @@ void bhv_mb64_breakable_box_loop(void) {
     if (cur_obj_was_attacked_or_ground_pounded() || o->oSyncDeath) {
         create_sound_spawner(SOUND_GENERAL_BREAK_BOX);
         mb64_objects_drop_imbued_object(o, config->imbue_drop_y_offset);
-        obj_explode_and_spawn_coins(config->break_coin_radius, 1);
+        mb64_breakable_box_spawn_break_effect(config);
     }
 }
 
@@ -5693,7 +5779,7 @@ void bhv_mb64_bullet_bill_loop(void) {
 }
 
 static struct Object *mb64_spawn_pokey_blue_coin(struct Object *part) {
-    if (part == NULL) {
+    if (part == NULL || !mb64_network_is_local_authority(part->parentObj)) {
         return NULL;
     }
 
@@ -5712,6 +5798,7 @@ static struct Object *mb64_spawn_pokey_blue_coin(struct Object *part) {
     mb64_mark_runtime_blue_coin(coin);
     mb64_apply_coin_visual_for_extended(coin, E_MODEL_BLUE_COIN);
     vec3f_set(coin->header.gfx.pos, coin->oPosX, coin->oPosY, coin->oPosZ);
+    mb64_network_send_spawned_object(coin, MODEL_BLUE_COIN);
     return coin;
 }
 
@@ -6225,6 +6312,9 @@ static void mb64_spawn_bullet_bill_child(struct Object *cannon) {
     child->oHomeY = child->oPosY;
     child->oHomeZ = child->oPosZ;
     child->oBulletBillInitialMoveYaw = child->oMoveAngleYaw;
+    child->oMb64AuthoredType = MB64_TRACKED_OBJECT_BULLET_BILL_CHILD;
+    mb64_track_spawned_object(child, E_MODEL_NONE, bhvMb64BulletBill,
+                              MB64_TRACKED_OBJECT_BULLET_BILL_CHILD);
     if (mb64_e2e_debug_bullet()) {
         printf("[MB64_BULLET] child-spawn model=%d pos=(%.1f,%.1f,%.1f) yaw=%d\n",
                child->header.gfx.sharedChild != NULL ? child->header.gfx.sharedChild->type : -1,
@@ -6235,6 +6325,9 @@ static void mb64_spawn_bullet_bill_child(struct Object *cannon) {
 
 static void mb64_objects_unload_active(struct Object *obj) {
     if (obj != NULL && obj->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+        if (obj->oSyncID != 0) {
+            sync_object_forget(obj->oSyncID);
+        }
         unload_object(obj);
     }
 }
@@ -6256,7 +6349,7 @@ static void mb64_objects_unload_behavior(const BehaviorScript *behavior) {
     while (obj != (struct Object *) listHead) {
         struct Object *next = (struct Object *) obj->header.next;
         if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED && obj_has_behavior(obj, behavior)) {
-            unload_object(obj);
+            mb64_objects_unload_active(obj);
         }
         obj = next;
     }
@@ -6284,7 +6377,7 @@ static u32 mb64_objects_unload_vanilla_level_objects(void) {
             if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
                 !mb64_object_is_player_object(obj) &&
                 !mb64_objects_is_spawned(obj)) {
-                unload_object(obj);
+                mb64_objects_unload_active(obj);
                 removed++;
             }
             obj = next;
@@ -6325,7 +6418,8 @@ void mb64_objects_free(void) {
             mb64_objects_unload_active(sMb64E2eBulletBillCompare[i]);
         }
         for (u32 i = 0; i < sSpawnedObjectCount; i++) {
-            struct Object *obj = mb64_tracked_object_at(i);
+            struct Object *obj = sSpawnedObjects[i];
+            mb64_network_retire_initial_object(sSpawnedObjectInitialSyncIds[i]);
             if (obj != NULL) {
                 mb64_objects_unload_active(obj);
             }
@@ -6422,6 +6516,7 @@ static bool mb64_object_is_owned_dynamic_child(const struct Object *obj) {
            obj_has_behavior((struct Object *)obj, bhvLllRotatingHexFlame) ||
            obj_has_behavior((struct Object *)obj, bhvCloud) ||
            obj_has_behavior((struct Object *)obj, bhvCloudPart) ||
+           obj_has_behavior((struct Object *)obj, bhvSpiny) ||
            obj_has_behavior((struct Object *)obj, bhvSmallPiranhaFlame) ||
            obj_has_behavior((struct Object *)obj, bhvMb64BulletBill) ||
            mb64_object_is_star_reward_behavior((struct Object *)obj) ||
@@ -6468,6 +6563,16 @@ int mb64_objects_is_spawned(const struct Object *obj) {
         return TRUE;
     }
     return FALSE;
+}
+
+int mb64_objects_is_render_allowed(const struct Object *obj) {
+    if (obj == NULL) {
+        return FALSE;
+    }
+
+    // The player bubble is an engine-owned attachment, not an MB64-authored object.
+    return mb64_objects_is_spawned(obj) ||
+           obj_has_behavior((struct Object *)obj, bhvBubblePlayer);
 }
 
 static const char *mb64_object_debug_name(const struct Object *obj) {
@@ -6626,13 +6731,9 @@ static void mb64_objects_add_network_category(struct Mb64ObjectNetworkDiagnostic
     }
 }
 
-static u32 mb64_authored_sync_id(u32 authoredIndex) {
-    const u32 syncId = MB64_OBJECT_SYNC_ID_BASE + authoredIndex;
-    return syncId <= MB64_OBJECT_SYNC_ID_LIMIT ? syncId : 0;
-}
-
 static bool mb64_authored_sync_id_is_valid(u32 syncId) {
-    return syncId >= MB64_OBJECT_SYNC_ID_BASE && syncId <= MB64_OBJECT_SYNC_ID_LIMIT;
+    return syncId >= MB64_NETWORK_INITIAL_SYNC_ID_BASE &&
+           syncId <= MB64_NETWORK_INITIAL_SYNC_ID_LIMIT;
 }
 
 void mb64_objects_clear_missing_removed_sync_ids(void) {
@@ -6728,6 +6829,7 @@ static u32 mb64_objects_apply_missing_removed_sync_ids(void) {
 
 static void mb64_init_authored_object_sync(struct Object *obj, u32 authoredIndex,
                                            u32 *syncCandidates, u32 *syncInitialized) {
+    (void)authoredIndex;
     if (obj == NULL) {
         return;
     }
@@ -6735,27 +6837,11 @@ static void mb64_init_authored_object_sync(struct Object *obj, u32 authoredIndex
     if (syncCandidates != NULL) {
         (*syncCandidates)++;
     }
-    if (obj->oSyncID == 0) {
-        obj->oSyncID = mb64_authored_sync_id(authoredIndex);
-    }
-
-    struct SyncObject *so = sync_object_init(obj, MB64_OBJECT_SYNC_DISTANCE);
-    if (so == NULL) {
+    if (!mb64_network_prepare_initial_object(obj)) {
         return;
     }
-    so->syncDeathEvent = true;
     if (syncInitialized != NULL) {
         (*syncInitialized)++;
-    }
-
-    if (so->extraFieldCount == 0) {
-        sync_object_init_field(obj, obj->oAction);
-        sync_object_init_field(obj, obj->oTimer);
-        sync_object_init_field(obj, obj->oAnimState);
-        sync_object_init_field(obj, obj->oInteractStatus);
-        sync_object_init_field(obj, obj->oMoveFlags);
-        sync_object_init_field(obj, obj->oBehParams);
-        sync_object_init_field(obj, obj->oBehParams2ndByte);
     }
 }
 
@@ -7262,6 +7348,7 @@ static struct Object *mb64_objects_spawn_imbued_coin_drop(struct Object *obj, u1
         mb64_apply_coin_visual_for_extended(coin, visualModel);
     }
     vec3f_set(coin->header.gfx.pos, coin->oPosX, coin->oPosY, coin->oPosZ);
+    mb64_network_send_spawned_object(coin, model);
     return coin;
 }
 
@@ -7296,7 +7383,8 @@ static bool mb64_objects_arm_imbued_trigger_proxy(struct Object *owner) {
 }
 
 static struct Object *mb64_objects_drop_imbued_object(struct Object *obj, f32 yOffset) {
-    if (obj == NULL || obj->oImbue == MB64_IMBUE_NONE) {
+    if (obj == NULL || obj->oImbue == MB64_IMBUE_NONE ||
+        !mb64_network_is_local_authority(obj)) {
         return NULL;
     }
 
@@ -7318,9 +7406,14 @@ static struct Object *mb64_objects_drop_imbued_object(struct Object *obj, f32 yO
                 obj, MODEL_YELLOW_COIN, bhvMovingYellowCoin, E_MODEL_YELLOW_COIN, yOffset);
             break;
         case MB64_IMBUE_THREE_COINS:
-            obj->oNumLootCoins = 3;
-            obj_spawn_loot_yellow_coins(obj, obj->oNumLootCoins, 20.0f);
-            drop = mb64_objects_find_nearest_runtime_coin_for_e2e(obj->oPosX, obj->oPosY, obj->oPosZ, 720.0f);
+            for (u32 i = 0; i < 3; i++) {
+                struct Object *coin = mb64_objects_spawn_imbued_coin_drop(
+                    obj, MODEL_YELLOW_COIN, bhvMovingYellowCoin,
+                    E_MODEL_YELLOW_COIN, yOffset);
+                if (drop == NULL) {
+                    drop = coin;
+                }
+            }
             break;
         case MB64_IMBUE_BLUE_COIN:
         case MB64_IMBUE_GREEN_COIN:
@@ -8382,6 +8475,8 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     u32 syncInitialized = 0;
 
     mb64_objects_free();
+    u32 vanillaRemoved = mb64_objects_unload_vanilla_level_objects();
+    mb64_network_begin_initial_objects();
     mb64_objects_reset_conveyor_texscroll_diagnostics();
     mb64_validate_expected_object_assets();
     mb64_prepare_trajectories(lvl);
@@ -8395,6 +8490,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         if (lvl != NULL) {
             sLastSpawnDiagnostics.totalAuthoredObjectCount = lvl->header.object_count;
         }
+        mb64_network_end_initial_objects();
         return;
     }
 
@@ -8559,9 +8655,10 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     }
 
     mb64_spawn_pole_tile_stacks(lvl, &failed, &dropped);
+    mb64_network_end_initial_objects();
 
     u32 missingRemovedApplied = mb64_objects_apply_missing_removed_sync_ids();
-    u32 vanillaRemoved = mb64_objects_unload_vanilla_level_objects();
+    vanillaRemoved += mb64_objects_unload_vanilla_level_objects();
     sLastSpawnDiagnostics.spawnedObjectCount = sSpawnedObjectCount;
     sLastSpawnDiagnostics.unsupportedObjectCount = unsupportedCount;
     sLastSpawnDiagnostics.skippedObjectCount = skipped;
@@ -8579,7 +8676,7 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
            sSpawnedObjectCount, unsupportedCount, skipped, failed, dropped,
            vanillaRemoved, sLastSpawnDiagnostics.vanillaRemainingObjectCount,
            lvl->header.object_count, redCoinCount, syncInitialized, syncCandidates,
-           MB64_OBJECT_SYNC_ID_BASE, missingRemovedApplied);
+           MB64_NETWORK_INITIAL_SYNC_ID_BASE, missingRemovedApplied);
     for (u32 type = 0; type < MB64_OBJECT_TYPE_COUNT; type++) {
         if (unsupported[type] != 0) {
             const char *name = sAdapters[type].name != NULL ? sAdapters[type].name : "unknown";

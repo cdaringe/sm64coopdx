@@ -57,13 +57,10 @@ void koopa_shell_spawn_sparkles(f32 a) {
 }
 
 void bhv_koopa_shell_loop(void) {
-    if (!sync_object_is_initialized(o->oSyncID)) {
-        struct SyncObject *syncObject = sync_object_init(o, 500.0f);
-        if (syncObject != NULL && mb64_integration_is_active() && syncObject->extraFieldCount == 0) {
-            sync_object_init_field(o, o->oAction);
-            sync_object_init_field(o, o->heldByPlayerIndex);
-            sync_object_init_field(o, o->oInteractStatus);
-        }
+    if (mb64_integration_is_active()) {
+        mb64_network_configure_ridable(o);
+    } else if (!sync_object_is_initialized(o->oSyncID)) {
+        sync_object_init(o, 500.0f);
     }
 
     struct Surface *sp34;
@@ -81,7 +78,11 @@ void bhv_koopa_shell_loop(void) {
                     o->heldByPlayerIndex = marioState->playerIndex;
                 }
                 if (o->oSyncID != 0) {
-                    network_send_object(o);
+                    if (mb64_integration_is_active()) {
+                        mb64_network_send_state_event(o);
+                    } else {
+                        network_send_object(o);
+                    }
                 }
             }
             o->oFaceAngleYaw += 0x1000;

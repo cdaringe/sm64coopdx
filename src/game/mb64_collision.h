@@ -27,7 +27,7 @@ typedef struct {
     s16 surfaceType;
     u8 vertexCount;
     u8 direction;
-    s16 indices[4];
+    u32 indices[4];
 } Mb64CollisionDebugFace;
 
 /**

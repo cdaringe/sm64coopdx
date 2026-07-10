@@ -554,13 +554,57 @@ const struct BehaviorTableEntry gBehaviorTable[id_bhv_max_count] = {
     BHV_ENTRY(editor_Scroll_Texture),
     BHV_ENTRY(bhvAmbientLight),
     BHV_ENTRY(bhvPointLight),
-    BHV_ENTRY(bhvFirePiranhaPlantBig)
+    BHV_ENTRY(bhvFirePiranhaPlantBig),
+    BHV_ENTRY(bhvMb64BMask),
+    BHV_ENTRY(bhvMb64Badge),
+    BHV_ENTRY(bhvMb64BlueCoinMotos),
+    BHV_ENTRY(bhvMb64BreakableBox),
+    BHV_ENTRY(bhvMb64BreakableBoxRf),
+    BHV_ENTRY(bhvMb64BulletBill),
+    BHV_ENTRY(bhvMb64BulletBillCannon),
+    BHV_ENTRY(bhvMb64Chicken),
+    BHV_ENTRY(bhvMb64Cobie),
+    BHV_ENTRY(bhvMb64Conveyor),
+    BHV_ENTRY(bhvMb64CosmicProjectile),
+    BHV_ENTRY(bhvMb64Crablet),
+    BHV_ENTRY(bhvMb64CrowbarPower),
+    BHV_ENTRY(bhvMb64ExclamationBox),
+    BHV_ENTRY(bhvMb64FireBro),
+    BHV_ENTRY(bhvMb64FireBroBall),
+    BHV_ENTRY(bhvMb64FireSpinner),
+    BHV_ENTRY(bhvMb64FloorSwitchHiddenObjects),
+    BHV_ENTRY(bhvMb64GreenCoin),
+    BHV_ENTRY(bhvMb64Hammer),
+    BHV_ENTRY(bhvMb64HammerBro),
+    BHV_ENTRY(bhvMb64HiddenObject),
+    BHV_ENTRY(bhvMb64Moleman),
+    BHV_ENTRY(bhvMb64Motos),
+    BHV_ENTRY(bhvMb64MotosHand),
+    BHV_ENTRY(bhvMb64Noteblock),
+    BHV_ENTRY(bhvMb64OnOffBlock),
+    BHV_ENTRY(bhvMb64OnOffButton),
+    BHV_ENTRY(bhvMb64Phantasm),
+    BHV_ENTRY(bhvMb64Podoboo),
+    BHV_ENTRY(bhvMb64Pokey),
+    BHV_ENTRY(bhvMb64PokeyBodyPart),
+    BHV_ENTRY(bhvMb64Rex),
+    BHV_ENTRY(bhvMb64Showrunner),
+    BHV_ENTRY(bhvMb64ShowrunnerFlame),
+    BHV_ENTRY(bhvMb64ShowrunnerSpike),
+    BHV_ENTRY(bhvMb64ShowrunnerTennis),
+    BHV_ENTRY(bhvMb64ShowrunnerTennisTrail),
+    BHV_ENTRY(bhvMb64TimedBlock),
+    BHV_ENTRY(bhvMb64Toad),
+    BHV_ENTRY(bhvMb64Tuxie),
+    BHV_ENTRY(bhvMb64Ukiki),
+    BHV_ENTRY(bhvMb64WoodPlat),
+    BHV_ENTRY(bhvMb64WoodPlatCol)
 };
 
 enum BehaviorId get_id_from_behavior(const BehaviorScript* behavior) {
     if (behavior == NULL) { return id_bhv_max_count; }
-    if ((behavior[0] >> 24) != 0x00) { return id_bhv_max_count; } // check for BEGIN
-    if ((behavior[1] >> 24) != 0x39) { return id_bhv_max_count; } // check for ID
+    if ((behavior[0] >> 24) != 0x00) { return get_id_from_vanilla_behavior(behavior); } // check for BEGIN
+    if ((behavior[1] >> 24) != 0x39) { return get_id_from_vanilla_behavior(behavior); } // check for ID
     return (enum BehaviorId)(behavior[1] & 0xFFFF);
 }
 

@@ -310,6 +310,7 @@ void network_receive_area_request(struct Packet* p);
 // packet_area.c
 
 void area_remove_sync_ids_add(u32 syncId);
+void area_remove_sync_ids_remove(u32 syncId);
 void area_remove_sync_ids_clear(void);
 void network_send_area(struct NetworkPlayer* toNp);
 void network_receive_area(struct Packet* p);

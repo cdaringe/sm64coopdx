@@ -156,7 +156,13 @@ static int solid_at(int x, int y, int z);
 static s16 mb64_water_plane_y(u8 waterlevel);
 
 typedef Mb64CollisionDebugVertex Mb64CollisionVertex;
-typedef Mb64CollisionDebugFace Mb64CollisionFace;
+
+typedef struct {
+    s16 surfaceType;
+    u8 vertexCount;
+    u8 direction;
+    s16 indices[4];
+} Mb64CollisionBatchFace;
 
 typedef struct {
     s32 vertexIndex;
@@ -189,7 +195,7 @@ static void mb64_collision_debug_free(void) {
 }
 
 static void mb64_collision_debug_capture(const Mb64CollisionVertex *vertices, u32 vertexCount,
-                                         const Mb64CollisionFace *faces, u32 faceCount) {
+                                         const Mb64CollisionDebugFace *faces, u32 faceCount) {
     mb64_collision_debug_free();
     if (vertices == NULL || faces == NULL || vertexCount == 0 || faceCount == 0) {
         return;
@@ -424,7 +430,7 @@ static s32 mb64_collision_add_vertex(Mb64CollisionVertex vertex,
         slot = (slot + 1u) & (hashCapacity - 1u);
     }
 
-    if (*vertexCount >= maxVertices || *vertexCount > 32766u) {
+    if (*vertexCount >= maxVertices) {
         return -1;
     }
 
@@ -579,6 +585,43 @@ static void mb64_collision_write_triangle(s16 **out,
     *(*out)++ = a;
     *(*out)++ = b;
     *(*out)++ = c;
+}
+
+static u32 mb64_collision_write_batch(s16 **out,
+                                      const Mb64CollisionVertex *vertices,
+                                      u32 vertexCount,
+                                      const Mb64CollisionBatchFace *faces,
+                                      u32 faceCount) {
+    if (out == NULL || *out == NULL || vertices == NULL || faces == NULL ||
+        vertexCount == 0 || faceCount == 0) {
+        return 0;
+    }
+
+    *(*out)++ = TERRAIN_LOAD_VERTICES;
+    *(*out)++ = (s16)vertexCount;
+    for (u32 i = 0; i < vertexCount; i++) {
+        *(*out)++ = vertices[i].x;
+        *(*out)++ = vertices[i].y;
+        *(*out)++ = vertices[i].z;
+    }
+
+    u32 triangleCount = 0;
+    for (u32 i = 0; i < faceCount; i++) {
+        const Mb64CollisionBatchFace *face = &faces[i];
+        *(*out)++ = face->surfaceType;
+        *(*out)++ = face->vertexCount == 3 ? 1 : 2;
+        mb64_collision_write_triangle(
+            out, vertices, face->direction,
+            face->indices[0], face->indices[1], face->indices[2]);
+        triangleCount++;
+        if (face->vertexCount != 3) {
+            mb64_collision_write_triangle(
+                out, vertices, face->direction,
+                face->indices[1], face->indices[3], face->indices[2]);
+            triangleCount++;
+        }
+    }
+    return triangleCount;
 }
 
 /** Returns 1 if the tile at (x,y,z) is solid; bounds-safe. */
@@ -951,7 +994,8 @@ void mb64_collision_load(const mb64_level_t *lvl) {
     const u32 maxFaceVertices = face_count * 4u;
     const u32 hashCapacity = mb64_collision_hash_capacity(maxFaceVertices);
     Mb64CollisionVertex *vertices = (Mb64CollisionVertex *) malloc(maxFaceVertices * sizeof(*vertices));
-    Mb64CollisionFace *faces = (Mb64CollisionFace *) malloc(face_count * sizeof(*faces));
+    Mb64CollisionDebugFace *faces =
+        (Mb64CollisionDebugFace *) malloc(face_count * sizeof(*faces));
     Mb64CollisionVertexHashEntry *hash =
         (Mb64CollisionVertexHashEntry *) malloc(hashCapacity * sizeof(*hash));
     if (vertices == NULL || faces == NULL || hash == NULL) {
@@ -975,7 +1019,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         if (!mb64_mesh_face_has_collision(face)) {
             continue;
         }
-        Mb64CollisionFace outFace;
+        Mb64CollisionDebugFace outFace;
         outFace.surfaceType = mb64_collision_surface_for_face(face);
         outFace.vertexCount = face->vertex_count;
         outFace.direction = face->direction;
@@ -1010,7 +1054,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
                 faceFits = 0;
                 break;
             }
-            outFace.indices[j] = (s16)index;
+            outFace.indices[j] = (u32)index;
         }
         if (!faceFits) {
             skipped_index_faces++;
@@ -1020,7 +1064,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         emitted_tri_count += face->vertex_count == 3 ? 1 : 2;
     }
     for (u32 i = 0; i < death_plane_face_count; i++) {
-        Mb64CollisionFace outFace;
+        Mb64CollisionDebugFace outFace;
         outFace.surfaceType = SURFACE_DEATH_PLANE;
         outFace.vertexCount = 4;
         outFace.direction = MB64_MESH_FACE_TOP;
@@ -1037,7 +1081,7 @@ void mb64_collision_load(const mb64_level_t *lvl) {
                 faceFits = 0;
                 break;
             }
-            outFace.indices[j] = (s16)index;
+            outFace.indices[j] = (u32)index;
         }
         if (!faceFits) {
             skipped_index_faces++;
@@ -1060,8 +1104,10 @@ void mb64_collision_load(const mb64_level_t *lvl) {
     u32 droppedWaterRegions = 0;
     const u32 waterRegionCount = mb64_collect_water_regions(lvl, &mesh, waterRegions, &droppedWaterRegions);
 
-    u32 buf_size = 1 + 1 + vtx_count * 3
-                 + emitted_face_count * 2 + emitted_tri_count * 3
+    /* A TERRAIN_LOAD_VERTICES table uses signed 16-bit indices. Reserve a
+     * conservative per-face upper bound, then write as many independent
+     * vertex tables as the level needs instead of dropping overflow faces. */
+    u32 buf_size = emitted_face_count * 24u
                  + (waterRegionCount > 0 ? 1 + 1 + waterRegionCount * 6 : 0)
                  + 1;
 
@@ -1074,28 +1120,80 @@ void mb64_collision_load(const mb64_level_t *lvl) {
         mb64_free_render_mesh(&mesh);
         return;
     }
+    const u32 maxBatchVertices = 32767u;
+    const u32 batchHashCapacity = mb64_collision_hash_capacity(maxBatchVertices);
+    Mb64CollisionVertex *batchVertices =
+        (Mb64CollisionVertex *) malloc(maxBatchVertices * sizeof(*batchVertices));
+    Mb64CollisionBatchFace *batchFaces =
+        (Mb64CollisionBatchFace *) malloc(emitted_face_count * sizeof(*batchFaces));
+    Mb64CollisionVertexHashEntry *batchHash =
+        (Mb64CollisionVertexHashEntry *) malloc(batchHashCapacity * sizeof(*batchHash));
+    if (batchVertices == NULL || batchFaces == NULL || batchHash == NULL) {
+        printf("[MB64_COLLISION] ERROR: malloc failed while batching terrain indices\n");
+        free(batchVertices);
+        free(batchFaces);
+        free(batchHash);
+        free(sTerrainData);
+        sTerrainData = NULL;
+        free(vertices);
+        free(faces);
+        free(hash);
+        mb64_free_render_mesh(&mesh);
+        return;
+    }
+    for (u32 i = 0; i < batchHashCapacity; i++) {
+        batchHash[i].vertexIndex = -1;
+    }
     mb64_record_water_region_diagnostics(waterRegions, waterRegionCount, droppedWaterRegions);
 
     s16 *p = sTerrainData;
-    *p++ = TERRAIN_LOAD_VERTICES;
-    *p++ = (s16) vtx_count;
-
-    for (u32 i = 0; i < vtx_count; i++) {
-        *p++ = vertices[i].x;
-        *p++ = vertices[i].y;
-        *p++ = vertices[i].z;
-    }
-
+    u32 batchVertexCount = 0;
+    u32 batchFaceCount = 0;
+    u32 batchCount = 0;
+    u32 runtimeVertexCount = 0;
+    emitted_tri_count = 0;
     for (u32 i = 0; i < emitted_face_count; i++) {
-        const Mb64CollisionFace *face = &faces[i];
-        *p++ = face->surfaceType;
-        *p++ = face->vertexCount == 3 ? 1 : 2;
-        mb64_collision_write_triangle(
-            &p, vertices, face->direction, face->indices[0], face->indices[1], face->indices[2]);
-        if (face->vertexCount != 3) {
-            mb64_collision_write_triangle(
-                &p, vertices, face->direction, face->indices[1], face->indices[3], face->indices[2]);
+        const Mb64CollisionDebugFace *face = &faces[i];
+        if (batchFaceCount > 0 && batchVertexCount > maxBatchVertices - 4u) {
+            emitted_tri_count += mb64_collision_write_batch(
+                &p, batchVertices, batchVertexCount, batchFaces, batchFaceCount);
+            runtimeVertexCount += batchVertexCount;
+            batchCount++;
+            batchVertexCount = 0;
+            batchFaceCount = 0;
+            for (u32 slot = 0; slot < batchHashCapacity; slot++) {
+                batchHash[slot].vertexIndex = -1;
+            }
         }
+
+        Mb64CollisionBatchFace *batchFace = &batchFaces[batchFaceCount];
+        batchFace->surfaceType = face->surfaceType;
+        batchFace->vertexCount = face->vertexCount;
+        batchFace->direction = face->direction;
+        bool faceFits = true;
+        for (u32 j = 0; j < face->vertexCount; j++) {
+            const s32 index = mb64_collision_add_vertex(
+                vertices[face->indices[j]], batchVertices, &batchVertexCount,
+                maxBatchVertices, batchHash, batchHashCapacity);
+            if (index < 0) {
+                faceFits = false;
+                break;
+            }
+            batchFace->indices[j] = (s16)index;
+        }
+        if (!faceFits) {
+            /* Four slots are kept free before every face, so this means the
+             * source face itself is malformed rather than the level is large. */
+            skipped_index_faces++;
+            continue;
+        }
+        batchFaceCount++;
+    }
+    if (batchFaceCount > 0) {
+        emitted_tri_count += mb64_collision_write_batch(
+            &p, batchVertices, batchVertexCount, batchFaces, batchFaceCount);
+        runtimeVertexCount += batchVertexCount;
+        batchCount++;
     }
 
     if (waterRegionCount > 0) {
@@ -1113,11 +1211,28 @@ void mb64_collision_load(const mb64_level_t *lvl) {
 
     *p++ = TERRAIN_LOAD_END;
 
+    const u32 serializedWordCount = (u32)(p - sTerrainData);
+    if (serializedWordCount > buf_size) {
+        printf("[MB64_COLLISION] ERROR: serialized terrain exceeded allocation words=%u capacity=%u\n",
+               serializedWordCount, buf_size);
+        free(sTerrainData);
+        sTerrainData = NULL;
+        free(vertices);
+        free(faces);
+        free(hash);
+        free(batchVertices);
+        free(batchFaces);
+        free(batchHash);
+        mb64_free_render_mesh(&mesh);
+        return;
+    }
+
     mb64_collision_debug_capture(vertices, vtx_count, faces, emitted_face_count);
     load_area_terrain(gCurrAreaIndex, sTerrainData, NULL, NULL);
-    printf("[MB64_COLLISION] built terrain: solid_tiles=%u mesh_faces=%u death_plane_faces=%u vtx=%u tri=%u skipped_index_faces=%u water_regions=%u dropped_water_regions=%u water_overlaps=%u first_water_overlap=(%d,%d)-(%d,%d) y=%d..%d\n",
+    printf("[MB64_COLLISION] built terrain: solid_tiles=%u mesh_faces=%u death_plane_faces=%u vtx=%u runtime_vtx=%u batches=%u tri=%u skipped_index_faces=%u water_regions=%u dropped_water_regions=%u water_overlaps=%u first_water_overlap=(%d,%d)-(%d,%d) y=%d..%d\n",
            solid_count, emitted_face_count, death_plane_face_count,
-           vtx_count, emitted_tri_count, skipped_index_faces, waterRegionCount, droppedWaterRegions,
+           vtx_count, runtimeVertexCount, batchCount, emitted_tri_count,
+           skipped_index_faces, waterRegionCount, droppedWaterRegions,
            sLastWaterOverlapCount,
            sLastWaterOverlap.loX, sLastWaterOverlap.loZ,
            sLastWaterOverlap.hiX, sLastWaterOverlap.hiZ,
@@ -1125,6 +1240,9 @@ void mb64_collision_load(const mb64_level_t *lvl) {
     free(vertices);
     free(faces);
     free(hash);
+    free(batchVertices);
+    free(batchFaces);
+    free(batchHash);
     mb64_free_render_mesh(&mesh);
 }
 

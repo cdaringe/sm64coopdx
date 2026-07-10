@@ -7,6 +7,7 @@
 #include "game/hardcoded.h"
 #include "game/interaction.h"
 #include "game/mb64_integration.h"
+#include "game/mb64_network.h"
 #include "engine/math_util.h"
 #include "game/memory.h"
 #include "game/object_helpers.h"
@@ -107,13 +108,23 @@ void network_receive_collect_coin(struct Packet* p) {
 
         // find the coin
         float minDist = (behavior == smlua_override_behavior(bhvRedCoin)) ? 200 : 1000;
-        struct Object* coin = mb64_integration_is_active()
+        const bool mb64Active = mb64_integration_is_active();
+        struct Object* coin = mb64Active
             ? find_coin_by_sync_id(syncId, behavior, coinValue)
             : NULL;
+        const bool matchedExactSyncId = coin != NULL;
         if (coin == NULL) {
             coin = find_nearest_coin(behavior, pos, coinValue, minDist);
         }
         if (coin == NULL) { goto SANITY_CHECK_COINS; }
+
+        if (mb64Active) {
+            mb64_network_note_coin_packet_applied(
+                syncId,
+                coin->oSyncID,
+                coinValue,
+                matchedExactSyncId);
+        }
 
         // destroy coin
         coin->oInteractStatus = INT_STATUS_INTERACTED;

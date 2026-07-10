@@ -83,5 +83,6 @@ void sync_object_override_object(u32 syncId, struct Object* o);
 float player_distance(struct MarioState* marioState, struct Object* o);
 bool sync_object_should_own(u32 syncId);
 bool sync_object_set_id(struct Object* o);
+bool sync_object_rebind_id(struct Object* o, u32 syncId);
 
 #endif

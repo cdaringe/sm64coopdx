@@ -26,6 +26,17 @@ void area_remove_sync_ids_add(u32 syncId) {
     sRemoveSyncIds[sRemoveSyncIdsIndex++] = syncId;
 }
 
+void area_remove_sync_ids_remove(u32 syncId) {
+    for (u32 i = 0; i < sRemoveSyncIdsIndex; i++) {
+        if (sRemoveSyncIds[i] != syncId) { continue; }
+        for (u32 j = i + 1; j < sRemoveSyncIdsIndex; j++) {
+            sRemoveSyncIds[j - 1] = sRemoveSyncIds[j];
+        }
+        sRemoveSyncIds[--sRemoveSyncIdsIndex] = 0;
+        return;
+    }
+}
+
 void area_remove_sync_ids_clear(void) {
     sRemoveSyncIdsIndex = 0;
 }
