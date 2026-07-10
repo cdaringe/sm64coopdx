@@ -14,6 +14,7 @@
 #include "rendering_graph_node.h"
 #include "object_list_processor.h"
 #include "data/dynos.c.h"
+#include "mb64_integration.h"
 
 /**
  * This file contains functions for generating display lists with moving textures
@@ -629,6 +630,9 @@ Gfx *geo_movtex_draw_water_regions(s32 callContext, struct GraphNode *node, UNUS
     Gfx *gfxHead = NULL;
 
     if (callContext == GEO_CONTEXT_RENDER) {
+        if (mb64_integration_owns_environment_water_rendering()) {
+            return NULL;
+        }
         gMovtexVtxColor = MOVTEX_VTX_COLOR_DEFAULT;
         if (gEnvironmentRegions == NULL || gEnvironmentRegionsLength <= 0) {
             return NULL;
@@ -693,6 +697,9 @@ Gfx *geo_movtex_draw_water_regions_ext(s32 callContext, struct GraphNode *node, 
     void *quadCollection = NULL;
 
     if (callContext == GEO_CONTEXT_RENDER) {
+        if (mb64_integration_owns_environment_water_rendering()) {
+            return NULL;
+        }
         if (gEnvironmentRegions == NULL) {
             return NULL;
         }

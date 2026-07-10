@@ -7,6 +7,7 @@
 #define MB64_OBJECT_DEBUG_LABEL_CAPACITY 1024
 
 struct Object;
+struct MarioState;
 struct Waypoint;
 
 enum Mb64ObjectNetworkDiagnosticKind {
@@ -77,6 +78,7 @@ bool mb64_objects_note_missing_removed_sync_id(u32 syncId);
 void mb64_objects_clear_missing_removed_sync_ids(void);
 int mb64_objects_apply_conveyor_platform_displacement(struct Object *obj, struct Object *platform);
 int mb64_objects_step_authored_bully(struct Object *obj);
+int mb64_objects_should_skip_tile_pole_fallback(const struct MarioState *m);
 int mb64_objects_is_spawned(const struct Object *obj);
 int mb64_objects_is_render_allowed(const struct Object *obj);
 int mb64_objects_configure_koopa_the_quick(struct Object *koopa);

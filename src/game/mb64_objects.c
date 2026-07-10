@@ -5574,15 +5574,55 @@ void bhv_mb64_breakable_box_init(void) {
     sync_object_init(o, SYNC_DISTANCE_ONLY_DEATH);
 }
 
+static s32 mb64_breakable_box_fragment_model(
+    const mb64_breakable_box_config_t *config) {
+    if (config != NULL &&
+        config->fragment_model == MB64_BREAK_FRAGMENT_MODEL_DIRT_ANIMATION) {
+        return MODEL_DIRT_ANIMATION;
+    }
+    return MODEL_NONE;
+}
+
+static void mb64_breakable_box_spawn_fragments(
+    const mb64_breakable_box_config_t *config) {
+    const s32 model = mb64_breakable_box_fragment_model(config);
+    if (config == NULL || model == MODEL_NONE) {
+        return;
+    }
+
+    for (s32 i = 0; i < config->fragment_count; i++) {
+        struct Object *fragment = spawn_object(
+            o, model, bhvMb64BreakableBoxFragment);
+        if (fragment == NULL) {
+            continue;
+        }
+        fragment->oAnimState = config->fragment_anim_state;
+        fragment->oPosY += config->fragment_spawn_y_offset;
+        fragment->oMoveAngleYaw = random_u16();
+        fragment->oFaceAngleYaw = fragment->oMoveAngleYaw;
+        fragment->oFaceAnglePitch = random_u16();
+        fragment->oVelY = mb64_breakable_box_fragment_vertical_velocity(random_float());
+        fragment->oAngleVelPitch = config->fragment_angle_velocity_pitch;
+        fragment->oAngleVelYaw = config->fragment_angle_velocity_yaw;
+        fragment->oForwardVel = config->fragment_forward_velocity;
+        obj_scale(fragment, config->fragment_scale);
+    }
+}
+
 static void mb64_breakable_box_spawn_break_effect(
     const mb64_breakable_box_config_t *config) {
     spawn_mist_particles_variable(0, 0, config->break_coin_radius);
-    spawn_triangle_break_particles(
-        config->break_triangle_count,
-        MODEL_DIRT_ANIMATION,
-        config->break_triangle_size,
-        config->break_triangle_anim_state);
+    mb64_breakable_box_spawn_fragments(config);
     obj_mark_for_deletion(o);
+}
+
+void bhv_mb64_breakable_box_fragment_loop(void) {
+    if (!mb64_breakable_box_fragment_is_active(o->oTimer)) {
+        obj_mark_for_deletion(o);
+        return;
+    }
+    cur_obj_rotate_face_angle_using_vel();
+    cur_obj_move_using_fvel_and_gravity();
 }
 
 void bhv_mb64_breakable_box_loop(void) {
@@ -6674,6 +6714,16 @@ static bool mb64_object_is_authored_bully(const struct Object *obj) {
            mb64_object_is_bully(obj);
 }
 
+int mb64_objects_should_skip_tile_pole_fallback(const struct MarioState *m) {
+    if (!mb64_integration_is_active() || m == NULL || m->usedObj == NULL ||
+        (m->action != ACT_WALL_KICK_AIR && m->action != ACT_TOP_OF_POLE_JUMP)) {
+        return FALSE;
+    }
+
+    return m->usedObj->oMb64AuthoredType == MB64_TRACKED_OBJECT_POLE_STACK &&
+           obj_has_behavior(m->usedObj, bhvPoleGrabbing);
+}
+
 static void mb64_objects_apply_bully_movement_config(struct Object *obj) {
     const mb64_bully_variant_t *variant =
         obj != NULL ? mb64_bully_variant_for_type((u8)obj->oMb64AuthoredType) : NULL;
@@ -6699,6 +6749,12 @@ int mb64_objects_step_authored_bully(struct Object *obj) {
     const mb64_bully_variant_t *variant = mb64_bully_variant_for_type((u8)obj->oMb64AuthoredType);
     const mb64_bully_movement_config_t *config = mb64_bully_movement_config(variant->size_param);
     const bool wasMidair = obj->oPosY > obj->oFloorHeight + config->midair_floor_delta;
+
+    if (obj->oAction == BULLY_ACT_BACK_UP && mb64_bully_back_up_should_end(obj->oTimer)) {
+        obj->oMoveAngleYaw = obj->oFaceAngleYaw;
+        obj->oFlags |= OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW;
+        obj->oAction = BULLY_ACT_PATROL;
+    }
 
     mb64_objects_apply_bully_movement_config(obj);
     cur_obj_update_floor_and_walls();

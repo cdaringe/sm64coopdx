@@ -667,6 +667,16 @@ const BehaviorScript bhvMb64BreakableBox[] = {
     END_LOOP(),
 };
 
+extern void bhv_mb64_breakable_box_fragment_loop(void);
+const BehaviorScript bhvMb64BreakableBoxFragment[] = {
+    BEGIN(OBJ_LIST_UNIMPORTANT),
+    ID(id_bhvMb64BreakableBoxFragment),
+    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_breakable_box_fragment_loop),
+    END_LOOP(),
+};
+
 extern void bhv_mb64_breakable_box_rf_init(void);
 extern void bhv_mb64_breakable_box_rf_loop(void);
 const BehaviorScript bhvMb64BreakableBoxRf[] = {

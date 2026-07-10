@@ -109,11 +109,10 @@ void bhv_mb64_fire_spinner_loop(void);
 #define MB64_E2E_CONVEYOR_MOTION_MIN_DISTANCE 60.0f
 #define MB64_E2E_CONVEYOR_FLAT_TOP_Y_OFFSET 256.0f
 #define MB64_E2E_BREAKABLE_SECRET_TRIGGER_PROBE_FRAMES 80
-#define MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_TRIANGLES 1
+#define MB64_E2E_BREAKABLE_SECRET_TRIGGER_CAMERA_PRIME_FRAMES 15
+#define MB64_E2E_BREAKABLE_SECRET_TRIGGER_STAGE_Y_OFFSET 700.0f
 #define MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_MIST 1
-#define MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_ANIMATION_FRAMES 6
-#define MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_DRAWABLE_TRIANGLES 10
-#define MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_FRAGMENT_DISTANCE 120.0f
+#define MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_AGE_SPAN 12
 #define MB64_E2E_LAKITU_STAGE_Y_OFFSET 145.0f
 #define MB64_E2E_LAKITU_FOCUS_Y_OFFSET 42.0f
 #define MB64_E2E_LAKITU_CLOUD_SCALE 2.0f
@@ -141,6 +140,12 @@ void bhv_mb64_fire_spinner_loop(void);
 #define MB64_E2E_THWOMP_LOOT_FOV 30.0f
 #define MB64_E2E_ONOFF_COLLISION_OVERLAY_FRAMES 180
 #define MB64_E2E_POLE_CLIMB_PROBE_FRAMES 90
+#define MB64_E2E_POLE_JUMP_OBSERVATION_FRAMES 24
+#define MB64_E2E_POLE_JUMP_CLEAR_DISTANCE 120.0f
+#define MB64_E2E_REPORTED_POLE_GRID_X 54
+#define MB64_E2E_REPORTED_POLE_GRID_Z 53
+#define MB64_E2E_REPORTED_POLE_Y -6536.147f
+#define MB64_E2E_BULLY_STALLED_BACK_UP_TIMER 16
 #define MB64_E2E_SHOWRUNNER_CHILD_PROBE_FRAMES 230
 #define MB64_E2E_SECRET_STAR_VISUAL_HOLD_FRAMES 240
 #define MB64_E2E_DEATH_BUBBLE_VISUAL_HOLD_FRAMES 900
@@ -358,6 +363,12 @@ static s32 sMb64E2eLevelFreshSpawnProbeSquishTimer = -1;
 static s32 sMb64E2eLevelFreshSpawnProbeCapTimer = -1;
 static s32 sMb64E2eLevelFreshSpawnProbeAction = -1;
 static s32 sMb64E2eLevelFreshSpawnProbeRequested = 0;
+static s32 sMb64E2eLevelFreshSpawnProbeTimerPreVisible = -1;
+static s32 sMb64E2eLevelFreshSpawnProbeTimerPreRunning = -1;
+static s32 sMb64E2eLevelFreshSpawnProbeTimerPreValue = -1;
+static s32 sMb64E2eLevelFreshSpawnProbeTimerVisible = -1;
+static s32 sMb64E2eLevelFreshSpawnProbeTimerRunning = -1;
+static s32 sMb64E2eLevelFreshSpawnProbeTimerValue = -1;
 static s32 sMb64E2eDeathBubbleProbePassed = -1;
 static s32 sMb64E2eDeathBubbleProbeStarted = 0;
 static s32 sMb64E2eDeathBubbleProbeAction = -1;
@@ -497,6 +508,9 @@ static s32 sMb64E2eBigChillBullyKnockbackProbeResolved = 0;
 static s32 sMb64E2eBigChillBullyKnockbackProbeFloorAfter = 0;
 static s32 sMb64E2eBigChillBullyKnockbackProbeSolidAfter = 0;
 static s32 sMb64E2eBigChillBullyKnockbackProbeRolledBack = 0;
+static s32 sMb64E2eBigChillBullyLifecycleRecovered = 0;
+static s32 sMb64E2eBigChillBullyLifecycleAction = -1;
+static s32 sMb64E2eBigChillBullyLifecycleTimer = -1;
 static f32 sMb64E2eBigChillBullyKnockbackProbeDistance = -1.0f;
 static f32 sMb64E2eBigChillBullyKnockbackProbeStartX = 0.0f;
 static f32 sMb64E2eBigChillBullyKnockbackProbeStartY = 0.0f;
@@ -715,6 +729,7 @@ static struct Object *sMb64E2eConveyorMotionProbeObject = NULL;
 static s32 sMb64E2eBreakableSecretTriggerProbePassed = -1;
 static s32 sMb64E2eBreakableSecretTriggerProbeStarted = 0;
 static s32 sMb64E2eBreakableSecretTriggerProbeFrames = 0;
+static s32 sMb64E2eBreakableSecretTriggerProbeCameraPrimeFrames = 0;
 static s32 sMb64E2eBreakableSecretTriggerProbeCounterBefore = -1;
 static s32 sMb64E2eBreakableSecretTriggerProbeCounterAfter = -1;
 static s32 sMb64E2eBreakableSecretTriggerProbeLockedBefore = -1;
@@ -729,6 +744,18 @@ static s32 sMb64E2eBreakableSecretTriggerProbeMistAfter = -1;
 static s32 sMb64E2eBreakableSecretTriggerProbeAnimationFrames = 0;
 static s32 sMb64E2eBreakableSecretTriggerProbeDrawableTriangles = 0;
 static f32 sMb64E2eBreakableSecretTriggerProbeMaxFragmentDistance = 0.0f;
+static s32 sMb64E2eBreakableSecretTriggerProbeFragmentBehaviorPeak = 0;
+static s32 sMb64E2eBreakableSecretTriggerProbeFragmentModelPeak = 0;
+static s32 sMb64E2eBreakableSecretTriggerProbeFragmentAnimStatePeak = 0;
+static s32 sMb64E2eBreakableSecretTriggerProbeFragmentScalePeak = 0;
+static s32 sMb64E2eBreakableSecretTriggerProbeFragmentKinematicsPeak = 0;
+static s32 sMb64E2eBreakableSecretTriggerProbeFragmentActive = 0;
+static s32 sMb64E2eBreakableSecretTriggerProbeFragmentMinTimer = 1000;
+static s32 sMb64E2eBreakableSecretTriggerProbeFragmentMaxTimer = -1;
+static u32 sMb64E2eBreakableSecretTriggerProbeFragmentAgeMask = 0;
+static s32 sMb64E2eBreakableSecretTriggerProbeFragmentCompleted = 0;
+static s32 sMb64E2eBreakableSecretTriggerProbePreviousEnvFx = ENVFX_MODE_NO_OVERRIDE;
+static bool sMb64E2eBreakableSecretTriggerProbeEnvFxDisabled = false;
 static Vec3f sMb64E2eBreakableSecretTriggerProbeBoxPosition = { 0.0f, 0.0f, 0.0f };
 static struct Object *sMb64E2eBreakableSecretTriggerProbeBox = NULL;
 static s32 sMb64E2eWoodplatProbePassed = -1;
@@ -768,6 +795,12 @@ static s32 sMb64E2ePoleClimbProbeFrames = 0;
 static s32 sMb64E2ePoleClimbProbeAction = 0;
 static s32 sMb64E2ePoleClimbProbeUsedObjIsPole = 0;
 static f32 sMb64E2ePoleClimbProbeDistance = -1.0f;
+static s32 sMb64E2ePoleJumpProbePassed = -1;
+static s32 sMb64E2ePoleJumpProbeAction = 0;
+static s32 sMb64E2ePoleJumpProbeFrames = 0;
+static s32 sMb64E2ePoleJumpProbeReattached = 0;
+static s32 sMb64E2ePoleJumpProbeLastGlobalTimer = -1;
+static f32 sMb64E2ePoleJumpProbeMaxDistance = -1.0f;
 static f32 sMb64E2ePoleClimbProbeX = 0.0f;
 static f32 sMb64E2ePoleClimbProbeY = 0.0f;
 static f32 sMb64E2ePoleClimbProbeZ = 0.0f;
@@ -997,6 +1030,29 @@ static void mb64_e2e_cancel_noteblock_bounce_probe(void) {
     sMb64E2eNoteblockProbeBlock = NULL;
 }
 
+static void mb64_e2e_restore_breakable_secret_trigger_envfx(void) {
+    if (!sMb64E2eBreakableSecretTriggerProbeEnvFxDisabled) {
+        return;
+    }
+    gOverrideEnvFx = sMb64E2eBreakableSecretTriggerProbePreviousEnvFx;
+    sMb64E2eBreakableSecretTriggerProbeEnvFxDisabled = false;
+}
+
+static void mb64_e2e_disable_breakable_secret_trigger_envfx(void) {
+    if (!sMb64E2eBreakableSecretTriggerProbeEnvFxDisabled) {
+        sMb64E2eBreakableSecretTriggerProbePreviousEnvFx = gOverrideEnvFx;
+        sMb64E2eBreakableSecretTriggerProbeEnvFxDisabled = true;
+    }
+    gOverrideEnvFx = ENVFX_MODE_NONE;
+}
+
+static void mb64_e2e_cancel_breakable_secret_trigger_probe(void) {
+    mb64_e2e_restore_breakable_secret_trigger_envfx();
+    sMb64E2eBreakableSecretTriggerProbeFrames = 0;
+    sMb64E2eBreakableSecretTriggerProbeCameraPrimeFrames = 0;
+    sMb64E2eBreakableSecretTriggerProbeBox = NULL;
+}
+
 static void mb64_e2e_disable_lakitu_envfx(void) {
     if (!sMb64E2eLakituEnvFxDisabled) {
         sMb64E2eLakituPreviousEnvFx = gOverrideEnvFx;
@@ -1019,6 +1075,9 @@ static void mb64_e2e_cancel_conflicting_runtime_proofs(const char *target) {
     }
     if (!mb64_e2e_target_matches(target, "noteblock_bounce")) {
         mb64_e2e_cancel_noteblock_bounce_probe();
+    }
+    if (!mb64_e2e_target_matches(target, "breakable_secret_trigger")) {
+        mb64_e2e_cancel_breakable_secret_trigger_probe();
     }
     if (!mb64_e2e_target_matches(target, "water_behavior")) {
         sMb64E2eWaterTraversalDriveRemaining = 0;
@@ -1340,7 +1399,6 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_noteblock_bounce();
     mb64_e2e_update_onoff_block_collision();
     mb64_e2e_update_conveyor_motion();
-    mb64_e2e_update_breakable_secret_trigger();
     mb64_e2e_update_woodplat_collision_child();
     mb64_e2e_update_woodplat_water();
     mb64_e2e_update_water_behavior_traversal();
@@ -2164,6 +2222,21 @@ void mb64_e2e_write_state(void) {
         sMb64E2eFocusLiveFireSpitterFlame != NULL &&
         sMb64E2eFocusLiveFireSpitterFlame->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
         obj_has_behavior(sMb64E2eFocusLiveFireSpitterFlame, bhvSmallPiranhaFlame);
+    struct Object *focusedFirePiranha =
+        sMb64E2eFocusActive &&
+        (strcmp(sMb64E2eActiveTarget, "piranha") == 0 ||
+         strcmp(sMb64E2eActiveTarget, "fire_piranha") == 0)
+            ? mb64_objects_find_nearest_fire_piranha(
+                sMb64E2eFocusPoint[0], sMb64E2eFocusPoint[1], sMb64E2eFocusPoint[2])
+            : NULL;
+    const bool hasFocusedFirePiranha =
+        focusedFirePiranha != NULL &&
+        focusedFirePiranha->activeFlags != ACTIVE_FLAG_DEACTIVATED;
+    const bool hasFocusedFirePiranhaDrawable =
+        hasFocusedFirePiranha &&
+        focusedFirePiranha->header.gfx.sharedChild != NULL &&
+        (focusedFirePiranha->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
+        (focusedFirePiranha->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0;
     const bool hasFocusedLakitu =
         sMb64E2eFocusLiveLakituObject != NULL &&
         sMb64E2eFocusLiveLakituObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
@@ -2356,6 +2429,12 @@ void mb64_e2e_write_state(void) {
             "level_fresh_spawn_probe_squish_timer %d\n"
             "level_fresh_spawn_probe_cap_timer %d\n"
             "level_fresh_spawn_probe_action %d\n"
+            "level_fresh_spawn_probe_timer_pre_visible %d\n"
+            "level_fresh_spawn_probe_timer_pre_running %d\n"
+            "level_fresh_spawn_probe_timer_pre_value %d\n"
+            "level_fresh_spawn_probe_timer_visible %d\n"
+            "level_fresh_spawn_probe_timer_running %d\n"
+            "level_fresh_spawn_probe_timer_value %d\n"
             "death_bubble_probe_passed %d\n"
             "death_bubble_probe_started %d\n"
             "death_bubble_probe_action %d\n"
@@ -2504,6 +2583,9 @@ void mb64_e2e_write_state(void) {
             "big_chill_bully_knockback_probe_floor_after %d\n"
             "big_chill_bully_knockback_probe_solid_after %d\n"
             "big_chill_bully_knockback_probe_rolled_back %d\n"
+            "big_chill_bully_lifecycle_recovered %d\n"
+            "big_chill_bully_lifecycle_action %d\n"
+            "big_chill_bully_lifecycle_timer %d\n"
             "big_chill_bully_knockback_probe_distance %.3f\n"
             "big_chill_bully_knockback_probe_start_x %.3f\n"
             "big_chill_bully_knockback_probe_start_y %.3f\n"
@@ -2701,6 +2783,18 @@ void mb64_e2e_write_state(void) {
             "breakable_secret_trigger_probe_animation_frames %d\n"
             "breakable_secret_trigger_probe_drawable_triangles %d\n"
             "breakable_secret_trigger_probe_max_fragment_distance %.3f\n"
+            "breakable_secret_trigger_probe_fragment_behavior_peak %d\n"
+            "breakable_secret_trigger_probe_fragment_model_peak %d\n"
+            "breakable_secret_trigger_probe_fragment_anim_state_peak %d\n"
+            "breakable_secret_trigger_probe_fragment_scale_peak %d\n"
+            "breakable_secret_trigger_probe_fragment_kinematics_peak %d\n"
+            "breakable_secret_trigger_probe_fragment_active %d\n"
+            "breakable_secret_trigger_probe_fragment_min_timer %d\n"
+            "breakable_secret_trigger_probe_fragment_max_timer %d\n"
+            "breakable_secret_trigger_probe_fragment_age_mask %u\n"
+            "breakable_secret_trigger_probe_fragment_completed %d\n"
+            "breakable_secret_trigger_probe_fragment_expected_count %d\n"
+            "breakable_secret_trigger_probe_fragment_expected_lifetime %d\n"
             "woodplat_probe_passed %d\n"
             "woodplat_probe_started %d\n"
             "woodplat_probe_controllers %d\n"
@@ -2731,6 +2825,11 @@ void mb64_e2e_write_state(void) {
             "pole_climb_probe_action %d\n"
             "pole_climb_probe_used_obj_is_pole %d\n"
             "pole_climb_probe_distance %.3f\n"
+            "pole_jump_probe_passed %d\n"
+            "pole_jump_probe_action %d\n"
+            "pole_jump_probe_frames %d\n"
+            "pole_jump_probe_reattached %d\n"
+            "pole_jump_probe_max_distance %.3f\n"
             "pole_climb_probe_x %.3f\n"
             "pole_climb_probe_y %.3f\n"
             "pole_climb_probe_z %.3f\n"
@@ -3016,6 +3115,12 @@ void mb64_e2e_write_state(void) {
             sMb64E2eLevelFreshSpawnProbeSquishTimer,
             sMb64E2eLevelFreshSpawnProbeCapTimer,
             sMb64E2eLevelFreshSpawnProbeAction,
+            sMb64E2eLevelFreshSpawnProbeTimerPreVisible,
+            sMb64E2eLevelFreshSpawnProbeTimerPreRunning,
+            sMb64E2eLevelFreshSpawnProbeTimerPreValue,
+            sMb64E2eLevelFreshSpawnProbeTimerVisible,
+            sMb64E2eLevelFreshSpawnProbeTimerRunning,
+            sMb64E2eLevelFreshSpawnProbeTimerValue,
             sMb64E2eDeathBubbleProbePassed,
             sMb64E2eDeathBubbleProbeStarted,
             sMb64E2eDeathBubbleProbeAction,
@@ -3164,6 +3269,9 @@ void mb64_e2e_write_state(void) {
             sMb64E2eBigChillBullyKnockbackProbeFloorAfter,
             sMb64E2eBigChillBullyKnockbackProbeSolidAfter,
             sMb64E2eBigChillBullyKnockbackProbeRolledBack,
+            sMb64E2eBigChillBullyLifecycleRecovered,
+            sMb64E2eBigChillBullyLifecycleAction,
+            sMb64E2eBigChillBullyLifecycleTimer,
             (double)sMb64E2eBigChillBullyKnockbackProbeDistance,
             (double)sMb64E2eBigChillBullyKnockbackProbeStartX,
             (double)sMb64E2eBigChillBullyKnockbackProbeStartY,
@@ -3381,6 +3489,18 @@ void mb64_e2e_write_state(void) {
             sMb64E2eBreakableSecretTriggerProbeAnimationFrames,
             sMb64E2eBreakableSecretTriggerProbeDrawableTriangles,
             (double)sMb64E2eBreakableSecretTriggerProbeMaxFragmentDistance,
+            sMb64E2eBreakableSecretTriggerProbeFragmentBehaviorPeak,
+            sMb64E2eBreakableSecretTriggerProbeFragmentModelPeak,
+            sMb64E2eBreakableSecretTriggerProbeFragmentAnimStatePeak,
+            sMb64E2eBreakableSecretTriggerProbeFragmentScalePeak,
+            sMb64E2eBreakableSecretTriggerProbeFragmentKinematicsPeak,
+            sMb64E2eBreakableSecretTriggerProbeFragmentActive,
+            sMb64E2eBreakableSecretTriggerProbeFragmentMinTimer,
+            sMb64E2eBreakableSecretTriggerProbeFragmentMaxTimer,
+            sMb64E2eBreakableSecretTriggerProbeFragmentAgeMask,
+            sMb64E2eBreakableSecretTriggerProbeFragmentCompleted,
+            mb64_breakable_box_config()->fragment_count,
+            mb64_breakable_box_config()->fragment_lifetime_frames,
             sMb64E2eWoodplatProbePassed,
             sMb64E2eWoodplatProbeStarted,
             sMb64E2eWoodplatProbeControllers,
@@ -3411,6 +3531,11 @@ void mb64_e2e_write_state(void) {
             sMb64E2ePoleClimbProbeAction,
             sMb64E2ePoleClimbProbeUsedObjIsPole,
             (double)sMb64E2ePoleClimbProbeDistance,
+            sMb64E2ePoleJumpProbePassed,
+            sMb64E2ePoleJumpProbeAction,
+            sMb64E2ePoleJumpProbeFrames,
+            sMb64E2ePoleJumpProbeReattached,
+            (double)sMb64E2ePoleJumpProbeMaxDistance,
             (double)sMb64E2ePoleClimbProbeX,
             (double)sMb64E2ePoleClimbProbeY,
             (double)sMb64E2ePoleClimbProbeZ,
@@ -3596,6 +3721,8 @@ void mb64_e2e_write_state(void) {
             "focus_live_fire_spinner_flame %d\n"
             "focus_live_fire_spitter %d\n"
             "focus_live_fire_spitter_flame %d\n"
+            "focus_live_fire_piranha %d\n"
+            "focus_live_fire_piranha_drawable %d\n"
             "focus_live_lakitu %d\n"
             "focus_live_lakitu_drawable %d\n"
             "focus_live_lakitu_model_expected %d\n"
@@ -3651,6 +3778,8 @@ void mb64_e2e_write_state(void) {
                 sMb64E2eFocusLiveFireSpinnerFlame->activeFlags != ACTIVE_FLAG_DEACTIVATED ? 1 : 0,
             sMb64E2eFocusLiveFireSpitter ? 1 : 0,
             hasFocusedFireSpitterFlame ? 1 : 0,
+            hasFocusedFirePiranha ? 1 : 0,
+            hasFocusedFirePiranhaDrawable ? 1 : 0,
             hasFocusedLakitu ? 1 : 0,
             hasFocusedLakituDrawable ? 1 : 0,
             hasFocusedLakituExpectedModel ? 1 : 0,
@@ -4678,6 +4807,7 @@ static void mb64_e2e_restore_mario_state(void) {
 
 static void mb64_e2e_reset_runtime_proof_state(void) {
     mb64_e2e_restore_lakitu_envfx();
+    mb64_e2e_restore_breakable_secret_trigger_envfx();
     sMb64E2eFocusActive = false;
     sMb64E2eFocusMarioActive = false;
     sMb64E2eHideMarioForFocus = false;
@@ -4711,8 +4841,7 @@ static void mb64_e2e_reset_runtime_proof_state(void) {
     sMb64E2eGameplayReleaseFrames = 0;
     sMb64E2eConveyorMotionProbeFrames = 0;
     sMb64E2eConveyorMotionProbeObject = NULL;
-    sMb64E2eBreakableSecretTriggerProbeFrames = 0;
-    sMb64E2eBreakableSecretTriggerProbeBox = NULL;
+    mb64_e2e_cancel_breakable_secret_trigger_probe();
     mb64_e2e_reset_bullet_bill_cannon_probe();
     mb64_e2e_clear_gargamel_water_boundary();
     mb64_objects_e2e_set_onoff_state(MB64_ONOFF_COLOR_RED);
@@ -4777,6 +4906,7 @@ static void mb64_e2e_ack_focus(const char *target) {
 
 static void mb64_e2e_invalidate_live_focus_after_object_respawn(void) {
     mb64_e2e_restore_lakitu_envfx();
+    mb64_e2e_restore_breakable_secret_trigger_envfx();
     sMb64E2eFocusActive = false;
     sMb64E2eFocusMarioActive = false;
     sMb64E2eHideMarioForFocus = false;
@@ -6855,6 +6985,7 @@ static const mb64_tile_t *mb64_e2e_find_pole_stack_bottom(s32 *outTopY) {
     if (gMb64Level == NULL || gMb64Level->tiles == NULL) {
         return NULL;
     }
+    const mb64_tile_t *selected = NULL;
     for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
         const mb64_tile_t *tile = &gMb64Level->tiles[i];
         if (tile->type != TILE_TYPE_POLE) {
@@ -6864,20 +6995,31 @@ static const mb64_tile_t *mb64_e2e_find_pole_stack_bottom(s32 *outTopY) {
         if (below != NULL && below->type == TILE_TYPE_POLE) {
             continue;
         }
-        s32 topY = tile->y;
-        while (topY + 1 < MB64_E2E_GRID_SIZE) {
-            const mb64_tile_t *above = mb64_e2e_tile_at(tile->x, topY + 1, tile->z);
-            if (above == NULL || above->type != TILE_TYPE_POLE) {
-                break;
-            }
-            topY++;
+        if (selected == NULL) {
+            selected = tile;
         }
-        if (outTopY != NULL) {
-            *outTopY = topY;
+        if (tile->x == MB64_E2E_REPORTED_POLE_GRID_X &&
+            tile->z == MB64_E2E_REPORTED_POLE_GRID_Z) {
+            selected = tile;
+            break;
         }
-        return tile;
     }
-    return NULL;
+    if (selected == NULL) {
+        return NULL;
+    }
+
+    s32 topY = selected->y;
+    while (topY + 1 < MB64_E2E_GRID_SIZE) {
+        const mb64_tile_t *above = mb64_e2e_tile_at(selected->x, topY + 1, selected->z);
+        if (above == NULL || above->type != TILE_TYPE_POLE) {
+            break;
+        }
+        topY++;
+    }
+    if (outTopY != NULL) {
+        *outTopY = topY;
+    }
+    return selected;
 }
 
 static bool mb64_e2e_tile_is_water(const mb64_tile_t *tile) {
@@ -9228,9 +9370,13 @@ static const mb64_obj_t *mb64_e2e_find_breakable_secret_box_authored(void) {
 }
 
 static bool mb64_e2e_probe_breakable_secret_trigger(void) {
+    const mb64_breakable_box_config_t *config = mb64_breakable_box_config();
+
     sMb64E2eBreakableSecretTriggerProbePassed = -1;
     sMb64E2eBreakableSecretTriggerProbeStarted = 1;
     sMb64E2eBreakableSecretTriggerProbeFrames = MB64_E2E_BREAKABLE_SECRET_TRIGGER_PROBE_FRAMES;
+    sMb64E2eBreakableSecretTriggerProbeCameraPrimeFrames =
+        MB64_E2E_BREAKABLE_SECRET_TRIGGER_CAMERA_PRIME_FRAMES;
     sMb64E2eBreakableSecretTriggerProbeCounterBefore = -1;
     sMb64E2eBreakableSecretTriggerProbeCounterAfter = -1;
     sMb64E2eBreakableSecretTriggerProbeLockedBefore = mb64_e2e_count_locked_secret_star_triggers();
@@ -9238,7 +9384,8 @@ static bool mb64_e2e_probe_breakable_secret_trigger(void) {
     sMb64E2eBreakableSecretTriggerProbeOwnerImbueAfter = -1;
     sMb64E2eBreakableSecretTriggerProbeBoxActiveAfter = -1;
     sMb64E2eBreakableSecretTriggerProbeCorkVisualBefore = -1;
-    sMb64E2eBreakableSecretTriggerProbeTrianglesBefore = count_objects_with_behavior(bhvBreakBoxTriangle);
+    sMb64E2eBreakableSecretTriggerProbeTrianglesBefore =
+        count_objects_with_behavior(bhvMb64BreakableBoxFragment);
     sMb64E2eBreakableSecretTriggerProbeTrianglesAfter =
         sMb64E2eBreakableSecretTriggerProbeTrianglesBefore;
     sMb64E2eBreakableSecretTriggerProbeMistBefore = mb64_e2e_count_break_mist_particles();
@@ -9247,6 +9394,16 @@ static bool mb64_e2e_probe_breakable_secret_trigger(void) {
     sMb64E2eBreakableSecretTriggerProbeAnimationFrames = 0;
     sMb64E2eBreakableSecretTriggerProbeDrawableTriangles = 0;
     sMb64E2eBreakableSecretTriggerProbeMaxFragmentDistance = 0.0f;
+    sMb64E2eBreakableSecretTriggerProbeFragmentBehaviorPeak = 0;
+    sMb64E2eBreakableSecretTriggerProbeFragmentModelPeak = 0;
+    sMb64E2eBreakableSecretTriggerProbeFragmentAnimStatePeak = 0;
+    sMb64E2eBreakableSecretTriggerProbeFragmentScalePeak = 0;
+    sMb64E2eBreakableSecretTriggerProbeFragmentKinematicsPeak = 0;
+    sMb64E2eBreakableSecretTriggerProbeFragmentActive = 0;
+    sMb64E2eBreakableSecretTriggerProbeFragmentMinTimer = config->fragment_lifetime_frames;
+    sMb64E2eBreakableSecretTriggerProbeFragmentMaxTimer = -1;
+    sMb64E2eBreakableSecretTriggerProbeFragmentAgeMask = 0;
+    sMb64E2eBreakableSecretTriggerProbeFragmentCompleted = 0;
     vec3f_set(sMb64E2eBreakableSecretTriggerProbeBoxPosition, 0.0f, 0.0f, 0.0f);
     sMb64E2eBreakableSecretTriggerProbeBox = NULL;
 
@@ -9280,25 +9437,34 @@ static bool mb64_e2e_probe_breakable_secret_trigger(void) {
     sMb64E2eBreakableSecretTriggerProbeBoxActiveAfter = 1;
     sMb64E2eBreakableSecretTriggerProbeCorkVisualBefore =
         mb64_objects_uses_cork_box_visual(box) ? 1 : 0;
+    box->oPosY += MB64_E2E_BREAKABLE_SECRET_TRIGGER_STAGE_Y_OFFSET;
+    box->oHomeY = box->oPosY;
+    box->oDrawingDistance = 20000.0f;
+    box->activeFlags &= ~ACTIVE_FLAG_FAR_AWAY;
+    box->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    box->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    obj_update_gfx_pos_and_angle(box);
     vec3f_set(sMb64E2eBreakableSecretTriggerProbeBoxPosition,
               box->oPosX, box->oPosY, box->oPosZ);
 
     mb64_e2e_restore_mario_state();
+    mb64_e2e_disable_breakable_secret_trigger_envfx();
+    mb64_objects_set_e2e_visibility(box);
     Vec3f pos = { box->oPosX - 220.0f, box->oPosY + 90.0f, box->oPosZ + 220.0f };
     mb64_e2e_place_mario_exact(pos, 0x2000);
-    vec3f_set(sMb64E2eFocusPoint, box->oPosX, box->oPosY + 110.0f, box->oPosZ);
-    vec3f_set(sMb64E2eFocusMarioPoint, gMarioState->pos[0], gMarioState->pos[1], gMarioState->pos[2]);
-    vec3f_set(sMb64E2eFocusCameraOffset, 540.0f, 280.0f, 700.0f);
-    sMb64E2eFocusMarioActive = true;
+    vec3f_set(sMb64E2eFocusPoint, box->oPosX, box->oPosY + 140.0f, box->oPosZ);
+    vec3f_set(sMb64E2eFocusCameraOffset, 900.0f, 420.0f, 1150.0f);
+    sMb64E2eForceFocusCameraOffset = true;
+    sMb64E2eFocusMarioActive = false;
     sMb64E2eFocusMarioPlaced = true;
-    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eHideMarioForFocus = true;
+    gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+    gOverrideFOV = 38.0f;
     sMb64E2eFocusActive = true;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "breakable_secret_trigger");
     mb64_e2e_ack_focus("breakable_secret_trigger");
 
-    box->oSyncDeath = TRUE;
-    box->oInteractStatus |= INT_STATUS_INTERACTED | INT_STATUS_WAS_ATTACKED;
-    printf("[MB64_E2E] breakable secret trigger probe started box=(%.1f,%.1f,%.1f) counter=%d locked=%d imbue=%d cork_visual=%d triangles=%d mist=%d\n",
+    printf("[MB64_E2E] breakable secret trigger probe started box=(%.1f,%.1f,%.1f) counter=%d locked=%d imbue=%d cork_visual=%d fragments=%d mist=%d camera_prime=%d\n",
            (double)box->oPosX,
            (double)box->oPosY,
            (double)box->oPosZ,
@@ -9307,7 +9473,8 @@ static bool mb64_e2e_probe_breakable_secret_trigger(void) {
            box->oMb64AuthoredImbue,
            sMb64E2eBreakableSecretTriggerProbeCorkVisualBefore,
            sMb64E2eBreakableSecretTriggerProbeTrianglesBefore,
-           sMb64E2eBreakableSecretTriggerProbeMistBefore);
+           sMb64E2eBreakableSecretTriggerProbeMistBefore,
+           sMb64E2eBreakableSecretTriggerProbeCameraPrimeFrames);
     return true;
 }
 
@@ -9318,6 +9485,14 @@ static void mb64_e2e_update_breakable_secret_trigger(void) {
     }
 
     struct Object *box = sMb64E2eBreakableSecretTriggerProbeBox;
+    if (sMb64E2eBreakableSecretTriggerProbeCameraPrimeFrames > 0) {
+        sMb64E2eBreakableSecretTriggerProbeCameraPrimeFrames--;
+        if (sMb64E2eBreakableSecretTriggerProbeCameraPrimeFrames == 0 && box != NULL) {
+            box->oSyncDeath = TRUE;
+            box->oInteractStatus |= INT_STATUS_INTERACTED | INT_STATUS_WAS_ATTACKED;
+        }
+        return;
+    }
     struct Object *hiddenStar = mb64_e2e_first_object_with_behavior(bhvHiddenStar);
     if (hiddenStar != NULL) {
         sMb64E2eBreakableSecretTriggerProbeCounterAfter = hiddenStar->oHiddenStarTriggerCounter;
@@ -9328,7 +9503,8 @@ static void mb64_e2e_update_breakable_secret_trigger(void) {
         sMb64E2eBreakableSecretTriggerProbeBoxActiveAfter =
             box->activeFlags != ACTIVE_FLAG_DEACTIVATED ? 1 : 0;
     }
-    const s32 trianglesNow = count_objects_with_behavior(bhvBreakBoxTriangle);
+    const mb64_breakable_box_config_t *config = mb64_breakable_box_config();
+    const s32 trianglesNow = count_objects_with_behavior(bhvMb64BreakableBoxFragment);
     const s32 mistNow = mb64_e2e_count_break_mist_particles();
     if (trianglesNow > sMb64E2eBreakableSecretTriggerProbeTrianglesAfter) {
         sMb64E2eBreakableSecretTriggerProbeTrianglesAfter = trianglesNow;
@@ -9338,17 +9514,51 @@ static void mb64_e2e_update_breakable_secret_trigger(void) {
     }
 
     s32 drawableTriangles = 0;
+    s32 fragmentBehaviorCount = 0;
+    s32 fragmentModelCount = 0;
+    s32 fragmentAnimStateCount = 0;
+    s32 fragmentScaleCount = 0;
+    s32 fragmentKinematicsCount = 0;
+    s32 minTimer = config->fragment_lifetime_frames;
+    s32 maxTimer = -1;
     f32 maxFragmentDistance = 0.0f;
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
         struct Object *fragment = &gObjectPool[i];
         if (fragment->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
-            !obj_has_behavior(fragment, bhvBreakBoxTriangle) ||
-            fragment->header.gfx.sharedChild == NULL ||
-            (fragment->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) == 0 ||
-            (fragment->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) != 0) {
+            !obj_has_behavior(fragment, bhvMb64BreakableBoxFragment)) {
             continue;
         }
-        drawableTriangles++;
+        fragmentBehaviorCount++;
+        if (obj_has_model_extended(fragment, E_MODEL_DIRT_ANIMATION)) {
+            fragmentModelCount++;
+        }
+        if (fragment->oAnimState == config->fragment_anim_state) {
+            fragmentAnimStateCount++;
+        }
+        if (absf(fragment->header.gfx.scale[0] - config->fragment_scale) < 0.01f &&
+            absf(fragment->header.gfx.scale[1] - config->fragment_scale) < 0.01f &&
+            absf(fragment->header.gfx.scale[2] - config->fragment_scale) < 0.01f) {
+            fragmentScaleCount++;
+        }
+        if (fragment->oForwardVel == config->fragment_forward_velocity &&
+            fragment->oAngleVelPitch == config->fragment_angle_velocity_pitch &&
+            fragment->oAngleVelYaw == config->fragment_angle_velocity_yaw) {
+            fragmentKinematicsCount++;
+        }
+        if (fragment->header.gfx.sharedChild != NULL &&
+            (fragment->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
+            (fragment->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0) {
+            drawableTriangles++;
+        }
+        if (fragment->oTimer < minTimer) {
+            minTimer = fragment->oTimer;
+        }
+        if (fragment->oTimer > maxTimer) {
+            maxTimer = fragment->oTimer;
+        }
+        if (fragment->oTimer >= 0 && fragment->oTimer < 32) {
+            sMb64E2eBreakableSecretTriggerProbeFragmentAgeMask |= 1u << fragment->oTimer;
+        }
         const f32 dx = fragment->oPosX - sMb64E2eBreakableSecretTriggerProbeBoxPosition[0];
         const f32 dz = fragment->oPosZ - sMb64E2eBreakableSecretTriggerProbeBoxPosition[2];
         const f32 distance = sqrtf(dx * dx + dz * dz);
@@ -9359,12 +9569,45 @@ static void mb64_e2e_update_breakable_secret_trigger(void) {
     if (drawableTriangles > 0) {
         sMb64E2eBreakableSecretTriggerProbeAnimationFrames++;
     }
+    sMb64E2eBreakableSecretTriggerProbeFragmentActive = fragmentBehaviorCount;
+    if (fragmentBehaviorCount > sMb64E2eBreakableSecretTriggerProbeFragmentBehaviorPeak) {
+        sMb64E2eBreakableSecretTriggerProbeFragmentBehaviorPeak = fragmentBehaviorCount;
+    }
+    if (fragmentModelCount > sMb64E2eBreakableSecretTriggerProbeFragmentModelPeak) {
+        sMb64E2eBreakableSecretTriggerProbeFragmentModelPeak = fragmentModelCount;
+    }
+    if (fragmentAnimStateCount > sMb64E2eBreakableSecretTriggerProbeFragmentAnimStatePeak) {
+        sMb64E2eBreakableSecretTriggerProbeFragmentAnimStatePeak = fragmentAnimStateCount;
+    }
+    if (fragmentScaleCount > sMb64E2eBreakableSecretTriggerProbeFragmentScalePeak) {
+        sMb64E2eBreakableSecretTriggerProbeFragmentScalePeak = fragmentScaleCount;
+    }
+    if (fragmentKinematicsCount > sMb64E2eBreakableSecretTriggerProbeFragmentKinematicsPeak) {
+        sMb64E2eBreakableSecretTriggerProbeFragmentKinematicsPeak = fragmentKinematicsCount;
+    }
+    if (minTimer < sMb64E2eBreakableSecretTriggerProbeFragmentMinTimer) {
+        sMb64E2eBreakableSecretTriggerProbeFragmentMinTimer = minTimer;
+    }
+    if (maxTimer > sMb64E2eBreakableSecretTriggerProbeFragmentMaxTimer) {
+        sMb64E2eBreakableSecretTriggerProbeFragmentMaxTimer = maxTimer;
+    }
     if (drawableTriangles > sMb64E2eBreakableSecretTriggerProbeDrawableTriangles) {
         sMb64E2eBreakableSecretTriggerProbeDrawableTriangles = drawableTriangles;
     }
     if (maxFragmentDistance > sMb64E2eBreakableSecretTriggerProbeMaxFragmentDistance) {
         sMb64E2eBreakableSecretTriggerProbeMaxFragmentDistance = maxFragmentDistance;
     }
+
+    if (sMb64E2eBreakableSecretTriggerProbeFragmentBehaviorPeak == config->fragment_count &&
+        fragmentBehaviorCount == 0 &&
+        sMb64E2eBreakableSecretTriggerProbeFragmentMaxTimer >=
+            config->fragment_lifetime_frames) {
+        sMb64E2eBreakableSecretTriggerProbeFragmentCompleted = 1;
+    }
+
+    const u32 expectedAgeMask = config->fragment_lifetime_frames < 31
+        ? ((1u << (config->fragment_lifetime_frames + 1)) - 1u) & ~1u
+        : 0xffffffffu;
 
     const bool passed =
         sMb64E2eBreakableSecretTriggerProbeCounterBefore >= 0 &&
@@ -9373,18 +9616,28 @@ static void mb64_e2e_update_breakable_secret_trigger(void) {
         sMb64E2eBreakableSecretTriggerProbeOwnerImbueAfter == MB64_IMBUE_NONE &&
         sMb64E2eBreakableSecretTriggerProbeBoxActiveAfter == 0 &&
         sMb64E2eBreakableSecretTriggerProbeCorkVisualBefore == 1 &&
-        sMb64E2eBreakableSecretTriggerProbeTrianglesAfter >=
-            sMb64E2eBreakableSecretTriggerProbeTrianglesBefore +
-                MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_TRIANGLES &&
+        sMb64E2eBreakableSecretTriggerProbeTrianglesAfter == config->fragment_count &&
         sMb64E2eBreakableSecretTriggerProbeMistAfter >=
             sMb64E2eBreakableSecretTriggerProbeMistBefore +
                 MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_MIST &&
-        sMb64E2eBreakableSecretTriggerProbeAnimationFrames >=
-            MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_ANIMATION_FRAMES &&
-        sMb64E2eBreakableSecretTriggerProbeDrawableTriangles >=
-            MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_DRAWABLE_TRIANGLES &&
+        sMb64E2eBreakableSecretTriggerProbeFragmentCompleted == 1 &&
+        sMb64E2eBreakableSecretTriggerProbeFragmentBehaviorPeak == config->fragment_count &&
+        sMb64E2eBreakableSecretTriggerProbeFragmentModelPeak == config->fragment_count &&
+        sMb64E2eBreakableSecretTriggerProbeFragmentAnimStatePeak == config->fragment_count &&
+        sMb64E2eBreakableSecretTriggerProbeFragmentScalePeak == config->fragment_count &&
+        sMb64E2eBreakableSecretTriggerProbeFragmentKinematicsPeak == config->fragment_count &&
+        sMb64E2eBreakableSecretTriggerProbeFragmentMinTimer == 1 &&
+        sMb64E2eBreakableSecretTriggerProbeFragmentMaxTimer ==
+            config->fragment_lifetime_frames &&
+        sMb64E2eBreakableSecretTriggerProbeFragmentMaxTimer -
+            sMb64E2eBreakableSecretTriggerProbeFragmentMinTimer >=
+                MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_AGE_SPAN &&
+        sMb64E2eBreakableSecretTriggerProbeFragmentAgeMask == expectedAgeMask &&
+        sMb64E2eBreakableSecretTriggerProbeAnimationFrames ==
+            config->fragment_lifetime_frames &&
+        sMb64E2eBreakableSecretTriggerProbeDrawableTriangles == config->fragment_count &&
         sMb64E2eBreakableSecretTriggerProbeMaxFragmentDistance >=
-            MB64_E2E_BREAKABLE_SECRET_TRIGGER_MIN_FRAGMENT_DISTANCE;
+            config->fragment_forward_velocity * (config->fragment_lifetime_frames - 3);
     if (passed) {
         sMb64E2eBreakableSecretTriggerProbePassed = 1;
     } else if (--sMb64E2eBreakableSecretTriggerProbeFrames <= 0) {
@@ -9392,7 +9645,8 @@ static void mb64_e2e_update_breakable_secret_trigger(void) {
     }
 
     if (sMb64E2eBreakableSecretTriggerProbePassed >= 0) {
-        printf("[MB64_E2E] breakable secret trigger probe passed=%d counter=%d->%d locked_before=%d live_triggers=%d owner_imbue=%d box_active=%d cork_visual=%d triangles=%d->%d mist=%d->%d animation_frames=%d drawable_triangles=%d max_fragment_distance=%.1f\n",
+        mb64_e2e_restore_breakable_secret_trigger_envfx();
+        printf("[MB64_E2E] breakable secret trigger probe passed=%d counter=%d->%d locked_before=%d live_triggers=%d owner_imbue=%d box_active=%d cork_visual=%d fragments=%d->%d mist=%d->%d animation_frames=%d drawable_fragments=%d max_fragment_distance=%.1f behavior_peak=%d model_peak=%d anim_peak=%d scale_peak=%d kinematics_peak=%d active=%d timer=%d->%d age_mask=0x%08x completed=%d expected_count=%d expected_lifetime=%d\n",
                sMb64E2eBreakableSecretTriggerProbePassed,
                sMb64E2eBreakableSecretTriggerProbeCounterBefore,
                sMb64E2eBreakableSecretTriggerProbeCounterAfter,
@@ -9407,7 +9661,19 @@ static void mb64_e2e_update_breakable_secret_trigger(void) {
                sMb64E2eBreakableSecretTriggerProbeMistAfter,
                sMb64E2eBreakableSecretTriggerProbeAnimationFrames,
                sMb64E2eBreakableSecretTriggerProbeDrawableTriangles,
-               (double)sMb64E2eBreakableSecretTriggerProbeMaxFragmentDistance);
+               (double)sMb64E2eBreakableSecretTriggerProbeMaxFragmentDistance,
+               sMb64E2eBreakableSecretTriggerProbeFragmentBehaviorPeak,
+               sMb64E2eBreakableSecretTriggerProbeFragmentModelPeak,
+               sMb64E2eBreakableSecretTriggerProbeFragmentAnimStatePeak,
+               sMb64E2eBreakableSecretTriggerProbeFragmentScalePeak,
+               sMb64E2eBreakableSecretTriggerProbeFragmentKinematicsPeak,
+               sMb64E2eBreakableSecretTriggerProbeFragmentActive,
+               sMb64E2eBreakableSecretTriggerProbeFragmentMinTimer,
+               sMb64E2eBreakableSecretTriggerProbeFragmentMaxTimer,
+               sMb64E2eBreakableSecretTriggerProbeFragmentAgeMask,
+               sMb64E2eBreakableSecretTriggerProbeFragmentCompleted,
+               config->fragment_count,
+               config->fragment_lifetime_frames);
     }
 }
 
@@ -11738,6 +12004,12 @@ static bool mb64_e2e_probe_pole_climb(void) {
     sMb64E2ePoleClimbProbeAction = 0;
     sMb64E2ePoleClimbProbeUsedObjIsPole = 0;
     sMb64E2ePoleClimbProbeDistance = -1.0f;
+    sMb64E2ePoleJumpProbePassed = -1;
+    sMb64E2ePoleJumpProbeAction = 0;
+    sMb64E2ePoleJumpProbeFrames = 0;
+    sMb64E2ePoleJumpProbeReattached = 0;
+    sMb64E2ePoleJumpProbeLastGlobalTimer = -1;
+    sMb64E2ePoleJumpProbeMaxDistance = -1.0f;
 
     s32 topY = -1;
     const mb64_tile_t *pole = mb64_e2e_find_pole_stack_bottom(&topY);
@@ -11750,9 +12022,14 @@ static bool mb64_e2e_probe_pole_climb(void) {
     f32 poleX = mb64_e2e_grid_x(pole->x) + MB64_E2E_TILE_HALF_SCALE;
     f32 poleY = mb64_e2e_grid_y(pole->y);
     f32 poleZ = mb64_e2e_grid_z(pole->z) + MB64_E2E_TILE_HALF_SCALE;
-    Vec3f pos = { poleX + 64.0f, poleY + 120.0f, poleZ };
-    vec3f_set(sMb64E2eFocusPoint, poleX, poleY + 220.0f, poleZ);
-    vec3f_set(sMb64E2eFocusCameraOffset, 520.0f, 360.0f, 620.0f);
+    const f32 poleTop = mb64_e2e_grid_y((u8)(topY + 1));
+    const f32 reportedY = MB64_E2E_REPORTED_POLE_Y > poleY &&
+        MB64_E2E_REPORTED_POLE_Y + 160.0f < poleTop
+        ? MB64_E2E_REPORTED_POLE_Y
+        : poleY + 120.0f;
+    Vec3f pos = { poleX + 64.0f, reportedY, poleZ };
+    vec3f_set(sMb64E2eFocusPoint, poleX, reportedY + 120.0f, poleZ);
+    vec3f_set(sMb64E2eFocusCameraOffset, 1100.0f, 420.0f, 1100.0f);
     vec3f_set(sMb64E2eFocusMarioPoint, pos[0], pos[1], pos[2]);
     sMb64E2eFocusMarioActive = false;
     sMb64E2eHideMarioForFocus = false;
@@ -11796,28 +12073,55 @@ static void mb64_e2e_update_pole_climb(void) {
         return;
     }
 
-    sMb64E2ePoleClimbProbeAction = (s32)gMarioState->action;
-    sMb64E2ePoleClimbProbeDistance = sqrtf(
+    const f32 distance = sqrtf(
         sqr(gMarioState->pos[0] - sMb64E2ePoleClimbProbeX) +
         sqr(gMarioState->pos[2] - sMb64E2ePoleClimbProbeZ));
-    sMb64E2ePoleClimbProbeUsedObjIsPole =
-        gMarioState->usedObj != NULL &&
-        obj_has_behavior(gMarioState->usedObj, bhvPoleGrabbing);
+    if (sMb64E2ePoleJumpProbeFrames == 0) {
+        const bool usedObjIsPole =
+            gMarioState->usedObj != NULL &&
+            obj_has_behavior(gMarioState->usedObj, bhvPoleGrabbing);
+        if ((gMarioState->action & ACT_FLAG_ON_POLE) != 0 && usedObjIsPole && distance <= 125.0f) {
+            sMb64E2ePoleClimbProbeAction = (s32)gMarioState->action;
+            sMb64E2ePoleClimbProbeUsedObjIsPole = 1;
+            sMb64E2ePoleClimbProbeDistance = distance;
+            sMb64E2ePoleJumpProbeFrames = MB64_E2E_POLE_JUMP_OBSERVATION_FRAMES;
+            sMb64E2ePoleJumpProbeLastGlobalTimer = (s32)gGlobalTimer;
+            gMarioState->faceAngle[1] += 0x8000;
+            set_mario_action(gMarioState, ACT_WALL_KICK_AIR, 0);
+            sMb64E2ePoleJumpProbeAction = (s32)gMarioState->action;
+        }
+    } else if (sMb64E2ePoleJumpProbeLastGlobalTimer != (s32)gGlobalTimer) {
+        sMb64E2ePoleJumpProbeLastGlobalTimer = (s32)gGlobalTimer;
+        if (distance > sMb64E2ePoleJumpProbeMaxDistance) {
+            sMb64E2ePoleJumpProbeMaxDistance = distance;
+        }
+        if ((gMarioState->action & ACT_FLAG_ON_POLE) != 0) {
+            sMb64E2ePoleJumpProbeReattached = 1;
+        }
+        if (--sMb64E2ePoleJumpProbeFrames <= 0) {
+            sMb64E2ePoleJumpProbePassed =
+                !sMb64E2ePoleJumpProbeReattached &&
+                sMb64E2ePoleJumpProbeMaxDistance >= MB64_E2E_POLE_JUMP_CLEAR_DISTANCE &&
+                (gMarioState->action & ACT_FLAG_ON_POLE) == 0;
+            sMb64E2ePoleClimbProbePassed = sMb64E2ePoleJumpProbePassed;
+        }
+    }
 
-    if ((gMarioState->action & ACT_FLAG_ON_POLE) != 0 &&
-        sMb64E2ePoleClimbProbeUsedObjIsPole &&
-        sMb64E2ePoleClimbProbeDistance <= 125.0f) {
-        sMb64E2ePoleClimbProbePassed = 1;
-    } else if (--sMb64E2ePoleClimbProbeFrames <= 0) {
+    if (--sMb64E2ePoleClimbProbeFrames <= 0 && sMb64E2ePoleClimbProbePassed < 0) {
+        sMb64E2ePoleJumpProbePassed = 0;
         sMb64E2ePoleClimbProbePassed = 0;
     }
 
     if (sMb64E2ePoleClimbProbePassed >= 0) {
-        printf("[MB64_E2E] pole climb probe passed=%d action=0x%x used_obj_is_pole=%d dist=%.1f pole=(%.1f,%.1f,%.1f) mario=(%.1f,%.1f,%.1f)\n",
+        printf("[MB64_E2E] pole climb+jump probe passed=%d climb_action=0x%x used_obj_is_pole=%d climb_dist=%.1f jump_passed=%d jump_action=0x%x jump_dist=%.1f reattached=%d pole=(%.1f,%.1f,%.1f) mario=(%.1f,%.1f,%.1f)\n",
                sMb64E2ePoleClimbProbePassed,
                sMb64E2ePoleClimbProbeAction,
                sMb64E2ePoleClimbProbeUsedObjIsPole,
                (double)sMb64E2ePoleClimbProbeDistance,
+               sMb64E2ePoleJumpProbePassed,
+               sMb64E2ePoleJumpProbeAction,
+               (double)sMb64E2ePoleJumpProbeMaxDistance,
+               sMb64E2ePoleJumpProbeReattached,
                (double)sMb64E2ePoleClimbProbeX,
                (double)sMb64E2ePoleClimbProbeY,
                (double)sMb64E2ePoleClimbProbeZ,
@@ -13240,6 +13544,10 @@ static void mb64_e2e_sample_level_fresh_spawn_probe(void) {
     sMb64E2eLevelFreshSpawnProbeSquishTimer = gMarioState->squishTimer;
     sMb64E2eLevelFreshSpawnProbeCapTimer = gMarioState->capTimer;
     sMb64E2eLevelFreshSpawnProbeAction = gMarioState->action;
+    sMb64E2eLevelFreshSpawnProbeTimerVisible =
+        (gHudDisplay.flags & HUD_DISPLAY_FLAG_TIMER) != 0;
+    sMb64E2eLevelFreshSpawnProbeTimerRunning = level_control_timer_running();
+    sMb64E2eLevelFreshSpawnProbeTimerValue = gHudDisplay.timer;
 }
 
 static bool mb64_e2e_probe_level_fresh_spawn(void) {
@@ -13257,6 +13565,12 @@ static bool mb64_e2e_probe_level_fresh_spawn(void) {
     sMb64E2eLevelFreshSpawnProbeCapTimer = -1;
     sMb64E2eLevelFreshSpawnProbeAction = -1;
     sMb64E2eLevelFreshSpawnProbeRequested = 0;
+    sMb64E2eLevelFreshSpawnProbeTimerPreVisible = -1;
+    sMb64E2eLevelFreshSpawnProbeTimerPreRunning = -1;
+    sMb64E2eLevelFreshSpawnProbeTimerPreValue = -1;
+    sMb64E2eLevelFreshSpawnProbeTimerVisible = -1;
+    sMb64E2eLevelFreshSpawnProbeTimerRunning = -1;
+    sMb64E2eLevelFreshSpawnProbeTimerValue = -1;
 
     const char *path = mb64_integration_loaded_path();
     if (gMb64Level == NULL || path == NULL || path[0] == '\0' || gMarioState == NULL) {
@@ -13279,11 +13593,18 @@ static bool mb64_e2e_probe_level_fresh_spawn(void) {
     gMarioState->vel[2] = -12.0f;
     gHudDisplay.coins = 37;
     gHudDisplay.stars = 9;
+    level_control_timer(TIMER_CONTROL_SHOW);
+    gHudDisplay.timer = 333;
+    level_control_timer(TIMER_CONTROL_START);
+    sMb64E2eLevelFreshSpawnProbeTimerPreVisible =
+        (gHudDisplay.flags & HUD_DISPLAY_FLAG_TIMER) != 0;
+    sMb64E2eLevelFreshSpawnProbeTimerPreRunning = level_control_timer_running();
+    sMb64E2eLevelFreshSpawnProbeTimerPreValue = gHudDisplay.timer;
     set_mario_action(gMarioState, ACT_FREEFALL, 0);
 
     sMb64E2eLevelFreshSpawnProbeRequested = mb64_integration_request_load(path);
     mb64_e2e_sample_level_fresh_spawn_probe();
-    printf("[MB64_E2E] level fresh spawn probe started requested=%d dirty health=%d hurt=%d heal=%d coins=%d hud=%d stars=%d hud_stars=%d squish=%d cap=%d action=0x%x path=%s\n",
+    printf("[MB64_E2E] level fresh spawn probe started requested=%d dirty health=%d hurt=%d heal=%d coins=%d hud=%d stars=%d hud_stars=%d squish=%d cap=%d action=0x%x timer=%d/%d/%d path=%s\n",
            sMb64E2eLevelFreshSpawnProbeRequested,
            sMb64E2eLevelFreshSpawnProbeHealth,
            sMb64E2eLevelFreshSpawnProbeHurtCounter,
@@ -13295,6 +13616,9 @@ static bool mb64_e2e_probe_level_fresh_spawn(void) {
            sMb64E2eLevelFreshSpawnProbeSquishTimer,
            sMb64E2eLevelFreshSpawnProbeCapTimer,
            sMb64E2eLevelFreshSpawnProbeAction,
+           sMb64E2eLevelFreshSpawnProbeTimerPreVisible,
+           sMb64E2eLevelFreshSpawnProbeTimerPreRunning,
+           sMb64E2eLevelFreshSpawnProbeTimerPreValue,
            path);
     return sMb64E2eLevelFreshSpawnProbeRequested != 0;
 }
@@ -13319,9 +13643,15 @@ static void mb64_e2e_update_level_fresh_spawn_probe(void) {
             sMb64E2eLevelFreshSpawnProbeStars == 0 &&
             sMb64E2eLevelFreshSpawnProbeHudStars == 0 &&
             sMb64E2eLevelFreshSpawnProbeSquishTimer == 0 &&
-            sMb64E2eLevelFreshSpawnProbeCapTimer == 0;
+            sMb64E2eLevelFreshSpawnProbeCapTimer == 0 &&
+            sMb64E2eLevelFreshSpawnProbeTimerPreVisible == 1 &&
+            sMb64E2eLevelFreshSpawnProbeTimerPreRunning == 1 &&
+            sMb64E2eLevelFreshSpawnProbeTimerPreValue == 333 &&
+            sMb64E2eLevelFreshSpawnProbeTimerVisible == 0 &&
+            sMb64E2eLevelFreshSpawnProbeTimerRunning == 0 &&
+            sMb64E2eLevelFreshSpawnProbeTimerValue == 0;
         sMb64E2eLevelFreshSpawnProbeFrames = 0;
-        printf("[MB64_E2E] level fresh spawn probe passed=%d distance=%.3f health=%d hurt=%d heal=%d coins=%d hud=%d stars=%d hud_stars=%d squish=%d cap=%d action=0x%x\n",
+        printf("[MB64_E2E] level fresh spawn probe passed=%d distance=%.3f health=%d hurt=%d heal=%d coins=%d hud=%d stars=%d hud_stars=%d squish=%d cap=%d action=0x%x timer_pre=%d/%d/%d timer_post=%d/%d/%d\n",
                sMb64E2eLevelFreshSpawnProbePassed,
                (double)sMb64E2eLevelFreshSpawnProbeDistance,
                sMb64E2eLevelFreshSpawnProbeHealth,
@@ -13333,7 +13663,13 @@ static void mb64_e2e_update_level_fresh_spawn_probe(void) {
                sMb64E2eLevelFreshSpawnProbeHudStars,
                sMb64E2eLevelFreshSpawnProbeSquishTimer,
                sMb64E2eLevelFreshSpawnProbeCapTimer,
-               sMb64E2eLevelFreshSpawnProbeAction);
+               sMb64E2eLevelFreshSpawnProbeAction,
+               sMb64E2eLevelFreshSpawnProbeTimerPreVisible,
+               sMb64E2eLevelFreshSpawnProbeTimerPreRunning,
+               sMb64E2eLevelFreshSpawnProbeTimerPreValue,
+               sMb64E2eLevelFreshSpawnProbeTimerVisible,
+               sMb64E2eLevelFreshSpawnProbeTimerRunning,
+               sMb64E2eLevelFreshSpawnProbeTimerValue);
         return;
     }
 
@@ -15858,6 +16194,9 @@ static void mb64_e2e_reset_big_chill_bully_knockback_probe(void) {
     sMb64E2eBigChillBullyKnockbackProbeFloorAfter = 0;
     sMb64E2eBigChillBullyKnockbackProbeSolidAfter = 1;
     sMb64E2eBigChillBullyKnockbackProbeRolledBack = 0;
+    sMb64E2eBigChillBullyLifecycleRecovered = -1;
+    sMb64E2eBigChillBullyLifecycleAction = -1;
+    sMb64E2eBigChillBullyLifecycleTimer = -1;
     sMb64E2eBigChillBullyKnockbackProbeDistance = -1.0f;
     sMb64E2eBigChillBullyKnockbackProbeStartX = 0.0f;
     sMb64E2eBigChillBullyKnockbackProbeStartY = 0.0f;
@@ -15962,8 +16301,10 @@ static bool mb64_e2e_probe_big_chill_bully_knockback(void) {
     const mb64_tile_t *wallTile = NULL;
     Vec3f start;
     Vec3f attempted;
-    if (!mb64_e2e_find_bully_knockback_wall_probe(start, attempted, &wallTile) || bully == NULL) {
-        printf("[MB64_E2E] big chill bully knockback probe failed: no nearby wall/floor candidate\n");
+    const bool hasWallCandidate =
+        mb64_e2e_find_bully_knockback_wall_probe(start, attempted, &wallTile);
+    if (bully == NULL) {
+        printf("[MB64_E2E] big bully lifecycle probe failed: no authored big chill bully\n");
         return false;
     }
 
@@ -15979,6 +16320,53 @@ static bool mb64_e2e_probe_big_chill_bully_knockback(void) {
         return false;
     }
 
+    Vec3f lifecycleStart;
+    if (!mb64_e2e_find_lakitu_focus_floor(lifecycleStart, NULL)) {
+        printf("[MB64_E2E] big bully lifecycle probe failed: no open floor\n");
+        return false;
+    }
+    struct Surface *lifecycleFloor = NULL;
+    const f32 lifecycleFloorY = find_floor(
+        lifecycleStart[0], lifecycleStart[1] + 220.0f, lifecycleStart[2], &lifecycleFloor);
+    mb64_objects_stage_bully_for_e2e(
+        liveBully, lifecycleStart[0], lifecycleStart[1], lifecycleStart[2], 0);
+    liveBully->oFloor = lifecycleFloor;
+    liveBully->oFloorHeight = lifecycleFloorY;
+    liveBully->oAction = BULLY_ACT_BACK_UP;
+    liveBully->oTimer = MB64_E2E_BULLY_STALLED_BACK_UP_TIMER;
+    liveBully->oFlags &= ~OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW;
+    struct Object *previousObject = gCurrentObject;
+    gCurrentObject = liveBully;
+    mb64_objects_step_authored_bully(liveBully);
+    gCurrentObject = previousObject;
+    sMb64E2eBigChillBullyLifecycleAction = liveBully->oAction;
+    sMb64E2eBigChillBullyLifecycleTimer = liveBully->oTimer;
+    sMb64E2eBigChillBullyLifecycleRecovered =
+        lifecycleFloor != NULL &&
+        liveBully->oAction == BULLY_ACT_PATROL &&
+        liveBully->oMoveAngleYaw == liveBully->oFaceAngleYaw &&
+        (liveBully->oFlags & OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW) != 0;
+
+    mb64_objects_set_e2e_visibility(liveBully);
+    vec3f_set(sMb64E2eFocusPoint,
+              liveBully->oPosX, liveBully->oPosY + 170.0f, liveBully->oPosZ);
+    vec3f_set(sMb64E2eFocusMarioPoint,
+              liveBully->oPosX, liveBully->oPosY, liveBully->oPosZ);
+    vec3f_set(sMb64E2eFocusCameraOffset, 1100.0f, 520.0f, 1900.0f);
+    sMb64E2eForceFocusCameraOffset = true;
+    sMb64E2eFocusMarioActive = true;
+    sMb64E2eHideMarioForFocus = true;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "big_chill_bully_knockback");
+
+    if (!hasWallCandidate) {
+        printf("[MB64_E2E] big bully lifecycle recovered=%d action=%d timer=%d; knockback wall unavailable\n",
+               sMb64E2eBigChillBullyLifecycleRecovered,
+               sMb64E2eBigChillBullyLifecycleAction,
+               sMb64E2eBigChillBullyLifecycleTimer);
+        return sMb64E2eBigChillBullyLifecycleRecovered == 1;
+    }
+
     const s16 yawToWall = atan2s(attempted[2] - start[2], attempted[0] - start[0]);
     mb64_objects_stage_bully_for_e2e(liveBully, start[0], start[1], start[2], yawToWall);
     liveBully->oAction = BULLY_ACT_CHASE_MARIO;
@@ -15990,7 +16378,7 @@ static bool mb64_e2e_probe_big_chill_bully_knockback(void) {
     vec3f_set(marioPos, start[0] - sins(yawToWall) * 420.0f, start[1], start[2] - coss(yawToWall) * 420.0f);
     mb64_e2e_place_mario_exact(marioPos, yawToWall);
 
-    struct Object *previousObject = gCurrentObject;
+    previousObject = gCurrentObject;
     gCurrentObject = liveBully;
     bool resolved = false;
     for (s32 frame = 0; frame < 32; frame++) {
@@ -16040,7 +16428,8 @@ static bool mb64_e2e_probe_big_chill_bully_knockback(void) {
     sMb64E2eBigChillBullyKnockbackProbeFinalY = liveBully->oPosY;
     sMb64E2eBigChillBullyKnockbackProbeFinalZ = liveBully->oPosZ;
     sMb64E2eBigChillBullyKnockbackProbePassed =
-        resolved && rolledBack && hasFloor && !solidAfter && active && distance <= 360.0f ? 1 : 0;
+        resolved && rolledBack && hasFloor && !solidAfter && active && distance <= 360.0f &&
+        sMb64E2eBigChillBullyLifecycleRecovered ? 1 : 0;
 
     if (hasFloor) {
         liveBully->oFloor = floor;
@@ -16051,18 +16440,21 @@ static bool mb64_e2e_probe_big_chill_bully_knockback(void) {
               liveBully->oPosY + 170.0f,
               (liveBully->oPosZ * 0.7f) + (attempted[2] * 0.3f));
     vec3f_set(sMb64E2eFocusMarioPoint, liveBully->oPosX, liveBully->oPosY, liveBully->oPosZ);
-    vec3f_set(sMb64E2eFocusCameraOffset, 260.0f, 260.0f, 900.0f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 1100.0f, 520.0f, 1900.0f);
     sMb64E2eForceFocusCameraOffset = true;
     sMb64E2eFocusMarioActive = true;
     sMb64E2eHideMarioForFocus = true;
     sMb64E2eFocusActive = true;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "big_chill_bully_knockback");
-    printf("[MB64_E2E] big chill bully movement passed=%d resolved=%d floor=%d solid=%d backed_up=%d active=%d distance=%.3f start=(%.1f,%.1f,%.1f) attempt=(%.1f,%.1f) final=(%.1f,%.1f,%.1f) wall=(%d,%d,%d)\n",
+    printf("[MB64_E2E] big chill bully movement passed=%d resolved=%d floor=%d solid=%d backed_up=%d lifecycle_recovered=%d lifecycle_action=%d lifecycle_timer=%d active=%d distance=%.3f start=(%.1f,%.1f,%.1f) attempt=(%.1f,%.1f) final=(%.1f,%.1f,%.1f) wall=(%d,%d,%d)\n",
            sMb64E2eBigChillBullyKnockbackProbePassed,
            sMb64E2eBigChillBullyKnockbackProbeResolved,
            sMb64E2eBigChillBullyKnockbackProbeFloorAfter,
            sMb64E2eBigChillBullyKnockbackProbeSolidAfter,
            sMb64E2eBigChillBullyKnockbackProbeRolledBack,
+           sMb64E2eBigChillBullyLifecycleRecovered,
+           sMb64E2eBigChillBullyLifecycleAction,
+           sMb64E2eBigChillBullyLifecycleTimer,
            active ? 1 : 0,
            (double)sMb64E2eBigChillBullyKnockbackProbeDistance,
            (double)sMb64E2eBigChillBullyKnockbackProbeStartX,
@@ -18432,6 +18824,7 @@ void mb64_e2e_after_area_update(void) {
     mb64_e2e_hold_focused_lakitu();
     mb64_e2e_hold_lakitu_throw_projectile();
     mb64_e2e_hold_focused_coin_visual();
+    mb64_e2e_update_breakable_secret_trigger();
     mb64_e2e_update_bullet_bill_cannon_probe();
     mb64_e2e_debug_pose_apply_replay();
 }

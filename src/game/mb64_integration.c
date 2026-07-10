@@ -367,6 +367,9 @@ static int mb64_integration_load_internal(const char *path, bool force) {
         return 1;
     }
 
+    /* MB64 reloads remain in CoopDx's base area, so they bypass the vanilla
+     * warp path that normally clears a course timer. */
+    level_control_timer(TIMER_CONTROL_HIDE);
     mb64_e2e_reset_focus_for_level_load();
     mb64_render_free();
     mb64_collision_free();
@@ -742,6 +745,10 @@ bool mb64_integration_is_active(void) {
     return gMb64Level != NULL;
 }
 
+bool mb64_integration_owns_environment_water_rendering(void) {
+    return gMb64Level != NULL;
+}
+
 bool mb64_integration_surface_is_vanish_cap_passable(s16 surfaceType) {
     if (!mb64_integration_is_active()) {
         return false;
@@ -906,6 +913,9 @@ bool mb64_integration_check_pole_interaction(struct MarioState *m) {
     if (gMb64Level == NULL || m == NULL || (m->action & ACT_FLAG_INTANGIBLE)) {
         return false;
     }
+    if (mb64_objects_should_skip_tile_pole_fallback(m)) {
+        return false;
+    }
 
     s32 x = mb64_integration_col_pos_to_grid(m->pos[0]);
     s32 y = mb64_integration_col_pos_to_grid(m->pos[1]);
@@ -925,6 +935,9 @@ bool mb64_integration_check_pole_interaction(struct MarioState *m) {
  * mb64_integration_free() — Release the currently loaded level.
  */
 void mb64_integration_free(void) {
+    if (gMb64Level != NULL) {
+        level_control_timer(TIMER_CONTROL_HIDE);
+    }
     mb64_render_free();
     mb64_collision_free();
     mb64_objects_free();

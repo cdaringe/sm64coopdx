@@ -321,7 +321,7 @@ static const struct DjuiFont sDjuiFontSpecial = {
 };
 
   //////////////////////////////////////////////
- // font 7 (high-resolution monospace font) //
+ // font 7 (Martian Mono debug font) //
 //////////////////////////////////////////////
 
 #define DJUI_MONO_FIRST_CHAR '!'

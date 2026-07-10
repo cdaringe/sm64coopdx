@@ -1,0 +1,9 @@
+Font: Martian Mono Medium
+Upstream: https://github.com/evilmartians/mono
+Revision: 1411f3613980d16eb360add33fe6a83ddd9bcd91
+Source file: fonts/ttf/MartianMono-Medium.ttf
+Source SHA-256: 51c5521f72c0767b2be1aab1e084cbeace9943ffece5b2d3c77397d042ffdc29
+
+The 1024x128 RGBA atlas contains printable ASCII characters ! through ~ in
+32x32 cells. It was rasterized at 22 points with ImageMagick and preserves the
+upstream SIL Open Font License in custom_font_mono.OFL.txt.

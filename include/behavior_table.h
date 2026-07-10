@@ -550,6 +550,7 @@ enum BehaviorId {
     id_bhvMb64Badge,
     id_bhvMb64BlueCoinMotos,
     id_bhvMb64BreakableBox,
+    id_bhvMb64BreakableBoxFragment,
     id_bhvMb64BreakableBoxRf,
     id_bhvMb64BulletBill,
     id_bhvMb64BulletBillCannon,
