@@ -101,6 +101,10 @@ u32 mb64_objects_get_debug_labels(struct Mb64ObjectDebugLabel *labels, u32 capac
 u32 mb64_objects_count_authored_stars(const mb64_level_t *lvl);
 int mb64_objects_hidden_star_trigger_is_unlocked(struct Object *trigger);
 int mb64_objects_moneybag_hidden_update(struct Object *obj);
+struct Object *mb64_objects_stage_moneybag_revealed_for_e2e(
+    struct Object *source, f32 x, f32 y, f32 z);
+int mb64_objects_moneybag_uses_expected_model(struct Object *moneybag);
+int mb64_objects_moneybag_hidden_uses_expected_model(struct Object *coin);
 void mb64_objects_get_spawn_diagnostics(struct Mb64ObjectSpawnDiagnostics *diag);
 void mb64_objects_get_network_diagnostics(struct Mb64ObjectNetworkDiagnostics *diag);
 const struct Mb64ObjectNetworkDiagnosticCount *mb64_objects_network_diagnostic(
@@ -138,6 +142,7 @@ struct Object *mb64_objects_stage_green_coin_for_e2e(f32 x, f32 y, f32 z, s16 ya
 u32 mb64_objects_stage_static_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing);
 u32 mb64_objects_fire_spitter_flame_model(struct Object *spitter, u32 fallbackModel);
 void mb64_objects_force_blue_coin_visual_for_e2e(struct Object *coin);
+void mb64_objects_force_yellow_coin_visual_for_e2e(struct Object *coin);
 void mb64_objects_force_mr_i_loot_coin_visual_for_e2e(struct Object *coin);
 void mb64_objects_set_e2e_visibility(struct Object *visibleObject);
 void mb64_objects_set_e2e_pokey_visibility(struct Object *visiblePokey);

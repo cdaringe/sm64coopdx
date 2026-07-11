@@ -1007,6 +1007,7 @@ static void mb64_e2e_focus_loot_coin_for_visual(struct Object *coin);
 static void mb64_e2e_stage_loot_coin_for_visual(struct Object *coin, f32 x, f32 y, f32 z, f32 scale);
 static struct Object *mb64_e2e_stage_moneybag_hidden_for_focus(struct Object *source, f32 x, f32 y, f32 z);
 static void mb64_e2e_hold_moneybag_hidden_for_focus(struct Object *coin);
+static void mb64_e2e_hold_moneybag_revealed_for_focus(struct Object *moneybag);
 static void mb64_e2e_move_object_graph_node_to_tail(struct Object *obj);
 static void mb64_e2e_hold_focused_lakitu(void);
 static bool mb64_e2e_is_lakitu_cloud_family(struct Object *obj, struct Object *lakitu);
@@ -1709,6 +1710,7 @@ static struct Object *sMb64E2eFocusLiveFireSpinnerFlame = NULL;
 static struct Object *sMb64E2eFocusLiveFireSpitterObject = NULL;
 static struct Object *sMb64E2eFocusLiveFireSpitterFlame = NULL;
 static struct Object *sMb64E2eFocusLiveCoinObject = NULL;
+static struct Object *sMb64E2eFocusLiveMoneybagObject = NULL;
 static struct Object *sMb64E2eFocusLiveStarObject = NULL;
 static struct Object *sMb64E2eFocusLiveMrIObject = NULL;
 static struct Object *sMb64E2eFocusLiveMrIIris = NULL;
@@ -1908,7 +1910,7 @@ static bool mb64_e2e_focused_coin_target_active(void) {
     return strcmp(sMb64E2eActiveTarget, "yellow_coin") == 0 ||
            strcmp(sMb64E2eActiveTarget, "red_coin") == 0 ||
            strcmp(sMb64E2eActiveTarget, "green_coin") == 0 ||
-           strcmp(sMb64E2eActiveTarget, "moneybag") == 0 ||
+           strcmp(sMb64E2eActiveTarget, "moneybag_disguise") == 0 ||
            strcmp(sMb64E2eActiveTarget, "pokey_loot") == 0 ||
            strcmp(sMb64E2eActiveTarget, "mr_i_loot") == 0 ||
            strcmp(sMb64E2eActiveTarget, "thwomp_loot") == 0;
@@ -1931,7 +1933,7 @@ static void mb64_e2e_hold_focused_coin_visual(void) {
         mb64_objects_force_blue_coin_visual_for_e2e(coin);
     } else if (strcmp(sMb64E2eActiveTarget, "mr_i_loot") == 0) {
         mb64_objects_force_blue_coin_visual_for_e2e(coin);
-    } else if (strcmp(sMb64E2eActiveTarget, "moneybag") == 0) {
+    } else if (strcmp(sMb64E2eActiveTarget, "moneybag_disguise") == 0) {
         mb64_e2e_hold_moneybag_hidden_for_focus(coin);
     }
 
@@ -1973,7 +1975,7 @@ static void mb64_e2e_prepare_moneybag_hidden_for_focus(struct Object *coin, f32 
         return;
     }
 
-    mb64_e2e_stage_loot_coin_for_visual(coin, x, y, z, 2.25f);
+    mb64_e2e_stage_loot_coin_for_visual(coin, x, y, z, 1.25f);
     coin->oMb64AuthoredType = MB64_OBJECT_TYPE_MONEYBAG;
     coin->oImbue = MB64_IMBUE_THREE_COINS;
     coin->oMb64AuthoredImbue = MB64_IMBUE_THREE_COINS;
@@ -1982,16 +1984,16 @@ static void mb64_e2e_prepare_moneybag_hidden_for_focus(struct Object *coin, f32 
     coin->oGraphYOffset = 128.0f;
     coin->oOpacity = 255;
     coin->oInteractStatus = 0;
-    (void)mb64_objects_moneybag_hidden_update(coin);
+    mb64_objects_force_yellow_coin_visual_for_e2e(coin);
+    coin->oMb64AuthoredType = MB64_OBJECT_TYPE_MONEYBAG;
     coin->oAction = FAKE_MONEYBAG_COIN_ACT_IDLE;
     coin->oTimer = 1;
-    obj_scale(coin, 2.25f);
+    obj_scale(coin, 1.25f);
     coin->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE | GRAPH_RENDER_BILLBOARD;
     coin->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     vec3f_set(coin->header.gfx.pos, coin->oPosX, coin->oPosY, coin->oPosZ);
     vec3s_set(coin->header.gfx.angle, 0, 0, 0);
     obj_update_gfx_pos_and_angle(coin);
-    mb64_objects_update_visuals();
     mb64_objects_set_e2e_visibility(coin);
 }
 
@@ -2023,6 +2025,34 @@ static void mb64_e2e_hold_moneybag_hidden_for_focus(struct Object *coin) {
         sMb64E2eFocusPoint[0],
         sMb64E2eFocusPoint[1] - 140.0f,
         sMb64E2eFocusPoint[2]);
+}
+
+static void mb64_e2e_hold_moneybag_revealed_for_focus(struct Object *moneybag) {
+    if (moneybag == NULL || moneybag->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return;
+    }
+    const f32 x = sMb64E2eFocusPoint[0];
+    const f32 y = sMb64E2eFocusPoint[1] - 120.0f;
+    const f32 z = sMb64E2eFocusPoint[2];
+    moneybag->oPosX = x;
+    moneybag->oPosY = y;
+    moneybag->oPosZ = z;
+    moneybag->oHomeX = x;
+    moneybag->oHomeY = y;
+    moneybag->oHomeZ = z;
+    moneybag->oAction = MONEYBAG_ACT_MOVE_AROUND;
+    moneybag->oMoneybagJumpState = MONEYBAG_JUMP_LANDING;
+    moneybag->oOpacity = 255;
+    moneybag->oForwardVel = 0.0f;
+    moneybag->oVelY = 0.0f;
+    moneybag->oDrawingDistance = 20000.0f;
+    moneybag->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+    moneybag->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    moneybag->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    obj_scale(moneybag, 1.0f);
+    vec3f_set(moneybag->header.gfx.pos, x, y, z);
+    obj_update_gfx_pos_and_angle(moneybag);
+    mb64_objects_set_e2e_visibility(moneybag);
 }
 
 static void mb64_e2e_place_thwomp_loot_coin_for_focus(struct Object *coin, struct Object *thwomp) {
@@ -2410,6 +2440,25 @@ void mb64_e2e_write_state(void) {
         sMb64E2eFocusLiveBooObject->header.gfx.sharedChild != NULL &&
         (sMb64E2eFocusLiveBooObject->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
         (sMb64E2eFocusLiveBooObject->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0;
+    struct Object *focusedMoneybag = strcmp(sMb64E2eActiveTarget, "moneybag_disguise") == 0
+        ? sMb64E2eFocusLiveCoinObject
+        : sMb64E2eFocusLiveMoneybagObject;
+    const s32 focusedMoneybagForm =
+        focusedMoneybag != NULL && focusedMoneybag->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj_has_behavior(focusedMoneybag, bhvMoneybag) ? 1 :
+        focusedMoneybag != NULL && focusedMoneybag->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj_has_behavior(focusedMoneybag, bhvMoneybagHidden) ? 2 : 0;
+    const bool focusedMoneybagDrawable =
+        focusedMoneybagForm != 0 &&
+        focusedMoneybag->header.gfx.sharedChild != NULL &&
+        (focusedMoneybag->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
+        (focusedMoneybag->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0;
+    const bool focusedMoneybagModelExpected =
+        focusedMoneybagForm == 1
+            ? mb64_objects_moneybag_uses_expected_model(focusedMoneybag)
+            : focusedMoneybagForm == 2
+                ? mb64_objects_moneybag_hidden_uses_expected_model(focusedMoneybag)
+                : false;
     const bool hasFocusedScuttlebug =
         sMb64E2eFocusLiveScuttlebugObject != NULL &&
         sMb64E2eFocusLiveScuttlebugObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
@@ -3948,6 +3997,10 @@ void mb64_e2e_write_state(void) {
             "focus_live_boo_drawable %d\n"
             "focus_live_boo_model_expected %d\n"
             "focus_live_boo_coin_visual %d\n"
+            "focus_moneybag_form %d\n"
+            "focus_moneybag_drawable %d\n"
+            "focus_moneybag_model_expected %d\n"
+            "focus_moneybag_action %d\n"
             "focus_live_scuttlebug %d\n"
             "focus_live_scuttlebug_drawable %d\n"
             "focus_live_scuttlebug_model_expected %d\n"
@@ -4012,6 +4065,10 @@ void mb64_e2e_write_state(void) {
             hasFocusedBooDrawable ? 1 : 0,
             hasFocusedBoo && mb64_objects_boo_uses_expected_model(sMb64E2eFocusLiveBooObject) ? 1 : 0,
             hasFocusedBoo && mb64_objects_boo_uses_coin_visual(sMb64E2eFocusLiveBooObject) ? 1 : 0,
+            focusedMoneybagForm,
+            focusedMoneybagDrawable ? 1 : 0,
+            focusedMoneybagModelExpected ? 1 : 0,
+            focusedMoneybagForm != 0 ? focusedMoneybag->oAction : -1,
             hasFocusedScuttlebug ? 1 : 0,
             hasFocusedScuttlebugDrawable ? 1 : 0,
             hasFocusedScuttlebug &&
@@ -5112,6 +5169,7 @@ static void mb64_e2e_reset_runtime_proof_state(void) {
     sMb64E2eFocusLiveFireSpitterObject = NULL;
     sMb64E2eFocusLiveFireSpitterFlame = NULL;
     sMb64E2eFocusLiveCoinObject = NULL;
+    sMb64E2eFocusLiveMoneybagObject = NULL;
     sMb64E2eFocusLiveStarObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
     sMb64E2eFocusLiveBooObject = NULL;
@@ -5214,6 +5272,7 @@ static void mb64_e2e_invalidate_live_focus_after_object_respawn(void) {
     sMb64E2eFocusLiveFireSpitterObject = NULL;
     sMb64E2eFocusLiveFireSpitterFlame = NULL;
     sMb64E2eFocusLiveCoinObject = NULL;
+    sMb64E2eFocusLiveMoneybagObject = NULL;
     sMb64E2eFocusLiveStarObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
     sMb64E2eFocusLiveLakituObject = NULL;
@@ -5284,6 +5343,7 @@ void mb64_e2e_reset_focus_for_level_load(void) {
     sMb64E2eFocusLiveFireSpitterObject = NULL;
     sMb64E2eFocusLiveFireSpitterFlame = NULL;
     sMb64E2eFocusLiveCoinObject = NULL;
+    sMb64E2eFocusLiveMoneybagObject = NULL;
     sMb64E2eFocusLiveStarObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
     sMb64E2eFocusLiveTreeObject = NULL;
@@ -6832,6 +6892,7 @@ static void mb64_e2e_release_to_gameplay(void) {
     sMb64E2eFocusLiveFireSpitterObject = NULL;
     sMb64E2eFocusLiveFireSpitterFlame = NULL;
     sMb64E2eFocusLiveCoinObject = NULL;
+    sMb64E2eFocusLiveMoneybagObject = NULL;
     sMb64E2eFocusLiveStarObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
     sMb64E2eFocusLiveMrIObject = NULL;
@@ -7076,6 +7137,9 @@ static void mb64_e2e_spin_camera(void) {
             }
         }
         mb64_e2e_hold_focus_bully();
+        if (strcmp(sMb64E2eActiveTarget, "moneybag") == 0) {
+            mb64_e2e_hold_moneybag_revealed_for_focus(sMb64E2eFocusLiveMoneybagObject);
+        }
         if (sMb64E2eFocusLiveRfboxObject != NULL &&
             sMb64E2eFocusLiveRfboxObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
             strcmp(sMb64E2eActiveTarget, "reinforced_box") == 0) {
@@ -7101,7 +7165,7 @@ static void mb64_e2e_spin_camera(void) {
             (strcmp(sMb64E2eActiveTarget, "yellow_coin") == 0 ||
              strcmp(sMb64E2eActiveTarget, "red_coin") == 0 ||
              strcmp(sMb64E2eActiveTarget, "green_coin") == 0 ||
-             strcmp(sMb64E2eActiveTarget, "moneybag") == 0 ||
+             strcmp(sMb64E2eActiveTarget, "moneybag_disguise") == 0 ||
              strcmp(sMb64E2eActiveTarget, "pokey_loot") == 0 ||
              strcmp(sMb64E2eActiveTarget, "mr_i_loot") == 0 ||
              strcmp(sMb64E2eActiveTarget, "thwomp_loot") == 0)) {
@@ -15432,13 +15496,6 @@ static bool mb64_e2e_probe_bottom_collision(void) {
     return sMb64E2eBottomCollisionProbePassed == 1;
 }
 
-static bool mb64_e2e_is_section_target(const char *target) {
-    return target != NULL &&
-        (strcmp(target, "section_start") == 0 ||
-         strcmp(target, "section_mid") == 0 ||
-         strcmp(target, "section_far") == 0);
-}
-
 static f32 mb64_e2e_grid_x(u8 gridX);
 static f32 mb64_e2e_grid_z(u8 gridZ);
 
@@ -17327,70 +17384,9 @@ static bool mb64_e2e_focus_mario_visibility(const char *target) {
     return true;
 }
 
-static const mb64_tile_t *mb64_e2e_find_section_tile(const char *target) {
-    if (!mb64_e2e_is_section_target(target) || gMb64Level == NULL || gMb64Level->tiles == NULL) {
-        return NULL;
-    }
-
-    s32 minX = 64;
-    s32 maxX = 0;
-    s32 minZ = 64;
-    s32 maxZ = 0;
-    s32 minY = 64;
-    s32 maxY = 0;
-    bool any = false;
-    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
-        const mb64_tile_t *tile = &gMb64Level->tiles[i];
-        if (!mb64_tile_has_collision(tile) || tile->type == TILE_TYPE_EMPTY) {
-            continue;
-        }
-        if (tile->x < minX) { minX = tile->x; }
-        if (tile->x > maxX) { maxX = tile->x; }
-        if (tile->z < minZ) { minZ = tile->z; }
-        if (tile->z > maxZ) { maxZ = tile->z; }
-        if (tile->y < minY) { minY = tile->y; }
-        if (tile->y > maxY) { maxY = tile->y; }
-        any = true;
-    }
-    if (!any) { return NULL; }
-
-    s32 targetX = minX;
-    s32 targetZ = minZ;
-    s32 targetY = (minY + maxY) / 2;
-    if (strcmp(target, "section_mid") == 0) {
-        targetX = (minX + maxX) / 2;
-        targetZ = (minZ + maxZ) / 2;
-    } else if (strcmp(target, "section_far") == 0) {
-        targetX = maxX;
-        targetZ = maxZ;
-    }
-
-    const mb64_tile_t *best = NULL;
-    s32 bestScore = 0x7fffffff;
-    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
-        const mb64_tile_t *tile = &gMb64Level->tiles[i];
-        if (!mb64_tile_has_collision(tile) || tile->type == TILE_TYPE_EMPTY) {
-            continue;
-        }
-        s32 dx = (s32)tile->x - targetX;
-        s32 dz = (s32)tile->z - targetZ;
-        s32 dy = (s32)tile->y - targetY;
-        s32 score = dx * dx * 4 + dz * dz * 4 + dy * dy;
-        if (best == NULL || score < bestScore) {
-            best = tile;
-            bestScore = score;
-        }
-    }
-    return best;
-}
-
 static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
     if (target == NULL) { return NULL; }
     if (gMb64Level == NULL || gMb64Level->tiles == NULL) { return NULL; }
-    const mb64_tile_t *sectionTile = mb64_e2e_find_section_tile(target);
-    if (sectionTile != NULL) {
-        return sectionTile;
-    }
     struct Mb64E2eTileTarget {
         const char *name;
         u8 type;
@@ -17937,6 +17933,7 @@ static void mb64_e2e_focus_object(void) {
     sMb64E2eFocusLiveFireSpitterObject = NULL;
     sMb64E2eFocusLiveFireSpitterFlame = NULL;
         sMb64E2eFocusLiveCoinObject = NULL;
+        sMb64E2eFocusLiveMoneybagObject = NULL;
         sMb64E2eFocusLiveStarObject = NULL;
         sMb64E2eFocusLiveRfboxObject = NULL;
         sMb64E2eFocusLiveBooObject = NULL;
@@ -18109,7 +18106,6 @@ static void mb64_e2e_focus_object(void) {
 
     const mb64_tile_t *tile = mb64_e2e_find_focus_tile(target);
     if (tile != NULL) {
-        bool sectionTarget = mb64_e2e_is_section_target(target);
         bool iceTransparencyTarget = target != NULL &&
             (strcmp(target, "chateau_ice_transparency") == 0 ||
              strcmp(target, "chateau_stacked_ice") == 0);
@@ -18187,13 +18183,17 @@ static void mb64_e2e_focus_object(void) {
             } else if (target != NULL && strcmp(target, "slope") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 700.0f, 420.0f, 900.0f);
             } else if (target != NULL && strcmp(target, "quicksand") == 0) {
-                vec3f_set(sMb64E2eFocusCameraOffset, 650.0f, 430.0f, 820.0f);
+                focusY = mb64_e2e_grid_y(tile->y) + MB64_E2E_TILE_SCALE + 12.0f;
+                vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 920.0f, 240.0f);
+                sMb64E2eForceFocusCameraOffset = true;
+                gOverrideFOV = 34.0f;
             } else {
                 vec3f_set(sMb64E2eFocusCameraOffset, 1350.0f, 900.0f, 1700.0f);
             }
             sMb64E2eFocusMarioActive = false;
-            sMb64E2eHideMarioForFocus = sectionTarget;
-            if (sectionTarget) {
+            sMb64E2eHideMarioForFocus = false;
+            if (target != NULL && strcmp(target, "quicksand") == 0) {
+                sMb64E2eHideMarioForFocus = true;
                 mb64_objects_set_e2e_terrain_visibility();
             }
             if (iceTransparencyTarget) {
@@ -18218,7 +18218,11 @@ static void mb64_e2e_focus_object(void) {
     }
 
     const mb64_obj_t *focus = mb64_e2e_find_focus_object(target);
-    if (focus == NULL) { return; }
+    if (focus == NULL) {
+        printf("[MB64_E2E] focus object not found target=%s\n", target != NULL ? target : "");
+        fflush(stdout);
+        return;
+    }
     sMb64E2eFocusLivePokey = false;
     sMb64E2eFocusLiveBulletBill = false;
     sMb64E2eFocusLiveBully = false;
@@ -18230,6 +18234,7 @@ static void mb64_e2e_focus_object(void) {
     sMb64E2eFocusLiveFireSpitterObject = NULL;
     sMb64E2eFocusLiveFireSpitterFlame = NULL;
     sMb64E2eFocusLiveCoinObject = NULL;
+    sMb64E2eFocusLiveMoneybagObject = NULL;
     sMb64E2eFocusLiveStarObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
     sMb64E2eFocusLiveMrIObject = NULL;
@@ -19162,7 +19167,8 @@ static void mb64_e2e_focus_object(void) {
                (double)sMb64E2eFocusCameraOffset[2]);
         return;
     }
-    if (focus->type == MB64_OBJECT_TYPE_MONEYBAG) {
+    if (focus->type == MB64_OBJECT_TYPE_MONEYBAG &&
+        target != NULL && strcmp(target, "moneybag_disguise") == 0) {
         const f32 authoredY = mb64_e2e_object_y(focus->y);
         struct Object *sourceMoneybag = mb64_objects_find_nearest_authored_type(
             MB64_OBJECT_TYPE_MONEYBAG, focusX, authoredY, focusZ);
@@ -19184,12 +19190,12 @@ static void mb64_e2e_focus_object(void) {
             gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 105.0f, 520.0f);
+        vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 90.0f, 600.0f);
         sMb64E2eForceFocusCameraOffset = true;
-        gOverrideFOV = 24.0f;
+        gOverrideFOV = 30.0f;
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
-        mb64_e2e_schedule_focus_ack(target, 8);
+        mb64_e2e_ack_focus(target);
         printf("[MB64_E2E] focused moneybag fake coin type=%u bparam=%u grid=(%u,%u,%u) live=%d source=%d camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                liveMoneybag != NULL,
@@ -19198,6 +19204,41 @@ static void mb64_e2e_focus_object(void) {
                (double)sMb64E2eFocusCameraOffset[0],
                (double)sMb64E2eFocusCameraOffset[1],
                (double)sMb64E2eFocusCameraOffset[2]);
+        return;
+    }
+    if (focus->type == MB64_OBJECT_TYPE_MONEYBAG &&
+        target != NULL && strcmp(target, "moneybag") == 0) {
+        const f32 authoredY = mb64_e2e_object_y(focus->y);
+        struct Object *sourceMoneybag = mb64_objects_find_nearest_authored_type(
+            MB64_OBJECT_TYPE_MONEYBAG, focusX, authoredY, focusZ);
+        struct Object *liveMoneybag = mb64_objects_stage_moneybag_revealed_for_e2e(
+            sourceMoneybag, focusX, authoredY, focusZ);
+        if (liveMoneybag != NULL) {
+            focusX = liveMoneybag->oPosX;
+            focusY = liveMoneybag->oPosY + 120.0f;
+            focusZ = liveMoneybag->oPosZ;
+            sMb64E2eFocusLiveMoneybagObject = liveMoneybag;
+        } else {
+            focusY = authoredY + 120.0f;
+        }
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = true;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 100.0f, 600.0f);
+        sMb64E2eForceFocusCameraOffset = true;
+        gOverrideFOV = 34.0f;
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_e2e_schedule_focus_ack(target, 8);
+        printf("[MB64_E2E] focused revealed moneybag type=%u bparam=%u grid=(%u,%u,%u) live=%d expected_model=%d action=%d camera_focus=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               liveMoneybag != NULL,
+               mb64_objects_moneybag_uses_expected_model(liveMoneybag),
+               liveMoneybag != NULL ? liveMoneybag->oAction : -1,
+               (double)focusX, (double)focusY, (double)focusZ);
         return;
     }
     if (focus->type == MB64_OBJECT_TYPE_MR_I ||

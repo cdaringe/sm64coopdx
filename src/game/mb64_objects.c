@@ -1604,6 +1604,7 @@ static bool mb64_extended_model_requires_dynamic_load(enum ModelExtendedId extId
         case E_MODEL_ENEMY_LAKITU:
         case E_MODEL_BOO:
         case E_MODEL_SCUTTLEBUG:
+        case E_MODEL_MONEYBAG:
         case E_MODEL_SPINDRIFT:
         case E_MODEL_MR_BLIZZARD:
         case E_MODEL_SNUFIT:
@@ -4156,6 +4157,61 @@ static void mb64_moneybag_hidden_init_for_mb64(struct Object *obj) {
         sync_object_init_field(obj, obj->oTimer);
         sync_object_init_field(obj, obj->oGraphYOffset);
     }
+}
+
+struct Object *mb64_objects_stage_moneybag_revealed_for_e2e(
+    struct Object *source, f32 x, f32 y, f32 z) {
+    struct Object *parent = source != NULL && source->activeFlags != ACTIVE_FLAG_DEACTIVATED
+        ? source
+        : gMarioObject;
+    if (parent == NULL) {
+        return NULL;
+    }
+
+    const u32 model = mb64_resolve_extended_model(E_MODEL_MONEYBAG);
+    struct Object *moneybag = spawn_object(parent, model, bhvMoneybag);
+    if (moneybag == NULL) {
+        return NULL;
+    }
+    moneybag->oMb64AuthoredType = MB64_OBJECT_TYPE_MONEYBAG;
+    moneybag->oImbue = source != NULL ? source->oImbue : MB64_IMBUE_THREE_COINS;
+    moneybag->oMb64AuthoredImbue = moneybag->oImbue;
+    moneybag->oBehParams = source != NULL ? source->oBehParams : 0;
+    moneybag->oPosX = x;
+    moneybag->oPosY = y;
+    moneybag->oPosZ = z;
+    moneybag->oHomeX = x;
+    moneybag->oHomeY = y;
+    moneybag->oHomeZ = z;
+    moneybag->oAction = MONEYBAG_ACT_MOVE_AROUND;
+    moneybag->oMoneybagJumpState = MONEYBAG_JUMP_LANDING;
+    moneybag->oOpacity = 255;
+    moneybag->oForwardVel = 0.0f;
+    moneybag->oVelY = 0.0f;
+    moneybag->oDrawingDistance = 20000.0f;
+    moneybag->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    moneybag->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+    moneybag->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    moneybag->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    obj_scale(moneybag, 1.0f);
+    obj_update_gfx_pos_and_angle(moneybag);
+    mb64_objects_set_e2e_visibility(moneybag);
+    return moneybag;
+}
+
+int mb64_objects_moneybag_uses_expected_model(struct Object *moneybag) {
+    return moneybag != NULL &&
+        moneybag->oMb64AuthoredType == MB64_OBJECT_TYPE_MONEYBAG &&
+        obj_has_behavior(moneybag, bhvMoneybag) &&
+        mb64_object_uses_extended_model(moneybag, E_MODEL_MONEYBAG);
+}
+
+int mb64_objects_moneybag_hidden_uses_expected_model(struct Object *coin) {
+    return coin != NULL &&
+        coin->oMb64AuthoredType == MB64_OBJECT_TYPE_MONEYBAG &&
+        obj_has_behavior(coin, bhvMoneybagHidden) &&
+        mb64_runtime_coin_visual_model(coin) == E_MODEL_YELLOW_COIN &&
+        mb64_graph_node_is_coin_visual(coin->header.gfx.sharedChild);
 }
 
 int mb64_objects_moneybag_hidden_update(struct Object *obj) {
@@ -7528,6 +7584,10 @@ static bool mb64_objects_e2e_death_plane_point(Vec3f pos) {
 
 void mb64_objects_force_blue_coin_visual_for_e2e(struct Object *coin) {
     (void)mb64_objects_prepare_e2e_runtime_coin(coin, E_MODEL_BLUE_COIN);
+}
+
+void mb64_objects_force_yellow_coin_visual_for_e2e(struct Object *coin) {
+    (void)mb64_objects_prepare_e2e_runtime_coin(coin, E_MODEL_YELLOW_COIN);
 }
 
 void mb64_objects_force_mr_i_loot_coin_visual_for_e2e(struct Object *coin) {

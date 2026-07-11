@@ -342,7 +342,10 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     if (target != NULL && (strcmp(target, "mr_i") == 0 || strcmp(target, "mr_i_loot") == 0)) { return firstMrI; }
     if (target != NULL && strcmp(target, "fire_spitter") == 0) { return firstFireSpitter; }
     if (target != NULL && strcmp(target, "flamethrower") == 0) { return firstFlamethrower; }
-    if (target != NULL && strcmp(target, "moneybag") == 0) { return firstMoneybag; }
+    if (target != NULL &&
+        (strcmp(target, "moneybag") == 0 || strcmp(target, "moneybag_disguise") == 0)) {
+        return firstMoneybag;
+    }
     if (target != NULL && strcmp(target, "lakitu") == 0) { return firstLakitu; }
     if (target != NULL && strcmp(target, "boo") == 0) {
         return firstBoo != NULL ? firstBoo : firstBigBoo;
