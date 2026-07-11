@@ -1375,6 +1375,11 @@ static void mb64_objects_init_dialog_ids(void) {
 }
 
 s32 mb64_objects_dialog_id(u8 selector) {
+    switch (selector) {
+        case MB64_DIALOG_SELECTOR_DEFAULT: return DIALOG_000;
+        case MB64_DIALOG_SELECTOR_TUXIE_LOST_BABY: return DIALOG_020;
+        default: break;
+    }
     const mb64_dialog_descriptor_t *descriptor =
         mb64_dialog_descriptor_for_selector(selector);
     if (descriptor == NULL) {
@@ -1412,6 +1417,11 @@ s32 mb64_objects_dialog_id(u8 selector) {
 }
 
 int mb64_objects_dialog_text_matches(u8 selector, s32 dialogId) {
+    switch (selector) {
+        case MB64_DIALOG_SELECTOR_DEFAULT: return dialogId == DIALOG_000;
+        case MB64_DIALOG_SELECTOR_TUXIE_LOST_BABY: return dialogId == DIALOG_020;
+        default: break;
+    }
     const mb64_dialog_descriptor_t *descriptor =
         mb64_dialog_descriptor_for_selector(selector);
     const struct DialogEntry *dialog = dialog_table_get(dialogId);
@@ -1628,6 +1638,9 @@ static void mb64_prepare_extended_model_children(enum ModelExtendedId extId) {
         case E_MODEL_MR_I:
             smlua_model_util_store_in_slot(MODEL_MR_I, "mr_i_geo");
             smlua_model_util_store_in_slot(MODEL_MR_I_IRIS, "mr_i_iris_geo");
+            break;
+        case E_MODEL_WIGGLER_HEAD:
+            smlua_model_util_store_in_slot(MODEL_WIGGLER_BODY, "wiggler_body_geo");
             break;
         default:
             break;
