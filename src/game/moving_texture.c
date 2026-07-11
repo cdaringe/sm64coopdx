@@ -630,7 +630,7 @@ Gfx *geo_movtex_draw_water_regions(s32 callContext, struct GraphNode *node, UNUS
     Gfx *gfxHead = NULL;
 
     if (callContext == GEO_CONTEXT_RENDER) {
-        if (mb64_integration_owns_environment_water_rendering()) {
+        if (mb64_integration_owns_environment_movtex()) {
             return NULL;
         }
         gMovtexVtxColor = MOVTEX_VTX_COLOR_DEFAULT;
@@ -697,7 +697,7 @@ Gfx *geo_movtex_draw_water_regions_ext(s32 callContext, struct GraphNode *node, 
     void *quadCollection = NULL;
 
     if (callContext == GEO_CONTEXT_RENDER) {
-        if (mb64_integration_owns_environment_water_rendering()) {
+        if (mb64_integration_owns_environment_movtex()) {
             return NULL;
         }
         if (gEnvironmentRegions == NULL) {
@@ -901,6 +901,9 @@ Gfx *geo_movtex_draw_nocolor(s32 callContext, struct GraphNode *node, UNUSED Mat
     Gfx *gfx = NULL;
 
     if (callContext == GEO_CONTEXT_RENDER) {
+        if (mb64_integration_owns_environment_movtex()) {
+            return NULL;
+        }
         i = 0;
         asGenerated = (struct GraphNodeGenerated *) node;
         while (gMovtexNonColored[i].movtexVerts != 0) {
@@ -929,6 +932,9 @@ Gfx *geo_movtex_draw_colored(s32 callContext, struct GraphNode *node, UNUSED Mat
     Gfx *gfx = NULL;
 
     if (callContext == GEO_CONTEXT_RENDER) {
+        if (mb64_integration_owns_environment_movtex()) {
+            return NULL;
+        }
         i = 0;
         asGenerated = (struct GraphNodeGenerated *) node;
         while (gMovtexColored[i].movtexVerts != 0) {
@@ -961,6 +967,9 @@ Gfx *geo_movtex_draw_colored_no_update(s32 callContext, struct GraphNode *node, 
     Gfx *gfx = NULL;
 
     if (callContext == GEO_CONTEXT_RENDER) {
+        if (mb64_integration_owns_environment_movtex()) {
+            return NULL;
+        }
         i = 0;
         asGenerated = (struct GraphNodeGenerated *) node;
         while (gMovtexColored[i].movtexVerts != 0) {
@@ -988,6 +997,9 @@ Gfx *geo_movtex_draw_colored_2_no_update(s32 callContext, struct GraphNode *node
     Gfx *gfx = NULL;
 
     if (callContext == GEO_CONTEXT_RENDER) {
+        if (mb64_integration_owns_environment_movtex()) {
+            return NULL;
+        }
         i = 0;
         asGenerated = (struct GraphNodeGenerated *) node;
         while (gMovtexColored2[i].movtexVerts != 0) {
@@ -1020,6 +1032,9 @@ Gfx *geo_movtex_update_horizontal(s32 callContext, struct GraphNode *node, UNUSE
     void *movtexVerts = NULL;
 
     if (callContext == GEO_CONTEXT_RENDER) {
+        if (mb64_integration_owns_environment_movtex()) {
+            return NULL;
+        }
         struct GraphNodeGenerated *asGenerated = (struct GraphNodeGenerated *) node;
 
         switch (asGenerated->parameter) {

@@ -1331,6 +1331,12 @@ int mb64_objects_enemy_lakitu_projectile_uses_yoshi_model(struct Object *project
     return mb64_object_uses_extended_model(projectile, E_MODEL_YOSHI);
 }
 
+int mb64_objects_boo_uses_expected_model(struct Object *boo) {
+    return boo != NULL &&
+        mb64_object_type_is_boo_variant((u8)boo->oMb64AuthoredType) &&
+        mb64_object_uses_extended_model(boo, E_MODEL_BOO);
+}
+
 static void mb64_init_platform_trajectory(struct Object *obj, const mb64_obj_t *src) {
     struct Waypoint *path = mb64_trajectory_for_object(src);
     if (obj == NULL || path == NULL) {
@@ -1502,6 +1508,7 @@ static bool mb64_extended_model_requires_dynamic_load(enum ModelExtendedId extId
         case E_MODEL_BOWSER_BOMB:
         case E_MODEL_PENGUIN:
         case E_MODEL_ENEMY_LAKITU:
+        case E_MODEL_BOO:
         case E_MODEL_SPINDRIFT:
         case E_MODEL_MR_BLIZZARD:
         case E_MODEL_SNUFIT:
@@ -1763,6 +1770,10 @@ static bool mb64_graph_node_is_coin_visual(const struct GraphNode *node) {
     return mb64_graph_node_matches_coin_model(node, E_MODEL_YELLOW_COIN) ||
            mb64_graph_node_matches_coin_model(node, E_MODEL_RED_COIN) ||
            mb64_graph_node_matches_coin_model(node, E_MODEL_BLUE_COIN);
+}
+
+int mb64_objects_boo_uses_coin_visual(struct Object *boo) {
+    return boo != NULL && mb64_graph_node_is_coin_visual(boo->header.gfx.sharedChild);
 }
 
 static bool mb64_object_is_coin_behavior(struct Object *obj) {

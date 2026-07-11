@@ -88,6 +88,8 @@ u32 mb64_objects_enemy_lakitu_projectile_model(struct Object *lakitu, u32 fallba
 int mb64_objects_enemy_lakitu_uses_expected_model(struct Object *lakitu);
 int mb64_objects_enemy_lakitu_projectile_uses_expected_model(struct Object *projectile);
 int mb64_objects_enemy_lakitu_projectile_uses_yoshi_model(struct Object *projectile);
+int mb64_objects_boo_uses_expected_model(struct Object *boo);
+int mb64_objects_boo_uses_coin_visual(struct Object *boo);
 struct Waypoint *mb64_objects_koopa_the_quick_trajectory(struct Object *koopa);
 s32 mb64_objects_koopa_the_quick_trajectory_index(struct Object *koopa, struct Waypoint *waypoint);
 u32 mb64_objects_get_debug_labels(struct Mb64ObjectDebugLabel *labels, u32 capacity);

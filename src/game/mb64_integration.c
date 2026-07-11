@@ -745,7 +745,7 @@ bool mb64_integration_is_active(void) {
     return gMb64Level != NULL;
 }
 
-bool mb64_integration_owns_environment_water_rendering(void) {
+bool mb64_integration_owns_environment_movtex(void) {
     return gMb64Level != NULL;
 }
 

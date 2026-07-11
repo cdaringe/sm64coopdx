@@ -62,8 +62,8 @@ void mb64_integration_restore_mario_for_fresh_spawn(void);
 /* True when an MB64 level is currently active in the CoopDx area. */
 bool mb64_integration_is_active(void);
 
-/* True when MB64's imported mesh owns water rendering for the active area. */
-bool mb64_integration_owns_environment_water_rendering(void);
+/* True when MB64's imported mesh owns fixed environment movtex for the active area. */
+bool mb64_integration_owns_environment_movtex(void);
 
 /* True for MB64-authored surfaces that MB64 treats as vanish-cap pass-through. */
 bool mb64_integration_surface_is_vanish_cap_passable(s16 surfaceType);

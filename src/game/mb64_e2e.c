@@ -848,6 +848,7 @@ static s32 sMb64E2ePendingFocusAckFrames = 0;
 static u16 sMb64E2eCameraSpinYaw = 0;
 static struct Object *sMb64E2eFocusLiveRfboxObject = NULL;
 static struct Object *sMb64E2eFocusLiveLakituObject = NULL;
+static struct Object *sMb64E2eFocusLiveBooObject = NULL;
 static s32 sMb64E2eLakituPreviousEnvFx = ENVFX_MODE_NO_OVERRIDE;
 static bool sMb64E2eLakituEnvFxDisabled = false;
 static s32 sMb64E2eFocusTileType = -1;
@@ -2354,6 +2355,15 @@ void mb64_e2e_write_state(void) {
     const bool hasFocusedLakituExpectedModel =
         hasFocusedLakitu &&
         mb64_objects_enemy_lakitu_uses_expected_model(sMb64E2eFocusLiveLakituObject);
+    const bool hasFocusedBoo =
+        sMb64E2eFocusLiveBooObject != NULL &&
+        sMb64E2eFocusLiveBooObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+        mb64_object_type_is_boo_variant((u8)sMb64E2eFocusLiveBooObject->oMb64AuthoredType);
+    const bool hasFocusedBooDrawable =
+        hasFocusedBoo &&
+        sMb64E2eFocusLiveBooObject->header.gfx.sharedChild != NULL &&
+        (sMb64E2eFocusLiveBooObject->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
+        (sMb64E2eFocusLiveBooObject->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0;
     const s32 focusedLakituClouds = hasFocusedLakitu
         ? mb64_e2e_count_lakitu_clouds(sMb64E2eFocusLiveLakituObject)
         : 0;
@@ -3832,6 +3842,10 @@ void mb64_e2e_write_state(void) {
             "focus_live_lakitu_drawable %d\n"
             "focus_live_lakitu_model_expected %d\n"
             "focus_live_lakitu_clouds %d\n"
+            "focus_live_boo %d\n"
+            "focus_live_boo_drawable %d\n"
+            "focus_live_boo_model_expected %d\n"
+            "focus_live_boo_coin_visual %d\n"
             "focus_live_thwomp %d\n"
             "focus_live_thwomp_drawable %d\n"
             "pokey_probe_parts %d\n"
@@ -3889,6 +3903,10 @@ void mb64_e2e_write_state(void) {
             hasFocusedLakituDrawable ? 1 : 0,
             hasFocusedLakituExpectedModel ? 1 : 0,
             focusedLakituClouds,
+            hasFocusedBoo ? 1 : 0,
+            hasFocusedBooDrawable ? 1 : 0,
+            hasFocusedBoo && mb64_objects_boo_uses_expected_model(sMb64E2eFocusLiveBooObject) ? 1 : 0,
+            hasFocusedBoo && mb64_objects_boo_uses_coin_visual(sMb64E2eFocusLiveBooObject) ? 1 : 0,
             sMb64E2eFocusLiveThwompObject != NULL &&
                 sMb64E2eFocusLiveThwompObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
                 mb64_objects_e2e_is_thwomp_family(sMb64E2eFocusLiveThwompObject) ? 1 : 0,
@@ -4952,6 +4970,7 @@ static void mb64_e2e_reset_runtime_proof_state(void) {
     sMb64E2eFocusLiveCoinObject = NULL;
     sMb64E2eFocusLiveStarObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
+    sMb64E2eFocusLiveBooObject = NULL;
     sMb64E2eFocusLiveLakituObject = NULL;
     sMb64E2eFocusLiveMrIObject = NULL;
     sMb64E2eFocusLiveMrIIris = NULL;
@@ -5052,6 +5071,7 @@ static void mb64_e2e_invalidate_live_focus_after_object_respawn(void) {
     sMb64E2eFocusLiveStarObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
     sMb64E2eFocusLiveLakituObject = NULL;
+    sMb64E2eFocusLiveBooObject = NULL;
     sMb64E2eFocusLiveMrIObject = NULL;
     sMb64E2eFocusLiveMrIIris = NULL;
     sMb64E2eFocusLiveThwompObject = NULL;
@@ -17199,6 +17219,7 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eFocusLiveCoinObject = NULL;
         sMb64E2eFocusLiveStarObject = NULL;
         sMb64E2eFocusLiveRfboxObject = NULL;
+        sMb64E2eFocusLiveBooObject = NULL;
         sMb64E2eFocusLiveMrIObject = NULL;
         sMb64E2eFocusLiveMrIIris = NULL;
         sMb64E2eFocusLiveThwompObject = NULL;
@@ -17522,6 +17543,51 @@ static void mb64_e2e_focus_object(void) {
     f32 focusX = mb64_e2e_grid_x(focus->x) + MB64_E2E_TILE_HALF_SCALE;
     f32 focusY = mb64_e2e_grid_y(focus->y) + 120.0f;
     f32 focusZ = mb64_e2e_grid_z(focus->z) + MB64_E2E_TILE_HALF_SCALE;
+    if (mb64_object_type_is_boo_variant(focus->type)) {
+        const f32 authoredY = mb64_e2e_object_y(focus->y);
+        struct Object *liveBoo = mb64_objects_find_nearest_authored_type(
+            focus->type, focusX, authoredY, focusZ);
+        if (liveBoo != NULL) {
+            focusX = liveBoo->oPosX;
+            focusY = liveBoo->oPosY +
+                (focus->type == MB64_OBJECT_TYPE_BIG_BOO ? 160.0f : 65.0f);
+            focusZ = liveBoo->oPosZ;
+            liveBoo->oRoom = -1;
+            liveBoo->oOpacity = 0xFF;
+            liveBoo->oBooTargetOpacity = 0xFF;
+            liveBoo->oDrawingDistance = 20000.0f;
+            liveBoo->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+            liveBoo->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+            liveBoo->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            liveBoo->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            obj_update_gfx_pos_and_angle(liveBoo);
+            mb64_objects_set_e2e_visibility(liveBoo);
+            sMb64E2eFocusLiveBooObject = liveBoo;
+        } else {
+            focusY = authoredY + 65.0f;
+        }
+        vec3f_set(sMb64E2eFocusMarioPoint, focusX + 420.0f, focusY - 40.0f, focusZ + 420.0f);
+        mb64_e2e_place_mario(sMb64E2eFocusMarioPoint);
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = true;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 90.0f, 620.0f);
+        sMb64E2eForceFocusCameraOffset = true;
+        gOverrideFOV = 28.0f;
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
+        mb64_e2e_schedule_focus_ack(target, 6);
+        printf("[MB64_E2E] focused boo object type=%u grid=(%u,%u,%u) live=%d expected_model=%d coin_visual=%d camera_focus=(%.1f,%.1f,%.1f)\n",
+               focus->type, focus->x, focus->y, focus->z,
+               liveBoo != NULL,
+               mb64_objects_boo_uses_expected_model(liveBoo),
+               mb64_objects_boo_uses_coin_visual(liveBoo),
+               (double)focusX, (double)focusY, (double)focusZ);
+        return;
+    }
     if (focus->type == MB64_OBJECT_TYPE_LAKITU) {
         mb64_e2e_disable_lakitu_envfx();
         const f32 authoredFocusX = focusX;
@@ -18900,6 +18966,18 @@ void mb64_e2e_before_area_update(void) {
     mb64_e2e_hold_secret_star_visual(false);
     mb64_e2e_hold_focused_lakitu();
     mb64_e2e_hold_focused_flamethrower();
+    if (sMb64E2eFocusActive &&
+        mb64_e2e_target_matches(sMb64E2eActiveTarget, "boo") &&
+        sMb64E2eFocusLiveBooObject != NULL &&
+        sMb64E2eFocusLiveBooObject->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+        sMb64E2eFocusLiveBooObject->oRoom = -1;
+        sMb64E2eFocusLiveBooObject->oOpacity = 0xFF;
+        sMb64E2eFocusLiveBooObject->oBooTargetOpacity = 0xFF;
+        sMb64E2eFocusLiveBooObject->activeFlags &=
+            ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+        sMb64E2eFocusLiveBooObject->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+        sMb64E2eFocusLiveBooObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    }
     if (sMb64E2eGameplayReleaseFrames > 0) {
         mb64_e2e_release_to_gameplay();
         sMb64E2eGameplayReleaseFrames--;
