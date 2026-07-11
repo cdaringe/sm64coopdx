@@ -560,6 +560,10 @@ static void geo_process_master_list_sub(struct GraphNodeMasterList *node) {
         if ((currList = node->listHeads[i]) != NULL) {
             gDPSetRenderMode(gDisplayListHead++, modeList->modes[i], mode2List->modes[i]);
             while (currList != NULL) {
+                if (i == LAYER_ALPHA) {
+                    // Alpha display lists may restore opaque mode internally; isolate the next list from that state.
+                    gDPSetRenderMode(gDisplayListHead++, modeList->modes[i], mode2List->modes[i]);
+                }
                 detect_and_skip_mtx_interpolation(&currList->transform, &currList->transformPrev);
 
                 struct MtxInterp *interp = growing_array_alloc(sMtxTbl, sizeof(struct MtxInterp));

@@ -182,6 +182,11 @@ void bhv_mb64_fire_spinner_loop(void);
     "cpx=-4842.480;cpy=4546.000;cpz=-2477.381;cfx=-6242.480;cfy=4221.000;cfz=-2477.381;" \
     "cyaw=16384;cnext=16384;cmode=19;cdef=16;lpx=-4842.481;lpy=4546.000;lpz=-2477.381;" \
     "lfx=-6242.331;lfy=4220.355;lfz=-2477.381;lyaw=16384;lnext=16384;lroll=0;fov=30.000"
+#define MB64_E2E_ISSUE91_BILLBOARD_ALPHA_POSE \
+    "mb64pose:v1;mx=-1729.675;my=-8192.000;mz=-545.082;mpitch=0;mface=-24576;mroll=0;maction=205521409;" \
+    "cpx=-1093.279;cpy=-7892.000;cpz=91.314;cfx=-1730.879;cfy=-8067.000;cfz=-543.878;" \
+    "cyaw=8192;cnext=8192;cmode=19;cdef=16;lpx=-1093.279;lpy=-7892.000;lpz=91.314;" \
+    "lfx=-1730.499;lfy=-8068.110;lfz=-543.953;lyaw=8192;lnext=8192;lroll=0;fov=45.000"
 
 struct Mb64DebugPose {
     Vec3f marioPos;
@@ -17808,6 +17813,10 @@ static bool mb64_e2e_focus_debug_pose_target(const char *target) {
                                      CHATEAU_INTERNAL_FACES_TARGET_Y,
                                      CHATEAU_INTERNAL_FACES_TARGET_Z);
         mb64_e2e_probe_chateau_internal_faces();
+    } else if (strcmp(target, "bowling_ball_transparency") == 0 ||
+               strcmp(target, "king_bobomb_transparency") == 0 ||
+               strcmp(target, "bowser_bomb_transparency") == 0) {
+        token = MB64_E2E_ISSUE91_BILLBOARD_ALPHA_POSE;
     }
 
     if (token == NULL) {
