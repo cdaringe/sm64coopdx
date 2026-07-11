@@ -53,6 +53,16 @@ static bool mb64_e2e_targets_box_spawns_yellow_coins(const mb64_level_t *level,
 
 const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
                                                      const char *target) {
+    if (level == NULL || level->objects == NULL) { return NULL; }
+    if (target != NULL && strcmp(target, "scuttlebug") == 0) {
+        for (u32 i = 0; i < level->header.object_count; i++) {
+            if (level->objects[i].type == MB64_OBJECT_TYPE_SCUTTLEBUG) {
+                return &level->objects[i];
+            }
+        }
+        return NULL;
+    }
+
     const mb64_obj_t *firstTree = NULL;
     const mb64_obj_t *distantTree = NULL;
     const mb64_obj_t *nearSpawnPalm = NULL;
@@ -106,8 +116,8 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     const mb64_obj_t *gargamelCorkBox = NULL;
     const mb64_obj_t *firstToad = NULL;
     const mb64_obj_t *firstTuxie = NULL;
+    const mb64_obj_t *firstDeadTree = NULL;
 
-    if (level == NULL || level->objects == NULL) { return NULL; }
     for (u32 i = 0; i < level->header.object_count; i++) {
         const mb64_obj_t *obj = &level->objects[i];
         bool isBully = obj->type == MB64_OBJECT_TYPE_BULLY ||
@@ -294,6 +304,10 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
             firstTree = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_TREE &&
+            obj->bparam == MB64_TREE_TYPE_DEAD && firstDeadTree == NULL) {
+            firstDeadTree = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_TREE &&
             obj->y >= MB64_E2E_TARGET_DISTANT_TREE_MIN_GRID_Y && distantTree == NULL) {
             distantTree = obj;
         }
@@ -402,6 +416,9 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     }
     if (target != NULL && strcmp(target, "stone_tree") == 0) {
         return stoneTree != NULL ? stoneTree : (distantTree != NULL ? distantTree : firstTree);
+    }
+    if (target != NULL && strcmp(target, "dead_tree") == 0) {
+        return firstDeadTree;
     }
     if (target != NULL && strcmp(target, "tree") == 0) {
         return nearSpawnPalm != NULL ? nearSpawnPalm : firstTree;

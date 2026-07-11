@@ -211,6 +211,8 @@ extern const Gfx tree_seg3_dl_mb64_spiky_transparent[];
 extern const Gfx tree_seg3_dl_mb64_snow_transparent[];
 extern const Gfx tree_seg3_dl_mb64_spiky1_transparent[];
 extern const Gfx tree_seg3_dl_mb64_palm_transparent[];
+extern const Gfx tree_seg3_dl_mb64_farm[];
+extern const Gfx tree_seg3_dl_mb64_dead[];
 
 // warp_collision
 extern const Collision door_seg3_collision_0301CE78[];

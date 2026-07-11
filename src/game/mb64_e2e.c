@@ -29,6 +29,7 @@
 #include "object_list_processor.h"
 #include "object_fields.h"
 #include "object_helpers.h"
+#include "obj_behaviors.h"
 #include "obj_behaviors_2.h"
 #include "platform_displacement.h"
 #include "save_file.h"
@@ -146,6 +147,7 @@ void bhv_mb64_fire_spinner_loop(void);
 #define MB64_E2E_REPORTED_POLE_GRID_Z 53
 #define MB64_E2E_REPORTED_POLE_Y -6536.147f
 #define MB64_E2E_BULLY_STALLED_BACK_UP_TIMER 16
+#define MB64_E2E_BULLY_KNOCKBACK_RECOVERY_FRAMES 18
 #define MB64_E2E_SHOWRUNNER_CHILD_PROBE_FRAMES 230
 #define MB64_E2E_SECRET_STAR_VISUAL_HOLD_FRAMES 240
 #define MB64_E2E_DEATH_BUBBLE_VISUAL_HOLD_FRAMES 900
@@ -175,6 +177,11 @@ void bhv_mb64_fire_spinner_loop(void);
     "cpx=-3498.000;cpy=-6206.000;cpz=-1837.311;cfx=-2098.000;cfy=-6531.000;cfz=-1837.311;" \
     "cyaw=-16384;cnext=-16384;cmode=19;cdef=1;lpx=-3498.000;lpy=-6206.000;lpz=-1837.311;" \
     "lfx=-2098.150;lfy=-6531.644;lfz=-1837.311;lyaw=-16384;lnext=-16384;lroll=0;fov=30.000"
+#define MB64_E2E_ISSUE87_CHATEAU_INTERNAL_FACES_POSE \
+    "mb64pose:v1;mx=-6242.480;my=4096.000;mz=-2477.381;mpitch=0;mface=5975;mroll=0;maction=201327107;" \
+    "cpx=-4842.480;cpy=4546.000;cpz=-2477.381;cfx=-6242.480;cfy=4221.000;cfz=-2477.381;" \
+    "cyaw=16384;cnext=16384;cmode=19;cdef=16;lpx=-4842.481;lpy=4546.000;lpz=-2477.381;" \
+    "lfx=-6242.331;lfy=4220.355;lfz=-2477.381;lyaw=16384;lnext=16384;lroll=0;fov=30.000"
 
 struct Mb64DebugPose {
     Vec3f marioPos;
@@ -511,6 +518,9 @@ static s32 sMb64E2eBigChillBullyKnockbackProbeRolledBack = 0;
 static s32 sMb64E2eBigChillBullyLifecycleRecovered = 0;
 static s32 sMb64E2eBigChillBullyLifecycleAction = -1;
 static s32 sMb64E2eBigChillBullyLifecycleTimer = -1;
+static s32 sMb64E2eBigBullyLifecycleRecovered = 0;
+static s32 sMb64E2eBigBullyLifecycleAction = -1;
+static s32 sMb64E2eBigBullyLifecycleTimer = -1;
 static f32 sMb64E2eBigChillBullyKnockbackProbeDistance = -1.0f;
 static f32 sMb64E2eBigChillBullyKnockbackProbeStartX = 0.0f;
 static f32 sMb64E2eBigChillBullyKnockbackProbeStartY = 0.0f;
@@ -520,6 +530,26 @@ static f32 sMb64E2eBigChillBullyKnockbackProbeAttemptZ = 0.0f;
 static f32 sMb64E2eBigChillBullyKnockbackProbeFinalX = 0.0f;
 static f32 sMb64E2eBigChillBullyKnockbackProbeFinalY = 0.0f;
 static f32 sMb64E2eBigChillBullyKnockbackProbeFinalZ = 0.0f;
+static s32 sMb64E2eBigBullyWallHitProbePassed = -1;
+static s32 sMb64E2eBigBullyWallHitProbeStarted = 0;
+static s32 sMb64E2eBigBullyWallHitProbeInteraction = 0;
+static s32 sMb64E2eBigBullyWallHitProbeAttemptedCrossing = 0;
+static s32 sMb64E2eBigBullyWallHitProbePreventedCrossing = 0;
+static s32 sMb64E2eBigBullyWallHitProbeBodyClear = 0;
+static s32 sMb64E2eBigBullyWallHitProbeFloorAfter = 0;
+static s32 sMb64E2eBigBullyWallHitProbeAuthoredType = -1;
+static s32 sMb64E2eBigBullyWallHitProbeMarioAction = -1;
+static s32 sMb64E2eBigBullyWallHitProbeEnteredKnockback = 0;
+static s32 sMb64E2eBigBullyWallHitProbeResumedChase = 0;
+static s32 sMb64E2eBigBullyWallHitProbeActiveAfter = 0;
+static s32 sMb64E2eBigBullyWallHitProbeCounterAfter = -1;
+static f32 sMb64E2eBigBullyWallHitProbeForwardVelAfter = 0.0f;
+static s32 sMb64E2eBigBullyWallHitProbeFenceX = -1;
+static s32 sMb64E2eBigBullyWallHitProbeFenceY = -1;
+static s32 sMb64E2eBigBullyWallHitProbeFenceZ = -1;
+static f32 sMb64E2eBigBullyWallHitProbeStartSigned = 0.0f;
+static f32 sMb64E2eBigBullyWallHitProbeAttemptSigned = 0.0f;
+static f32 sMb64E2eBigBullyWallHitProbeFinalSigned = 0.0f;
 static s32 sMb64E2eRedCoinUiProbePassed = -1;
 static s32 sMb64E2eRedCoinUiProbeFrames = 0;
 static s32 sMb64E2eRedCoinUiProbeAuthoredRedCoins = 0;
@@ -849,6 +879,8 @@ static u16 sMb64E2eCameraSpinYaw = 0;
 static struct Object *sMb64E2eFocusLiveRfboxObject = NULL;
 static struct Object *sMb64E2eFocusLiveLakituObject = NULL;
 static struct Object *sMb64E2eFocusLiveBooObject = NULL;
+static struct Object *sMb64E2eFocusLiveScuttlebugObject = NULL;
+static struct Object *sMb64E2eFocusLiveTreeObject = NULL;
 static s32 sMb64E2eLakituPreviousEnvFx = ENVFX_MODE_NO_OVERRIDE;
 static bool sMb64E2eLakituEnvFxDisabled = false;
 static s32 sMb64E2eFocusTileType = -1;
@@ -857,6 +889,11 @@ static s32 sMb64E2eFocusTileRot = -1;
 static s32 sMb64E2eFocusTileX = -1;
 static s32 sMb64E2eFocusTileY = -1;
 static s32 sMb64E2eFocusTileZ = -1;
+static s32 sMb64E2eChateauInternalFacesProbePassed = -1;
+static s32 sMb64E2eChateauInternalFacesAuthoredTiles = 0;
+static s32 sMb64E2eChateauInternalFacesInternalFaces = -1;
+static s32 sMb64E2eChateauInternalFacesTopFaces = -1;
+static s32 sMb64E2eChateauInternalFacesOuterFaces = -1;
 static s32 sMb64E2eGargamelWaterBoundaryPassed = -1;
 static s32 sMb64E2eGargamelWaterBoundaryWaterType = -1;
 static s32 sMb64E2eGargamelWaterBoundaryLandType = -1;
@@ -896,6 +933,7 @@ static void mb64_e2e_debug_pose_maybe_start_env_replay(void);
 static void mb64_e2e_probe_blue_coin_switch(void);
 static bool mb64_e2e_probe_sign_dialogs(void);
 static bool mb64_e2e_probe_big_chill_bully_knockback(void);
+static bool mb64_e2e_probe_big_bully_wall_hit(void);
 static bool mb64_e2e_probe_red_coin_ui(void);
 static bool mb64_e2e_probe_red_coin_star(void);
 static bool mb64_e2e_probe_koopa_reward_star(void);
@@ -963,6 +1001,7 @@ static void mb64_e2e_update_star_collection(void);
 static void mb64_e2e_update_all_stars_exit_prompt(void);
 static void mb64_e2e_update_blue_coin_switch(void);
 static void mb64_e2e_update_big_chill_bully_knockback(void);
+static void mb64_e2e_update_big_bully_wall_hit(void);
 static void mb64_e2e_update_mr_i_loot_probe(void);
 static void mb64_e2e_focus_loot_coin_for_visual(struct Object *coin);
 static void mb64_e2e_stage_loot_coin_for_visual(struct Object *coin, f32 x, f32 y, f32 z, f32 scale);
@@ -1245,6 +1284,12 @@ void mb64_e2e_start_big_chill_bully_knockback_probe(void) {
     mb64_e2e_probe_big_chill_bully_knockback();
 }
 
+void mb64_e2e_start_big_bully_wall_hit_probe(void) {
+    mb64_e2e_record_lua_command("big-bully-wall-hit-probe");
+    mb64_e2e_mark_runtime_proof_target("big_bully_wall_hit");
+    mb64_e2e_probe_big_bully_wall_hit();
+}
+
 void mb64_e2e_start_red_coin_ui_probe(void) {
     mb64_e2e_record_lua_command("red-coin-ui-probe");
     mb64_e2e_mark_runtime_proof_target("red_coin_ui");
@@ -1411,6 +1456,7 @@ static void mb64_e2e_update_commands(void) {
     }
     mb64_e2e_update_red_coin_ui();
     mb64_e2e_update_big_chill_bully_knockback();
+    mb64_e2e_update_big_bully_wall_hit();
     mb64_e2e_update_red_coin_star();
     mb64_e2e_update_secret_star();
     mb64_e2e_update_star_collection();
@@ -2364,6 +2410,16 @@ void mb64_e2e_write_state(void) {
         sMb64E2eFocusLiveBooObject->header.gfx.sharedChild != NULL &&
         (sMb64E2eFocusLiveBooObject->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
         (sMb64E2eFocusLiveBooObject->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0;
+    const bool hasFocusedScuttlebug =
+        sMb64E2eFocusLiveScuttlebugObject != NULL &&
+        sMb64E2eFocusLiveScuttlebugObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+        sMb64E2eFocusLiveScuttlebugObject->oMb64AuthoredType == MB64_OBJECT_TYPE_SCUTTLEBUG &&
+        obj_has_behavior(sMb64E2eFocusLiveScuttlebugObject, bhvScuttlebug);
+    const bool hasFocusedScuttlebugDrawable =
+        hasFocusedScuttlebug &&
+        sMb64E2eFocusLiveScuttlebugObject->header.gfx.sharedChild != NULL &&
+        (sMb64E2eFocusLiveScuttlebugObject->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
+        (sMb64E2eFocusLiveScuttlebugObject->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0;
     const s32 focusedLakituClouds = hasFocusedLakitu
         ? mb64_e2e_count_lakitu_clouds(sMb64E2eFocusLiveLakituObject)
         : 0;
@@ -2701,6 +2757,9 @@ void mb64_e2e_write_state(void) {
             "big_chill_bully_lifecycle_recovered %d\n"
             "big_chill_bully_lifecycle_action %d\n"
             "big_chill_bully_lifecycle_timer %d\n"
+            "big_bully_lifecycle_recovered %d\n"
+            "big_bully_lifecycle_action %d\n"
+            "big_bully_lifecycle_timer %d\n"
             "big_chill_bully_knockback_probe_distance %.3f\n"
             "big_chill_bully_knockback_probe_start_x %.3f\n"
             "big_chill_bully_knockback_probe_start_y %.3f\n"
@@ -2710,6 +2769,26 @@ void mb64_e2e_write_state(void) {
             "big_chill_bully_knockback_probe_final_x %.3f\n"
             "big_chill_bully_knockback_probe_final_y %.3f\n"
             "big_chill_bully_knockback_probe_final_z %.3f\n"
+            "big_bully_wall_hit_probe_passed %d\n"
+            "big_bully_wall_hit_probe_started %d\n"
+            "big_bully_wall_hit_probe_interaction %d\n"
+            "big_bully_wall_hit_probe_attempted_crossing %d\n"
+            "big_bully_wall_hit_probe_prevented_crossing %d\n"
+            "big_bully_wall_hit_probe_body_clear %d\n"
+            "big_bully_wall_hit_probe_floor_after %d\n"
+            "big_bully_wall_hit_probe_authored_type %d\n"
+            "big_bully_wall_hit_probe_mario_action %d\n"
+            "big_bully_wall_hit_probe_entered_knockback %d\n"
+            "big_bully_wall_hit_probe_resumed_chase %d\n"
+            "big_bully_wall_hit_probe_active_after %d\n"
+            "big_bully_wall_hit_probe_counter_after %d\n"
+            "big_bully_wall_hit_probe_forward_vel_after %.3f\n"
+            "big_bully_wall_hit_probe_fence_x %d\n"
+            "big_bully_wall_hit_probe_fence_y %d\n"
+            "big_bully_wall_hit_probe_fence_z %d\n"
+            "big_bully_wall_hit_probe_start_signed %.3f\n"
+            "big_bully_wall_hit_probe_attempt_signed %.3f\n"
+            "big_bully_wall_hit_probe_final_signed %.3f\n"
             "red_coin_ui_probe_passed %d\n"
             "red_coin_ui_probe_authored_red_coins %d\n"
             "red_coin_ui_probe_area_red_coins %d\n"
@@ -3387,6 +3466,9 @@ void mb64_e2e_write_state(void) {
             sMb64E2eBigChillBullyLifecycleRecovered,
             sMb64E2eBigChillBullyLifecycleAction,
             sMb64E2eBigChillBullyLifecycleTimer,
+            sMb64E2eBigBullyLifecycleRecovered,
+            sMb64E2eBigBullyLifecycleAction,
+            sMb64E2eBigBullyLifecycleTimer,
             (double)sMb64E2eBigChillBullyKnockbackProbeDistance,
             (double)sMb64E2eBigChillBullyKnockbackProbeStartX,
             (double)sMb64E2eBigChillBullyKnockbackProbeStartY,
@@ -3396,6 +3478,26 @@ void mb64_e2e_write_state(void) {
             (double)sMb64E2eBigChillBullyKnockbackProbeFinalX,
             (double)sMb64E2eBigChillBullyKnockbackProbeFinalY,
             (double)sMb64E2eBigChillBullyKnockbackProbeFinalZ,
+            sMb64E2eBigBullyWallHitProbePassed,
+            sMb64E2eBigBullyWallHitProbeStarted,
+            sMb64E2eBigBullyWallHitProbeInteraction,
+            sMb64E2eBigBullyWallHitProbeAttemptedCrossing,
+            sMb64E2eBigBullyWallHitProbePreventedCrossing,
+            sMb64E2eBigBullyWallHitProbeBodyClear,
+            sMb64E2eBigBullyWallHitProbeFloorAfter,
+            sMb64E2eBigBullyWallHitProbeAuthoredType,
+            sMb64E2eBigBullyWallHitProbeMarioAction,
+            sMb64E2eBigBullyWallHitProbeEnteredKnockback,
+            sMb64E2eBigBullyWallHitProbeResumedChase,
+            sMb64E2eBigBullyWallHitProbeActiveAfter,
+            sMb64E2eBigBullyWallHitProbeCounterAfter,
+            (double)sMb64E2eBigBullyWallHitProbeForwardVelAfter,
+            sMb64E2eBigBullyWallHitProbeFenceX,
+            sMb64E2eBigBullyWallHitProbeFenceY,
+            sMb64E2eBigBullyWallHitProbeFenceZ,
+            (double)sMb64E2eBigBullyWallHitProbeStartSigned,
+            (double)sMb64E2eBigBullyWallHitProbeAttemptSigned,
+            (double)sMb64E2eBigBullyWallHitProbeFinalSigned,
             sMb64E2eRedCoinUiProbePassed,
             sMb64E2eRedCoinUiProbeAuthoredRedCoins,
             sMb64E2eRedCoinUiProbeAreaRedCoins,
@@ -3846,6 +3948,9 @@ void mb64_e2e_write_state(void) {
             "focus_live_boo_drawable %d\n"
             "focus_live_boo_model_expected %d\n"
             "focus_live_boo_coin_visual %d\n"
+            "focus_live_scuttlebug %d\n"
+            "focus_live_scuttlebug_drawable %d\n"
+            "focus_live_scuttlebug_model_expected %d\n"
             "focus_live_thwomp %d\n"
             "focus_live_thwomp_drawable %d\n"
             "pokey_probe_parts %d\n"
@@ -3907,6 +4012,10 @@ void mb64_e2e_write_state(void) {
             hasFocusedBooDrawable ? 1 : 0,
             hasFocusedBoo && mb64_objects_boo_uses_expected_model(sMb64E2eFocusLiveBooObject) ? 1 : 0,
             hasFocusedBoo && mb64_objects_boo_uses_coin_visual(sMb64E2eFocusLiveBooObject) ? 1 : 0,
+            hasFocusedScuttlebug ? 1 : 0,
+            hasFocusedScuttlebugDrawable ? 1 : 0,
+            hasFocusedScuttlebug &&
+                mb64_objects_scuttlebug_uses_expected_model(sMb64E2eFocusLiveScuttlebugObject) ? 1 : 0,
             sMb64E2eFocusLiveThwompObject != NULL &&
                 sMb64E2eFocusLiveThwompObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
                 mb64_objects_e2e_is_thwomp_family(sMb64E2eFocusLiveThwompObject) ? 1 : 0,
@@ -3947,6 +4056,41 @@ void mb64_e2e_write_state(void) {
             flamethrowerDiag.nearEmitterCount,
             (double)flamethrowerDiag.minForwardDistance,
             (double)flamethrowerDiag.maxForwardDistance);
+    fprintf(fp,
+            "chateau_internal_faces_probe_passed %d\n"
+            "chateau_internal_faces_authored_tiles %d\n"
+            "chateau_internal_faces_internal_faces %d\n"
+            "chateau_internal_faces_top_faces %d\n"
+            "chateau_internal_faces_outer_faces %d\n",
+            sMb64E2eChateauInternalFacesProbePassed,
+            sMb64E2eChateauInternalFacesAuthoredTiles,
+            sMb64E2eChateauInternalFacesInternalFaces,
+            sMb64E2eChateauInternalFacesTopFaces,
+            sMb64E2eChateauInternalFacesOuterFaces);
+    const bool hasFocusedDeadTree =
+        sMb64E2eFocusLiveTreeObject != NULL &&
+        sMb64E2eFocusLiveTreeObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+        sMb64E2eFocusLiveTreeObject->oMb64AuthoredType == MB64_OBJECT_TYPE_TREE &&
+        sMb64E2eFocusLiveTreeObject->oBehParams2ndByte == MB64_TREE_TYPE_DEAD;
+    u8 waterShade[4] = { 0, 0, 0, 0 };
+    mb64_water_vertex_color(gMb64Level, 0, waterShade);
+    fprintf(fp,
+            "focus_live_dead_tree %d\n"
+            "focus_dead_tree_bparam %d\n"
+            "focus_dead_tree_drawable %d\n"
+            "focus_dead_tree_model_expected %d\n"
+            "mb64_water_shade_r %u\n"
+            "mb64_water_shade_g %u\n"
+            "mb64_water_shade_b %u\n"
+            "mb64_water_shade_a %u\n",
+            hasFocusedDeadTree ? 1 : 0,
+            hasFocusedDeadTree ? sMb64E2eFocusLiveTreeObject->oBehParams2ndByte : -1,
+            hasFocusedDeadTree && sMb64E2eFocusLiveTreeObject->header.gfx.sharedChild != NULL &&
+                (sMb64E2eFocusLiveTreeObject->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
+                (sMb64E2eFocusLiveTreeObject->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0 ? 1 : 0,
+            hasFocusedDeadTree &&
+                mb64_objects_tree_uses_expected_model(sMb64E2eFocusLiveTreeObject) ? 1 : 0,
+            waterShade[0], waterShade[1], waterShade[2], waterShade[3]);
     fclose(fp);
 }
 
@@ -4971,6 +5115,8 @@ static void mb64_e2e_reset_runtime_proof_state(void) {
     sMb64E2eFocusLiveStarObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
     sMb64E2eFocusLiveBooObject = NULL;
+    sMb64E2eFocusLiveScuttlebugObject = NULL;
+    sMb64E2eFocusLiveTreeObject = NULL;
     sMb64E2eFocusLiveLakituObject = NULL;
     sMb64E2eFocusLiveMrIObject = NULL;
     sMb64E2eFocusLiveMrIIris = NULL;
@@ -5072,6 +5218,8 @@ static void mb64_e2e_invalidate_live_focus_after_object_respawn(void) {
     sMb64E2eFocusLiveRfboxObject = NULL;
     sMb64E2eFocusLiveLakituObject = NULL;
     sMb64E2eFocusLiveBooObject = NULL;
+    sMb64E2eFocusLiveScuttlebugObject = NULL;
+    sMb64E2eFocusLiveTreeObject = NULL;
     sMb64E2eFocusLiveMrIObject = NULL;
     sMb64E2eFocusLiveMrIIris = NULL;
     sMb64E2eFocusLiveThwompObject = NULL;
@@ -5138,6 +5286,7 @@ void mb64_e2e_reset_focus_for_level_load(void) {
     sMb64E2eFocusLiveCoinObject = NULL;
     sMb64E2eFocusLiveStarObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
+    sMb64E2eFocusLiveTreeObject = NULL;
     sMb64E2eFocusLiveMrIObject = NULL;
     sMb64E2eFocusLiveMrIIris = NULL;
     sMb64E2eFocusLiveThwompObject = NULL;
@@ -5156,6 +5305,7 @@ void mb64_e2e_reset_focus_for_level_load(void) {
 
 void mb64_e2e_clear_focus(void) {
     mb64_e2e_reset_focus_for_level_load();
+    mb64_e2e_clear_modal_state();
     mb64_objects_restore_e2e_visibility();
     if (gMarioObject != NULL) {
         gMarioObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
@@ -8554,7 +8704,6 @@ static void mb64_e2e_sample_red_coin_ui(void) {
 
 static bool mb64_e2e_probe_sign_dialogs(void) {
     s32 authoredByDialog[MB64_E2E_DIALOG_SELECTOR_COUNT] = { 0 };
-    s32 liveByDialog[MB64_E2E_DIALOG_SELECTOR_COUNT] = { 0 };
 
     sMb64E2eSignDialogProbePassed = 0;
     sMb64E2eSignDialogProbeAuthoredSigns = 0;
@@ -8573,7 +8722,6 @@ static bool mb64_e2e_probe_sign_dialogs(void) {
             }
             const u8 dialog = src->bparam;
             sMb64E2eSignDialogProbeAuthoredSigns++;
-            sMb64E2eSignDialogProbeAuthoredDialogSigns++;
             authoredByDialog[dialog]++;
         }
     }
@@ -8586,19 +8734,36 @@ static bool mb64_e2e_probe_sign_dialogs(void) {
             obj->oMb64AuthoredType != MB64_OBJECT_TYPE_SIGN) {
             continue;
         }
-        const u8 dialog = obj->oBehParams2ndByte;
         sMb64E2eSignDialogProbeLiveSigns++;
-        liveByDialog[dialog]++;
     }
 
-    for (s32 i = 0; i < MB64_E2E_DIALOG_SELECTOR_COUNT; i++) {
+    for (u32 i = 0; i < MB64_E2E_DIALOG_SELECTOR_COUNT; i++) {
         const s32 authored = authoredByDialog[i];
-        const s32 live = liveByDialog[i];
-        if (authored > 0 && sMb64E2eSignDialogProbeExpectedDialog < 0) {
-            sMb64E2eSignDialogProbeExpectedDialog = i;
+        if (authored == 0) {
+            continue;
+        }
+
+        const s32 expectedDialog = mb64_objects_sign_dialog_id((u8)i);
+        s32 live = 0;
+        for (s32 objectIndex = 0; objectIndex < OBJECT_POOL_CAPACITY; objectIndex++) {
+            struct Object *obj = &gObjectPool[objectIndex];
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+                obj_has_behavior(obj, bhvMessagePanel) &&
+                mb64_objects_is_spawned(obj) &&
+                obj->oMb64AuthoredType == MB64_OBJECT_TYPE_SIGN &&
+                obj->oBehParams2ndByte == expectedDialog) {
+                live++;
+            }
+        }
+        if (expectedDialog != DIALOG_NONE &&
+            mb64_objects_sign_dialog_text_matches((u8)i, expectedDialog)) {
+            sMb64E2eSignDialogProbeAuthoredDialogSigns += authored;
+        }
+        if (sMb64E2eSignDialogProbeExpectedDialog < 0) {
+            sMb64E2eSignDialogProbeExpectedDialog = expectedDialog;
         }
         if (live > 0 && sMb64E2eSignDialogProbeLiveDialog < 0) {
-            sMb64E2eSignDialogProbeLiveDialog = i;
+            sMb64E2eSignDialogProbeLiveDialog = expectedDialog;
         }
         sMb64E2eSignDialogProbeMatchedDialogs += authored < live ? authored : live;
         sMb64E2eSignDialogProbeMismatches += authored > live ? authored - live : live - authored;
@@ -8612,7 +8777,12 @@ static bool mb64_e2e_probe_sign_dialogs(void) {
         sMb64E2eSignDialogProbePassed = 1;
     }
 
-    printf("[MB64_E2E] sign dialog probe passed=%d authored_signs=%d authored_dialog_signs=%d live_signs=%d matched=%d expected_dialog=%d live_dialog=%d mismatches=%d\n",
+    if (sMb64E2eSignDialogProbeExpectedDialog != DIALOG_NONE) {
+        reset_dialog_render_state();
+        create_dialog_inverted_box(sMb64E2eSignDialogProbeExpectedDialog);
+    }
+
+    printf("[MB64_E2E] sign dialog probe passed=%d authored_signs=%d mapped_texts=%d live_signs=%d matched=%d expected_dialog=%d live_dialog=%d mismatches=%d\n",
            sMb64E2eSignDialogProbePassed,
            sMb64E2eSignDialogProbeAuthoredSigns,
            sMb64E2eSignDialogProbeAuthoredDialogSigns,
@@ -16337,6 +16507,9 @@ static void mb64_e2e_reset_big_chill_bully_knockback_probe(void) {
     sMb64E2eBigChillBullyLifecycleRecovered = -1;
     sMb64E2eBigChillBullyLifecycleAction = -1;
     sMb64E2eBigChillBullyLifecycleTimer = -1;
+    sMb64E2eBigBullyLifecycleRecovered = -1;
+    sMb64E2eBigBullyLifecycleAction = -1;
+    sMb64E2eBigBullyLifecycleTimer = -1;
     sMb64E2eBigChillBullyKnockbackProbeDistance = -1.0f;
     sMb64E2eBigChillBullyKnockbackProbeStartX = 0.0f;
     sMb64E2eBigChillBullyKnockbackProbeStartY = 0.0f;
@@ -16431,6 +16604,41 @@ static bool mb64_e2e_find_bully_knockback_wall_probe(Vec3f start,
     return false;
 }
 
+static bool mb64_e2e_recover_stalled_big_bully(
+    struct Object *bully,
+    Vec3f position,
+    struct Surface *floor,
+    f32 floorY,
+    s32 *action,
+    s32 *timer) {
+    if (bully == NULL) {
+        return false;
+    }
+    const mb64_bully_variant_t *variant =
+        mb64_bully_variant_for_type((u8)bully->oMb64AuthoredType);
+    if (variant == NULL || !variant->is_big) {
+        return false;
+    }
+
+    mb64_objects_stage_bully_for_e2e(
+        bully, position[0], position[1], position[2], 0);
+    bully->oFloor = floor;
+    bully->oFloorHeight = floorY;
+    bully->oAction = BULLY_ACT_BACK_UP;
+    bully->oTimer = MB64_E2E_BULLY_STALLED_BACK_UP_TIMER;
+    bully->oFlags &= ~OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW;
+    struct Object *previousObject = gCurrentObject;
+    gCurrentObject = bully;
+    mb64_objects_step_authored_bully(bully);
+    gCurrentObject = previousObject;
+    if (action != NULL) { *action = bully->oAction; }
+    if (timer != NULL) { *timer = bully->oTimer; }
+    return floor != NULL &&
+        bully->oAction == BULLY_ACT_PATROL &&
+        bully->oMoveAngleYaw == bully->oFaceAngleYaw &&
+        (bully->oFlags & OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW) != 0;
+}
+
 static bool mb64_e2e_probe_big_chill_bully_knockback(void) {
     mb64_e2e_reset_big_chill_bully_knockback_probe();
     if (gMarioState == NULL || gMarioObject == NULL) {
@@ -16468,24 +16676,26 @@ static bool mb64_e2e_probe_big_chill_bully_knockback(void) {
     struct Surface *lifecycleFloor = NULL;
     const f32 lifecycleFloorY = find_floor(
         lifecycleStart[0], lifecycleStart[1] + 220.0f, lifecycleStart[2], &lifecycleFloor);
-    mb64_objects_stage_bully_for_e2e(
-        liveBully, lifecycleStart[0], lifecycleStart[1], lifecycleStart[2], 0);
-    liveBully->oFloor = lifecycleFloor;
-    liveBully->oFloorHeight = lifecycleFloorY;
-    liveBully->oAction = BULLY_ACT_BACK_UP;
-    liveBully->oTimer = MB64_E2E_BULLY_STALLED_BACK_UP_TIMER;
-    liveBully->oFlags &= ~OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW;
-    struct Object *previousObject = gCurrentObject;
-    gCurrentObject = liveBully;
-    mb64_objects_step_authored_bully(liveBully);
-    gCurrentObject = previousObject;
-    sMb64E2eBigChillBullyLifecycleAction = liveBully->oAction;
-    sMb64E2eBigChillBullyLifecycleTimer = liveBully->oTimer;
-    sMb64E2eBigChillBullyLifecycleRecovered =
-        lifecycleFloor != NULL &&
-        liveBully->oAction == BULLY_ACT_PATROL &&
-        liveBully->oMoveAngleYaw == liveBully->oFaceAngleYaw &&
-        (liveBully->oFlags & OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW) != 0;
+    struct Object *liveBigBully = mb64_objects_stage_big_bully_variant_for_e2e(
+        MB64_OBJECT_TYPE_BIG_BULLY,
+        lifecycleStart[0], lifecycleStart[1], lifecycleStart[2], 0);
+    sMb64E2eBigBullyLifecycleRecovered = mb64_e2e_recover_stalled_big_bully(
+        liveBigBully,
+        lifecycleStart,
+        lifecycleFloor,
+        lifecycleFloorY,
+        &sMb64E2eBigBullyLifecycleAction,
+        &sMb64E2eBigBullyLifecycleTimer);
+    if (liveBigBully != NULL) {
+        liveBigBully->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+    }
+    sMb64E2eBigChillBullyLifecycleRecovered = mb64_e2e_recover_stalled_big_bully(
+        liveBully,
+        lifecycleStart,
+        lifecycleFloor,
+        lifecycleFloorY,
+        &sMb64E2eBigChillBullyLifecycleAction,
+        &sMb64E2eBigChillBullyLifecycleTimer);
 
     mb64_objects_set_e2e_visibility(liveBully);
     vec3f_set(sMb64E2eFocusPoint,
@@ -16500,11 +16710,15 @@ static bool mb64_e2e_probe_big_chill_bully_knockback(void) {
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "big_chill_bully_knockback");
 
     if (!hasWallCandidate) {
-        printf("[MB64_E2E] big bully lifecycle recovered=%d action=%d timer=%d; knockback wall unavailable\n",
+        printf("[MB64_E2E] big bully lifecycle big=%d/%d/%d big_chill=%d/%d/%d; knockback wall unavailable\n",
+               sMb64E2eBigBullyLifecycleRecovered,
+               sMb64E2eBigBullyLifecycleAction,
+               sMb64E2eBigBullyLifecycleTimer,
                sMb64E2eBigChillBullyLifecycleRecovered,
                sMb64E2eBigChillBullyLifecycleAction,
                sMb64E2eBigChillBullyLifecycleTimer);
-        return sMb64E2eBigChillBullyLifecycleRecovered == 1;
+        return sMb64E2eBigBullyLifecycleRecovered == 1 &&
+            sMb64E2eBigChillBullyLifecycleRecovered == 1;
     }
 
     const s16 yawToWall = atan2s(attempted[2] - start[2], attempted[0] - start[0]);
@@ -16518,7 +16732,7 @@ static bool mb64_e2e_probe_big_chill_bully_knockback(void) {
     vec3f_set(marioPos, start[0] - sins(yawToWall) * 420.0f, start[1], start[2] - coss(yawToWall) * 420.0f);
     mb64_e2e_place_mario_exact(marioPos, yawToWall);
 
-    previousObject = gCurrentObject;
+    struct Object *previousObject = gCurrentObject;
     gCurrentObject = liveBully;
     bool resolved = false;
     for (s32 frame = 0; frame < 32; frame++) {
@@ -16569,6 +16783,7 @@ static bool mb64_e2e_probe_big_chill_bully_knockback(void) {
     sMb64E2eBigChillBullyKnockbackProbeFinalZ = liveBully->oPosZ;
     sMb64E2eBigChillBullyKnockbackProbePassed =
         resolved && rolledBack && hasFloor && !solidAfter && active && distance <= 360.0f &&
+        sMb64E2eBigBullyLifecycleRecovered &&
         sMb64E2eBigChillBullyLifecycleRecovered ? 1 : 0;
 
     if (hasFloor) {
@@ -16586,12 +16801,15 @@ static bool mb64_e2e_probe_big_chill_bully_knockback(void) {
     sMb64E2eHideMarioForFocus = true;
     sMb64E2eFocusActive = true;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "big_chill_bully_knockback");
-    printf("[MB64_E2E] big chill bully movement passed=%d resolved=%d floor=%d solid=%d backed_up=%d lifecycle_recovered=%d lifecycle_action=%d lifecycle_timer=%d active=%d distance=%.3f start=(%.1f,%.1f,%.1f) attempt=(%.1f,%.1f) final=(%.1f,%.1f,%.1f) wall=(%d,%d,%d)\n",
+    printf("[MB64_E2E] big chill bully movement passed=%d resolved=%d floor=%d solid=%d backed_up=%d big_lifecycle=%d/%d/%d big_chill_lifecycle=%d/%d/%d active=%d distance=%.3f start=(%.1f,%.1f,%.1f) attempt=(%.1f,%.1f) final=(%.1f,%.1f,%.1f) wall=(%d,%d,%d)\n",
            sMb64E2eBigChillBullyKnockbackProbePassed,
            sMb64E2eBigChillBullyKnockbackProbeResolved,
            sMb64E2eBigChillBullyKnockbackProbeFloorAfter,
            sMb64E2eBigChillBullyKnockbackProbeSolidAfter,
            sMb64E2eBigChillBullyKnockbackProbeRolledBack,
+           sMb64E2eBigBullyLifecycleRecovered,
+           sMb64E2eBigBullyLifecycleAction,
+           sMb64E2eBigBullyLifecycleTimer,
            sMb64E2eBigChillBullyLifecycleRecovered,
            sMb64E2eBigChillBullyLifecycleAction,
            sMb64E2eBigChillBullyLifecycleTimer,
@@ -16615,6 +16833,382 @@ static void mb64_e2e_update_big_chill_bully_knockback(void) {
     if (mb64_e2e_target_matches(sMb64E2eActiveTarget, "big_chill_bully_knockback") &&
         sMb64E2eBigChillBullyKnockbackProbePassed < 0) {
         mb64_e2e_probe_big_chill_bully_knockback();
+    }
+}
+
+#define MB64_E2E_BIG_BULLY_WALL_MARIO_OFFSET 70.0f
+#define MB64_E2E_BIG_BULLY_WALL_BULLY_OFFSET 100.0f
+#define MB64_E2E_BIG_BULLY_WALL_SIDE_TOLERANCE 1.0f
+
+static const mb64_obj_t *mb64_e2e_find_big_bully_object(void) {
+    if (gMb64Level == NULL || gMb64Level->objects == NULL) {
+        return NULL;
+    }
+    for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
+        if (gMb64Level->objects[i].type == MB64_OBJECT_TYPE_BIG_BULLY) {
+            return &gMb64Level->objects[i];
+        }
+    }
+    return NULL;
+}
+
+static bool mb64_e2e_big_bully_wall_sweep_hits_fence(f32 startX,
+                                                      f32 startY,
+                                                      f32 startZ,
+                                                      f32 endX,
+                                                      f32 endZ) {
+    static const f32 sBodyProbeOffsets[] = { 35.0f, 120.0f };
+    Vec3f direction = {
+        endX - startX,
+        0.0f,
+        endZ - startZ,
+    };
+
+    for (u32 i = 0; i < ARRAY_COUNT(sBodyProbeOffsets); i++) {
+        Vec3f origin = {
+            startX,
+            startY + sBodyProbeOffsets[i],
+            startZ,
+        };
+        Vec3f hitPos;
+        struct Surface *surface = NULL;
+        find_surface_on_ray(origin, direction, &surface, hitPos, 16.0f);
+        if (surface != NULL && surface->type == SURFACE_NO_CAM_COLLISION) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool mb64_e2e_find_big_bully_wall_hit_fence(Vec3f wallCenter,
+                                                    Vec3f wallNormal,
+                                                    Vec3f marioStart,
+                                                    s32 *outFenceX,
+                                                    s32 *outFenceY,
+                                                    s32 *outFenceZ) {
+    mb64_mesh_t mesh = { 0 };
+    if (gMb64Level == NULL || !mb64_build_collision_mesh(gMb64Level, &mesh)) {
+        return false;
+    }
+
+    bool found = false;
+    u32 fenceFaces = 0;
+    u32 candidateSides = 0;
+    u32 rejectedStartFloor = 0;
+    u32 rejectedFarFloor = 0;
+    u32 rejectedUnevenFloor = 0;
+    u32 rejectedBodyHeight = 0;
+    u32 rejectedSweep = 0;
+    for (u32 i = 0; i < mesh.face_count && !found; i++) {
+        const mb64_mesh_face_t *face = &mesh.faces[i];
+        if (face->tile_type != TILE_TYPE_FENCE || face->vertex_count < 3 ||
+            face->direction == MB64_MESH_FACE_TOP || face->direction == MB64_MESH_FACE_BOTTOM) {
+            continue;
+        }
+        fenceFaces++;
+
+        Vec3f center = { 0.0f, 0.0f, 0.0f };
+        f32 minY = 100000.0f;
+        f32 maxY = -100000.0f;
+        const f32 scale = MB64_E2E_TILE_SCALE / MB64_E2E_TILE_SUBUNITS;
+        for (u8 v = 0; v < face->vertex_count; v++) {
+            center[0] += (f32)face->v[v][0] * scale;
+            center[1] += (f32)face->v[v][1] * scale;
+            center[2] += (f32)face->v[v][2] * scale;
+            minY = MIN(minY, (f32)face->v[v][1] * scale);
+            maxY = MAX(maxY, (f32)face->v[v][1] * scale);
+        }
+        vec3f_mul(center, 1.0f / (f32)face->vertex_count);
+
+        Vec3f faceNormal = { 0.0f, 0.0f, 0.0f };
+        switch (face->direction) {
+            case MB64_MESH_FACE_POS_X: faceNormal[0] = 1.0f; break;
+            case MB64_MESH_FACE_NEG_X: faceNormal[0] = -1.0f; break;
+            case MB64_MESH_FACE_POS_Z: faceNormal[2] = 1.0f; break;
+            case MB64_MESH_FACE_NEG_Z: faceNormal[2] = -1.0f; break;
+            default: continue;
+        }
+
+        for (s32 side = -1; side <= 1 && !found; side += 2) {
+            candidateSides++;
+            Vec3f normal = {
+                faceNormal[0] * (f32)side,
+                0.0f,
+                faceNormal[2] * (f32)side,
+            };
+            const f32 startX = center[0] + normal[0] * MB64_E2E_BIG_BULLY_WALL_MARIO_OFFSET;
+            const f32 startZ = center[2] + normal[2] * MB64_E2E_BIG_BULLY_WALL_MARIO_OFFSET;
+            const f32 farX = center[0] - normal[0] * MB64_E2E_BIG_BULLY_WALL_MARIO_OFFSET;
+            const f32 farZ = center[2] - normal[2] * MB64_E2E_BIG_BULLY_WALL_MARIO_OFFSET;
+            struct Surface *startFloor = NULL;
+            struct Surface *farFloor = NULL;
+            const f32 startFloorY = find_floor(startX, maxY + 180.0f, startZ, &startFloor);
+            const f32 farFloorY = find_floor(farX, maxY + 180.0f, farZ, &farFloor);
+            const bool lowerBodyIntersects =
+                startFloorY + 35.0f > minY && startFloorY + 35.0f < maxY;
+            const bool upperBodyIntersects =
+                startFloorY + 120.0f > minY && startFloorY + 120.0f < maxY;
+            if (startFloor == NULL || startFloorY < -10000.0f) {
+                rejectedStartFloor++;
+                continue;
+            }
+            if (farFloor == NULL || farFloorY < -10000.0f) {
+                rejectedFarFloor++;
+                continue;
+            }
+            if (absf(startFloorY - farFloorY) > 40.0f) {
+                rejectedUnevenFloor++;
+                continue;
+            }
+            if (!lowerBodyIntersects && !upperBodyIntersects) {
+                rejectedBodyHeight++;
+                continue;
+            }
+            if (!mb64_e2e_big_bully_wall_sweep_hits_fence(
+                    startX, startFloorY, startZ, farX, farZ)) {
+                rejectedSweep++;
+                continue;
+            }
+
+            vec3f_copy(wallCenter, center);
+            vec3f_copy(wallNormal, normal);
+            vec3f_set(marioStart, startX, startFloorY, startZ);
+            if (outFenceX != NULL) { *outFenceX = face->tile_x; }
+            if (outFenceY != NULL) { *outFenceY = face->tile_y; }
+            if (outFenceZ != NULL) { *outFenceZ = face->tile_z; }
+            found = true;
+            printf("[MB64_E2E] big bully wall hit selected face=%u tile=(%u,%u,%u) dir=%u side=%d floor=%.1f/%.1f wall_y=%.1f..%.1f\n",
+                   i,
+                   face->tile_x,
+                   face->tile_y,
+                   face->tile_z,
+                   face->direction,
+                   side,
+                   (double)startFloorY,
+                   (double)farFloorY,
+                   (double)minY,
+                   (double)maxY);
+        }
+    }
+
+    if (!found) {
+        printf("[MB64_E2E] big bully wall hit fence candidates faces=%u sides=%u rejected_start_floor=%u rejected_far_floor=%u rejected_uneven_floor=%u rejected_body_height=%u rejected_sweep=%u\n",
+               fenceFaces,
+               candidateSides,
+               rejectedStartFloor,
+               rejectedFarFloor,
+               rejectedUnevenFloor,
+               rejectedBodyHeight,
+               rejectedSweep);
+        fflush(stdout);
+    }
+    mb64_free_render_mesh(&mesh);
+    return found;
+}
+
+static f32 mb64_e2e_big_bully_wall_signed_distance(Vec3f pos,
+                                                    Vec3f wallCenter,
+                                                    Vec3f wallNormal) {
+    return (pos[0] - wallCenter[0]) * wallNormal[0] +
+           (pos[2] - wallCenter[2]) * wallNormal[2];
+}
+
+static void mb64_e2e_reset_big_bully_wall_hit_probe(void) {
+    sMb64E2eBigBullyWallHitProbePassed = 0;
+    sMb64E2eBigBullyWallHitProbeStarted = 1;
+    sMb64E2eBigBullyWallHitProbeInteraction = 0;
+    sMb64E2eBigBullyWallHitProbeAttemptedCrossing = 0;
+    sMb64E2eBigBullyWallHitProbePreventedCrossing = 0;
+    sMb64E2eBigBullyWallHitProbeBodyClear = 0;
+    sMb64E2eBigBullyWallHitProbeFloorAfter = 0;
+    sMb64E2eBigBullyWallHitProbeAuthoredType = -1;
+    sMb64E2eBigBullyWallHitProbeMarioAction = -1;
+    sMb64E2eBigBullyWallHitProbeEnteredKnockback = 0;
+    sMb64E2eBigBullyWallHitProbeResumedChase = 0;
+    sMb64E2eBigBullyWallHitProbeActiveAfter = 0;
+    sMb64E2eBigBullyWallHitProbeCounterAfter = -1;
+    sMb64E2eBigBullyWallHitProbeForwardVelAfter = 0.0f;
+    sMb64E2eBigBullyWallHitProbeFenceX = -1;
+    sMb64E2eBigBullyWallHitProbeFenceY = -1;
+    sMb64E2eBigBullyWallHitProbeFenceZ = -1;
+    sMb64E2eBigBullyWallHitProbeStartSigned = 0.0f;
+    sMb64E2eBigBullyWallHitProbeAttemptSigned = 0.0f;
+    sMb64E2eBigBullyWallHitProbeFinalSigned = 0.0f;
+}
+
+static bool mb64_e2e_probe_big_bully_wall_hit(void) {
+    mb64_e2e_reset_big_bully_wall_hit_probe();
+    const mb64_obj_t *authoredBully = mb64_e2e_find_big_bully_object();
+    printf("[MB64_E2E] big bully wall hit availability level=%d authored=%d mario_state=%d mario_object=%d\n",
+           gMb64Level != NULL ? 1 : 0,
+           authoredBully != NULL ? 1 : 0,
+           gMarioState != NULL ? 1 : 0,
+           gMarioObject != NULL ? 1 : 0);
+    fflush(stdout);
+    if (authoredBully == NULL || gMarioState == NULL || gMarioObject == NULL) {
+        printf("[MB64_E2E] big bully wall hit failed: authored Big Bully or Mario unavailable\n");
+        return false;
+    }
+
+    Vec3f wallCenter;
+    Vec3f wallNormal;
+    Vec3f marioStart;
+    if (!mb64_e2e_find_big_bully_wall_hit_fence(
+            wallCenter, wallNormal, marioStart,
+            &sMb64E2eBigBullyWallHitProbeFenceX,
+            &sMb64E2eBigBullyWallHitProbeFenceY,
+            &sMb64E2eBigBullyWallHitProbeFenceZ)) {
+        printf("[MB64_E2E] big bully wall hit failed: no two-sided authored fence with swept runtime collision\n");
+        return false;
+    }
+
+    const s16 yawTowardWall = atan2s(-wallNormal[2], -wallNormal[0]);
+    Vec3f bullyPos = {
+        wallCenter[0] + wallNormal[0] * MB64_E2E_BIG_BULLY_WALL_BULLY_OFFSET,
+        marioStart[1],
+        wallCenter[2] + wallNormal[2] * MB64_E2E_BIG_BULLY_WALL_BULLY_OFFSET,
+    };
+    const f32 authoredX = mb64_e2e_grid_x(authoredBully->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 authoredY = mb64_e2e_object_y(authoredBully->y);
+    const f32 authoredZ = mb64_e2e_grid_z(authoredBully->z) + MB64_E2E_TILE_HALF_SCALE;
+    struct Object *liveBully = mb64_objects_find_nearest_authored_type(
+        MB64_OBJECT_TYPE_BIG_BULLY, authoredX, authoredY, authoredZ);
+    if (liveBully == NULL) {
+        liveBully = mb64_objects_stage_big_bully_variant_for_e2e(
+            MB64_OBJECT_TYPE_BIG_BULLY,
+            bullyPos[0], bullyPos[1], bullyPos[2], yawTowardWall);
+    } else {
+        mb64_objects_stage_bully_for_e2e(
+            liveBully, bullyPos[0], bullyPos[1], bullyPos[2], yawTowardWall);
+    }
+    if (liveBully == NULL) {
+        printf("[MB64_E2E] big bully wall hit failed: could not restage authored Big Bully\n");
+        return false;
+    }
+    mb64_e2e_place_mario_exact(marioStart, yawTowardWall);
+    gMarioState->invincTimer = 0;
+    gInteractionInvulnerable = 0;
+
+    sMb64E2eBigBullyWallHitProbeAuthoredType = liveBully->oMb64AuthoredType;
+    sMb64E2eBigBullyWallHitProbeStartSigned = mb64_e2e_big_bully_wall_signed_distance(
+        marioStart, wallCenter, wallNormal);
+
+    push_mario_out_of_object(gMarioState, liveBully, 5.0f);
+    sMb64E2eBigBullyWallHitProbeAttemptSigned = mb64_e2e_big_bully_wall_signed_distance(
+        gMarioState->pos, wallCenter, wallNormal);
+    sMb64E2eBigBullyWallHitProbeAttemptedCrossing =
+        sMb64E2eBigBullyWallHitProbeAttemptSigned < -MB64_E2E_BIG_BULLY_WALL_SIDE_TOLERANCE;
+
+    mb64_objects_stage_bully_for_e2e(
+        liveBully, bullyPos[0], bullyPos[1], bullyPos[2], yawTowardWall);
+    mb64_e2e_place_mario_exact(marioStart, yawTowardWall);
+    gMarioState->invincTimer = 0;
+    gInteractionInvulnerable = 0;
+    liveBully->oBullyKBTimerAndMinionKOCounter = MB64_E2E_BULLY_KNOCKBACK_RECOVERY_FRAMES;
+    const u32 interaction = interact_bully(gMarioState, INTERACT_BULLY, liveBully);
+    sMb64E2eBigBullyWallHitProbeMarioAction = gMarioState->action;
+    sMb64E2eBigBullyWallHitProbeInteraction =
+        interaction != 0 && (liveBully->oInteractStatus & INT_STATUS_INTERACTED) != 0;
+    sMb64E2eBigBullyWallHitProbeFinalSigned = mb64_e2e_big_bully_wall_signed_distance(
+        gMarioState->pos, wallCenter, wallNormal);
+    sMb64E2eBigBullyWallHitProbePreventedCrossing =
+        sMb64E2eBigBullyWallHitProbeFinalSigned >= -MB64_E2E_BIG_BULLY_WALL_SIDE_TOLERANCE;
+
+    struct Object *previousObject = gCurrentObject;
+    gCurrentObject = liveBully;
+    bully_check_mario_collision();
+    sMb64E2eBigBullyWallHitProbeEnteredKnockback =
+        liveBully->oAction == BULLY_ACT_KNOCKBACK &&
+        liveBully->oBullyKBTimerAndMinionKOCounter == 0;
+    for (s32 frame = 0; frame < MB64_E2E_BULLY_KNOCKBACK_RECOVERY_FRAMES; frame++) {
+        liveBully->oForwardVel = 1.0f;
+        liveBully->oVelY = 0.0f;
+        bully_act_knockback();
+    }
+    if (liveBully->oAction == BULLY_ACT_CHASE_MARIO) {
+        liveBully->oTimer = 10;
+        bully_act_chase_mario();
+    }
+    gCurrentObject = previousObject;
+    sMb64E2eBigBullyWallHitProbeCounterAfter = liveBully->oBullyKBTimerAndMinionKOCounter;
+    sMb64E2eBigBullyWallHitProbeForwardVelAfter = liveBully->oForwardVel;
+    sMb64E2eBigBullyWallHitProbeResumedChase =
+        liveBully->oAction == BULLY_ACT_CHASE_MARIO && liveBully->oForwardVel > 0.0f;
+    sMb64E2eBigBullyWallHitProbeActiveAfter =
+        liveBully->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+        liveBully->oAction != BULLY_ACT_LAVA_DEATH &&
+        liveBully->oAction != BULLY_ACT_DEATH_PLANE_DEATH;
+
+    sMb64E2eBigBullyWallHitProbeBodyClear =
+        !mb64_collision_world_point_inside_solid(
+            gMarioState->pos[0], gMarioState->pos[1] + 35.0f, gMarioState->pos[2]) &&
+        !mb64_collision_world_point_inside_solid(
+            gMarioState->pos[0], gMarioState->pos[1] + 120.0f, gMarioState->pos[2]);
+    struct Surface *floor = NULL;
+    const f32 floorY = find_floor(
+        gMarioState->pos[0], gMarioState->pos[1] + 160.0f, gMarioState->pos[2], &floor);
+    sMb64E2eBigBullyWallHitProbeFloorAfter = floor != NULL && floorY > -10000.0f;
+
+    const mb64_bully_variant_t *variant = mb64_bully_variant_for_type(
+        (u8)sMb64E2eBigBullyWallHitProbeAuthoredType);
+    sMb64E2eBigBullyWallHitProbePassed =
+        sMb64E2eBigBullyWallHitProbeInteraction == 1 &&
+        sMb64E2eBigBullyWallHitProbeAttemptedCrossing == 1 &&
+        sMb64E2eBigBullyWallHitProbePreventedCrossing == 1 &&
+        sMb64E2eBigBullyWallHitProbeBodyClear == 1 &&
+        sMb64E2eBigBullyWallHitProbeFloorAfter == 1 &&
+        sMb64E2eBigBullyWallHitProbeEnteredKnockback == 1 &&
+        sMb64E2eBigBullyWallHitProbeResumedChase == 1 &&
+        sMb64E2eBigBullyWallHitProbeActiveAfter == 1 &&
+        sMb64E2eBigBullyWallHitProbeCounterAfter == 0 &&
+        variant != NULL && variant->is_big && !variant->is_chill ? 1 : 0;
+
+    mb64_objects_stage_bully_for_e2e(
+        liveBully, bullyPos[0], bullyPos[1], bullyPos[2], yawTowardWall);
+    mb64_objects_set_e2e_visibility(liveBully);
+    vec3f_set(sMb64E2eFocusPoint,
+              wallCenter[0], marioStart[1] + 80.0f, wallCenter[2]);
+    vec3f_copy(sMb64E2eFocusMarioPoint, marioStart);
+    Vec3f cameraOffset = {
+        wallNormal[0] * 520.0f - wallNormal[2] * 620.0f,
+        320.0f,
+        wallNormal[2] * 520.0f + wallNormal[0] * 620.0f,
+    };
+    mb64_e2e_set_valid_camera_offset(sMb64E2eFocusPoint, cameraOffset);
+    sMb64E2eForceFocusCameraOffset = true;
+    sMb64E2eFocusMarioActive = true;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eFocusActive = true;
+    gOverrideFOV = 38.0f;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", "big_bully_wall_hit");
+
+    printf("[MB64_E2E] big bully wall hit passed=%d interaction=%d raw_cross=%d prevented=%d clear=%d floor=%d type=%d mario_action=%d knockback=%d chase=%d active=%d counter=%d velocity=%.1f signed=%.1f->%.1f->%.1f fence=(%d,%d,%d)\n",
+           sMb64E2eBigBullyWallHitProbePassed,
+           sMb64E2eBigBullyWallHitProbeInteraction,
+           sMb64E2eBigBullyWallHitProbeAttemptedCrossing,
+           sMb64E2eBigBullyWallHitProbePreventedCrossing,
+           sMb64E2eBigBullyWallHitProbeBodyClear,
+           sMb64E2eBigBullyWallHitProbeFloorAfter,
+           sMb64E2eBigBullyWallHitProbeAuthoredType,
+           sMb64E2eBigBullyWallHitProbeMarioAction,
+           sMb64E2eBigBullyWallHitProbeEnteredKnockback,
+           sMb64E2eBigBullyWallHitProbeResumedChase,
+           sMb64E2eBigBullyWallHitProbeActiveAfter,
+           sMb64E2eBigBullyWallHitProbeCounterAfter,
+           (double)sMb64E2eBigBullyWallHitProbeForwardVelAfter,
+           (double)sMb64E2eBigBullyWallHitProbeStartSigned,
+           (double)sMb64E2eBigBullyWallHitProbeAttemptSigned,
+           (double)sMb64E2eBigBullyWallHitProbeFinalSigned,
+           sMb64E2eBigBullyWallHitProbeFenceX,
+           sMb64E2eBigBullyWallHitProbeFenceY,
+           sMb64E2eBigBullyWallHitProbeFenceZ);
+    return sMb64E2eBigBullyWallHitProbePassed == 1;
+}
+
+static void mb64_e2e_update_big_bully_wall_hit(void) {
+    if (mb64_e2e_target_matches(sMb64E2eActiveTarget, "big_bully_wall_hit") &&
+        sMb64E2eBigBullyWallHitProbePassed < 0) {
+        mb64_e2e_probe_big_bully_wall_hit();
     }
 }
 
@@ -17090,6 +17684,69 @@ static const mb64_tile_t *mb64_e2e_find_tile_at(u8 x, u8 y, u8 z) {
     return NULL;
 }
 
+static void mb64_e2e_probe_chateau_internal_faces(void) {
+    enum {
+        CHATEAU_INTERNAL_ROW_X_MIN = 6,
+        CHATEAU_INTERNAL_ROW_X_MAX = 8,
+        CHATEAU_INTERNAL_ROW_Y = 47,
+        CHATEAU_INTERNAL_ROW_Z = 20,
+    };
+    mb64_mesh_t mesh = { 0 };
+    sMb64E2eChateauInternalFacesAuthoredTiles = 0;
+    sMb64E2eChateauInternalFacesInternalFaces = -1;
+    sMb64E2eChateauInternalFacesTopFaces = -1;
+    sMb64E2eChateauInternalFacesOuterFaces = -1;
+    sMb64E2eChateauInternalFacesProbePassed = 0;
+    if (gMb64Level == NULL || gMb64Level->tiles == NULL) {
+        return;
+    }
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        sMb64E2eChateauInternalFacesAuthoredTiles +=
+            tile->x >= CHATEAU_INTERNAL_ROW_X_MIN &&
+            tile->x <= CHATEAU_INTERNAL_ROW_X_MAX &&
+            tile->y == CHATEAU_INTERNAL_ROW_Y &&
+            tile->z == CHATEAU_INTERNAL_ROW_Z &&
+            tile->type == TILE_TYPE_UGENTLE &&
+            tile->rot == MB64_TILE_ROT_180;
+    }
+    if (!mb64_build_render_mesh(gMb64Level, &mesh)) {
+        return;
+    }
+    sMb64E2eChateauInternalFacesInternalFaces = 0;
+    sMb64E2eChateauInternalFacesTopFaces = 0;
+    sMb64E2eChateauInternalFacesOuterFaces = 0;
+    for (u32 i = 0; i < mesh.face_count; i++) {
+        const mb64_mesh_face_t *face = &mesh.faces[i];
+        if (face->tile_y != CHATEAU_INTERNAL_ROW_Y ||
+            face->tile_z != CHATEAU_INTERNAL_ROW_Z ||
+            face->tile_type != TILE_TYPE_UGENTLE ||
+            face->tile_x < CHATEAU_INTERNAL_ROW_X_MIN ||
+            face->tile_x > CHATEAU_INTERNAL_ROW_X_MAX) {
+            continue;
+        }
+        sMb64E2eChateauInternalFacesTopFaces += face->direction == MB64_MESH_FACE_TOP;
+        sMb64E2eChateauInternalFacesOuterFaces +=
+            (face->tile_x == CHATEAU_INTERNAL_ROW_X_MIN && face->direction == MB64_MESH_FACE_NEG_X) ||
+            (face->tile_x == CHATEAU_INTERNAL_ROW_X_MAX && face->direction == MB64_MESH_FACE_POS_X);
+        sMb64E2eChateauInternalFacesInternalFaces +=
+            (face->tile_x < CHATEAU_INTERNAL_ROW_X_MAX && face->direction == MB64_MESH_FACE_POS_X) ||
+            (face->tile_x > CHATEAU_INTERNAL_ROW_X_MIN && face->direction == MB64_MESH_FACE_NEG_X);
+    }
+    mb64_free_render_mesh(&mesh);
+    sMb64E2eChateauInternalFacesProbePassed =
+        sMb64E2eChateauInternalFacesAuthoredTiles == 3 &&
+        sMb64E2eChateauInternalFacesInternalFaces == 0 &&
+        sMb64E2eChateauInternalFacesTopFaces == 3 &&
+        sMb64E2eChateauInternalFacesOuterFaces == 4;
+    printf("[MB64_E2E] chateau internal faces passed=%d authored=%d internal=%d tops=%d outer=%d\n",
+           sMb64E2eChateauInternalFacesProbePassed,
+           sMb64E2eChateauInternalFacesAuthoredTiles,
+           sMb64E2eChateauInternalFacesInternalFaces,
+           sMb64E2eChateauInternalFacesTopFaces,
+           sMb64E2eChateauInternalFacesOuterFaces);
+}
+
 static bool mb64_e2e_focus_debug_pose_target(const char *target) {
     const char *token = NULL;
     const mb64_tile_t *tile = NULL;
@@ -17118,6 +17775,17 @@ static bool mb64_e2e_focus_debug_pose_target(const char *target) {
         token = MB64_E2E_ISSUE52_HOT_COOL_CAVE_SOLID_GROUND_POSE;
     } else if (strcmp(target, "hot_cool_cave_coin_formation") == 0) {
         token = MB64_E2E_ISSUE65_HOT_COOL_CAVE_COIN_FORMATION_POSE;
+    } else if (strcmp(target, "chateau_internal_faces") == 0) {
+        enum {
+            CHATEAU_INTERNAL_FACES_TARGET_X = 7,
+            CHATEAU_INTERNAL_FACES_TARGET_Y = 47,
+            CHATEAU_INTERNAL_FACES_TARGET_Z = 20,
+        };
+        token = MB64_E2E_ISSUE87_CHATEAU_INTERNAL_FACES_POSE;
+        tile = mb64_e2e_find_tile_at(CHATEAU_INTERNAL_FACES_TARGET_X,
+                                     CHATEAU_INTERNAL_FACES_TARGET_Y,
+                                     CHATEAU_INTERNAL_FACES_TARGET_Z);
+        mb64_e2e_probe_chateau_internal_faces();
     }
 
     if (token == NULL) {
@@ -17185,6 +17853,58 @@ static bool mb64_e2e_focus_debug_pose_target(const char *target) {
     return true;
 }
 
+static bool mb64_e2e_focus_scuttlebug(const char *target) {
+    if (target == NULL || strcmp(target, "scuttlebug") != 0) {
+        return false;
+    }
+    const mb64_obj_t *focus = mb64_e2e_find_focus_object(target);
+    if (focus == NULL) {
+        return true;
+    }
+    const f32 focusX = mb64_e2e_grid_x(focus->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 authoredY = mb64_e2e_object_y(focus->y);
+    const f32 focusZ = mb64_e2e_grid_z(focus->z) + MB64_E2E_TILE_HALF_SCALE;
+    struct Object *liveScuttlebug = mb64_objects_find_nearest_authored_type(
+        MB64_OBJECT_TYPE_SCUTTLEBUG, focusX, authoredY, focusZ);
+    if (liveScuttlebug == NULL) {
+        liveScuttlebug = mb64_objects_stage_scuttlebug_for_e2e(
+            focusX, authoredY, focusZ, (s16)(focus->rot * 0x4000));
+    }
+    if (liveScuttlebug != NULL) {
+        liveScuttlebug->oPosX = focusX;
+        liveScuttlebug->oPosY = authoredY;
+        liveScuttlebug->oPosZ = focusZ;
+        liveScuttlebug->oHomeX = focusX;
+        liveScuttlebug->oHomeY = authoredY;
+        liveScuttlebug->oHomeZ = focusZ;
+        liveScuttlebug->oForwardVel = 0.0f;
+        liveScuttlebug->oVelY = 0.0f;
+        liveScuttlebug->oDrawingDistance = 20000.0f;
+        liveScuttlebug->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+        liveScuttlebug->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+        liveScuttlebug->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        obj_update_gfx_pos_and_angle(liveScuttlebug);
+    }
+    vec3f_set(sMb64E2eFocusPoint, focusX, authoredY + 130.0f, focusZ);
+    vec3f_set(sMb64E2eFocusCameraOffset, -700.0f, 280.0f, -900.0f);
+    sMb64E2eForceFocusCameraOffset = true;
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = true;
+    gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+    gOverrideFOV = 36.0f;
+    sMb64E2eFocusLiveScuttlebugObject = liveScuttlebug;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+    mb64_objects_set_e2e_visibility(liveScuttlebug);
+    mb64_e2e_ack_focus(target);
+    printf("[MB64_E2E] focused scuttlebug object type=%u grid=(%u,%u,%u) live=%d expected_model=%d camera_focus=(%.1f,%.1f,%.1f)\n",
+           focus->type, focus->x, focus->y, focus->z,
+           liveScuttlebug != NULL,
+           mb64_objects_scuttlebug_uses_expected_model(liveScuttlebug),
+           (double)focusX, (double)(authoredY + 130.0f), (double)focusZ);
+    return true;
+}
+
 static void mb64_e2e_focus_object(void) {
     const char *target = sMb64E2eRequestedFocusTarget[0] != '\0' ? sMb64E2eRequestedFocusTarget : NULL;
     if (sMb64E2eKoopaRewardStarFocusHoldFrames > 0 &&
@@ -17220,6 +17940,7 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eFocusLiveStarObject = NULL;
         sMb64E2eFocusLiveRfboxObject = NULL;
         sMb64E2eFocusLiveBooObject = NULL;
+        sMb64E2eFocusLiveScuttlebugObject = NULL;
         sMb64E2eFocusLiveMrIObject = NULL;
         sMb64E2eFocusLiveMrIIris = NULL;
         sMb64E2eFocusLiveThwompObject = NULL;
@@ -17251,6 +17972,10 @@ static void mb64_e2e_focus_object(void) {
     }
     if (sMb64E2eFocusActive || target == NULL || target[0] == '\0' ||
         gMarioState == NULL || gMarioObject == NULL) {
+        return;
+    }
+
+    if (mb64_e2e_focus_scuttlebug(target)) {
         return;
     }
 
@@ -18817,6 +19542,39 @@ static void mb64_e2e_focus_object(void) {
                (double)sMb64E2eFocusCameraOffset[2]);
         return;
     }
+    if (target != NULL && strcmp(target, "dead_tree") == 0) {
+        const f32 authoredY = mb64_e2e_object_y(focus->y);
+        struct Object *liveTree = mb64_objects_find_nearest_authored_type(
+            MB64_OBJECT_TYPE_TREE, focusX, authoredY, focusZ);
+        if (liveTree != NULL) {
+            focusX = liveTree->oPosX;
+            focusY = liveTree->oPosY + 300.0f;
+            focusZ = liveTree->oPosZ;
+            liveTree->oDrawingDistance = 20000.0f;
+            liveTree->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+            liveTree->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            liveTree->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            sMb64E2eFocusLiveTreeObject = liveTree;
+            mb64_objects_set_e2e_visibility(liveTree);
+        } else {
+            focusY = authoredY + 300.0f;
+            sMb64E2eFocusLiveTreeObject = NULL;
+        }
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 180.0f, 680.0f);
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = true;
+        sMb64E2eForceFocusCameraOffset = true;
+        sMb64E2eFocusActive = true;
+        gOverrideFOV = 30.0f;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused dead tree type=%u bparam=%u grid=(%u,%u,%u) live=%d expected_model=%d\n",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               liveTree != NULL,
+               liveTree != NULL ? mb64_objects_tree_uses_expected_model(liveTree) : 0);
+        return;
+    }
     if (target != NULL && strcmp(target, "stone_tree") == 0) {
         f32 x = focusX - 900.0f;
         f32 y = mb64_e2e_grid_y(focus->y) + 420.0f;
@@ -18977,6 +19735,17 @@ void mb64_e2e_before_area_update(void) {
             ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
         sMb64E2eFocusLiveBooObject->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
         sMb64E2eFocusLiveBooObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    }
+    if (sMb64E2eFocusActive &&
+        mb64_e2e_target_matches(sMb64E2eActiveTarget, "scuttlebug") &&
+        sMb64E2eFocusLiveScuttlebugObject != NULL &&
+        sMb64E2eFocusLiveScuttlebugObject->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+        sMb64E2eFocusLiveScuttlebugObject->oForwardVel = 0.0f;
+        sMb64E2eFocusLiveScuttlebugObject->oVelY = 0.0f;
+        sMb64E2eFocusLiveScuttlebugObject->activeFlags &=
+            ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+        sMb64E2eFocusLiveScuttlebugObject->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+        sMb64E2eFocusLiveScuttlebugObject->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
     }
     if (sMb64E2eGameplayReleaseFrames > 0) {
         mb64_e2e_release_to_gameplay();

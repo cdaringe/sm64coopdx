@@ -125,6 +125,8 @@ enum InteractionFlag {
 extern s16 gInteractionInvulnerable;
 extern u8 gPssSlideStarted;
 
+void push_mario_out_of_object(struct MarioState *m, struct Object *o, f32 padding);
+
 /* |description|
 Handles Mario's interaction with coins. Collecting a coin increases Mario's coin count and heals him slightly.
 Useful for score, and coin management

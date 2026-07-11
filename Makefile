@@ -417,6 +417,7 @@ MB64_SOURCE_DIR ?= ../Mario-Builder-64
 MB64_OBJECT_PARITY_STAMP = $(BUILD_DIR)/mb64_object_parity.stamp
 MB64_OBJECT_PARITY_REPORT = $(BUILD_DIR)/mb64_object_parity_report.tsv
 MB64_ACTOR_ASSET_PARITY_STAMP = $(BUILD_DIR)/mb64_actor_asset_parity.stamp
+MB64_MUSIC_ASSET_PARITY_STAMP = $(BUILD_DIR)/mb64_music_asset_parity.stamp
 MB64_ARCHITECTURE_STAMP = $(BUILD_DIR)/mb64_architecture.stamp
 MB64_ACTOR_ASSET_DEPS = \
 	$(shell $(PYTHON) tools/verify_mb64_actor_assets.py \
@@ -1243,6 +1244,21 @@ $(BUILD_DIR)/actors/group5.o: $(MB64_ACTOR_TEXTURE_BUILD_FILES)
 $(BUILD_DIR)/actors/mb64_maker.o: $(MB64_ACTOR_ASSET_PARITY_STAMP) \
 	$(MB64_ACTOR_TEXTURE_BUILD_FILES)
 $(BUILD_DIR)/src/game/mb64_objects.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
+
+$(MB64_MUSIC_ASSET_PARITY_STAMP): Makefile tools/verify_mb64_music_assets.py \
+	mods/mb64-loader/main.lua \
+	mods/mb64-loader/sound/37_bk_bubblegloop_swamp.m64 \
+	sound/sound_banks/11.json \
+	$(MB64_SOURCE_DIR)/sound/sequences/us/37_bk_bubblegloop_swamp.m64 \
+	$(MB64_SOURCE_DIR)/sound/sequences.json \
+	$(MB64_SOURCE_DIR)/sound/sound_banks/11.json
+	@mkdir -p $(@D)
+	$(V)$(PYTHON) tools/verify_mb64_music_assets.py \
+		--mb64-root $(MB64_SOURCE_DIR) \
+		--coop-root .
+	@touch $@
+
+$(BUILD_DIR)/src/game/mb64_integration.o: $(MB64_MUSIC_ASSET_PARITY_STAMP)
 
 $(MB64_ARCHITECTURE_STAMP): Makefile \
 	tools/verify_mb64_architecture.py \

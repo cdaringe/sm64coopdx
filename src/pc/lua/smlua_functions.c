@@ -1880,6 +1880,12 @@ int smlua_func_mb64_e2e_start_big_chill_bully_knockback_probe(lua_State* L) {
     return 0;
 }
 
+int smlua_func_mb64_e2e_start_big_bully_wall_hit_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_big_bully_wall_hit_probe();
+    return 0;
+}
+
 int smlua_func_mb64_e2e_start_red_coin_star_probe(lua_State* L) {
     if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
     mb64_e2e_start_red_coin_star_probe();
@@ -2206,6 +2212,7 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_start_blue_coin_switch_probe", smlua_func_mb64_e2e_start_blue_coin_switch_probe);
     smlua_bind_function(L, "mb64_e2e_start_mr_i_loot_probe", smlua_func_mb64_e2e_start_mr_i_loot_probe);
     smlua_bind_function(L, "mb64_e2e_start_big_chill_bully_knockback_probe", smlua_func_mb64_e2e_start_big_chill_bully_knockback_probe);
+    smlua_bind_function(L, "mb64_e2e_start_big_bully_wall_hit_probe", smlua_func_mb64_e2e_start_big_bully_wall_hit_probe);
     smlua_bind_function(L, "mb64_e2e_start_red_coin_ui_probe", smlua_func_mb64_e2e_start_red_coin_ui_probe);
     smlua_bind_function(L, "mb64_e2e_start_sign_dialog_probe", smlua_func_mb64_e2e_start_sign_dialog_probe);
     smlua_bind_function(L, "mb64_e2e_start_red_coin_star_probe", smlua_func_mb64_e2e_start_red_coin_star_probe);

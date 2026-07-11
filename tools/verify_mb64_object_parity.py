@@ -642,6 +642,14 @@ def parse_coop_adapters(path: Path, extra_constants: dict[str, str]) -> dict[str
             y_offset = fields[2]
             scale = constants.get(fields[3], fields[3])
             billboard = COOP_BILLBOARD_FLAG in fields[4]
+        elif macro == "MB64_NATIVE_GEO_MODEL":
+            if len(fields) != 6:
+                raise ValueError(f"{type_name}: expected 6 adapter fields, got {len(fields)}")
+            model = constants.get(fields[1], fields[1])
+            behavior = fields[2]
+            y_offset = fields[3]
+            scale = constants.get(fields[4], fields[4])
+            billboard = COOP_BILLBOARD_FLAG in fields[5]
         elif macro == "MB64_SKIP_OBJECT":
             support = "skip"
         elif macro == "MB64_UNSUPPORTED_OBJECT":

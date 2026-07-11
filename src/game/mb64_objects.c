@@ -16,6 +16,7 @@
 #include "sm64.h"
 #include "macros.h"
 #include "types.h"
+#include "dialog_ids.h"
 #include "behavior_data.h"
 #include "model_ids.h"
 #include "object_constants.h"
@@ -44,6 +45,8 @@
 #include "area.h"
 #include "pc/lua/smlua_hooks.h"
 #include "pc/lua/utils/smlua_model_utils.h"
+#include "pc/lua/utils/smlua_text_utils.h"
+#include "pc/dialog_table.h"
 #include "pc/network/sync_object.h"
 #include "data/dynos.c.h"
 #include "actors/common0.h"
@@ -106,10 +109,12 @@ struct Mb64ObjectAdapter;
 static struct GraphNodeDisplayList *mb64_native_display_list_node(const Gfx *displayList, u8 layer);
 static struct GraphNodeDisplayList *mb64_cached_display_list_node(const Gfx *displayList, u8 layer);
 static void mb64_init_static_display_list_node(struct GraphNodeDisplayList *node, const Gfx *displayList, u8 layer);
+static const Gfx *mb64_tree_display_list_for_param(u8 bparam);
 static struct GraphNodeDisplayList *mb64_woodplat_display_list_node_for_param(u8 bparam);
 static void mb64_apply_breakable_box_visual(struct Object *obj);
 static void mb64_refresh_authored_breakable_box_small_visual(struct Object *obj);
 static u16 mb64_resolve_extended_model(enum ModelExtendedId extId);
+static enum ModelExtendedId mb64_tree_model_for_param(u8 bparam);
 static void mb64_apply_coin_visual_for_extended(struct Object *obj, enum ModelExtendedId extId);
 static void mb64_apply_authored_coin_visual(struct Object *obj, const struct Mb64ObjectAdapter *adapter);
 static void mb64_apply_pokey_part_visual(struct Object *part);
@@ -337,6 +342,9 @@ struct Mb64ObjectAdapter {
 #define MB64_NATIVE_GEO(name, behavior, yOffset, scale, flags) \
     { name, MB64_OBJECT_SPAWN, MODEL_NONE, MB64_MODEL_NATIVE_GEO, behavior, yOffset, scale, flags }
 
+#define MB64_NATIVE_GEO_MODEL(name, model, behavior, yOffset, scale, flags) \
+    { name, MB64_OBJECT_SPAWN, model, MB64_MODEL_NATIVE_GEO, behavior, yOffset, scale, flags }
+
 #define MB64_SKIP_OBJECT(name) \
     { name, MB64_OBJECT_SKIP, MODEL_NONE, MB64_MODEL_LEVEL_SCRIPT, NULL, MB64_Y_OFFSET_NONE, 1.0f, 0 }
 
@@ -365,6 +373,7 @@ static struct Object *sMb64E2eBulletBillDisplay = NULL;
 static struct Object *sMb64E2eBulletBillCompare[4] = { NULL };
 static struct Object *sMb64E2eStaticCatalog[16] = { NULL };
 static struct Object *sMb64E2eBigChillBully = NULL;
+static struct Object *sMb64E2eBigBully = NULL;
 static struct Object *sMb64E2eConveyor = NULL;
 static struct Object *sMb64E2eGreenCoinFocus = NULL;
 static struct Waypoint sMb64Trajectories[MB64_TRAJECTORY_COUNT][MB64_TRAJECTORY_WAYPOINTS];
@@ -408,7 +417,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_BULLET_BILL] = MB64_EXT_MODEL("bullet_bill_cannon", E_MODEL_MB64_BILL_MAKER, bhvMb64BulletBillCannon, MB64_Y_OFFSET_HALF_TILE, 1.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_HEAVE_HO] = MB64_EXT_MODEL("heave_ho", E_MODEL_HEAVE_HO, bhvHeaveHo, MB64_Y_OFFSET_NONE, 2.0f, 0),
     [MB64_OBJECT_TYPE_MOTOS] = MB64_EXT_MODEL("motos", E_MODEL_MAKER_MOTOS, bhvMb64Motos, MB64_Y_OFFSET_NONE, 2.0f, 0),
-    [MB64_OBJECT_TYPE_TREE] = MB64_EXT_MODEL("tree", E_MODEL_MAKER_TREE_1, bhvTree, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_TREE_VARIANT),
+    [MB64_OBJECT_TYPE_TREE] = MB64_NATIVE_GEO_MODEL("tree", E_MODEL_MAKER_TREE_1, bhvTree, MB64_Y_OFFSET_NONE, 1.0f, MB64_OBJ_TREE_VARIANT),
     [MB64_OBJECT_TYPE_EXCL_BOX] = MB64_NATIVE_GEO("exclamation_box", bhvMb64ExclamationBox, MB64_Y_OFFSET_HALF_TILE, 2.0f, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_MARIO_SPAWN] = MB64_SKIP_OBJECT("mario_spawn"),
     [MB64_OBJECT_TYPE_REX] = MB64_EXT_MODEL("rex", E_MODEL_REX, bhvMb64Rex, MB64_Y_OFFSET_NONE, 1.5f, 0),
@@ -1337,6 +1346,79 @@ int mb64_objects_boo_uses_expected_model(struct Object *boo) {
         mb64_object_uses_extended_model(boo, E_MODEL_BOO);
 }
 
+int mb64_objects_scuttlebug_uses_expected_model(struct Object *scuttlebug) {
+    return scuttlebug != NULL &&
+        scuttlebug->oMb64AuthoredType == MB64_OBJECT_TYPE_SCUTTLEBUG &&
+        mb64_object_uses_extended_model(scuttlebug, E_MODEL_SCUTTLEBUG);
+}
+
+int mb64_objects_tree_uses_expected_model(struct Object *tree) {
+    if (tree == NULL || tree->oMb64AuthoredType != MB64_OBJECT_TYPE_TREE) {
+        return false;
+    }
+    const Gfx *displayList = mb64_tree_display_list_for_param(tree->oBehParams2ndByte);
+    struct GraphNodeDisplayList *expected = mb64_cached_display_list_node(displayList, LAYER_ALPHA);
+    return expected != NULL && tree->header.gfx.sharedChild == (struct GraphNode *) expected;
+}
+
+static bool sMb64SignDialogIdsInitialized = false;
+static s32 sMb64SignDialogIds[256];
+
+static void mb64_objects_init_sign_dialog_ids(void) {
+    if (sMb64SignDialogIdsInitialized) {
+        return;
+    }
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64SignDialogIds); i++) {
+        sMb64SignDialogIds[i] = DIALOG_NONE;
+    }
+    sMb64SignDialogIdsInitialized = true;
+}
+
+s32 mb64_objects_sign_dialog_id(u8 selector) {
+    const mb64_dialog_descriptor_t *descriptor =
+        mb64_dialog_descriptor_for_selector(selector);
+    if (descriptor == NULL) {
+        return DIALOG_NONE;
+    }
+
+    mb64_objects_init_sign_dialog_ids();
+    s32 dialogId = sMb64SignDialogIds[selector];
+    struct DialogEntry *dialog = dialog_table_get(dialogId);
+    if (dialog != NULL && dialog->text != NULL &&
+        strcmp(dialog->text, descriptor->text) == 0) {
+        return dialogId;
+    }
+
+    dialogId = smlua_text_utils_allocate_dialog();
+    if (dialogId == DIALOG_NONE) {
+        printf("[MB64_OBJECTS] failed to allocate sign dialog selector=%u\n", selector);
+        return DIALOG_NONE;
+    }
+    smlua_text_utils_dialog_replace(
+        dialogId, 1, descriptor->lines_per_box,
+        descriptor->left_offset, descriptor->width, descriptor->text);
+    dialog = dialog_table_get(dialogId);
+    if (dialog == NULL || dialog->text == NULL ||
+        strcmp(dialog->text, descriptor->text) != 0) {
+        printf("[MB64_OBJECTS] failed to bind sign dialog selector=%u dialog=%d\n",
+               selector, dialogId);
+        return DIALOG_NONE;
+    }
+
+    sMb64SignDialogIds[selector] = dialogId;
+    printf("[MB64_OBJECTS] bound sign dialog selector=%u dialog=%d text=\"%s\"\n",
+           selector, dialogId, descriptor->text);
+    return dialogId;
+}
+
+int mb64_objects_sign_dialog_text_matches(u8 selector, s32 dialogId) {
+    const mb64_dialog_descriptor_t *descriptor =
+        mb64_dialog_descriptor_for_selector(selector);
+    const struct DialogEntry *dialog = dialog_table_get(dialogId);
+    return descriptor != NULL && dialog != NULL && dialog->text != NULL &&
+        strcmp(dialog->text, descriptor->text) == 0;
+}
+
 static void mb64_init_platform_trajectory(struct Object *obj, const mb64_obj_t *src) {
     struct Waypoint *path = mb64_trajectory_for_object(src);
     if (obj == NULL || path == NULL) {
@@ -1378,6 +1460,18 @@ static enum ModelExtendedId mb64_tree_model_for_param(u8 bparam) {
         case MB64_TREE_TYPE_FARM: return E_MODEL_MAKER_TREE_5;
         case MB64_TREE_TYPE_DEAD: return E_MODEL_MAKER_TREE_6;
         default: return E_MODEL_ERROR_MODEL;
+    }
+}
+
+static const Gfx *mb64_tree_display_list_for_param(u8 bparam) {
+    switch (bparam) {
+        case MB64_TREE_TYPE_BUBBLY: return tree_seg3_dl_mb64_bubbly_transparent;
+        case MB64_TREE_TYPE_PALM: return tree_seg3_dl_mb64_palm_transparent;
+        case MB64_TREE_TYPE_SPIKY: return tree_seg3_dl_mb64_spiky_transparent;
+        case MB64_TREE_TYPE_SNOWY: return tree_seg3_dl_mb64_snow_transparent;
+        case MB64_TREE_TYPE_FARM: return tree_seg3_dl_mb64_farm;
+        case MB64_TREE_TYPE_DEAD: return tree_seg3_dl_mb64_dead;
+        default: return NULL;
     }
 }
 
@@ -1509,6 +1603,7 @@ static bool mb64_extended_model_requires_dynamic_load(enum ModelExtendedId extId
         case E_MODEL_PENGUIN:
         case E_MODEL_ENEMY_LAKITU:
         case E_MODEL_BOO:
+        case E_MODEL_SCUTTLEBUG:
         case E_MODEL_SPINDRIFT:
         case E_MODEL_MR_BLIZZARD:
         case E_MODEL_SNUFIT:
@@ -3151,6 +3246,15 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
     }
 
     switch (src->type) {
+        case MB64_OBJECT_TYPE_TREE:
+            obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
+                mb64_tree_display_list_for_param(src->bparam), LAYER_ALPHA);
+            if (obj->header.gfx.sharedChild != NULL) {
+                obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+                obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            }
+            break;
+
         case MB64_OBJECT_TYPE_EXCL_BOX:
             obj->header.gfx.sharedChild = (struct GraphNode *) mb64_exclamation_box_display_list_node(src);
             obj->oAnimState = mb64_exclamation_box_anim_state(src->bparam);
@@ -6557,6 +6661,7 @@ void mb64_objects_free(void) {
         mb64_objects_unload_behavior(bhvMb64WoodPlatCol);
         mb64_objects_unload_active(sMb64E2eBulletBillDisplay);
         mb64_objects_unload_active(sMb64E2eBigChillBully);
+        mb64_objects_unload_active(sMb64E2eBigBully);
         mb64_objects_unload_active(sMb64E2eConveyor);
         mb64_objects_unload_active(sMb64E2eGreenCoinFocus);
         for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eStaticCatalog); i++) {
@@ -6590,6 +6695,7 @@ void mb64_objects_free(void) {
     sMb64BadgeSessionEquipped = 0;
     sMb64E2eBulletBillDisplay = NULL;
     sMb64E2eBigChillBully = NULL;
+    sMb64E2eBigBully = NULL;
     sMb64E2eConveyor = NULL;
     sMb64E2eGreenCoinFocus = NULL;
     for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eStaticCatalog); i++) {
@@ -6687,7 +6793,8 @@ int mb64_objects_is_spawned(const struct Object *obj) {
     if (obj->oMb64AuthoredType == MB64_TRACKED_OBJECT_EXCLAMATION_BOX_CONTENT) {
         return TRUE;
     }
-    if (obj == sMb64E2eBulletBillDisplay || obj == sMb64E2eBigChillBully || obj == sMb64E2eConveyor ||
+    if (obj == sMb64E2eBulletBillDisplay || obj == sMb64E2eBigChillBully ||
+        obj == sMb64E2eBigBully || obj == sMb64E2eConveyor ||
         obj == sMb64E2eGreenCoinFocus ||
         mb64_e2e_compare_contains((struct Object *)obj)) {
         return TRUE;
@@ -6821,6 +6928,14 @@ static bool mb64_object_is_authored_bully(const struct Object *obj) {
            obj != NULL &&
            mb64_object_type_is_bully_variant((u8)obj->oMb64AuthoredType) &&
            mb64_object_is_bully(obj);
+}
+
+int mb64_objects_begin_authored_bully_knockback(struct Object *obj) {
+    if (!mb64_object_is_authored_bully(obj)) {
+        return FALSE;
+    }
+    obj->oBullyKBTimerAndMinionKOCounter = 0;
+    return TRUE;
 }
 
 int mb64_objects_should_skip_tile_pole_fallback(const struct MarioState *m) {
@@ -7906,26 +8021,76 @@ void mb64_objects_stage_bully_for_e2e(struct Object *obj, f32 x, f32 y, f32 z, s
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
-struct Object *mb64_objects_stage_big_chill_bully_for_e2e(f32 x, f32 y, f32 z, s16 yaw) {
+struct Object *mb64_objects_stage_big_bully_variant_for_e2e(
+    u8 objectType, f32 x, f32 y, f32 z, s16 yaw) {
     if (gMarioObject == NULL) {
         return NULL;
     }
 
-    if (sMb64E2eBigChillBully == NULL || sMb64E2eBigChillBully->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
-        sMb64E2eBigChillBully = spawn_object(gMarioObject, mb64_resolve_extended_model(E_MODEL_CHILL_BULLY), bhvBigChillBully);
+    struct Object **slot = NULL;
+    enum ModelExtendedId model = E_MODEL_NONE;
+    const BehaviorScript *behavior = NULL;
+    if (objectType == MB64_OBJECT_TYPE_BIG_BULLY) {
+        slot = &sMb64E2eBigBully;
+        model = E_MODEL_BULLY;
+        behavior = bhvBigBully;
+    } else if (objectType == MB64_OBJECT_TYPE_BIG_CHILL_BULLY) {
+        slot = &sMb64E2eBigChillBully;
+        model = E_MODEL_CHILL_BULLY;
+        behavior = bhvBigChillBully;
+    } else {
+        return NULL;
     }
-    struct Object *obj = sMb64E2eBigChillBully;
+
+    if (*slot == NULL || (*slot)->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        *slot = spawn_object(gMarioObject, mb64_resolve_extended_model(model), behavior);
+    }
+    struct Object *obj = *slot;
     if (obj == NULL) {
         return NULL;
     }
 
-    obj->oMb64AuthoredType = MB64_OBJECT_TYPE_BIG_CHILL_BULLY;
+    obj->oMb64AuthoredType = objectType;
     const mb64_bully_variant_t *variant = mb64_bully_variant_for_type((u8)obj->oMb64AuthoredType);
     if (variant != NULL) {
         obj->oBehParams2ndByte = variant->size_param;
         obj->oBehParams = ((u32)variant->size_param << 16);
     }
     mb64_objects_stage_bully_for_e2e(obj, x, y, z, yaw);
+    return obj;
+}
+
+struct Object *mb64_objects_stage_big_chill_bully_for_e2e(f32 x, f32 y, f32 z, s16 yaw) {
+    return mb64_objects_stage_big_bully_variant_for_e2e(
+        MB64_OBJECT_TYPE_BIG_CHILL_BULLY, x, y, z, yaw);
+}
+
+struct Object *mb64_objects_stage_scuttlebug_for_e2e(f32 x, f32 y, f32 z, s16 yaw) {
+    if (gMarioObject == NULL) {
+        return NULL;
+    }
+    struct Object *obj = spawn_object(
+        gMarioObject, mb64_resolve_extended_model(E_MODEL_SCUTTLEBUG), bhvScuttlebug);
+    if (obj == NULL) {
+        return NULL;
+    }
+    obj->oMb64AuthoredType = MB64_OBJECT_TYPE_SCUTTLEBUG;
+    obj->oPosX = x;
+    obj->oPosY = y;
+    obj->oPosZ = z;
+    obj->oHomeX = x;
+    obj->oHomeY = y;
+    obj->oHomeZ = z;
+    obj->oFaceAngleYaw = yaw;
+    obj->oMoveAngleYaw = yaw;
+    obj->oForwardVel = 0.0f;
+    obj->oVelY = 0.0f;
+    obj->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    obj->oDrawingDistance = 20000.0f;
+    obj->activeFlags = ACTIVE_FLAG_ACTIVE | ACTIVE_FLAG_UNK8;
+    obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    obj_update_gfx_pos_and_angle(obj);
     return obj;
 }
 
@@ -8722,6 +8887,19 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
             continue;
         }
 
+        s32 signDialogId = DIALOG_NONE;
+        if (src->type == MB64_OBJECT_TYPE_SIGN) {
+            signDialogId = mb64_objects_sign_dialog_id(src->bparam);
+            if (signDialogId == DIALOG_NONE) {
+                mb64_log_object_binding(src, adapter, "unsupported_dialog", MODEL_NONE, NULL);
+                printf("[MB64_OBJECTS] unsupported sign dialog selector=%u grid=(%u,%u,%u)\n",
+                       src->bparam, src->x, src->y, src->z);
+                unsupported[src->type]++;
+                unsupportedCount++;
+                continue;
+            }
+        }
+
         u16 model = mb64_resolve_model(src, adapter);
         if (model == MODEL_ERROR_MODEL) {
             mb64_log_object_binding(src, adapter, "error_model", model, NULL);
@@ -8746,6 +8924,9 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         obj->oFaceAngleYaw = (s16)(src->rot * 0x4000);
         obj->oMoveAngleYaw = (s16)(src->rot * 0x4000);
         obj->oBehParams2ndByte = src->bparam;
+        if (src->type == MB64_OBJECT_TYPE_SIGN) {
+            obj->oBehParams2ndByte = signDialogId;
+        }
         if (mb64_object_type_is_goomba_variant(src->type)) {
             obj->oBehParams2ndByte = mb64_goomba_size_param_for_type(src->type);
         }

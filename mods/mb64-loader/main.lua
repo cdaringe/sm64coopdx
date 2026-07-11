@@ -89,9 +89,9 @@ local gShowDebugHud = mb64_get_env("MB64_DEBUG_HUD") == "1" or (gE2eHudEnabled a
 local gCompactOverlay = {
     enabled = mb64_get_env("MB64_DEBUG_COMPACT_OVERLAY") == "1" or mb64_get_env("MB64_DEBUG_OVERLAY") == "1",
     x = 4,
-    y = 50,
-    scale = 0.215,
-    lineH = 6.25,
+    bottomMargin = 4,
+    scale = 0.19,
+    lineH = 5.5,
     padX = 3,
     padY = 2,
     sectionBarW = 1,
@@ -193,6 +193,9 @@ local function register_mb64_music()
         MENU_STAR_SELECT = 0x0D,
         MENU_TITLE_SCREEN = 0x11,
         MB64_CUSTOM = 0x25,
+        -- CoopDx's compiled bank 0x11 is semantically identical to MB64's
+        -- source bank 0x11, so this keeps the authored instrumentation.
+        MB64_BUBBLEGLOOP_SWAMP = 0x11,
     }
     local sequence = {
         FARM = 0x25,
@@ -200,6 +203,7 @@ local function register_mb64_music()
         SKYLOFT = 0x6B,
         YI_CRYSTAL_CAVES = 0x6D,
         MK8_RAINBOW_ROAD = 0x73,
+        BK_BUBBLEGLOOP_SWAMP = 0x37,
     }
     local music = {
         HAZY_MAZE_CAVE = { seq = SEQ_LEVEL_UNDERGROUND, bank = bank.LEVEL_UNDERGROUND, volume = 85, file = "0C_level_underground" },
@@ -208,6 +212,7 @@ local function register_mb64_music()
         SKYLOFT = { seq = sequence.SKYLOFT, bank = bank.MB64_CUSTOM, volume = 70, file = "6B_ss_skyloft" },
         YI_CRYSTAL_CAVES = { seq = sequence.YI_CRYSTAL_CAVES, bank = bank.MB64_CUSTOM, volume = 80, file = "6D_yi_crystal_caves" },
         MK8_RAINBOW_ROAD = { seq = sequence.MK8_RAINBOW_ROAD, bank = bank.MB64_CUSTOM, volume = 75, file = "73_mk8_rainbow_road" },
+        BUBBLEGLOOP_SWAMP = { seq = sequence.BK_BUBBLEGLOOP_SWAMP, bank = bank.MB64_BUBBLEGLOOP_SWAMP, volume = 80, file = "37_bk_bubblegloop_swamp" },
     }
     for _, item in pairs(music) do
         smlua_audio_utils_replace_sequence(item.seq, item.bank, item.volume, item.file)
@@ -1277,6 +1282,8 @@ local function update_selector()
                     mb64_e2e_start_mr_i_loot_probe()
                 elseif command:match("^big%-chill%-bully%-knockback%-probe") ~= nil and mb64_e2e_start_big_chill_bully_knockback_probe ~= nil then
                     mb64_e2e_start_big_chill_bully_knockback_probe()
+                elseif command:match("^big%-bully%-wall%-hit%-probe") ~= nil and mb64_e2e_start_big_bully_wall_hit_probe ~= nil then
+                    mb64_e2e_start_big_bully_wall_hit_probe()
                 elseif command:match("^red%-coin%-ui%-probe") ~= nil and mb64_e2e_start_red_coin_ui_probe ~= nil then
                     mb64_e2e_start_red_coin_ui_probe()
                 elseif command:match("^sign%-dialog%-probe") ~= nil and mb64_e2e_start_sign_dialog_probe ~= nil then
@@ -1788,6 +1795,7 @@ function gLoaderState.renderCollisionDebug()
     local probe = mb64_get_collision_probe()
     if probe == nil then return end
     gLoaderState.renderCollisionGeometry(probe)
+    if gCompactOverlay.enabled then return end
     local floor = probe.floor or {}
     local walls = probe.walls or {}
     local aheadWalls = probe.aheadWalls or {}
@@ -1878,9 +1886,38 @@ function gCompactOverlay.angleY(angle)
     return gCompactOverlay.num(angle.y)
 end
 
+function gCompactOverlay.collisionSection()
+    if not gCollisionDebug or mb64_get_collision_probe == nil then return nil end
+    local probe = mb64_get_collision_probe()
+    if probe == nil then return nil end
+    local walls = probe.walls or {}
+    local aheadWalls = probe.aheadWalls or {}
+    local wall = walls[1] or aheadWalls[1] or {}
+    local status = "CLEAR"
+    if (tonumber(probe.wallCount) or 0) > 0 then
+        status = "CONTACT WALL"
+    elseif gLoaderState.collisionProbeBlocked(probe) then
+        status = "PUSHED"
+    elseif (tonumber(probe.aheadWallCount) or 0) > 0 then
+        status = "LOOKAHEAD WALL"
+    end
+    return {
+        id = "collision",
+        color = { 255, 112, 112 },
+        rows = {
+            { "COLL", status },
+            { "GRID", string.format("%d %d %d", tonumber(probe.gridX) or -1, tonumber(probe.gridY) or -1, tonumber(probe.gridZ) or -1) },
+            { "WALL", string.format("%d NOW %d AHEAD", tonumber(probe.wallCount) or 0, tonumber(probe.aheadWallCount) or 0) },
+            { "LOOK", string.format("%s GAP %s", gLoaderState.fmtNum(probe.aheadWallDistance), gLoaderState.fmtNum(probe.blockerGap)) },
+            { "PUSH", string.format("%.1f %.1f / %.1f %.1f", tonumber(probe.wallPushX) or 0, tonumber(probe.wallPushZ) or 0, tonumber(probe.aheadWallPushX) or 0, tonumber(probe.aheadWallPushZ) or 0) },
+            { "BLKR", gCompactOverlay.clip(string.format("%s %s %.2f %.2f %.2f", tostring(wall.type or "none"), wall.object and "OBJ" or "TERR", tonumber(wall.nx) or 0, tonumber(wall.ny) or 0, tonumber(wall.nz) or 0), 30) },
+        },
+    }
+end
+
 function gCompactOverlay.sections()
     local m = gMarioStates[0]
-    return {
+    local sections = {
         {
             id = "level",
             color = { 93, 204, 181 },
@@ -1909,6 +1946,11 @@ function gCompactOverlay.sections()
             },
         },
     }
+    local collision = gCompactOverlay.collisionSection()
+    if collision ~= nil then
+        table.insert(sections, collision)
+    end
+    return sections
 end
 
 function gCompactOverlay.render()
@@ -1937,11 +1979,12 @@ function gCompactOverlay.render()
     local measuredWidth = math.ceil(gCompactOverlay.padX * 2 + contentWidth)
     gCompactOverlay.measuredWidth = math.max(gCompactOverlay.measuredWidth, measuredWidth)
     local height = totalRows * gCompactOverlay.lineH + gCompactOverlay.padY * 2
+    local yStart = djui_hud_get_screen_height() - gCompactOverlay.bottomMargin - height
 
     djui_hud_set_color(8, 10, 12, 205)
-    djui_hud_render_rect(gCompactOverlay.x, gCompactOverlay.y, gCompactOverlay.measuredWidth, height)
+    djui_hud_render_rect(gCompactOverlay.x, yStart, gCompactOverlay.measuredWidth, height)
 
-    local y = gCompactOverlay.y + gCompactOverlay.padY
+    local y = yStart + gCompactOverlay.padY
     local textX = gCompactOverlay.x
         + gCompactOverlay.padX
         + gCompactOverlay.sectionBarW

@@ -786,20 +786,50 @@ static bool mb64_integration_mario_body_clear(f32 x, f32 y, f32 z) {
            !mb64_collision_world_point_inside_solid(x, y + 120.0f, z);
 }
 
+static bool mb64_integration_mario_knockback_crosses_surface(Vec3f previousPos, Vec3f attemptedPos) {
+    static const f32 sBodyProbeOffsets[] = { 35.0f, 120.0f };
+    Vec3f direction = {
+        attemptedPos[0] - previousPos[0],
+        0.0f,
+        attemptedPos[2] - previousPos[2],
+    };
+    if (direction[0] * direction[0] + direction[2] * direction[2] < 1.0f) {
+        return false;
+    }
+
+    for (u32 i = 0; i < ARRAY_COUNT(sBodyProbeOffsets); i++) {
+        Vec3f origin = {
+            previousPos[0],
+            previousPos[1] + sBodyProbeOffsets[i],
+            previousPos[2],
+        };
+        Vec3f hitPos;
+        struct Surface *surface = NULL;
+        find_surface_on_ray(origin, direction, &surface, hitPos, 16.0f);
+        if (surface != NULL) {
+            return true;
+        }
+    }
+    return false;
+}
+
 bool mb64_integration_resolve_mario_object_knockback(struct MarioState *m, Vec3f previousPos) {
     if (!mb64_integration_is_active() || m == NULL) {
         return false;
     }
 
-    f32 resolvedX = m->pos[0];
+    Vec3f attemptedPos;
+    vec3f_copy(attemptedPos, m->pos);
+    f32 resolvedX = attemptedPos[0];
     f32 resolvedY = m->pos[1];
-    f32 resolvedZ = m->pos[2];
+    f32 resolvedZ = attemptedPos[2];
     struct Surface *floor = NULL;
     f32_find_wall_collision(&resolvedX, &resolvedY, &resolvedZ, 60.0f, 50.0f);
     mb64_integration_clamp_level_bounds(&resolvedX, &resolvedZ);
 
     f32 floorY = find_floor(resolvedX, resolvedY + 160.0f, resolvedZ, &floor);
-    if (mb64_integration_mario_body_clear(resolvedX, resolvedY, resolvedZ) &&
+    if (!mb64_integration_mario_knockback_crosses_surface(previousPos, attemptedPos) &&
+        mb64_integration_mario_body_clear(resolvedX, resolvedY, resolvedZ) &&
         floor != NULL && floorY > gLevelValues.floorLowerLimit + 100.0f) {
         m->pos[0] = resolvedX;
         m->pos[2] = resolvedZ;
