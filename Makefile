@@ -1248,10 +1248,14 @@ $(BUILD_DIR)/src/game/mb64_objects.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
 $(MB64_MUSIC_ASSET_PARITY_STAMP): Makefile tools/verify_mb64_music_assets.py \
 	mods/mb64-loader/main.lua \
 	mods/mb64-loader/sound/37_bk_bubblegloop_swamp.m64 \
+	mods/mb64-loader/sound/72_pm_forever_forest.m64 \
 	sound/sound_banks/11.json \
+	sound/sound_banks/25.json \
 	$(MB64_SOURCE_DIR)/sound/sequences/us/37_bk_bubblegloop_swamp.m64 \
+	$(MB64_SOURCE_DIR)/sound/sequences/us/72_pm_forever_forest.m64 \
 	$(MB64_SOURCE_DIR)/sound/sequences.json \
-	$(MB64_SOURCE_DIR)/sound/sound_banks/11.json
+	$(MB64_SOURCE_DIR)/sound/sound_banks/11.json \
+	$(MB64_SOURCE_DIR)/sound/sound_banks/25.json
 	@mkdir -p $(@D)
 	$(V)$(PYTHON) tools/verify_mb64_music_assets.py \
 		--mb64-root $(MB64_SOURCE_DIR) \

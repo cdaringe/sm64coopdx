@@ -196,6 +196,9 @@ local function register_mb64_music()
         -- CoopDx's compiled bank 0x11 is semantically identical to MB64's
         -- source bank 0x11, so this keeps the authored instrumentation.
         MB64_BUBBLEGLOOP_SWAMP = 0x11,
+        -- Forever Forest only selects instruments 0, 3, 4, 7, and 12; those
+        -- definitions and envelopes match MB64's source bank 0x25 exactly.
+        MB64_FOREVER_FOREST = 0x25,
     }
     local sequence = {
         FARM = 0x25,
@@ -204,6 +207,7 @@ local function register_mb64_music()
         YI_CRYSTAL_CAVES = 0x6D,
         MK8_RAINBOW_ROAD = 0x73,
         BK_BUBBLEGLOOP_SWAMP = 0x37,
+        PM_FOREVER_FOREST = 0x72,
     }
     local music = {
         HAZY_MAZE_CAVE = { seq = SEQ_LEVEL_UNDERGROUND, bank = bank.LEVEL_UNDERGROUND, volume = 85, file = "0C_level_underground" },
@@ -213,6 +217,7 @@ local function register_mb64_music()
         YI_CRYSTAL_CAVES = { seq = sequence.YI_CRYSTAL_CAVES, bank = bank.MB64_CUSTOM, volume = 80, file = "6D_yi_crystal_caves" },
         MK8_RAINBOW_ROAD = { seq = sequence.MK8_RAINBOW_ROAD, bank = bank.MB64_CUSTOM, volume = 75, file = "73_mk8_rainbow_road" },
         BUBBLEGLOOP_SWAMP = { seq = sequence.BK_BUBBLEGLOOP_SWAMP, bank = bank.MB64_BUBBLEGLOOP_SWAMP, volume = 80, file = "37_bk_bubblegloop_swamp" },
+        FOREVER_FOREST = { seq = sequence.PM_FOREVER_FOREST, bank = bank.MB64_FOREVER_FOREST, volume = 80, file = "72_pm_forever_forest" },
     }
     for _, item in pairs(music) do
         smlua_audio_utils_replace_sequence(item.seq, item.bank, item.volume, item.file)

@@ -1361,28 +1361,28 @@ int mb64_objects_tree_uses_expected_model(struct Object *tree) {
     return expected != NULL && tree->header.gfx.sharedChild == (struct GraphNode *) expected;
 }
 
-static bool sMb64SignDialogIdsInitialized = false;
-static s32 sMb64SignDialogIds[256];
+static bool sMb64DialogIdsInitialized = false;
+static s32 sMb64DialogIds[256];
 
-static void mb64_objects_init_sign_dialog_ids(void) {
-    if (sMb64SignDialogIdsInitialized) {
+static void mb64_objects_init_dialog_ids(void) {
+    if (sMb64DialogIdsInitialized) {
         return;
     }
-    for (u32 i = 0; i < ARRAY_COUNT(sMb64SignDialogIds); i++) {
-        sMb64SignDialogIds[i] = DIALOG_NONE;
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64DialogIds); i++) {
+        sMb64DialogIds[i] = DIALOG_NONE;
     }
-    sMb64SignDialogIdsInitialized = true;
+    sMb64DialogIdsInitialized = true;
 }
 
-s32 mb64_objects_sign_dialog_id(u8 selector) {
+s32 mb64_objects_dialog_id(u8 selector) {
     const mb64_dialog_descriptor_t *descriptor =
         mb64_dialog_descriptor_for_selector(selector);
     if (descriptor == NULL) {
         return DIALOG_NONE;
     }
 
-    mb64_objects_init_sign_dialog_ids();
-    s32 dialogId = sMb64SignDialogIds[selector];
+    mb64_objects_init_dialog_ids();
+    s32 dialogId = sMb64DialogIds[selector];
     struct DialogEntry *dialog = dialog_table_get(dialogId);
     if (dialog != NULL && dialog->text != NULL &&
         strcmp(dialog->text, descriptor->text) == 0) {
@@ -1391,7 +1391,7 @@ s32 mb64_objects_sign_dialog_id(u8 selector) {
 
     dialogId = smlua_text_utils_allocate_dialog();
     if (dialogId == DIALOG_NONE) {
-        printf("[MB64_OBJECTS] failed to allocate sign dialog selector=%u\n", selector);
+        printf("[MB64_OBJECTS] failed to allocate dialog selector=%u\n", selector);
         return DIALOG_NONE;
     }
     smlua_text_utils_dialog_replace(
@@ -1400,18 +1400,18 @@ s32 mb64_objects_sign_dialog_id(u8 selector) {
     dialog = dialog_table_get(dialogId);
     if (dialog == NULL || dialog->text == NULL ||
         strcmp(dialog->text, descriptor->text) != 0) {
-        printf("[MB64_OBJECTS] failed to bind sign dialog selector=%u dialog=%d\n",
+        printf("[MB64_OBJECTS] failed to bind dialog selector=%u dialog=%d\n",
                selector, dialogId);
         return DIALOG_NONE;
     }
 
-    sMb64SignDialogIds[selector] = dialogId;
-    printf("[MB64_OBJECTS] bound sign dialog selector=%u dialog=%d text=\"%s\"\n",
+    sMb64DialogIds[selector] = dialogId;
+    printf("[MB64_OBJECTS] bound dialog selector=%u dialog=%d text=\"%s\"\n",
            selector, dialogId, descriptor->text);
     return dialogId;
 }
 
-int mb64_objects_sign_dialog_text_matches(u8 selector, s32 dialogId) {
+int mb64_objects_dialog_text_matches(u8 selector, s32 dialogId) {
     const mb64_dialog_descriptor_t *descriptor =
         mb64_dialog_descriptor_for_selector(selector);
     const struct DialogEntry *dialog = dialog_table_get(dialogId);
@@ -8947,13 +8947,13 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
             continue;
         }
 
-        s32 signDialogId = DIALOG_NONE;
-        if (src->type == MB64_OBJECT_TYPE_SIGN) {
-            signDialogId = mb64_objects_sign_dialog_id(src->bparam);
-            if (signDialogId == DIALOG_NONE) {
+        s32 dialogId = DIALOG_NONE;
+        if (mb64_object_type_uses_dialog_selector(src->type)) {
+            dialogId = mb64_objects_dialog_id(src->bparam);
+            if (dialogId == DIALOG_NONE) {
                 mb64_log_object_binding(src, adapter, "unsupported_dialog", MODEL_NONE, NULL);
-                printf("[MB64_OBJECTS] unsupported sign dialog selector=%u grid=(%u,%u,%u)\n",
-                       src->bparam, src->x, src->y, src->z);
+                printf("[MB64_OBJECTS] unsupported dialog selector=%u type=%u name=%s grid=(%u,%u,%u)\n",
+                       src->bparam, src->type, name, src->x, src->y, src->z);
                 unsupported[src->type]++;
                 unsupportedCount++;
                 continue;
@@ -8984,8 +8984,8 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         obj->oFaceAngleYaw = (s16)(src->rot * 0x4000);
         obj->oMoveAngleYaw = (s16)(src->rot * 0x4000);
         obj->oBehParams2ndByte = src->bparam;
-        if (src->type == MB64_OBJECT_TYPE_SIGN) {
-            obj->oBehParams2ndByte = signDialogId;
+        if (mb64_object_type_uses_dialog_selector(src->type)) {
+            obj->oBehParams2ndByte = dialogId;
         }
         if (mb64_object_type_is_goomba_variant(src->type)) {
             obj->oBehParams2ndByte = mb64_goomba_size_param_for_type(src->type);

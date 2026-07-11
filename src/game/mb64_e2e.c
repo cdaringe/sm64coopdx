@@ -8768,6 +8768,8 @@ static void mb64_e2e_sample_red_coin_ui(void) {
 
 static bool mb64_e2e_probe_sign_dialogs(void) {
     s32 authoredByDialog[MB64_E2E_DIALOG_SELECTOR_COUNT] = { 0 };
+    struct Object *visualUkiki = NULL;
+    s32 visualDialog = DIALOG_NONE;
 
     sMb64E2eSignDialogProbePassed = 0;
     sMb64E2eSignDialogProbeAuthoredSigns = 0;
@@ -8781,7 +8783,7 @@ static bool mb64_e2e_probe_sign_dialogs(void) {
     if (gMb64Level != NULL && gMb64Level->objects != NULL) {
         for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
             const mb64_obj_t *src = &gMb64Level->objects[i];
-            if (src->type != MB64_OBJECT_TYPE_SIGN) {
+            if (!mb64_object_type_uses_dialog_selector(src->type)) {
                 continue;
             }
             const u8 dialog = src->bparam;
@@ -8793,12 +8795,17 @@ static bool mb64_e2e_probe_sign_dialogs(void) {
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
         struct Object *obj = &gObjectPool[i];
         if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
-            !obj_has_behavior(obj, bhvMessagePanel) ||
             !mb64_objects_is_spawned(obj) ||
-            obj->oMb64AuthoredType != MB64_OBJECT_TYPE_SIGN) {
+            !mb64_object_type_uses_dialog_selector((u8)obj->oMb64AuthoredType)) {
             continue;
         }
         sMb64E2eSignDialogProbeLiveSigns++;
+        if (obj->oMb64AuthoredType == MB64_OBJECT_TYPE_UKIKI &&
+            obj->oBehParams2ndByte ==
+                mb64_objects_dialog_id(MB64_DIALOG_SELECTOR_HOWDY)) {
+            visualUkiki = obj;
+            visualDialog = obj->oBehParams2ndByte;
+        }
     }
 
     for (u32 i = 0; i < MB64_E2E_DIALOG_SELECTOR_COUNT; i++) {
@@ -8807,20 +8814,19 @@ static bool mb64_e2e_probe_sign_dialogs(void) {
             continue;
         }
 
-        const s32 expectedDialog = mb64_objects_sign_dialog_id((u8)i);
+        const s32 expectedDialog = mb64_objects_dialog_id((u8)i);
         s32 live = 0;
         for (s32 objectIndex = 0; objectIndex < OBJECT_POOL_CAPACITY; objectIndex++) {
             struct Object *obj = &gObjectPool[objectIndex];
             if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
-                obj_has_behavior(obj, bhvMessagePanel) &&
                 mb64_objects_is_spawned(obj) &&
-                obj->oMb64AuthoredType == MB64_OBJECT_TYPE_SIGN &&
+                mb64_object_type_uses_dialog_selector((u8)obj->oMb64AuthoredType) &&
                 obj->oBehParams2ndByte == expectedDialog) {
                 live++;
             }
         }
         if (expectedDialog != DIALOG_NONE &&
-            mb64_objects_sign_dialog_text_matches((u8)i, expectedDialog)) {
+            mb64_objects_dialog_text_matches((u8)i, expectedDialog)) {
             sMb64E2eSignDialogProbeAuthoredDialogSigns += authored;
         }
         if (sMb64E2eSignDialogProbeExpectedDialog < 0) {
@@ -8841,12 +8847,30 @@ static bool mb64_e2e_probe_sign_dialogs(void) {
         sMb64E2eSignDialogProbePassed = 1;
     }
 
-    if (sMb64E2eSignDialogProbeExpectedDialog != DIALOG_NONE) {
+    if (visualUkiki != NULL && visualDialog != DIALOG_NONE) {
+        mb64_objects_set_e2e_visibility(visualUkiki);
+        vec3f_set(sMb64E2eFocusPoint,
+                  visualUkiki->oPosX,
+                  visualUkiki->oPosY + 90.0f,
+                  visualUkiki->oPosZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 120.0f, 760.0f);
+        sMb64E2eForceFocusCameraOffset = true;
+        gOverrideFOV = 40.0f;
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = true;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "sign_dialog");
+        reset_dialog_render_state();
+        create_dialog_box(visualDialog);
+    } else if (sMb64E2eSignDialogProbeExpectedDialog != DIALOG_NONE) {
         reset_dialog_render_state();
         create_dialog_inverted_box(sMb64E2eSignDialogProbeExpectedDialog);
     }
 
-    printf("[MB64_E2E] sign dialog probe passed=%d authored_signs=%d mapped_texts=%d live_signs=%d matched=%d expected_dialog=%d live_dialog=%d mismatches=%d\n",
+    printf("[MB64_E2E] dialog catalog probe passed=%d authored_objects=%d mapped_texts=%d live_objects=%d matched=%d expected_dialog=%d live_dialog=%d mismatches=%d ukiki_visual=%d ukiki_dialog=%d\n",
            sMb64E2eSignDialogProbePassed,
            sMb64E2eSignDialogProbeAuthoredSigns,
            sMb64E2eSignDialogProbeAuthoredDialogSigns,
@@ -8854,7 +8878,9 @@ static bool mb64_e2e_probe_sign_dialogs(void) {
            sMb64E2eSignDialogProbeMatchedDialogs,
            sMb64E2eSignDialogProbeExpectedDialog,
            sMb64E2eSignDialogProbeLiveDialog,
-           sMb64E2eSignDialogProbeMismatches);
+           sMb64E2eSignDialogProbeMismatches,
+           visualUkiki != NULL,
+           visualDialog);
     return sMb64E2eSignDialogProbePassed == 1;
 }
 
