@@ -18395,8 +18395,7 @@ static bool mb64_e2e_focus_banshee_breakable_boxes(const char *target) {
     struct Mb64NetworkDiagnostics before;
     struct Mb64NetworkDiagnostics after;
     mb64_network_get_diagnostics(&before);
-    struct Object *first = NULL;
-    struct Object *second = NULL;
+    struct Object *boxes[3] = { NULL };
     for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
         struct Object *box = &gObjectPool[i];
         if (box->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
@@ -18406,10 +18405,8 @@ static bool mb64_e2e_focus_banshee_breakable_boxes(const char *target) {
         sMb64E2eBansheeBoxesProbeAuthored++;
         box->oSyncDeath = 1;
         area_remove_sync_ids_add(box->oSyncID);
-        if (first == NULL) {
-            first = box;
-        } else if (second == NULL) {
-            second = box;
+        if (sMb64E2eBansheeBoxesProbeAuthored <= (s32)ARRAY_COUNT(boxes)) {
+            boxes[sMb64E2eBansheeBoxesProbeAuthored - 1] = box;
         }
     }
     mb64_network_begin_level_epoch(mb64_network_level_epoch() + 1);
@@ -18437,11 +18434,28 @@ static bool mb64_e2e_focus_banshee_breakable_boxes(const char *target) {
         sMb64E2eBansheeBoxesProbeSyncDeaths == 0 &&
         sMb64E2eBansheeBoxesProbeClearedRemovals >=
             sMb64E2eBansheeBoxesProbeAuthored ? 1 : 0;
-    if (first != NULL) {
-        const f32 focusX = second != NULL ? (first->oPosX + second->oPosX) * 0.5f : first->oPosX;
-        const f32 focusZ = second != NULL ? (first->oPosZ + second->oPosZ) * 0.5f : first->oPosZ;
-        mb64_e2e_begin_enemy_focus(target, focusX, first->oPosY + 120.0f, focusZ,
-                                   560.0f, 300.0f, 720.0f);
+    if (boxes[0] != NULL) {
+        Vec3f stagePoint = { boxes[0]->oPosX, boxes[0]->oPosY, boxes[0]->oPosZ };
+        const mb64_tile_t *stageTile = NULL;
+        if (mb64_e2e_find_dry_open_focus_floor(stagePoint, &stageTile)) {
+            for (s32 i = 0; i < (s32)ARRAY_COUNT(boxes); i++) {
+                if (boxes[i] == NULL) { continue; }
+                boxes[i]->oPosX = stagePoint[0] + (i - 1) * 320.0f;
+                boxes[i]->oPosY = stagePoint[1];
+                boxes[i]->oPosZ = stagePoint[2];
+                boxes[i]->oHomeX = boxes[i]->oPosX;
+                boxes[i]->oHomeY = boxes[i]->oPosY;
+                boxes[i]->oHomeZ = boxes[i]->oPosZ;
+                obj_update_gfx_pos_and_angle(boxes[i]);
+            }
+            mb64_e2e_set_focus_tile(stageTile);
+            mb64_e2e_begin_enemy_focus(target, stagePoint[0], stagePoint[1] + 140.0f,
+                                       stagePoint[2], 0.0f, 360.0f, 1200.0f);
+        } else {
+            mb64_e2e_clear_focus_tile();
+            mb64_e2e_begin_enemy_focus(target, boxes[0]->oPosX, boxes[0]->oPosY + 120.0f,
+                                       boxes[0]->oPosZ, 0.0f, 300.0f, 1100.0f);
+        }
     }
     printf("[MB64_E2E] Banshee boxes passed=%d authored=%d live=%d drawable=%d sync_deaths=%d cleared=%d epoch=%u\n",
            sMb64E2eBansheeBoxesProbePassed, sMb64E2eBansheeBoxesProbeAuthored,
