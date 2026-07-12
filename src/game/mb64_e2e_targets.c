@@ -69,7 +69,10 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     const mb64_obj_t *stoneTree = NULL;
     const mb64_obj_t *firstBully = NULL;
     const mb64_obj_t *lowBully = NULL;
+    const mb64_obj_t *firstBigBully = NULL;
     const mb64_obj_t *firstBigChillBully = NULL;
+    const mb64_obj_t *firstWiggler = NULL;
+    const mb64_obj_t *firstBreakableBox = NULL;
     const mb64_obj_t *firstThwomp = NULL;
     const mb64_obj_t *firstWhomp = NULL;
     const mb64_obj_t *firstFlyGuy = NULL;
@@ -117,9 +120,23 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     const mb64_obj_t *firstToad = NULL;
     const mb64_obj_t *firstTuxie = NULL;
     const mb64_obj_t *firstDeadTree = NULL;
+    const mb64_obj_t *firstMotos = NULL;
+    const mb64_obj_t *firstSnufit = NULL;
 
     for (u32 i = 0; i < level->header.object_count; i++) {
         const mb64_obj_t *obj = &level->objects[i];
+        if (obj->type == MB64_OBJECT_TYPE_MOTOS && firstMotos == NULL) {
+            firstMotos = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_SNUFIT && firstSnufit == NULL) {
+            firstSnufit = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_WIGGLER && firstWiggler == NULL) {
+            firstWiggler = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_BBOX_NORMAL && firstBreakableBox == NULL) {
+            firstBreakableBox = obj;
+        }
         bool isBully = obj->type == MB64_OBJECT_TYPE_BULLY ||
                        obj->type == MB64_OBJECT_TYPE_CHILL_BULLY ||
                        obj->type == MB64_OBJECT_TYPE_BIG_BULLY ||
@@ -132,6 +149,9 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         }
         if (obj->type == MB64_OBJECT_TYPE_BIG_CHILL_BULLY && firstBigChillBully == NULL) {
             firstBigChillBully = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_BIG_BULLY && firstBigBully == NULL) {
+            firstBigBully = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_THWOMP && firstThwomp == NULL) {
             firstThwomp = obj;
@@ -332,6 +352,16 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     if (target != NULL && strcmp(target, "bully") == 0) {
         return lowBully != NULL ? lowBully : firstBully;
     }
+    if (target != NULL && strcmp(target, "calescent_bully_recovery") == 0) {
+        return firstBigBully;
+    }
+    if (target != NULL &&
+        (strcmp(target, "wiggler") == 0 || strcmp(target, "wiggler_defeat") == 0)) {
+        return firstWiggler;
+    }
+    if (target != NULL && strcmp(target, "banshee_breakable_boxes") == 0) {
+        return firstBreakableBox;
+    }
     if (mb64_e2e_target_is_big_chill_bully(target)) {
         return firstBigChillBully;
     }
@@ -339,6 +369,8 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         return firstThwomp != NULL ? firstThwomp : firstWhomp;
     }
     if (target != NULL && strcmp(target, "fly_guy") == 0) { return firstFlyGuy; }
+    if (target != NULL && strcmp(target, "motos") == 0) { return firstMotos; }
+    if (target != NULL && strcmp(target, "snufit_projectile") == 0) { return firstSnufit; }
     if (target != NULL && (strcmp(target, "mr_i") == 0 || strcmp(target, "mr_i_loot") == 0)) { return firstMrI; }
     if (target != NULL && strcmp(target, "fire_spitter") == 0) { return firstFireSpitter; }
     if (target != NULL && strcmp(target, "flamethrower") == 0) { return firstFlamethrower; }

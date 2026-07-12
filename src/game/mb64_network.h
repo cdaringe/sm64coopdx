@@ -9,6 +9,11 @@ struct Object;
 #define MB64_NETWORK_INITIAL_SYNC_ID_LIMIT 2047
 
 struct Mb64NetworkDiagnostics {
+    u32 levelEpoch;
+    u32 levelEpochChanges;
+    u32 reservedRemovalIdsCleared;
+    u32 staleObjectPacketsRejected;
+    u32 staleAreaPacketsRejected;
     u32 initialObjectsAssigned;
     u32 initialObjectsFinalized;
     u32 initialObjectsRetiredBeforeFinalize;
@@ -27,6 +32,10 @@ struct Mb64NetworkDiagnostics {
     u32 lastCoinPacketExactMatch;
 };
 
+void mb64_network_begin_level_epoch(u32 epoch);
+u32 mb64_network_level_epoch(void);
+bool mb64_network_accept_epoch(u32 epoch, bool areaPacket);
+bool mb64_network_object_uses_epoch(const struct Object *obj);
 void mb64_network_begin_initial_objects(void);
 void mb64_network_end_initial_objects(void);
 bool mb64_network_prepare_initial_object(struct Object *obj);

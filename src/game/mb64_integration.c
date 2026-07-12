@@ -70,6 +70,20 @@ static u64 sMb64ObjectVisualsUsTotal = 0;
 static u64 sMb64E2eUsTotal = 0;
 static u64 sMb64RenderPrepareUsTotal = 0;
 
+static void mb64_integration_prepare_mario_for_fresh_spawn(void) {
+    if (gMarioState == NULL) {
+        return;
+    }
+
+    /* MB64 level selection reloads content inside the current CoopDx area, so
+     * the vanilla warp path cannot run the outgoing action's camera/audio
+     * cleanup. Preserve that lifecycle before spawn placement forces idle. */
+    update_mario_sound_and_camera(gMarioState);
+    if (gCurrentArea != NULL && gCurrentArea->camera != NULL) {
+        reset_camera(gCurrentArea->camera);
+    }
+}
+
 static u32 mb64_integration_now_ms(void) {
     return (u32)((clock() * 1000) / CLOCKS_PER_SEC);
 }
@@ -490,6 +504,9 @@ int mb64_integration_update(void) {
     sMb64IntegrationTiming.collisionMs = collisionMs;
     const bool moveMario = sMb64ApplyMoveMario != 0;
     sMb64ApplyMoveMario = 1;
+    if (moveMario) {
+        mb64_integration_prepare_mario_for_fresh_spawn();
+    }
     mb64_collision_set_spawn(gMb64Level, moveMario);
     if (moveMario) {
         mb64_integration_restore_mario_for_fresh_spawn();

@@ -4,6 +4,7 @@
 #include "game/level_update.h"
 #include "game/area.h"
 #include "game/mb64_integration.h"
+#include "game/mb64_network.h"
 #include "game/object_helpers.h"
 #include "game/object_list_processor.h"
 #include "behavior_table.h"
@@ -41,6 +42,23 @@ void area_remove_sync_ids_clear(void) {
     sRemoveSyncIdsIndex = 0;
 }
 
+u32 area_remove_sync_ids_remove_range(u32 firstSyncId, u32 lastSyncId) {
+    u32 removed = 0;
+    for (u32 i = 0; i < sRemoveSyncIdsIndex;) {
+        const u32 syncId = sRemoveSyncIds[i];
+        if (syncId < firstSyncId || syncId > lastSyncId) {
+            i++;
+            continue;
+        }
+        for (u32 j = i + 1; j < sRemoveSyncIdsIndex; j++) {
+            sRemoveSyncIds[j - 1] = sRemoveSyncIds[j];
+        }
+        sRemoveSyncIds[--sRemoveSyncIdsIndex] = 0;
+        removed++;
+    }
+    return removed;
+}
+
 /////////////////////////////////////////////////
 
 void network_send_area(struct NetworkPlayer* toNp) {
@@ -58,6 +76,9 @@ void network_send_area(struct NetworkPlayer* toNp) {
         packet_write(&p, &gCurrActStarNum, sizeof(s16));
         packet_write(&p, &gCurrLevelNum,   sizeof(s16));
         packet_write(&p, &gCurrAreaIndex,  sizeof(s16));
+
+        u32 mb64Epoch = mb64_network_level_epoch();
+        packet_write(&p, &mb64Epoch, sizeof(mb64Epoch));
 
         // area variables
         packet_write(&p, &gNetworkAreaTimer, sizeof(u32));
@@ -158,6 +179,13 @@ void network_receive_area(struct Packet* p) {
     extern s16 gCurrCourseNum, gCurrActStarNum, gCurrLevelNum;
     if (courseNum != gCurrCourseNum || actNum != gCurrActStarNum || levelNum != gCurrLevelNum || areaIndex != gCurrAreaIndex) {
         LOG_ERROR("rx area: received an improper location");
+        return;
+    }
+
+    u32 mb64Epoch = 0;
+    packet_read(p, &mb64Epoch, sizeof(mb64Epoch));
+    if (!mb64_network_accept_epoch(mb64Epoch, true)) {
+        LOG_INFO("rx area: ignored stale MB64 epoch %u", mb64Epoch);
         return;
     }
 

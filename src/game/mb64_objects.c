@@ -391,6 +391,7 @@ struct Mb64CachedDisplayListNode {
 static struct Mb64CachedDisplayListNode sCachedDisplayListNodes[MB64_CACHED_DISPLAY_LIST_NODE_LIMIT];
 
 static bool mb64_extended_model_requires_dynamic_load(enum ModelExtendedId extId);
+static u16 mb64_resolve_extended_model(enum ModelExtendedId extId);
 
 static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_SETTINGS] = MB64_SKIP_OBJECT("settings"),
@@ -1326,6 +1327,29 @@ u32 mb64_objects_enemy_lakitu_projectile_model(struct Object *lakitu, u32 fallba
     return model != MODEL_NONE && model != MODEL_ERROR_MODEL ? model : fallbackModel;
 }
 
+u32 mb64_objects_snufit_projectile_model(struct Object *snufit, u32 fallbackModel) {
+    if (snufit == NULL || !mb64_integration_is_active() ||
+        snufit->oMb64AuthoredType != MB64_OBJECT_TYPE_SNUFIT) {
+        return fallbackModel;
+    }
+    const mb64_child_model_dependency_t *dependency =
+        mb64_object_child_model_dependency(MB64_OBJECT_TYPE_SNUFIT, 0);
+    if (dependency == NULL || dependency->model != MB64_CHILD_MODEL_BOWLING_BALL) {
+        return fallbackModel;
+    }
+    const u16 model = mb64_resolve_extended_model(E_MODEL_BOWLING_BALL);
+    return model != MODEL_NONE && model != MODEL_ERROR_MODEL ? model : fallbackModel;
+}
+
+int mb64_objects_snufit_projectile_uses_expected_model(struct Object *projectile) {
+    return mb64_object_uses_extended_model(projectile, E_MODEL_BOWLING_BALL);
+}
+
+int mb64_objects_motos_uses_expected_model(struct Object *motos) {
+    return motos != NULL && motos->oMb64AuthoredType == MB64_OBJECT_TYPE_MOTOS &&
+        mb64_object_uses_extended_model(motos, E_MODEL_MAKER_MOTOS);
+}
+
 int mb64_objects_enemy_lakitu_uses_expected_model(struct Object *lakitu) {
     return lakitu != NULL &&
         lakitu->oMb64AuthoredType == MB64_OBJECT_TYPE_LAKITU &&
@@ -1615,6 +1639,7 @@ static bool mb64_extended_model_requires_dynamic_load(enum ModelExtendedId extId
         case E_MODEL_BOO:
         case E_MODEL_SCUTTLEBUG:
         case E_MODEL_MONEYBAG:
+        case E_MODEL_BOWLING_BALL:
         case E_MODEL_SPINDRIFT:
         case E_MODEL_MR_BLIZZARD:
         case E_MODEL_SNUFIT:
@@ -1686,6 +1711,10 @@ static bool mb64_load_native_compiled_model(enum ModelExtendedId extId, u16 *mod
     u16 nativeModel = MODEL_NONE;
     if (!mb64_native_model_for_extended(extId, &nativeModel) || nativeModel == MODEL_NONE) {
         return false;
+    }
+
+    if (extId == E_MODEL_MAKER_MOTOS) {
+        motos_prepare_pc_textures();
     }
 
     if (mb64_loaded_native_model_for_extended(extId, model)) {
@@ -5486,9 +5515,26 @@ void bhv_mb64_showrunner_tennis_loop(void) {
     }
 }
 
+struct Mb64MotosAnimationTable {
+    u32 count;
+    const struct Animation *anims[MB64_MOTOS_ANIM_END];
+};
+
+static struct AnimationTable *mb64_motos_animation_table(void) {
+    static struct Mb64MotosAnimationTable table = { 0 };
+    if (table.count == 0) {
+        table.count = MB64_MOTOS_ANIM_END;
+        for (u32 i = 0; i < table.count; i++) {
+            table.anims[i] = motos_anime[i];
+        }
+    }
+    return (struct AnimationTable *)&table;
+}
+
 void bhv_mb64_motos_init(void) {
     const mb64_motos_config_t *config = mb64_motos_config();
 
+    o->oAnimations = mb64_motos_animation_table();
     cur_obj_scale(config->scale);
     o->oAction = MB64_MOTOS_ACT_WAIT;
     o->oIntangibleTimer = 0;
@@ -7007,6 +7053,78 @@ int mb64_objects_begin_authored_bully_knockback(struct Object *obj) {
     return TRUE;
 }
 
+int mb64_objects_update_authored_bully_knockback(struct Object *obj) {
+    if (!mb64_object_is_authored_bully(obj)) {
+        return FALSE;
+    }
+
+    const mb64_bully_variant_t *variant = mb64_bully_variant_for_type((u8)obj->oMb64AuthoredType);
+    const mb64_bully_movement_config_t *config = mb64_bully_movement_config(variant->size_param);
+    obj->oForwardVel *= config->knockback_speed_scale;
+    if (obj->oForwardVel < config->knockback_stop_speed &&
+        (obj->oMoveFlags & OBJ_MOVE_MASK_ON_GROUND) != 0) {
+        obj->oForwardVel = config->knockback_recovery_speed;
+        obj->oBullyKBTimerAndMinionKOCounter++;
+        obj->oFlags |= OBJ_FLAG_SET_FACE_YAW_TO_MOVE_YAW;
+        obj->oMoveAngleYaw = obj->oFaceAngleYaw;
+        struct Object *player = nearest_player_to_object(obj);
+        if (player != NULL) {
+            obj_turn_toward_object(obj, player, O_MOVE_ANGLE_YAW_INDEX, 1280);
+        }
+    } else {
+        obj->header.gfx.animInfo.animFrame = 0;
+    }
+
+    if (obj->oBullyKBTimerAndMinionKOCounter >= config->knockback_recovery_frames) {
+        obj->oAction = BULLY_ACT_CHASE_MARIO;
+        obj->oBullyKBTimerAndMinionKOCounter = 0;
+        cur_obj_init_animation(1);
+    }
+    return TRUE;
+}
+
+static bool mb64_object_is_authored_wiggler(const struct Object *obj) {
+    return mb64_integration_is_active() && obj != NULL &&
+        obj->oMb64AuthoredType == MB64_OBJECT_TYPE_WIGGLER &&
+        obj_has_behavior((struct Object *)obj, bhvWigglerHead);
+}
+
+f32 mb64_objects_authored_wiggler_walk_speed(struct Object *obj, f32 fallbackSpeed) {
+    if (!mb64_object_is_authored_wiggler(obj) || obj->oHealth != 1) {
+        return fallbackSpeed;
+    }
+    return mb64_wiggler_config()->defeated_walk_speed;
+}
+
+int mb64_objects_update_authored_wiggler_shrink(struct Object *obj) {
+    if (!mb64_object_is_authored_wiggler(obj)) {
+        return FALSE;
+    }
+
+    const mb64_wiggler_config_t *config = mb64_wiggler_config();
+    if (obj->oTimer >= config->shrink_delay_frames) {
+        if (obj->oTimer == config->shrink_delay_frames) {
+            cur_obj_play_sound_2(SOUND_OBJ_ENEMY_DEFEAT_SHRINK);
+        }
+        if (approach_f32_ptr(&obj->header.gfx.scale[0],
+                             config->shrink_target_scale,
+                             config->shrink_step)) {
+            mb64_objects_drop_imbued_object(obj, config->imbue_drop_y_offset);
+            obj->oAction = WIGGLER_ACT_FALL_THROUGH_FLOOR;
+        }
+        cur_obj_scale(obj->header.gfx.scale[0]);
+    }
+    return TRUE;
+}
+
+int mb64_objects_update_authored_wiggler_fall(struct Object *obj) {
+    if (!mb64_object_is_authored_wiggler(obj)) {
+        return FALSE;
+    }
+    obj->oAction = WIGGLER_ACT_WALK;
+    return TRUE;
+}
+
 int mb64_objects_should_skip_tile_pole_fallback(const struct MarioState *m) {
     if (!mb64_integration_is_active() || m == NULL || m->usedObj == NULL ||
         (m->action != ACT_WALL_KICK_AIR && m->action != ACT_TOP_OF_POLE_JUMP)) {
@@ -7051,7 +7169,10 @@ int mb64_objects_step_authored_bully(struct Object *obj) {
 
     mb64_objects_apply_bully_movement_config(obj);
     cur_obj_update_floor_and_walls();
-    cur_obj_move_standard((s16)config->steep_slope_degrees);
+    const s16 steepSlopeDegrees = obj->oAction == BULLY_ACT_KNOCKBACK
+        ? (s16)config->knockback_steep_slope_degrees
+        : (s16)config->steep_slope_degrees;
+    cur_obj_move_standard(steepSlopeDegrees);
 
     if ((obj->oMoveFlags & (OBJ_MOVE_HIT_EDGE | OBJ_MOVE_HIT_WALL)) &&
         obj->oAction != BULLY_ACT_KNOCKBACK &&
@@ -7778,6 +7899,30 @@ static struct Object *mb64_objects_drop_imbued_object(struct Object *obj, f32 yO
             drop = mb64_objects_spawn_imbued_coin_drop(
                 obj, MODEL_RED_COIN, bhvRedCoin, E_MODEL_RED_COIN, yOffset);
             break;
+        case MB64_IMBUE_RED_SWITCH:
+        case MB64_IMBUE_BLUE_SWITCH: {
+            const u8 color = obj->oImbue == MB64_IMBUE_BLUE_SWITCH
+                ? MB64_ONOFF_COLOR_BLUE
+                : MB64_ONOFF_COLOR_RED;
+            drop = spawn_object(obj, MODEL_NONE, bhvMb64OnOffButton);
+            if (drop != NULL) {
+                mb64_obj_t button = { 0 };
+                button.type = MB64_OBJECT_TYPE_BUTTON;
+                button.bparam = color;
+                drop->oPosX = obj->oHomeX;
+                drop->oPosY = obj->oHomeY;
+                drop->oPosZ = obj->oHomeZ;
+                drop->oHomeX = obj->oHomeX;
+                drop->oHomeY = obj->oHomeY;
+                drop->oHomeZ = obj->oHomeZ;
+                drop->oBehParams2ndByte = color;
+                drop->oMb64AuthoredType = MB64_OBJECT_TYPE_BUTTON;
+                obj_scale(drop, sAdapters[MB64_OBJECT_TYPE_BUTTON].scale * MB64_MAKER_MODEL_SCALE);
+                mb64_attach_native_geo(drop, &button, &sAdapters[MB64_OBJECT_TYPE_BUTTON]);
+                spawn_mist_particles_variable(0, 0, 46.0f);
+            }
+            break;
+        }
         default:
             break;
     }

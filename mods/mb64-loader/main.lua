@@ -86,8 +86,36 @@ local gE2eHudEnabled = mb64_get_env("MB64_E2E_BUILD_ID") ~= nil
 local gE2eCleanVisualHud = mb64_get_env("MB64_E2E_CLEAN_VISUAL_HUD") == "1"
     or (mb64_get_env("MB64_E2E_STATE_FILE") ~= nil and mb64_get_env("MB64_E2E_KEEP_LOADER_HUD") ~= "1")
 local gShowDebugHud = mb64_get_env("MB64_DEBUG_HUD") == "1" or (gE2eHudEnabled and not gE2eCleanVisualHud)
+local function env_truthy(value)
+    if value == nil then return false end
+    local normalized = tostring(value):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    return normalized ~= "" and normalized ~= "0" and normalized ~= "false"
+end
+
+local function debug_overlay_metrics(value)
+    local metrics = { pos = false, coll = false, perf = false }
+    if not env_truthy(value) then return metrics end
+    local normalized = tostring(value):lower():gsub("^%s+", ""):gsub("%s+$", "")
+    if normalized == "1" or normalized == "true" then
+        metrics.pos = true
+        metrics.coll = true
+        metrics.perf = true
+        return metrics
+    end
+    for token in normalized:gmatch("[^,]+") do
+        token = token:gsub("^%s+", ""):gsub("%s+$", "")
+        if metrics[token] ~= nil then metrics[token] = true end
+    end
+    return metrics
+end
+
+local gDebugOverlayMetrics = debug_overlay_metrics(mb64_get_env("MB64_DEBUG_OVERLAY"))
+if env_truthy(mb64_get_env("MB64_PERF_HUD")) then
+    gDebugOverlayMetrics.perf = true
+end
 local gCompactOverlay = {
-    enabled = mb64_get_env("MB64_DEBUG_COMPACT_OVERLAY") == "1" or mb64_get_env("MB64_DEBUG_OVERLAY") == "1",
+    enabled = gDebugOverlayMetrics.pos or gDebugOverlayMetrics.coll or gDebugOverlayMetrics.perf,
+    metrics = gDebugOverlayMetrics,
     x = 4,
     bottomMargin = 4,
     scale = 0.19,
@@ -99,7 +127,7 @@ local gCompactOverlay = {
     columnGap = 4,
     measuredWidth = 0,
 }
-local gCollisionDebug = mb64_get_env("MB64_COLLISION_DEBUG") == "1"
+local gCollisionDebug = mb64_get_env("MB64_COLLISION_DEBUG") == "1" or gDebugOverlayMetrics.coll
 local gObjectDebug = mb64_get_env("MB64_OBJECT_DEBUG") == "1"
 local gStarTrackerEnabled = mod_storage_load_bool ~= nil and mod_storage_load_bool("star_tracker_enabled", true) or true
 local gStarTrackerSortByCompletion = mod_storage_load_bool ~= nil and mod_storage_load_bool("star_tracker_sort_by_completion", false) or false
@@ -208,6 +236,7 @@ local function register_mb64_music()
         MK8_RAINBOW_ROAD = 0x73,
         BK_BUBBLEGLOOP_SWAMP = 0x37,
         PM_FOREVER_FOREST = 0x72,
+        SPM_LINELAND_ROAD = 0x67,
     }
     local music = {
         HAZY_MAZE_CAVE = { seq = SEQ_LEVEL_UNDERGROUND, bank = bank.LEVEL_UNDERGROUND, volume = 85, file = "0C_level_underground" },
@@ -218,6 +247,7 @@ local function register_mb64_music()
         MK8_RAINBOW_ROAD = { seq = sequence.MK8_RAINBOW_ROAD, bank = bank.MB64_CUSTOM, volume = 75, file = "73_mk8_rainbow_road" },
         BUBBLEGLOOP_SWAMP = { seq = sequence.BK_BUBBLEGLOOP_SWAMP, bank = bank.MB64_BUBBLEGLOOP_SWAMP, volume = 80, file = "37_bk_bubblegloop_swamp" },
         FOREVER_FOREST = { seq = sequence.PM_FOREVER_FOREST, bank = bank.MB64_FOREVER_FOREST, volume = 80, file = "72_pm_forever_forest" },
+        LINELAND_ROAD = { seq = sequence.SPM_LINELAND_ROAD, bank = bank.MB64_CUSTOM, volume = 80, file = "67_spm_lineland_road" },
     }
     for _, item in pairs(music) do
         smlua_audio_utils_replace_sequence(item.seq, item.bank, item.volume, item.file)
@@ -444,6 +474,13 @@ local apply_host_level_sync
 
 local function is_host_authority()
     return network_is_server == nil or network_is_server()
+end
+
+local function begin_network_level_epoch(version)
+    local epoch = tonumber(version) or 0
+    if epoch > 0 and mb64_set_network_epoch ~= nil then
+        mb64_set_network_epoch(epoch)
+    end
 end
 
 function gLoaderState.publishHostStarMask(mask)
@@ -742,6 +779,7 @@ local function request_level_load(path, statusPrefix)
         return false
     end
     gCurrentPath = path
+    begin_network_level_epoch((tonumber(gGlobalSyncTable.mb64ActiveLevelVersion) or 0) + 1)
     restore_mb64_cap_music()
     if gStarTrackerEnabled and mb64_seed_next_collected_star_mask ~= nil then
         local starKey = star_storage_key_for_path(gCurrentPath)
@@ -789,6 +827,7 @@ end
 local function request_host_synced_load(path, version)
     gAppliedHostLevelVersion = version
     gCurrentPath = path
+    begin_network_level_epoch(version)
     restore_mb64_cap_music()
     enter_network_loading(version, basename(path), "syncing " .. basename(path))
     local requestFn = mb64_request_host_synced_load_file or mb64_request_load_file
@@ -1892,7 +1931,7 @@ function gCompactOverlay.angleY(angle)
 end
 
 function gCompactOverlay.collisionSection()
-    if not gCollisionDebug or mb64_get_collision_probe == nil then return nil end
+    if not gCompactOverlay.metrics.coll or mb64_get_collision_probe == nil then return nil end
     local probe = mb64_get_collision_probe()
     if probe == nil then return nil end
     local walls = probe.walls or {}
@@ -1920,10 +1959,30 @@ function gCompactOverlay.collisionSection()
     }
 end
 
+function gCompactOverlay.performanceSection()
+    if not gCompactOverlay.metrics.perf or mb64_get_performance_metrics == nil then return nil end
+    local perf = mb64_get_performance_metrics()
+    if perf == nil then return nil end
+    return {
+        id = "performance",
+        color = { 196, 139, 255 },
+        rows = {
+            { "FPS", string.format("%d F %d", tonumber(perf.fps) or 0, tonumber(perf.frames) or 0) },
+            { "LOAD", string.format("%d REND %d", tonumber(perf.loadMs) or 0, tonumber(perf.renderMs) or 0) },
+            { "COLL", string.format("%d OBJ %d", tonumber(perf.collisionMs) or 0, tonumber(perf.objectsMs) or 0) },
+            { "AREA", string.format("%d %d/%d", tonumber(perf.activeAreaMs) or 0, tonumber(perf.areaAvgUs) or 0, tonumber(perf.areaMaxUs) or 0) },
+            { "VIS", string.format("%d/%d", tonumber(perf.visualsAvgUs) or 0, tonumber(perf.visualsMaxUs) or 0) },
+            { "E2E", string.format("%d/%d", tonumber(perf.e2eAvgUs) or 0, tonumber(perf.e2eMaxUs) or 0) },
+            { "PREP", string.format("%d/%d N%d", tonumber(perf.prepareAvgUs) or 0, tonumber(perf.prepareMaxUs) or 0, tonumber(perf.prepareSamples) or 0) },
+        },
+    }
+end
+
 function gCompactOverlay.sections()
     local m = gMarioStates[0]
-    local sections = {
-        {
+    local sections = {}
+    if gCompactOverlay.metrics.pos then
+        table.insert(sections, {
             id = "level",
             color = { 93, 204, 181 },
             rows = {
@@ -1931,8 +1990,8 @@ function gCompactOverlay.sections()
                 { "STAT", gCompactOverlay.clip(gLoadStatus, 20) },
                 { "FOCUS", gCompactOverlay.clip(gE2eFocusTarget or "-", 20) },
             },
-        },
-        {
+        })
+        table.insert(sections, {
             id = "mario",
             color = { 244, 197, 66 },
             rows = {
@@ -1940,8 +1999,8 @@ function gCompactOverlay.sections()
                 { "MYAW", m ~= nil and gCompactOverlay.angleY(m.faceAngle) or "0" },
                 { "ACT", m ~= nil and gCompactOverlay.num(m.action) or "0" },
             },
-        },
-        {
+        })
+        table.insert(sections, {
             id = "camera",
             color = { 111, 177, 255 },
             rows = {
@@ -1949,11 +2008,15 @@ function gCompactOverlay.sections()
                 { "CFCS", gCompactOverlay.vec3(gLakituState.focus) },
                 { "CYAW", gCompactOverlay.num(gLakituState.yaw) },
             },
-        },
-    }
+        })
+    end
     local collision = gCompactOverlay.collisionSection()
     if collision ~= nil then
         table.insert(sections, collision)
+    end
+    local performance = gCompactOverlay.performanceSection()
+    if performance ~= nil then
+        table.insert(sections, performance)
     end
     return sections
 end

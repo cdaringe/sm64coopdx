@@ -6,6 +6,7 @@
 #include "behavior_data.h"
 #include "behavior_table.h"
 #include "game/memory.h"
+#include "game/mb64_network.h"
 #include "game/object_helpers.h"
 #include "game/obj_behaviors.h"
 #include "game/object_list_processor.h"
@@ -367,6 +368,10 @@ void network_send_object_reliability(struct Object* o, bool reliable) {
     struct Packet p = { 0 };
     packet_init(&p, PACKET_OBJECT, reliable, PLMT_AREA);
     packet_write_object_header(&p, o);
+    u32 mb64Epoch = mb64_network_object_uses_epoch(o)
+        ? mb64_network_level_epoch()
+        : 0;
+    packet_write(&p, &mb64Epoch, sizeof(mb64Epoch));
     packet_write_object_full_sync(&p, o);
     packet_write_object_standard_fields(&p, o);
     packet_write_object_extra_fields(&p, o);
@@ -413,6 +418,13 @@ void network_receive_object(struct Packet* p) {
     struct Object* o = so->o;
     if (!sync_object_is_initialized(o->oSyncID)) {
         LOG_ERROR("received uninitialized sync object");
+        return;
+    }
+    u32 mb64Epoch = 0;
+    packet_read(p, &mb64Epoch, sizeof(mb64Epoch));
+    if (mb64_network_object_uses_epoch(o) &&
+        !mb64_network_accept_epoch(mb64Epoch, false)) {
+        LOG_INFO("ignored stale MB64 object packet id=%u epoch=%u", o->oSyncID, mb64Epoch);
         return;
     }
 

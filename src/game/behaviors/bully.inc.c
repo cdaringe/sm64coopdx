@@ -160,6 +160,9 @@ void bully_act_chase_mario(void) {
 }
 
 void bully_act_knockback(void) {
+    if (mb64_objects_update_authored_bully_knockback(o)) {
+        return;
+    }
     struct Object* player = nearest_player_to_object(o);
     if (o->oForwardVel < 10.0 && (s32) o->oVelY == 0) {
         o->oForwardVel = 1.0;

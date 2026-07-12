@@ -5,6 +5,7 @@
 #include "object_fields.h"
 #include "object_list_processor.h"
 #include "mb64_object_types.h"
+#include "mb64_integration.h"
 #include "mb64_network.h"
 #include "pc/network/network.h"
 #include "pc/network/packets/packet.h"
@@ -17,10 +18,45 @@
 
 static bool sAssigningInitialObjects;
 static bool sPendingAreaResync;
+static u32 sLevelEpoch;
 static bool sFinalizedInitialObjects[MB64_NETWORK_INITIAL_CAPACITY];
 static bool sRetiredInitialObjects[MB64_NETWORK_INITIAL_CAPACITY];
 static u32 sNextInitialOrdinal;
 static struct Mb64NetworkDiagnostics sDiagnostics;
+
+void mb64_network_begin_level_epoch(u32 epoch) {
+    if (epoch == 0 || epoch == sLevelEpoch) {
+        return;
+    }
+    sLevelEpoch = epoch;
+    sDiagnostics.levelEpoch = epoch;
+    sDiagnostics.levelEpochChanges++;
+    sDiagnostics.reservedRemovalIdsCleared += area_remove_sync_ids_remove_range(
+        MB64_NETWORK_INITIAL_SYNC_ID_BASE,
+        MB64_NETWORK_INITIAL_SYNC_ID_LIMIT);
+}
+
+u32 mb64_network_level_epoch(void) {
+    return mb64_integration_is_active() ? sLevelEpoch : 0;
+}
+
+bool mb64_network_accept_epoch(u32 epoch, bool areaPacket) {
+    if (epoch == mb64_network_level_epoch()) {
+        return true;
+    }
+    if (areaPacket) {
+        sDiagnostics.staleAreaPacketsRejected++;
+    } else {
+        sDiagnostics.staleObjectPacketsRejected++;
+    }
+    return false;
+}
+
+bool mb64_network_object_uses_epoch(const struct Object *obj) {
+    return mb64_integration_is_active() && obj != NULL &&
+        obj->oSyncID >= MB64_NETWORK_INITIAL_SYNC_ID_BASE &&
+        obj->oSyncID <= MB64_NETWORK_INITIAL_SYNC_ID_LIMIT;
+}
 
 u32 mb64_network_initial_sync_id(u32 ordinal) {
     if (ordinal >= MB64_NETWORK_INITIAL_CAPACITY) {
@@ -30,6 +66,11 @@ u32 mb64_network_initial_sync_id(u32 ordinal) {
 }
 
 void mb64_network_begin_initial_objects(void) {
+    const u32 levelEpoch = sDiagnostics.levelEpoch;
+    const u32 levelEpochChanges = sDiagnostics.levelEpochChanges;
+    const u32 reservedRemovalIdsCleared = sDiagnostics.reservedRemovalIdsCleared;
+    const u32 staleObjectPacketsRejected = sDiagnostics.staleObjectPacketsRejected;
+    const u32 staleAreaPacketsRejected = sDiagnostics.staleAreaPacketsRejected;
     const u32 areaResyncRequests = sDiagnostics.areaResyncRequests;
     const u32 starPacketsApplied = sDiagnostics.starPacketsApplied;
     const u32 lastStarPacketMaskLo = sDiagnostics.lastStarPacketMaskLo;
@@ -43,6 +84,11 @@ void mb64_network_begin_initial_objects(void) {
     const u32 lastCoinPacketExactMatch = sDiagnostics.lastCoinPacketExactMatch;
 
     memset(&sDiagnostics, 0, sizeof(sDiagnostics));
+    sDiagnostics.levelEpoch = levelEpoch;
+    sDiagnostics.levelEpochChanges = levelEpochChanges;
+    sDiagnostics.reservedRemovalIdsCleared = reservedRemovalIdsCleared;
+    sDiagnostics.staleObjectPacketsRejected = staleObjectPacketsRejected;
+    sDiagnostics.staleAreaPacketsRejected = staleAreaPacketsRejected;
     sDiagnostics.areaResyncRequests = areaResyncRequests;
     sDiagnostics.starPacketsApplied = starPacketsApplied;
     sDiagnostics.lastStarPacketMaskLo = lastStarPacketMaskLo;
@@ -65,7 +111,11 @@ void mb64_network_end_initial_objects(void) {
 }
 
 bool mb64_network_prepare_initial_object(struct Object *obj) {
-    if (!sAssigningInitialObjects || obj == NULL) {
+    if (obj == NULL) {
+        return false;
+    }
+    obj->oSyncDeath = 0;
+    if (!sAssigningInitialObjects) {
         return false;
     }
     if ((obj->coopFlags & COOP_OBJ_FLAG_NON_SYNC) != 0) {

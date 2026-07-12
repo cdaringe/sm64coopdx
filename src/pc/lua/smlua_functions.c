@@ -1,6 +1,7 @@
 #include "smlua.h"
 #include "smlua_cobject.h"
 #include "smlua_mb64_collision_probe.h"
+#include "smlua_mb64_performance.h"
 
 #include <PR/gbi.h>
 #include <dirent.h>
@@ -8,6 +9,7 @@
 #include <string.h>
 
 #include "game/mb64_integration.h"
+#include "game/mb64_network.h"
 #include "game/mb64_objects.h"
 #include "game/mb64_e2e.h"
 #include "game/level_update.h"
@@ -1202,6 +1204,18 @@ int smlua_func_mb64_get_env(lua_State* L) {
     return 1;
 }
 
+int smlua_func_mb64_set_network_epoch(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
+    const lua_Integer epoch = lua_tointeger(L, 1);
+    if (epoch <= 0 || epoch > UINT32_MAX) {
+        lua_pushboolean(L, 0);
+        return 1;
+    }
+    mb64_network_begin_level_epoch((u32)epoch);
+    lua_pushboolean(L, 1);
+    return 1;
+}
+
 int smlua_func_mb64_active_mod_file_path(lua_State* L) {
     if (!smlua_functions_valid_param_count(L, 1)) { return 0; }
     const char* relativePath = smlua_to_string(L, 1);
@@ -2175,6 +2189,8 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_load_host_synced_file", smlua_func_mb64_load_host_synced_file);
     smlua_bind_function(L, "mb64_request_host_synced_load_file", smlua_func_mb64_request_host_synced_load_file);
     smlua_bind_function(L, "mb64_get_env", smlua_func_mb64_get_env);
+    smlua_bind_function(L, "mb64_get_performance_metrics", smlua_func_mb64_get_performance_metrics);
+    smlua_bind_function(L, "mb64_set_network_epoch", smlua_func_mb64_set_network_epoch);
     smlua_bind_function(L, "mb64_active_mod_file_path", smlua_func_mb64_active_mod_file_path);
     smlua_bind_function(L, "mb64_list_levels", smlua_func_mb64_list_levels);
     smlua_bind_function(L, "mb64_level_file_info", smlua_func_mb64_level_file_info);

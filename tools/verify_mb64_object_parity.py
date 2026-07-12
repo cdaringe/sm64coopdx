@@ -232,6 +232,45 @@ MB64_PLATFORM_BEHAVIOR_ALIASES: dict[str, tuple[str, str]] = {
 }
 
 GUARDED_LIBMB64_BEHAVIOR_ADAPTERS: dict[str, GuardedBehaviorAdapter] = {
+    "OBJECT_TYPE_BADGE": GuardedBehaviorAdapter(
+        "bhvBadge", "bhvMb64Badge", frozenset({"mb64_badge_config()"}),
+    ),
+    "OBJECT_TYPE_CHICKEN": GuardedBehaviorAdapter(
+        "bhvChicken", "bhvMb64Chicken", frozenset({"mb64_chicken_config()"}),
+    ),
+    "OBJECT_TYPE_COBIE": GuardedBehaviorAdapter(
+        "bhvCobie", "bhvMb64Cobie", frozenset({"mb64_cobie_config()"}),
+    ),
+    "OBJECT_TYPE_CRABLET": GuardedBehaviorAdapter(
+        "bhvCrablet", "bhvMb64Crablet", frozenset({"mb64_crablet_config()"}),
+    ),
+    "OBJECT_TYPE_CROWBAR": GuardedBehaviorAdapter(
+        "bhvCrowbarPower", "bhvMb64CrowbarPower", frozenset({"mb64_powerup_config()"}),
+    ),
+    "OBJECT_TYPE_FIRE_BRO": GuardedBehaviorAdapter(
+        "bhvFireBro", "bhvMb64FireBro", frozenset({"mb64_fire_bro_config()"}),
+    ),
+    "OBJECT_TYPE_FLAMETHROWER": GuardedBehaviorAdapter(
+        "bhvFlamethrower", "bhvMb64Flamethrower", frozenset({"mb64_flamethrower_config()"}),
+    ),
+    "OBJECT_TYPE_HAMMER_BRO": GuardedBehaviorAdapter(
+        "bhvHammerBro", "bhvMb64HammerBro", frozenset({"mb64_hammer_bro_config()"}),
+    ),
+    "OBJECT_TYPE_MASK": GuardedBehaviorAdapter(
+        "bhvBMask", "bhvMb64BMask", frozenset({"mb64_powerup_config()"}),
+    ),
+    "OBJECT_TYPE_MOLEMAN": GuardedBehaviorAdapter(
+        "bhvMoleman", "bhvMb64Moleman", frozenset({"mb64_moleman_config()"}),
+    ),
+    "OBJECT_TYPE_PODOBOO": GuardedBehaviorAdapter(
+        "bhvPodoboo", "bhvMb64Podoboo", frozenset({"mb64_podoboo_config()"}),
+    ),
+    "OBJECT_TYPE_REX": GuardedBehaviorAdapter(
+        "bhvRex", "bhvMb64Rex", frozenset({"mb64_rex_config()"}),
+    ),
+    "OBJECT_TYPE_SHOWRUNNER": GuardedBehaviorAdapter(
+        "bhvShowrunner", "bhvMb64Showrunner", frozenset({"mb64_showrunner_config()"}),
+    ),
     "OBJECT_TYPE_BULLET_BILL": GuardedBehaviorAdapter(
         "bhvBulletBillCannon",
         "bhvMb64BulletBillCannon",
@@ -300,6 +339,18 @@ GUARDED_LIBMB64_BEHAVIOR_ADAPTERS: dict[str, GuardedBehaviorAdapter] = {
             "mb64_noteblock_graph_angle(",
             "mb64_noteblock_next_velocity(",
             "mb64_noteblock_should_bounce(",
+        }),
+    ),
+    "OBJECT_TYPE_MOTOS": GuardedBehaviorAdapter(
+        "bhvMotos",
+        "bhvMb64Motos",
+        frozenset({
+            "mb64_motos_config()",
+            "mb64_motos_should_search(",
+            "mb64_motos_should_stop_searching(",
+            "mb64_motos_should_throw(",
+            "mb64_motos_escape_succeeds(",
+            "mb64_motos_should_leave_recover_wait(",
         }),
     ),
     "OBJECT_TYPE_ON_OFF_BLOCK": GuardedBehaviorAdapter(
@@ -701,6 +752,40 @@ def guarded_adapter_source(path: Path) -> str:
     return source
 
 
+def validate_child_model_dependencies(coop_adapter: Path) -> list[str]:
+    coop_root = coop_adapter.parent.parent.parent
+    manifest_path = coop_root / "lib" / "mb64" / "mb64_object_types.h"
+    snufit_path = coop_root / "src" / "game" / "behaviors" / "snufit.inc.c"
+    failures: list[str] = []
+    if not manifest_path.exists() or not snufit_path.exists():
+        return ["MB64 child-model dependency inputs are missing"]
+    manifest = manifest_path.read_text()
+    snufit = snufit_path.read_text()
+    adapter = coop_adapter.read_text()
+    required_manifest = (
+        "MB64_OBJECT_TYPE_SNUFIT",
+        "MB64_CHILD_MODEL_BOWLING_BALL",
+        "mb64_object_child_model_dependency",
+    )
+    for token in required_manifest:
+        if token not in manifest:
+            failures.append(f"Snufit child-model manifest missing {token}")
+    for token in (
+        "mb64_objects_snufit_projectile_model(o, MODEL_BOWLING_BALL)",
+        "spawn_object_relative(0, 0, -20, 40, o, bulletModel, bhvSnufitBalls)",
+        "u32 models[] = { bulletModel }",
+    ):
+        if token not in snufit:
+            failures.append(f"Snufit child-model runtime binding missing {token}")
+    for token in (
+        "mb64_object_child_model_dependency(MB64_OBJECT_TYPE_SNUFIT, 0)",
+        "mb64_resolve_extended_model(E_MODEL_BOWLING_BALL)",
+    ):
+        if token not in adapter:
+            failures.append(f"Snufit child-model adapter missing {token}")
+    return failures
+
+
 def is_exact_mb64_reserved_slot(expected: str | None, actual: str | None) -> bool:
     if expected is None or actual is None:
         return False
@@ -812,6 +897,7 @@ def main() -> int:
     native_model_bindings = parse_native_model_bindings(args.coop_adapter)
     dynamic_model_fallbacks = parse_dynamic_model_fallbacks(args.coop_adapter)
     failures: list[str] = []
+    failures.extend(validate_child_model_dependencies(args.coop_adapter))
     exception_rows: list[ExceptionReportRow] = []
 
     for type_name, mb64 in sorted(mb64_specs.items()):
@@ -846,31 +932,37 @@ def main() -> int:
                 expected_runtime_model = normalize_model(coop.model)
                 actual_runtime_model = normalize_model(runtime_model)
                 if actual_runtime_model != expected_runtime_model:
-                    if is_exact_mb64_reserved_slot(expected_runtime_model, actual_runtime_model):
-                        continue
-                    if SAME_GEO_RUNTIME_MODEL_ALIASES.get(expected_runtime_model or "") == actual_runtime_model:
-                        continue
-                    allowed_runtime_model = ALLOWED_RUNTIME_MODEL_FALLBACKS.get(type_name)
-                    if (
-                        allowed_runtime_model is not None
-                        and field_allowed(type_name, "runtime_model")
-                        and actual_runtime_model == allowed_runtime_model
-                    ):
-                        exception = PARITY_EXCEPTIONS[type_name]
-                        exception_rows.append(ExceptionReportRow(
-                            type_name=type_name,
-                            field="runtime_model",
-                            expected=expected_runtime_model or "",
-                            actual=actual_runtime_model or "",
-                            category="runtime_model_fallback",
-                            reason=exception.reason,
-                        ))
+                    exact_reserved_slot = is_exact_mb64_reserved_slot(
+                        expected_runtime_model, actual_runtime_model
+                    )
+                    same_geo_alias = (
+                        SAME_GEO_RUNTIME_MODEL_ALIASES.get(expected_runtime_model or "")
+                        == actual_runtime_model
+                    )
+                    if exact_reserved_slot or same_geo_alias:
+                        pass
                     else:
-                        failures.append(
-                            f"{type_name}: runtime native model fallback: "
-                            f"adapter={expected_runtime_model} runtime={actual_runtime_model}; "
-                            "use the MB64 model or add a named runtime_model exception"
-                        )
+                        allowed_runtime_model = ALLOWED_RUNTIME_MODEL_FALLBACKS.get(type_name)
+                        if (
+                            allowed_runtime_model is not None
+                            and field_allowed(type_name, "runtime_model")
+                            and actual_runtime_model == allowed_runtime_model
+                        ):
+                            exception = PARITY_EXCEPTIONS[type_name]
+                            exception_rows.append(ExceptionReportRow(
+                                type_name=type_name,
+                                field="runtime_model",
+                                expected=expected_runtime_model or "",
+                                actual=actual_runtime_model or "",
+                                category="runtime_model_fallback",
+                                reason=exception.reason,
+                            ))
+                        else:
+                            failures.append(
+                                f"{type_name}: runtime native model fallback: "
+                                f"adapter={expected_runtime_model} runtime={actual_runtime_model}; "
+                                "use the MB64 model or add a named runtime_model exception"
+                            )
 
         checks = {
             "behavior": (normalize_expr(mb64.behavior), normalize_expr(coop.behavior)),

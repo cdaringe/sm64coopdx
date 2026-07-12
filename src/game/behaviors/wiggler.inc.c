@@ -240,7 +240,9 @@ static void wiggler_act_walk(void) {
         //  to 4 until after this runs the first time. It indexes out of bounds
         //  and uses the value 113762.3 for one frame on US. This is fixed up
         //  in wiggler_init_segments if AVOID_UB is defined.
-        obj_forward_vel_approach(BHV_ARR(sWigglerSpeeds, o->oHealth - 1, f32), 1.0f);
+        const f32 targetSpeed = mb64_objects_authored_wiggler_walk_speed(
+            o, BHV_ARR(sWigglerSpeeds, o->oHealth - 1, f32));
+        obj_forward_vel_approach(targetSpeed, 1.0f);
 
         if (o->oWigglerWalkAwayFromWallTimer != 0) {
             o->oWigglerWalkAwayFromWallTimer -= 1;
@@ -368,6 +370,9 @@ static void wiggler_act_knockback(void) {
  * Shrink, then spawn the star and enter the fall through floor action.
  */
 static void wiggler_act_shrink(void) {
+    if (mb64_objects_update_authored_wiggler_shrink(o)) {
+        return;
+    }
     if (o->oTimer >= 20) {
         if (o->oTimer == 20) {
             cur_obj_play_sound_2(SOUND_OBJ_ENEMY_DEFEAT_SHRINK);
@@ -396,6 +401,9 @@ static void wiggler_act_shrink(void) {
  * Fall through floors until y < 1700, then enter the walking action.
  */
 static void wiggler_act_fall_through_floor(void) {
+    if (mb64_objects_update_authored_wiggler_fall(o)) {
+        return;
+    }
     if (o->oTimer == 60) {
         stop_background_music(SEQUENCE_ARGS(4, SEQ_EVENT_BOSS));
         o->oWigglerFallThroughFloorsHeight = 1700.0f;
@@ -447,7 +455,7 @@ void bhv_wiggler_on_received_post(UNUSED u8 localIndex) {
     posDiff[0] = o->oPosX - wigglerPrePos[0];
     posDiff[1] = o->oPosY - wigglerPrePos[1];
     posDiff[2] = o->oPosZ - wigglerPrePos[2];
-    for (s32 i = 0; i < 3; i++) {
+    for (s32 i = 0; i < 4; i++) {
         o->oWigglerSegments[i].posX += posDiff[0];
         o->oWigglerSegments[i].posY += posDiff[1];
         o->oWigglerSegments[i].posZ += posDiff[2];
