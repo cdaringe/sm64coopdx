@@ -13,6 +13,15 @@ from pathlib import Path
 
 MUSIC_ASSETS = (
     {
+        "label": "Red-Hot Reservoir",
+        "sequence_name": "28_redhot",
+        "source_bank": "19",
+        "host_bank_file": "19.json",
+        "sequence_fragment": "RED_HOT_RESERVOIR = 0x28",
+        "bank_fragment": "MB64_RED_HOT_RESERVOIR",
+        "registration": "RED_HOT_RESERVOIR",
+    },
+    {
         "label": "Bubblegloop Swamp",
         "sequence_name": "37_bk_bubblegloop_swamp",
         "source_bank": "11",

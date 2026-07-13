@@ -95,8 +95,7 @@ static bool mb64_env_flag_enabled(const char *name) {
 }
 
 static bool mb64_compact_overlay_enabled(void) {
-    return mb64_env_flag_enabled("MB64_DEBUG_OVERLAY") ||
-        mb64_env_flag_enabled("MB64_PERF_HUD");
+    return mb64_env_flag_enabled("MB64_DEBUG_OVERLAY");
 }
 
 static void render_mb64_e2e_stamp(void) {
@@ -169,14 +168,10 @@ void render_mb64_debug_hud(void) {
 
     render_mb64_e2e_stamp();
 
-    const char *envEnabled = getenv("MB64_DEBUG_HUD");
     const bool e2eEnabled = getenv("MB64_E2E_BUILD_ID") != NULL
         || getenv("MB64_E2E_TEST_LABEL_FILE") != NULL
         || getenv("MB64_E2E_FOCUS_OBJECTS") != NULL
         || getenv("MB64_E2E_STATE_FILE") != NULL;
-    if (envEnabled != NULL && strcmp(envEnabled, "0") != 0) {
-        gMb64DebugHudEnabled = 1;
-    }
     if (e2eEnabled) {
         gMb64DebugHudEnabled = 1;
     }

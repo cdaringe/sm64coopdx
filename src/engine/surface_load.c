@@ -1037,6 +1037,10 @@ static void load_object_collision_model_internal(bool isSOC) {
                 }
             }
         }
+        if (!anyPlayerInTangibleRange &&
+            cur_obj_should_load_collision_for_physics_objects()) {
+            anyPlayerInTangibleRange = TRUE;
+        }
 
         // If the object collision is supposed to be loaded more than the
         // drawing distance of 4000, extend the drawing range.

@@ -92,6 +92,7 @@ int mb64_objects_koopa_the_quick_reward_star_pos(struct Object *koopa, Vec3f out
 u32 mb64_objects_enemy_lakitu_projectile_model(struct Object *lakitu, u32 fallbackModel);
 u32 mb64_objects_snufit_projectile_model(struct Object *snufit, u32 fallbackModel);
 int mb64_objects_snufit_projectile_uses_expected_model(struct Object *projectile);
+int mb64_objects_snufit_uses_expected_model(struct Object *snufit);
 int mb64_objects_motos_uses_expected_model(struct Object *motos);
 int mb64_objects_enemy_lakitu_uses_expected_model(struct Object *lakitu);
 int mb64_objects_enemy_lakitu_projectile_uses_expected_model(struct Object *projectile);

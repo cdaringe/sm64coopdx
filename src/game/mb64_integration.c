@@ -640,7 +640,6 @@ void mb64_integration_update_camera(void) {
     if (!mb64_integration_is_active()) {
         return;
     }
-
     mb64_integration_clamp_level_bounds(&gLakituState.pos[0], &gLakituState.pos[2]);
     mb64_integration_clamp_level_bounds(&gLakituState.curPos[0], &gLakituState.curPos[2]);
     mb64_integration_clamp_level_bounds(&gLakituState.goalPos[0], &gLakituState.goalPos[2]);
@@ -657,6 +656,7 @@ void mb64_integration_update_camera(void) {
         mb64_integration_clamp_level_bounds(&gCamera->focus[0], &gCamera->focus[2]);
         mb64_integration_resolve_camera_position(gCamera->focus, gCamera->pos);
     }
+    mb64_e2e_after_camera_update();
 }
 
 void mb64_integration_after_play_mode_update(void) {
@@ -756,6 +756,28 @@ bool mb64_integration_reset_after_death_warp(void) {
            gCurrentArea != NULL ? gCurrentArea->numRedCoins : -1,
            clearedRuntimeStars);
     return true;
+}
+
+bool mb64_integration_debit_life_for_death(struct MarioState *m) {
+    if (!mb64_integration_is_active() || m == NULL || m->playerIndex != 0) {
+        return false;
+    }
+    if (m->numLives > 0) {
+        m->numLives--;
+    }
+    return true;
+}
+
+bool mb64_integration_death_exit_should_debit_life(void) {
+    return !mb64_integration_is_active();
+}
+
+void mb64_integration_on_game_over(s16 entryLevel) {
+    if (!mb64_integration_is_active()) {
+        return;
+    }
+    mb64_e2e_note_game_over_exit(entryLevel);
+    mb64_integration_free();
 }
 
 bool mb64_integration_is_active(void) {

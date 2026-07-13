@@ -94,6 +94,46 @@ void add_obj_to_physics_list(struct Object *obj) {
     }
 }
 
+s32 cur_obj_should_load_collision_for_physics_objects(void) {
+    if (o == NULL) {
+        return FALSE;
+    }
+
+    for (struct Object *physicsObj = physics_object_list_head;
+         physicsObj != NULL;
+         physicsObj = physicsObj->nextPhysicsObj) {
+        if (physicsObj == o || physicsObj == o->prevObj) {
+            continue;
+        }
+
+        const f32 verticalDist = physicsObj->oPosY - o->oPosY;
+        if (o->oFlags & OBJ_FLAG_EXACT_TILE_SIZE) {
+            const f32 xDist = absf(o->oPosX - physicsObj->oPosX) -
+                physicsObj->oWallHitboxRadius - 0.1f;
+            const f32 zDist = absf(o->oPosZ - physicsObj->oPosZ) -
+                physicsObj->oWallHitboxRadius - 0.1f;
+            if (xDist < 128.0f &&
+                zDist < 128.0f &&
+                verticalDist > -physicsObj->hitboxHeight - 128.0f &&
+                verticalDist < o->oCollisionDistance + 256.0f) {
+                return TRUE;
+            }
+        } else {
+            const f32 dx = o->oPosX - physicsObj->oPosX;
+            const f32 dz = o->oPosZ - physicsObj->oPosZ;
+            const f32 lateralDist = sqrtf(dx * dx + dz * dz) -
+                physicsObj->oWallHitboxRadius;
+            if (lateralDist < o->oCollisionDistance &&
+                verticalDist > -o->oCollisionDistance - physicsObj->hitboxHeight &&
+                verticalDist < o->oCollisionDistance + 256.0f) {
+                return TRUE;
+            }
+        }
+    }
+
+    return FALSE;
+}
+
 /* |description|Clears the `flag` from the `bitSet`|descriptionEnd| */
 s32 clear_move_flag(INOUT u32 *bitSet, s32 flag) {
     if (*bitSet & flag) {

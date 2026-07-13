@@ -1768,6 +1768,17 @@ int smlua_func_mb64_e2e_start_death_respawn_probe(lua_State* L) {
 }
 
 /**
+ * mb64_e2e_start_lives_game_over_probe() -> nil
+ *
+ * Exercises the MB64-owned final-life debit and actual game-over unload path.
+ */
+int smlua_func_mb64_e2e_start_lives_game_over_probe(lua_State* L) {
+    if (!smlua_functions_valid_param_count(L, 0)) { return 0; }
+    mb64_e2e_start_lives_game_over_probe();
+    return 0;
+}
+
+/**
  * mb64_e2e_start_death_state_reset_probe() -> nil
  *
  * Narrow E2E death-state reset hook. Lua owns command dispatch; C only owns
@@ -2213,6 +2224,7 @@ void smlua_bind_functions(void) {
     smlua_bind_function(L, "mb64_e2e_release_focus_to_gameplay", smlua_func_mb64_e2e_release_focus_to_gameplay);
     smlua_bind_function(L, "mb64_e2e_start_traversal_nudge", smlua_func_mb64_e2e_start_traversal_nudge);
     smlua_bind_function(L, "mb64_e2e_start_death_respawn_probe", smlua_func_mb64_e2e_start_death_respawn_probe);
+    smlua_bind_function(L, "mb64_e2e_start_lives_game_over_probe", smlua_func_mb64_e2e_start_lives_game_over_probe);
     smlua_bind_function(L, "mb64_e2e_start_death_state_reset_probe", smlua_func_mb64_e2e_start_death_state_reset_probe);
     smlua_bind_function(L, "mb64_e2e_start_level_fresh_spawn_probe", smlua_func_mb64_e2e_start_level_fresh_spawn_probe);
     smlua_bind_function(L, "mb64_e2e_start_quicksand_death_probe", smlua_func_mb64_e2e_start_quicksand_death_probe);

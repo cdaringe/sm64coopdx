@@ -11,6 +11,8 @@ void mb64_e2e_debug_pose_log_once(void);
 bool mb64_e2e_debug_pose_replay(const char *token);
 void mb64_e2e_start_traversal_nudge(void);
 void mb64_e2e_start_death_respawn_probe(void);
+void mb64_e2e_start_lives_game_over_probe(void);
+void mb64_e2e_note_game_over_exit(short entryLevel);
 void mb64_e2e_start_death_state_reset_probe(void);
 void mb64_e2e_start_level_fresh_spawn_probe(void);
 void mb64_e2e_start_quicksand_death_probe(void);
@@ -63,6 +65,7 @@ void mb64_e2e_set_network_loading(int active, int version,
 void mb64_e2e_before_area_update(void);
 void mb64_e2e_after_area_update(void);
 void mb64_e2e_update_camera(void);
+void mb64_e2e_after_camera_update(void);
 void mb64_e2e_on_level_init(void);
 void mb64_e2e_on_objects_respawned(void);
 bool mb64_e2e_holding_death_bubble_probe(void);

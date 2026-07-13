@@ -1436,7 +1436,8 @@ s32 act_exit_land_save_dialog(struct MarioState *m) {
 }
 
 static void lose_life_after_death_exit(struct MarioState *m) {
-    if (sDelayedWarpArg != WARP_ARG_EXIT_COURSE) {
+    if (sDelayedWarpArg != WARP_ARG_EXIT_COURSE &&
+        mb64_integration_death_exit_should_debit_life()) {
         m->numLives--;
     }
 }

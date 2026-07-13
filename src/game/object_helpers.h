@@ -123,6 +123,7 @@ void obj_copy_pos(struct Object *dst, struct Object *src);
 void clear_physics_object_list(void);
 void remove_object_from_physics_list(struct Object *obj);
 void add_obj_to_physics_list(struct Object *obj);
+s32 cur_obj_should_load_collision_for_physics_objects(void);
 void obj_copy_angle(struct Object *dst, struct Object *src);
 void obj_set_gfx_pos_from_pos(struct Object *obj);
 void linear_mtxf_mul_vec3f(Mat4 m, VEC_OUT Vec3f dst, Vec3f v);

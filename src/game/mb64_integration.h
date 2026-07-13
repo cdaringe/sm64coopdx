@@ -55,6 +55,9 @@ bool mb64_integration_reapply_spawn_after_warp(bool moveMario);
 
 /* Reset MB64-authored gameplay state after a same-level death respawn. */
 bool mb64_integration_reset_after_death_warp(void);
+bool mb64_integration_debit_life_for_death(struct MarioState *m);
+bool mb64_integration_death_exit_should_debit_life(void);
+void mb64_integration_on_game_over(s16 entryLevel);
 
 /* Restore Mario's level-entry condition after MB64 load/respawn paths. */
 void mb64_integration_restore_mario_for_fresh_spawn(void);

@@ -114,6 +114,7 @@ static struct GraphNodeDisplayList *mb64_woodplat_display_list_node_for_param(u8
 static void mb64_apply_breakable_box_visual(struct Object *obj);
 static void mb64_refresh_authored_breakable_box_small_visual(struct Object *obj);
 static u16 mb64_resolve_extended_model(enum ModelExtendedId extId);
+static bool mb64_prepare_child_models_for_type(u8 type);
 static enum ModelExtendedId mb64_tree_model_for_param(u8 bparam);
 static void mb64_apply_coin_visual_for_extended(struct Object *obj, enum ModelExtendedId extId);
 static void mb64_apply_authored_coin_visual(struct Object *obj, const struct Mb64ObjectAdapter *adapter);
@@ -1304,7 +1305,7 @@ int mb64_objects_koopa_the_quick_reward_star_pos(struct Object *koopa, Vec3f out
     return 1;
 }
 
-static bool mb64_object_uses_extended_model(struct Object *obj, enum ModelExtendedId extId) {
+static bool mb64_object_uses_extended_model(const struct Object *obj, enum ModelExtendedId extId) {
     if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
         return false;
     }
@@ -1343,6 +1344,11 @@ u32 mb64_objects_snufit_projectile_model(struct Object *snufit, u32 fallbackMode
 
 int mb64_objects_snufit_projectile_uses_expected_model(struct Object *projectile) {
     return mb64_object_uses_extended_model(projectile, E_MODEL_BOWLING_BALL);
+}
+
+int mb64_objects_snufit_uses_expected_model(struct Object *snufit) {
+    return snufit != NULL && snufit->oMb64AuthoredType == MB64_OBJECT_TYPE_SNUFIT &&
+        mb64_object_uses_extended_model(snufit, E_MODEL_SNUFIT);
 }
 
 int mb64_objects_motos_uses_expected_model(struct Object *motos) {
@@ -2402,6 +2408,35 @@ static u16 mb64_resolve_extended_model(enum ModelExtendedId extId) {
     return smlua_model_util_load(extId);
 }
 
+static enum ModelExtendedId mb64_child_model_extended_id(mb64_child_model_t model) {
+    switch (model) {
+        case MB64_CHILD_MODEL_BOWLING_BALL: return E_MODEL_BOWLING_BALL;
+        case MB64_CHILD_MODEL_SPINY_BALL: return E_MODEL_SPINY_BALL;
+        case MB64_CHILD_MODEL_WIGGLER_BODY: return E_MODEL_WIGGLER_BODY;
+        case MB64_CHILD_MODEL_MR_I_IRIS: return E_MODEL_MR_I_IRIS;
+        case MB64_CHILD_MODEL_NONE:
+        default: return E_MODEL_NONE;
+    }
+}
+
+static bool mb64_prepare_child_models_for_type(u8 type) {
+    for (u8 index = 0; ; index++) {
+        const mb64_child_model_dependency_t *dependency =
+            mb64_object_child_model_dependency(type, index);
+        if (dependency == NULL) {
+            return true;
+        }
+        const enum ModelExtendedId extId = mb64_child_model_extended_id(dependency->model);
+        if (extId == E_MODEL_NONE) {
+            return false;
+        }
+        const u16 model = mb64_resolve_extended_model(extId);
+        if (model == MODEL_NONE || model == MODEL_ERROR_MODEL) {
+            return false;
+        }
+    }
+}
+
 u32 mb64_objects_fire_spitter_flame_model(struct Object *spitter, u32 fallbackModel) {
     if (spitter == NULL ||
         !mb64_integration_is_active() ||
@@ -2966,6 +3001,21 @@ static void mb64_apply_breakable_box_visual(struct Object *obj) {
     obj->oAnimState = mb64_breakable_box_config()->cork_anim_state;
     obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+}
+
+static void mb64_apply_timed_box_visual(struct Object *obj) {
+    if (obj == NULL ||
+        mb64_object_display_for_type(obj->oMb64AuthoredType) !=
+            MB64_OBJECT_DISPLAY_TIMED_BOX) {
+        return;
+    }
+    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
+        timedbox_hollowbox_mesh_layer_4,
+        LAYER_ALPHA);
+    obj->collisionData = (Collision *) segmented_to_virtual(sMb64BreakableBoxCollision);
+    obj->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
+    obj->oCollisionDistance = MB64_TILE_SCALE_F;
+    obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
 }
 
 static void mb64_refresh_authored_breakable_box_small_visual(struct Object *obj) {
@@ -6616,7 +6666,7 @@ static void mb64_hidden_breakable_box_actions(void) {
     if (obj == NULL) {
         return;
     }
-    mb64_apply_breakable_box_visual(obj);
+    mb64_apply_timed_box_visual(obj);
     mb64_apply_breakable_box_hitbox_spec();
     obj_set_hitbox(obj, &sMb64BreakableBoxHitbox);
     if (obj->oAction == 0) {
@@ -6876,11 +6926,59 @@ static bool mb64_object_has_tracked_mb64_ancestor(const struct Object *obj) {
     return false;
 }
 
+static bool mb64_object_matches_declared_child_dependency(const struct Object *obj) {
+    const struct Object *parent = obj != NULL ? obj->parentObj : NULL;
+    for (u32 depth = 0; depth < 4 && parent != NULL; depth++, parent = parent->parentObj) {
+        if (!mb64_objects_is_tracked_spawned_object(parent)) {
+            continue;
+        }
+        const u8 type = (u8)parent->oMb64AuthoredType;
+        for (u8 index = 0; ; index++) {
+            const mb64_child_model_dependency_t *dependency =
+                mb64_object_child_model_dependency(type, index);
+            if (dependency == NULL) {
+                break;
+            }
+            switch (dependency->model) {
+                case MB64_CHILD_MODEL_BOWLING_BALL:
+                    if (obj_has_behavior((struct Object *)obj, bhvSnufitBalls) &&
+                        mb64_object_uses_extended_model(obj, E_MODEL_BOWLING_BALL)) {
+                        return true;
+                    }
+                    break;
+                case MB64_CHILD_MODEL_SPINY_BALL:
+                    if (obj_has_behavior((struct Object *)obj, bhvSpiny) &&
+                        mb64_object_uses_extended_model(obj, E_MODEL_SPINY_BALL)) {
+                        return true;
+                    }
+                    break;
+                case MB64_CHILD_MODEL_WIGGLER_BODY:
+                    if (obj_has_behavior((struct Object *)obj, bhvWigglerBody) &&
+                        mb64_object_uses_extended_model(obj, E_MODEL_WIGGLER_BODY)) {
+                        return true;
+                    }
+                    break;
+                case MB64_CHILD_MODEL_MR_I_IRIS:
+                    if (obj_has_behavior((struct Object *)obj, bhvMrIBody) &&
+                        mb64_object_uses_extended_model(obj, E_MODEL_MR_I_IRIS)) {
+                        return true;
+                    }
+                    break;
+                case MB64_CHILD_MODEL_NONE:
+                default:
+                    break;
+            }
+        }
+    }
+    return false;
+}
+
 static bool mb64_object_is_owned_dynamic_child(const struct Object *obj) {
     if (!mb64_object_has_tracked_mb64_ancestor(obj)) {
         return false;
     }
-    return obj_has_behavior((struct Object *)obj, bhvMb64PokeyBodyPart) ||
+    return mb64_object_matches_declared_child_dependency(obj) ||
+           obj_has_behavior((struct Object *)obj, bhvMb64PokeyBodyPart) ||
            obj_has_behavior((struct Object *)obj, bhvMrIBody) ||
            obj_has_behavior((struct Object *)obj, bhvLllRotatingHexFlame) ||
            obj_has_behavior((struct Object *)obj, bhvMb64FlamethrowerFlame) ||
@@ -9097,6 +9195,13 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
             mb64_log_object_binding(src, adapter, "unsupported", MODEL_NONE, NULL);
             unsupported[src->type]++;
             unsupportedCount++;
+            continue;
+        }
+        if (!mb64_prepare_child_models_for_type(src->type)) {
+            mb64_log_object_binding(src, adapter, "child_model_unavailable", MODEL_NONE, NULL);
+            printf("[MB64_OBJECTS] child_model_unavailable type=%u name=%s grid=(%u,%u,%u)\n",
+                   src->type, name, src->x, src->y, src->z);
+            failed++;
             continue;
         }
         if (sSpawnedObjectCount >= MB64_OBJECT_LIMIT) {

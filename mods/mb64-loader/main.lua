@@ -85,7 +85,7 @@ local gE2eHudEnabled = mb64_get_env("MB64_E2E_BUILD_ID") ~= nil
     or gE2eFocusObjects ~= nil
 local gE2eCleanVisualHud = mb64_get_env("MB64_E2E_CLEAN_VISUAL_HUD") == "1"
     or (mb64_get_env("MB64_E2E_STATE_FILE") ~= nil and mb64_get_env("MB64_E2E_KEEP_LOADER_HUD") ~= "1")
-local gShowDebugHud = mb64_get_env("MB64_DEBUG_HUD") == "1" or (gE2eHudEnabled and not gE2eCleanVisualHud)
+local gShowDebugHud = gE2eHudEnabled and not gE2eCleanVisualHud
 local function env_truthy(value)
     if value == nil then return false end
     local normalized = tostring(value):lower():gsub("^%s+", ""):gsub("%s+$", "")
@@ -93,7 +93,7 @@ local function env_truthy(value)
 end
 
 local function debug_overlay_metrics(value)
-    local metrics = { pos = false, coll = false, perf = false }
+    local metrics = { pos = false, coll = false, perf = false, obj = false }
     if not env_truthy(value) then return metrics end
     local normalized = tostring(value):lower():gsub("^%s+", ""):gsub("%s+$", "")
     if normalized == "1" or normalized == "true" then
@@ -110,9 +110,6 @@ local function debug_overlay_metrics(value)
 end
 
 local gDebugOverlayMetrics = debug_overlay_metrics(mb64_get_env("MB64_DEBUG_OVERLAY"))
-if env_truthy(mb64_get_env("MB64_PERF_HUD")) then
-    gDebugOverlayMetrics.perf = true
-end
 local gCompactOverlay = {
     enabled = gDebugOverlayMetrics.pos or gDebugOverlayMetrics.coll or gDebugOverlayMetrics.perf,
     metrics = gDebugOverlayMetrics,
@@ -127,8 +124,8 @@ local gCompactOverlay = {
     columnGap = 4,
     measuredWidth = 0,
 }
-local gCollisionDebug = mb64_get_env("MB64_COLLISION_DEBUG") == "1" or gDebugOverlayMetrics.coll
-local gObjectDebug = mb64_get_env("MB64_OBJECT_DEBUG") == "1"
+local gCollisionDebug = gDebugOverlayMetrics.coll
+local gObjectDebug = gDebugOverlayMetrics.obj
 local gStarTrackerEnabled = mod_storage_load_bool ~= nil and mod_storage_load_bool("star_tracker_enabled", true) or true
 local gStarTrackerSortByCompletion = mod_storage_load_bool ~= nil and mod_storage_load_bool("star_tracker_sort_by_completion", false) or false
 local gForceHostLevelDownload = mb64_get_env("MB64_FORCE_HOST_LEVEL_DOWNLOAD") == "1"
@@ -227,6 +224,8 @@ local function register_mb64_music()
         -- Forever Forest only selects instruments 0, 3, 4, 7, and 12; those
         -- definitions and envelopes match MB64's source bank 0x25 exactly.
         MB64_FOREVER_FOREST = 0x25,
+        -- MB64 and CoopDx's bank 0x19 definitions are semantically identical.
+        MB64_RED_HOT_RESERVOIR = 0x19,
     }
     local sequence = {
         FARM = 0x25,
@@ -237,6 +236,7 @@ local function register_mb64_music()
         BK_BUBBLEGLOOP_SWAMP = 0x37,
         PM_FOREVER_FOREST = 0x72,
         SPM_LINELAND_ROAD = 0x67,
+        RED_HOT_RESERVOIR = 0x28,
     }
     local music = {
         HAZY_MAZE_CAVE = { seq = SEQ_LEVEL_UNDERGROUND, bank = bank.LEVEL_UNDERGROUND, volume = 85, file = "0C_level_underground" },
@@ -248,6 +248,7 @@ local function register_mb64_music()
         BUBBLEGLOOP_SWAMP = { seq = sequence.BK_BUBBLEGLOOP_SWAMP, bank = bank.MB64_BUBBLEGLOOP_SWAMP, volume = 80, file = "37_bk_bubblegloop_swamp" },
         FOREVER_FOREST = { seq = sequence.PM_FOREVER_FOREST, bank = bank.MB64_FOREVER_FOREST, volume = 80, file = "72_pm_forever_forest" },
         LINELAND_ROAD = { seq = sequence.SPM_LINELAND_ROAD, bank = bank.MB64_CUSTOM, volume = 80, file = "67_spm_lineland_road" },
+        RED_HOT_RESERVOIR = { seq = sequence.RED_HOT_RESERVOIR, bank = bank.MB64_RED_HOT_RESERVOIR, volume = 100, file = "28_redhot" },
     }
     for _, item in pairs(music) do
         smlua_audio_utils_replace_sequence(item.seq, item.bank, item.volume, item.file)
@@ -1296,6 +1297,8 @@ local function update_selector()
                     mb64_e2e_start_traversal_nudge()
                 elseif command:match("^death%-respawn%-probe") ~= nil and mb64_e2e_start_death_respawn_probe ~= nil then
                     mb64_e2e_start_death_respawn_probe()
+                elseif command:match("^lives%-game%-over%-probe") ~= nil and mb64_e2e_start_lives_game_over_probe ~= nil then
+                    mb64_e2e_start_lives_game_over_probe()
                 elseif command:match("^death%-state%-reset%-probe") ~= nil and mb64_e2e_start_death_state_reset_probe ~= nil then
                     mb64_e2e_start_death_state_reset_probe()
                 elseif command:match("^level%-fresh%-spawn%-probe") ~= nil and mb64_e2e_start_level_fresh_spawn_probe ~= nil then

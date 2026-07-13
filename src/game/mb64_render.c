@@ -25,6 +25,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <stdio.h>
 #include <math.h>
 
@@ -213,9 +214,26 @@ Gfx *geo_mb64_main(s32 callContext, struct GraphNode *node, UNUSED void *mtxf) {
 }
 
 static bool mb64_collision_debug_enabled(void) {
-    const char *value = getenv("MB64_COLLISION_DEBUG");
-    return (value != NULL && value[0] != '\0' && strcmp(value, "0") != 0) ||
-        mb64_e2e_wants_collision_debug_overlay();
+    const char *value = getenv("MB64_DEBUG_OVERLAY");
+    if (value != NULL) {
+        while (*value == ' ' || *value == '\t') { value++; }
+        if ((value[0] == '1' && (value[1] == '\0' || value[1] == ' ' || value[1] == '\t')) ||
+            strcasecmp(value, "true") == 0) {
+            return true;
+        }
+        const char *cursor = value;
+        while (*cursor != '\0') {
+            while (*cursor == ',' || *cursor == ' ' || *cursor == '\t') { cursor++; }
+            const char *token = cursor;
+            while (*cursor != '\0' && *cursor != ',') { cursor++; }
+            const char *end = cursor;
+            while (end > token && (end[-1] == ' ' || end[-1] == '\t')) { end--; }
+            if ((size_t)(end - token) == 4 && strncasecmp(token, "coll", 4) == 0) {
+                return true;
+            }
+        }
+    }
+    return mb64_e2e_wants_collision_debug_overlay();
 }
 
 static f32 mb64_debug_dist2_from_origin(f32 x, f32 y, f32 z) {

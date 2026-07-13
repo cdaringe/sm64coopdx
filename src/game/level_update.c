@@ -950,6 +950,7 @@ s16 level_trigger_warp(struct MarioState *m, s32 warpOp) {
                 break;
 
             case WARP_OP_DEATH:
+                mb64_integration_debit_life_for_death(m);
                 if (m->numLives <= 0) {
                     sDelayedWarpOp = WARP_OP_GAME_OVER;
                 }
@@ -1066,6 +1067,7 @@ void initiate_delayed_warp(void) {
         } else {
             switch (sDelayedWarpOp) {
                 case WARP_OP_GAME_OVER:
+                    mb64_integration_on_game_over(gLevelValues.entryLevel);
                     gChangeLevel = gLevelValues.entryLevel;
                     gMarioStates[0].numLives = 4;
                     gMarioStates[0].health = 0x880;
