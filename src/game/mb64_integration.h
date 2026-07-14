@@ -56,7 +56,7 @@ bool mb64_integration_reapply_spawn_after_warp(bool moveMario);
 /* Reset MB64-authored gameplay state after a same-level death respawn. */
 bool mb64_integration_reset_after_death_warp(void);
 bool mb64_integration_debit_life_for_death(struct MarioState *m);
-bool mb64_integration_death_exit_should_debit_life(void);
+bool mb64_integration_death_exit_should_debit_life(struct MarioState *m);
 void mb64_integration_on_game_over(s16 entryLevel);
 
 /* Restore Mario's level-entry condition after MB64 load/respawn paths. */
@@ -76,6 +76,10 @@ bool mb64_integration_surface_has_no_cam_collision(s16 surfaceType);
 
 /* False when MB64 source semantics intentionally omit the water-plunge upwarp. */
 bool mb64_integration_allows_water_plunge_upwarp(void);
+
+/* MB64 ledge grabs require source-parity headroom at the resolved hang point. */
+bool mb64_integration_ledge_grab_has_clearance(f32 x, f32 ledgeY, f32 z,
+                                               f32 *ceilingY);
 
 /* Transient per-loaded-level MB64 star state. */
 bool mb64_integration_star_is_collected(u8 starIndex);

@@ -10,6 +10,7 @@
  */
 
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -381,6 +382,17 @@ static struct Waypoint sMb64Trajectories[MB64_TRAJECTORY_COUNT][MB64_TRAJECTORY_
 static u32 sMb64ExclamationBoxContentSpawns = 0;
 static u8 sMb64ExclamationBoxGame = MB64_GAME_VANILLA;
 static struct Mb64ObjectSpawnDiagnostics sLastSpawnDiagnostics = { 0 };
+static struct Mb64RenderGuardDiagnostics sMb64RenderGuardDiagnostics = { 0 };
+
+struct Mb64RenderGuardAuditRecord {
+    const struct Object *object;
+    const struct Object *parent;
+    const BehaviorScript *behavior;
+    const void *modelGraph;
+};
+
+static struct Mb64RenderGuardAuditRecord sMb64RenderGuardAuditRecords[OBJECT_POOL_CAPACITY];
+static struct Mb64RenderGuardAuditRecord sMb64RenderGuardFallbackRecord;
 
 struct Mb64CachedDisplayListNode {
     const Gfx *displayList;
@@ -2414,6 +2426,19 @@ static enum ModelExtendedId mb64_child_model_extended_id(mb64_child_model_t mode
         case MB64_CHILD_MODEL_SPINY_BALL: return E_MODEL_SPINY_BALL;
         case MB64_CHILD_MODEL_WIGGLER_BODY: return E_MODEL_WIGGLER_BODY;
         case MB64_CHILD_MODEL_MR_I_IRIS: return E_MODEL_MR_I_IRIS;
+        case MB64_CHILD_MODEL_TRANSPARENT_STAR: return E_MODEL_TRANSPARENT_STAR;
+        case MB64_CHILD_MODEL_STAR: return E_MODEL_STAR;
+        case MB64_CHILD_MODEL_BULLET_BILL: return E_MODEL_BULLET_BILL;
+        case MB64_CHILD_MODEL_SMOKE: return E_MODEL_SMOKE;
+        case MB64_CHILD_MODEL_MIST: return E_MODEL_MIST;
+        case MB64_CHILD_MODEL_EXPLOSION: return E_MODEL_EXPLOSION;
+        case MB64_CHILD_MODEL_IDLE_WATER_WAVE: return E_MODEL_IDLE_WATER_WAVE;
+        case MB64_CHILD_MODEL_WHITE_PARTICLE: return E_MODEL_WHITE_PARTICLE;
+        case MB64_CHILD_MODEL_PURPLE_MARBLE: return E_MODEL_PURPLE_MARBLE;
+        case MB64_CHILD_MODEL_NUMBER: return E_MODEL_NUMBER;
+        case MB64_CHILD_MODEL_SPARKLES_ANIMATION: return E_MODEL_SPARKLES_ANIMATION;
+        case MB64_CHILD_MODEL_SPARKLES: return E_MODEL_SPARKLES;
+        case MB64_CHILD_MODEL_RED_FLAME_SHADOW: return E_MODEL_RED_FLAME_SHADOW;
         case MB64_CHILD_MODEL_NONE:
         default: return E_MODEL_NONE;
     }
@@ -2427,6 +2452,9 @@ static bool mb64_prepare_child_models_for_type(u8 type) {
             return true;
         }
         const enum ModelExtendedId extId = mb64_child_model_extended_id(dependency->model);
+        if (dependency->model == MB64_CHILD_MODEL_NONE) {
+            continue;
+        }
         if (extId == E_MODEL_NONE) {
             return false;
         }
@@ -2966,8 +2994,9 @@ static void mb64_apply_timed_block_visual(struct Object *obj, bool showOnModel) 
         return;
     }
     obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
-        showOnModel ? (Gfx *) onoffblock1_000_displaylist_mesh_layer_1 :
-            (Gfx *) onoffblock2_000_displaylist_mesh_layer_1,
+        showOnModel
+            ? (Gfx *) onoffblock1_000_displaylist_mesh_layer_1_mat_override_yellowblock_1
+            : (Gfx *) onoffblock2_000_displaylist_mesh_layer_1_mat_override_yellowblock_1,
         LAYER_OPAQUE);
     obj->oAnimState = showOnModel ? 2 : 3;
     obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
@@ -3004,18 +3033,12 @@ static void mb64_apply_breakable_box_visual(struct Object *obj) {
 }
 
 static void mb64_apply_timed_box_visual(struct Object *obj) {
-    if (obj == NULL ||
-        mb64_object_display_for_type(obj->oMb64AuthoredType) !=
-            MB64_OBJECT_DISPLAY_TIMED_BOX) {
+    if (obj == NULL || obj->oMb64AuthoredType != MB64_OBJECT_TYPE_TIMED_BOX ||
+        mb64_object_display_spec_for_type(obj->oMb64AuthoredType).runtime !=
+            MB64_OBJECT_DISPLAY_DEFAULT) {
         return;
     }
-    obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
-        timedbox_hollowbox_mesh_layer_4,
-        LAYER_ALPHA);
-    obj->collisionData = (Collision *) segmented_to_virtual(sMb64BreakableBoxCollision);
-    obj->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
-    obj->oCollisionDistance = MB64_TILE_SCALE_F;
-    obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    mb64_apply_breakable_box_visual(obj);
 }
 
 static void mb64_refresh_authored_breakable_box_small_visual(struct Object *obj) {
@@ -3036,10 +3059,29 @@ int mb64_objects_uses_cork_box_visual(const struct Object *obj) {
 }
 
 int mb64_objects_uses_timed_box_visual(const struct Object *obj) {
-    return obj != NULL &&
+    return obj != NULL && obj->oMb64AuthoredType == MB64_OBJECT_TYPE_TIMED_BOX &&
+        mb64_objects_uses_cork_box_visual(obj);
+}
+
+int mb64_objects_uses_timed_box_preview_visual(const struct Object *obj) {
+    return obj != NULL && obj->oMb64AuthoredType == MB64_OBJECT_TYPE_TIMED_BOX &&
         obj->header.gfx.sharedChild == (struct GraphNode *) mb64_cached_display_list_node(
             timedbox_hollowbox_mesh_layer_4,
             LAYER_ALPHA);
+}
+
+int mb64_objects_uses_timed_block_hollow_yellow_visual(const struct Object *obj) {
+    return obj != NULL && obj->oMb64AuthoredType == MB64_OBJECT_TYPE_TIMEDBLOCK &&
+        obj->header.gfx.sharedChild == (struct GraphNode *) mb64_cached_display_list_node(
+            onoffblock1_000_displaylist_mesh_layer_1_mat_override_yellowblock_1,
+            LAYER_OPAQUE);
+}
+
+int mb64_objects_uses_timed_block_solid_yellow_visual(const struct Object *obj) {
+    return obj != NULL && obj->oMb64AuthoredType == MB64_OBJECT_TYPE_TIMEDBLOCK &&
+        obj->header.gfx.sharedChild == (struct GraphNode *) mb64_cached_display_list_node(
+            onoffblock2_000_displaylist_mesh_layer_1_mat_override_yellowblock_1,
+            LAYER_OPAQUE);
 }
 
 static void mb64_apply_exclamation_box_visual(struct Object *obj) {
@@ -6669,7 +6711,7 @@ static void mb64_hidden_breakable_box_actions(void) {
     mb64_apply_timed_box_visual(obj);
     mb64_apply_breakable_box_hitbox_spec();
     obj_set_hitbox(obj, &sMb64BreakableBoxHitbox);
-    if (obj->oAction == 0) {
+    if (obj->oAction == MB64_TIMED_BOX_ACTION_HIDDEN) {
         cur_obj_disable_rendering();
         cur_obj_become_intangible();
         if (obj->oTimer == 0) {
@@ -6683,11 +6725,11 @@ static void mb64_hidden_breakable_box_actions(void) {
             cur_obj_enable_rendering();
             cur_obj_unhide();
         }
-    } else if (obj->oAction == 1) {
+    } else if (obj->oAction == MB64_TIMED_BOX_ACTION_ACTIVE) {
         const int hiddenBoxTimer = mb64_floor_switch_hidden_box_timer(doubleTime) - obj->oTimer;
         cur_obj_become_tangible();
         if (mb64_floor_switch_should_timeout(obj->oTimer, doubleTime)) {
-            obj->oAction = 0;
+            obj->oAction = MB64_TIMED_BOX_ACTION_HIDDEN;
         } else if (mb64_hidden_box_should_blink(hiddenBoxTimer)) {
             cur_obj_disable_rendering();
         } else {
@@ -6705,7 +6747,7 @@ static void mb64_hidden_breakable_box_actions(void) {
         cur_obj_disable_rendering();
         obj->oInteractStatus = 0;
         if ((floorSwitch = obj->oHiddenObjectUnkF4) != NULL && floorSwitch->oAction == PURPLE_SWITCH_IDLE) {
-            obj->oAction = 0;
+            obj->oAction = MB64_TIMED_BOX_ACTION_HIDDEN;
         }
     }
 }
@@ -6877,6 +6919,9 @@ void mb64_objects_free(void) {
     sMb64ConveyorTexscrollMaxTc = 0;
     sMb64ConveyorTexscrollChanges = 0;
     sMb64ConveyorTexscrollInitialized = false;
+    sMb64RenderGuardDiagnostics = (struct Mb64RenderGuardDiagnostics) { 0 };
+    memset(sMb64RenderGuardAuditRecords, 0, sizeof(sMb64RenderGuardAuditRecords));
+    sMb64RenderGuardFallbackRecord = (struct Mb64RenderGuardAuditRecord) { 0 };
 }
 
 static bool mb64_objects_is_tracked_spawned_object(const struct Object *obj) {
@@ -6910,26 +6955,32 @@ static bool mb64_object_has_mb64_owned_type(const struct Object *obj) {
     }
 }
 
-static bool mb64_object_has_tracked_mb64_ancestor(const struct Object *obj) {
+static const struct Object *mb64_object_tracked_mb64_ancestor(const struct Object *obj) {
     const struct Object *parent = obj != NULL ? obj->parentObj : NULL;
 
     for (u32 depth = 0; depth < 4; depth++) {
         if (parent == NULL || parent->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
-            return false;
+            return NULL;
         }
-        if (mb64_objects_is_tracked_spawned_object(parent)) {
-            return true;
+        if (mb64_objects_is_tracked_spawned_object(parent) &&
+            parent->oMb64AuthoredType > MB64_OBJECT_TYPE_SETTINGS &&
+            parent->oMb64AuthoredType < MB64_OBJECT_TYPE_COUNT) {
+            return parent;
         }
         parent = parent->parentObj;
     }
 
-    return false;
+    return NULL;
 }
 
 static bool mb64_object_matches_declared_child_dependency(const struct Object *obj) {
     const struct Object *parent = obj != NULL ? obj->parentObj : NULL;
     for (u32 depth = 0; depth < 4 && parent != NULL; depth++, parent = parent->parentObj) {
         if (!mb64_objects_is_tracked_spawned_object(parent)) {
+            continue;
+        }
+        if (parent->oMb64AuthoredType <= MB64_OBJECT_TYPE_SETTINGS ||
+            parent->oMb64AuthoredType >= MB64_OBJECT_TYPE_COUNT) {
             continue;
         }
         const u8 type = (u8)parent->oMb64AuthoredType;
@@ -6939,42 +6990,154 @@ static bool mb64_object_matches_declared_child_dependency(const struct Object *o
             if (dependency == NULL) {
                 break;
             }
-            switch (dependency->model) {
-                case MB64_CHILD_MODEL_BOWLING_BALL:
-                    if (obj_has_behavior((struct Object *)obj, bhvSnufitBalls) &&
-                        mb64_object_uses_extended_model(obj, E_MODEL_BOWLING_BALL)) {
-                        return true;
-                    }
-                    break;
-                case MB64_CHILD_MODEL_SPINY_BALL:
-                    if (obj_has_behavior((struct Object *)obj, bhvSpiny) &&
-                        mb64_object_uses_extended_model(obj, E_MODEL_SPINY_BALL)) {
-                        return true;
-                    }
-                    break;
-                case MB64_CHILD_MODEL_WIGGLER_BODY:
-                    if (obj_has_behavior((struct Object *)obj, bhvWigglerBody) &&
-                        mb64_object_uses_extended_model(obj, E_MODEL_WIGGLER_BODY)) {
-                        return true;
-                    }
-                    break;
-                case MB64_CHILD_MODEL_MR_I_IRIS:
-                    if (obj_has_behavior((struct Object *)obj, bhvMrIBody) &&
-                        mb64_object_uses_extended_model(obj, E_MODEL_MR_I_IRIS)) {
-                        return true;
-                    }
-                    break;
-                case MB64_CHILD_MODEL_NONE:
-                default:
-                    break;
+            const enum ModelExtendedId extId = mb64_child_model_extended_id(dependency->model);
+            if (dependency->model == MB64_CHILD_MODEL_NONE &&
+                obj->header.gfx.sharedChild == NULL) {
+                return true;
             }
+            if (extId != E_MODEL_NONE && mb64_object_uses_extended_model(obj, extId)) {
+                return true;
+            }
+        }
+    }
+    for (u8 index = 0; ; index++) {
+        const mb64_child_model_dependency_t *dependency =
+            mb64_object_runtime_effect_model_dependency(index);
+        if (dependency == NULL) {
+            break;
+        }
+        const enum ModelExtendedId extId = mb64_child_model_extended_id(dependency->model);
+        if (extId != E_MODEL_NONE && mb64_object_uses_extended_model(obj, extId)) {
+            return true;
         }
     }
     return false;
 }
 
+static struct Mb64RenderGuardAuditRecord *mb64_render_guard_audit_record(
+    const struct Object *obj) {
+    const uintptr_t objectAddress = (uintptr_t)obj;
+    const uintptr_t poolStart = (uintptr_t)&gObjectPool[0];
+    const uintptr_t poolEnd = (uintptr_t)&gObjectPool[OBJECT_POOL_CAPACITY];
+    if (objectAddress >= poolStart && objectAddress < poolEnd &&
+        (objectAddress - poolStart) % sizeof(gObjectPool[0]) == 0) {
+        const size_t index = (objectAddress - poolStart) / sizeof(gObjectPool[0]);
+        return &sMb64RenderGuardAuditRecords[index];
+    }
+    return &sMb64RenderGuardFallbackRecord;
+}
+
+static void mb64_render_guard_declared_models(u8 type, char *out, size_t outSize) {
+    if (out == NULL || outSize == 0) {
+        return;
+    }
+    out[0] = '\0';
+    for (u8 index = 0; ; index++) {
+        const mb64_child_model_dependency_t *dependency =
+            mb64_object_child_model_dependency(type, index);
+        if (dependency == NULL) {
+            break;
+        }
+        const enum ModelExtendedId extId = mb64_child_model_extended_id(dependency->model);
+        const u16 resolvedModel = extId != E_MODEL_NONE
+            ? mb64_resolve_extended_model(extId)
+            : MODEL_NONE;
+        const size_t used = strlen(out);
+        if (used >= outSize - 1) {
+            break;
+        }
+        snprintf(out + used, outSize - used, "%s%s(ext=%d,resolved=%u)",
+                 used > 0 ? "," : "", mb64_child_model_name(dependency->model),
+                 (s32)extId, resolvedModel);
+    }
+    for (u8 index = 0; ; index++) {
+        const mb64_child_model_dependency_t *dependency =
+            mb64_object_runtime_effect_model_dependency(index);
+        if (dependency == NULL) {
+            break;
+        }
+        const enum ModelExtendedId extId = mb64_child_model_extended_id(dependency->model);
+        const u16 resolvedModel = mb64_resolve_extended_model(extId);
+        const size_t used = strlen(out);
+        if (used >= outSize - 1) {
+            break;
+        }
+        snprintf(out + used, outSize - used, "%s%s(ext=%d,resolved=%u)",
+                 used > 0 ? "," : "", mb64_child_model_name(dependency->model),
+                 (s32)extId, resolvedModel);
+    }
+    if (out[0] == '\0') {
+        snprintf(out, outSize, "none");
+    }
+}
+
+static void mb64_objects_audit_render_rejection(const struct Object *obj) {
+    const struct Object *parent = mb64_object_tracked_mb64_ancestor(obj);
+    if (obj == NULL || parent == NULL) {
+        return;
+    }
+
+    struct Mb64RenderGuardAuditRecord *record = mb64_render_guard_audit_record(obj);
+    if (record->object == obj && record->parent == parent &&
+        record->behavior == obj->behavior && record->modelGraph == obj->header.gfx.sharedChild) {
+        return;
+    }
+    *record = (struct Mb64RenderGuardAuditRecord) {
+        .object = obj,
+        .parent = parent,
+        .behavior = obj->behavior,
+        .modelGraph = obj->header.gfx.sharedChild,
+    };
+
+    const u8 parentType = (u8)parent->oMb64AuthoredType;
+    u32 dependencyCount = 0;
+    while (mb64_object_child_model_dependency(parentType, dependencyCount) != NULL) {
+        dependencyCount++;
+    }
+
+    const char *reason;
+    const char *action;
+    sMb64RenderGuardDiagnostics.rejectedDescendantCount++;
+    if (dependencyCount == 0) {
+        reason = "undeclared_child_dependency";
+        action = "declare_child_model_in_libmb64_catalog";
+        sMb64RenderGuardDiagnostics.undeclaredDependencyCount++;
+    } else if (obj->header.gfx.sharedChild == NULL) {
+        reason = "declared_child_missing_graph";
+        action = "fix_child_model_load_or_spawn_binding";
+        sMb64RenderGuardDiagnostics.missingGraphCount++;
+    } else {
+        reason = "declared_child_model_mismatch";
+        action = "fix_spawn_model_or_catalog_dependency";
+        sMb64RenderGuardDiagnostics.modelMismatchCount++;
+    }
+
+    const enum BehaviorId behaviorId = get_id_from_behavior(obj->behavior);
+    const char *behaviorName = get_behavior_name_from_id(behaviorId);
+    const char *parentName = parentType < MB64_OBJECT_TYPE_COUNT && sAdapters[parentType].name != NULL
+        ? sAdapters[parentType].name
+        : "unknown";
+    const u32 actualModel = obj->header.gfx.sharedChild != NULL
+        ? dynos_model_get_id_from_graph_node(obj->header.gfx.sharedChild)
+        : MODEL_NONE;
+    const enum ModelExtendedId actualExtModel = obj->header.gfx.sharedChild != NULL
+        ? smlua_model_util_id_to_ext_id((u16)actualModel)
+        : E_MODEL_NONE;
+    char declaredModels[192];
+    mb64_render_guard_declared_models(parentType, declaredModels, sizeof(declaredModels));
+
+    fprintf(stderr,
+            "[MB64_RENDER_GUARD] error=%s parent_type=%u parent_name=\"%s\" "
+            "child_behavior_id=%d child_behavior=\"%s\" child_model=%u child_ext_model=%d "
+            "declared_models=\"%s\" object=%p parent=%p action=%s\n",
+            reason, parentType, parentName, (s32)behaviorId,
+            behaviorName != NULL ? behaviorName : "unknown", actualModel, (s32)actualExtModel,
+            declaredModels, (const void *)obj, (const void *)parent, action);
+    fflush(stderr);
+}
+
 static bool mb64_object_is_owned_dynamic_child(const struct Object *obj) {
-    if (!mb64_object_has_tracked_mb64_ancestor(obj)) {
+    if (mb64_object_tracked_mb64_ancestor(obj) == NULL) {
         return false;
     }
     return mb64_object_matches_declared_child_dependency(obj) ||
@@ -6986,7 +7149,6 @@ static bool mb64_object_is_owned_dynamic_child(const struct Object *obj) {
            obj_has_behavior((struct Object *)obj, bhvCloudPart) ||
            obj_has_behavior((struct Object *)obj, bhvSpiny) ||
            obj_has_behavior((struct Object *)obj, bhvSmallPiranhaFlame) ||
-           obj_has_behavior((struct Object *)obj, bhvMb64BulletBill) ||
            mb64_object_is_star_reward_behavior((struct Object *)obj) ||
            mb64_object_is_coin_behavior((struct Object *)obj);
 }
@@ -7024,8 +7186,7 @@ int mb64_objects_is_spawned(const struct Object *obj) {
         mb64_object_is_collectible_effect(obj)) {
         return TRUE;
     }
-    if (obj_has_behavior((struct Object *)obj, bhvMb64BulletBill) ||
-        mb64_object_is_owned_dynamic_child(obj)) {
+    if (mb64_object_is_owned_dynamic_child(obj)) {
         return TRUE;
     }
     if (mb64_objects_is_tracked_spawned_object(obj)) {
@@ -7040,8 +7201,12 @@ int mb64_objects_is_render_allowed(const struct Object *obj) {
     }
 
     // The player bubble is an engine-owned attachment, not an MB64-authored object.
-    return mb64_objects_is_spawned(obj) ||
-           obj_has_behavior((struct Object *)obj, bhvBubblePlayer);
+    const bool allowed = mb64_objects_is_spawned(obj) ||
+                         obj_has_behavior((struct Object *)obj, bhvBubblePlayer);
+    if (!allowed) {
+        mb64_objects_audit_render_rejection(obj);
+    }
+    return allowed;
 }
 
 static const char *mb64_object_debug_name(const struct Object *obj) {
@@ -7483,6 +7648,13 @@ void mb64_objects_get_spawn_diagnostics(struct Mb64ObjectSpawnDiagnostics *diag)
     diag->missingRemovedSyncIdsPending = sMb64MissingRemovedSyncIdCount;
     diag->missingRemovedSyncIdsApplied = sMb64MissingRemovedSyncIdsApplied;
     diag->missingRemovedSyncRedCoinsCollected = sMb64MissingRemovedSyncRedCoinsCollected;
+}
+
+void mb64_objects_get_render_guard_diagnostics(struct Mb64RenderGuardDiagnostics *diag) {
+    if (diag == NULL) {
+        return;
+    }
+    *diag = sMb64RenderGuardDiagnostics;
 }
 
 struct Object *mb64_objects_find_nearest_pokey(f32 x, f32 y, f32 z) {

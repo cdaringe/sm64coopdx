@@ -16,6 +16,7 @@
 #include <time.h>
 #include "mb64.h"
 #include "mb64_integration.h"
+#include "mb64_life_debit.h"
 #include "mb64_render.h"
 #include "mb64_collision.h"
 #include "mb64_objects.h"
@@ -69,6 +70,7 @@ static u64 sMb64AreaUpdateUsTotal = 0;
 static u64 sMb64ObjectVisualsUsTotal = 0;
 static u64 sMb64E2eUsTotal = 0;
 static u64 sMb64RenderPrepareUsTotal = 0;
+static Mb64DeathLifeDebit sMb64DeathLifeDebit = { 0 };
 
 static void mb64_integration_prepare_mario_for_fresh_spawn(void) {
     if (gMarioState == NULL) {
@@ -759,20 +761,25 @@ bool mb64_integration_reset_after_death_warp(void) {
 }
 
 bool mb64_integration_debit_life_for_death(struct MarioState *m) {
-    if (!mb64_integration_is_active() || m == NULL || m->playerIndex != 0) {
+    if (m == NULL) {
         return false;
     }
-    if (m->numLives > 0) {
-        m->numLives--;
-    }
-    return true;
+    return mb64_death_life_debit_begin(&sMb64DeathLifeDebit,
+                                       mb64_integration_is_active(),
+                                       m->playerIndex,
+                                       &m->numLives);
 }
 
-bool mb64_integration_death_exit_should_debit_life(void) {
-    return !mb64_integration_is_active();
+bool mb64_integration_death_exit_should_debit_life(struct MarioState *m) {
+    if (m == NULL) {
+        return true;
+    }
+    return mb64_death_life_debit_should_apply_exit(&sMb64DeathLifeDebit,
+                                                    m->playerIndex);
 }
 
 void mb64_integration_on_game_over(s16 entryLevel) {
+    mb64_death_life_debit_reset(&sMb64DeathLifeDebit);
     if (!mb64_integration_is_active()) {
         return;
     }
@@ -804,6 +811,23 @@ bool mb64_integration_surface_has_no_cam_collision(s16 surfaceType) {
 
 bool mb64_integration_allows_water_plunge_upwarp(void) {
     return !mb64_integration_is_active();
+}
+
+bool mb64_integration_ledge_grab_has_clearance(f32 x, f32 ledgeY, f32 z,
+                                               f32 *ceilingY) {
+    const mb64_ledge_grab_config_t *config = mb64_ledge_grab_config();
+    struct Surface *ceiling = NULL;
+    f32 height;
+
+    if (!mb64_integration_is_active()) {
+        return true;
+    }
+
+    height = find_ceil(x, ledgeY + config->ceiling_probe_offset_y, z, &ceiling);
+    if (ceilingY != NULL) {
+        *ceilingY = height;
+    }
+    return !mb64_ledge_grab_blocked_by_ceiling(ceiling != NULL, ledgeY, height);
 }
 
 bool mb64_integration_level_bounds(f32 *min, f32 *max) {

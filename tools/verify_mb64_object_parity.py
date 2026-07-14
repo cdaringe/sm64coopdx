@@ -755,34 +755,57 @@ def guarded_adapter_source(path: Path) -> str:
 def validate_child_model_dependencies(coop_adapter: Path) -> list[str]:
     coop_root = coop_adapter.parent.parent.parent
     manifest_path = coop_root / "lib" / "mb64" / "mb64_object_types.h"
-    snufit_path = coop_root / "src" / "game" / "behaviors" / "snufit.inc.c"
     failures: list[str] = []
-    if not manifest_path.exists() or not snufit_path.exists():
-        return ["MB64 child-model dependency inputs are missing"]
+    if not manifest_path.exists():
+        return ["MB64 child-model dependency catalog is missing"]
     manifest = manifest_path.read_text()
-    snufit = snufit_path.read_text()
     adapter = coop_adapter.read_text()
-    required_manifest = (
-        "MB64_OBJECT_TYPE_SNUFIT",
-        "MB64_CHILD_MODEL_BOWLING_BALL",
-        "mb64_object_child_model_dependency",
+
+    enum_match = re.search(
+        r"typedef\s+enum\s*\{(?P<body>.*?)\}\s*mb64_child_model_t\s*;",
+        manifest,
+        re.DOTALL,
     )
-    for token in required_manifest:
-        if token not in manifest:
-            failures.append(f"Snufit child-model manifest missing {token}")
+    if enum_match is None:
+        return ["MB64 child-model dependency catalog has no mb64_child_model_t enum"]
+    child_models = set(re.findall(r"\b(MB64_CHILD_MODEL_[A-Z0-9_]+)\b", enum_match.group("body")))
+    child_models.discard("MB64_CHILD_MODEL_NONE")
+    dependencies = set(
+        re.findall(r"\{\s*(MB64_CHILD_MODEL_[A-Z0-9_]+)\s*,\s*[01]\s*\}", manifest)
+    )
+    dependencies.discard("MB64_CHILD_MODEL_NONE")
+    mapped_models = set(
+        re.findall(
+            r"case\s+(MB64_CHILD_MODEL_[A-Z0-9_]+)\s*:\s*return\s+E_MODEL_[A-Z0-9_]+\s*;",
+            adapter,
+        )
+    )
+    named_models = set(
+        re.findall(
+            r"case\s+(MB64_CHILD_MODEL_[A-Z0-9_]+)\s*:\s*return\s+\"[a-z0-9_]+\"\s*;",
+            manifest,
+        )
+    )
+    for dependency in sorted(dependencies):
+        if dependency not in child_models:
+            failures.append(f"child-model dependency uses undeclared catalog model {dependency}")
+        if dependency not in mapped_models:
+            failures.append(f"child-model dependency has no CoopDx model binding: {dependency}")
+        if dependency not in named_models:
+            failures.append(f"child-model dependency has no diagnostic name: {dependency}")
+    for child_model in sorted(child_models - dependencies):
+        failures.append(f"child-model catalog entry is never declared by an object: {child_model}")
+
     for token in (
-        "mb64_objects_snufit_projectile_model(o, MODEL_BOWLING_BALL)",
-        "spawn_object_relative(0, 0, -20, 40, o, bulletModel, bhvSnufitBalls)",
-        "u32 models[] = { bulletModel }",
-    ):
-        if token not in snufit:
-            failures.append(f"Snufit child-model runtime binding missing {token}")
-    for token in (
-        "mb64_object_child_model_dependency(MB64_OBJECT_TYPE_SNUFIT, 0)",
-        "mb64_resolve_extended_model(E_MODEL_BOWLING_BALL)",
+        "mb64_prepare_child_models_for_type(src->type)",
+        "mb64_child_model_extended_id(dependency->model)",
+        "mb64_object_matches_declared_child_dependency(obj)",
+        "mb64_objects_audit_render_rejection(obj)",
+        "mb64_objects_get_render_guard_diagnostics",
+        "[MB64_RENDER_GUARD] error=%s",
     ):
         if token not in adapter:
-            failures.append(f"Snufit child-model adapter missing {token}")
+            failures.append(f"MB64 child-model runtime audit missing {token}")
     return failures
 
 

@@ -113,6 +113,7 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     const mb64_obj_t *firstNoteblock = NULL;
     const mb64_obj_t *firstConveyor = NULL;
     const mb64_obj_t *firstTimedBlock = NULL;
+    const mb64_obj_t *calescentSwitchTimedBlock = NULL;
     const mb64_obj_t *firstTimedBox = NULL;
     const mb64_obj_t *chateauNearTimedBox = NULL;
     const mb64_obj_t *firstRfbox = NULL;
@@ -264,6 +265,16 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         if (obj->type == MB64_OBJECT_TYPE_TIMEDBLOCK && firstTimedBlock == NULL) {
             firstTimedBlock = obj;
         }
+        if (obj->type == MB64_OBJECT_TYPE_TIMEDBLOCK && calescentSwitchTimedBlock == NULL) {
+            for (u32 j = 0; j < level->header.object_count; j++) {
+                const mb64_obj_t *other = &level->objects[j];
+                if (other->type == MB64_OBJECT_TYPE_PURPLE_SWITCH &&
+                    other->x == obj->x && other->y == obj->y && other->z == obj->z) {
+                    calescentSwitchTimedBlock = obj;
+                    break;
+                }
+            }
+        }
         if (obj->type == MB64_OBJECT_TYPE_TIMED_BOX && firstTimedBox == NULL) {
             firstTimedBox = obj;
         }
@@ -414,6 +425,11 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     }
     if (target != NULL && strcmp(target, "purple_switch_hidden_box") == 0) {
         return firstTimedBox;
+    }
+    if (target != NULL &&
+        (strcmp(target, "calescent_timed_box_before") == 0 ||
+         strcmp(target, "calescent_timed_box_after") == 0)) {
+        return calescentSwitchTimedBlock != NULL ? calescentSwitchTimedBlock : firstTimedBlock;
     }
     if (target != NULL && strcmp(target, "chateau_on_off_block") == 0) {
         return chateauOnOffCapBlock != NULL ? chateauOnOffCapBlock : firstOnOffBlock;

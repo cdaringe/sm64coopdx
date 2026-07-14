@@ -148,6 +148,23 @@ void bhv_mb64_fire_spinner_loop(void);
 #define MB64_E2E_REPORTED_POLE_Y -6536.147f
 #define MB64_E2E_BULLY_STALLED_BACK_UP_TIMER 16
 #define MB64_E2E_BULLY_KNOCKBACK_RECOVERY_FRAMES 18
+#define MB64_E2E_TIMED_BOX_LEGACY_TARGET "purple_switch_hidden_box"
+#define MB64_E2E_TIMED_BOX_BEFORE_TARGET "calescent_timed_box_before"
+#define MB64_E2E_TIMED_BOX_AFTER_TARGET "calescent_timed_box_after"
+#define MB64_E2E_TIMED_BOX_STAGE_X_OFFSET -320.0f
+#define MB64_E2E_TIMED_BOX_STAGE_Y_OFFSET 5000.0f
+#define MB64_E2E_TIMED_BOX_STAGE_Z_OFFSET -480.0f
+#define MB64_E2E_TIMED_BOX_CORK_X_OFFSET 300.0f
+#define MB64_E2E_TIMED_BOX_CORK_Y_OFFSET 0.0f
+#define MB64_E2E_TIMED_BOX_CORK_Z_OFFSET -235.0f
+#define MB64_E2E_TIMED_BOX_CAMERA_X_OFFSET 600.0f
+#define MB64_E2E_TIMED_BOX_CAMERA_Y_OFFSET 320.0f
+#define MB64_E2E_TIMED_BOX_CAMERA_Z_OFFSET 760.0f
+#define MB64_E2E_TIMED_BOX_CAMERA_FOV 40.0f
+#define MB64_E2E_TIMED_BOX_ACTIVE_TIMER 10
+#define MB64_E2E_TIMED_BOX_PROOF_NONE -1
+#define MB64_E2E_TIMED_BOX_PROOF_BEFORE 0
+#define MB64_E2E_TIMED_BOX_PROOF_AFTER 1
 #define MB64_E2E_SHOWRUNNER_CHILD_PROBE_FRAMES 230
 #define MB64_E2E_SECRET_STAR_VISUAL_HOLD_FRAMES 240
 #define MB64_E2E_DEATH_BUBBLE_VISUAL_HOLD_FRAMES 900
@@ -352,6 +369,7 @@ static s32 sMb64E2eLivesGameOverProbePassed = -1;
 static s32 sMb64E2eLivesGameOverProbeLivesBefore = -1;
 static s32 sMb64E2eLivesGameOverProbeLivesAfter = -1;
 static s32 sMb64E2eLivesGameOverProbeEntryLevel = -1;
+static bool sMb64E2eForceStateWrite = false;
 static s32 sMb64E2eDeathStateResetProbePassed = -1;
 static s32 sMb64E2eDeathStateResetProbeFrames = 0;
 static s32 sMb64E2eDeathStateResetProbePhase = 0;
@@ -604,6 +622,13 @@ static f32 sMb64E2eBansheeBoxesProbeMaxContactGap = 0.0f;
 static struct Object *sMb64E2eFocusLiveBansheeBox = NULL;
 static struct Object *sMb64E2eFocusLiveBansheePlatform = NULL;
 static Vec3f sMb64E2eBansheeStackStagePoint = { 0.0f, 0.0f, 0.0f };
+static s32 sMb64E2eBansheeLedgeProbePassed = -1;
+static s32 sMb64E2eBansheeLedgeProbeAuthoredPlatforms = 0;
+static s32 sMb64E2eBansheeLedgeProbeBlockedPlatforms = 0;
+static s32 sMb64E2eBansheeLedgeProbeLivePlatform = 0;
+static f32 sMb64E2eBansheeLedgeProbeMaxGap = 0.0f;
+static struct Object *sMb64E2eFocusLiveBansheeLedgePlatform = NULL;
+static Vec3f sMb64E2eBansheeLedgeStagePoint = { 0.0f, 0.0f, 0.0f };
 static s32 sMb64E2eRedCoinUiProbePassed = -1;
 static s32 sMb64E2eRedCoinUiProbeFrames = 0;
 static s32 sMb64E2eRedCoinUiProbeAuthoredRedCoins = 0;
@@ -1074,6 +1099,9 @@ static void mb64_e2e_hold_moneybag_hidden_for_focus(struct Object *coin);
 static void mb64_e2e_hold_moneybag_revealed_for_focus(struct Object *moneybag);
 static void mb64_e2e_move_object_graph_node_to_tail(struct Object *obj);
 static void mb64_e2e_hold_focused_lakitu(void);
+static bool mb64_e2e_is_timed_box_focus(void);
+static bool mb64_e2e_is_timed_box_before_focus(void);
+static void mb64_e2e_hold_focused_timed_box(void);
 static bool mb64_e2e_is_lakitu_cloud_family(struct Object *obj, struct Object *lakitu);
 static struct Object *mb64_e2e_find_lakitu_cloud_root(struct Object *lakitu);
 static s32 mb64_e2e_count_lakitu_clouds(struct Object *lakitu);
@@ -1265,12 +1293,14 @@ void mb64_e2e_start_lives_game_over_probe(void) {
         sMb64E2eLivesGameOverProbePassed = 0;
         return;
     }
-    mb64_e2e_restore_mario_state();
+    if (!mb64_e2e_probe_death_plane()) {
+        sMb64E2eLivesGameOverProbePassed = 0;
+        return;
+    }
+    mb64_e2e_mark_runtime_proof_target("lives_game_over");
     gMarioState->numLives = sMb64E2eLivesGameOverProbeLivesBefore;
-    sDelayedWarpOp = WARP_OP_NONE;
-    level_trigger_warp(gMarioState, WARP_OP_DEATH);
-    printf("[MB64_E2E] lives game over probe started lives=%d delayed=%d\n",
-           gMarioState->numLives, sDelayedWarpOp);
+    printf("[MB64_E2E] lives game over probe started lives=%d\n",
+           gMarioState->numLives);
 }
 
 void mb64_e2e_note_game_over_exit(short entryLevel) {
@@ -1283,7 +1313,9 @@ void mb64_e2e_note_game_over_exit(short entryLevel) {
         sMb64E2eLivesGameOverProbeLivesBefore == 1 &&
         sMb64E2eLivesGameOverProbeLivesAfter == 0 &&
         entryLevel == (short)gLevelValues.entryLevel;
+    sMb64E2eForceStateWrite = true;
     mb64_e2e_write_state();
+    sMb64E2eForceStateWrite = false;
 }
 
 static void mb64_e2e_mark_death_state_reset_target(void) {
@@ -1818,6 +1850,9 @@ static struct Object *sMb64E2eFocusLiveFireSpitterObject = NULL;
 static struct Object *sMb64E2eFocusLiveFireSpitterFlame = NULL;
 static struct Object *sMb64E2eFocusLiveCoinObject = NULL;
 static struct Object *sMb64E2eFocusLiveMoneybagObject = NULL;
+static struct Object *sMb64E2eFocusLiveTimedBoxObject = NULL;
+static struct Object *sMb64E2eFocusLiveTimedBlockObject = NULL;
+static struct Object *sMb64E2eFocusLiveTimedBoxSwitch = NULL;
 static struct Object *sMb64E2eFocusLiveStarObject = NULL;
 static struct Object *sMb64E2eFocusLiveMrIObject = NULL;
 static struct Object *sMb64E2eFocusLiveMrIIris = NULL;
@@ -2445,7 +2480,7 @@ void mb64_e2e_write_state(void) {
         if (stateY < sMinY) { sMinY = stateY; }
         if (stateY > sMaxY) { sMaxY = stateY; }
     }
-    if ((sFrameSkip++ % 5) != 0) { return; }
+    if (!sMb64E2eForceStateWrite && (sFrameSkip++ % 5) != 0) { return; }
 
     struct Mb64ObjectNetworkDiagnostics objectDiag;
     mb64_objects_get_network_diagnostics(&objectDiag);
@@ -2453,6 +2488,8 @@ void mb64_e2e_write_state(void) {
     mb64_network_get_diagnostics(&networkDiag);
     struct Mb64ObjectSpawnDiagnostics spawnDiag;
     mb64_objects_get_spawn_diagnostics(&spawnDiag);
+    struct Mb64RenderGuardDiagnostics renderGuardDiag;
+    mb64_objects_get_render_guard_diagnostics(&renderGuardDiag);
     const struct Mb64ObjectNetworkDiagnosticCount *bullyDiag =
         mb64_objects_network_diagnostic(&objectDiag, MB64_OBJECT_NETWORK_DIAG_BULLY);
     const struct Mb64ObjectNetworkDiagnosticCount *thwompDiag =
@@ -3297,6 +3334,10 @@ void mb64_e2e_write_state(void) {
             "mb64_missing_removed_sync_ids_applied %u\n"
             "mb64_missing_removed_red_coins_collected %u\n"
             "mb64_error_model_objects %d\n"
+            "mb64_render_guard_rejected_descendants %u\n"
+            "mb64_render_guard_undeclared_dependencies %u\n"
+            "mb64_render_guard_model_mismatches %u\n"
+            "mb64_render_guard_missing_graphs %u\n"
             "mb64_dynamic_objects %u\n"
             "mb64_dynamic_objects_synced %u\n"
             "mb64_bullies %u\n"
@@ -4045,6 +4086,10 @@ void mb64_e2e_write_state(void) {
             spawnDiag.missingRemovedSyncIdsApplied,
             spawnDiag.missingRemovedSyncRedCoinsCollected,
             errorModelObjects,
+            renderGuardDiag.rejectedDescendantCount,
+            renderGuardDiag.undeclaredDependencyCount,
+            renderGuardDiag.modelMismatchCount,
+            renderGuardDiag.missingGraphCount,
             objectDiag.liveDynamicObjectCount,
             objectDiag.syncedDynamicObjectCount,
             bullyDiag->liveObjectCount,
@@ -4293,6 +4338,58 @@ void mb64_e2e_write_state(void) {
             sMb64E2eThwompLootDeathTriggered,
             sMb64E2eThwompLootCoinSpawned,
             sMb64E2eThwompLootCoinDrawable);
+    const bool hasFocusedTimedBlock = sMb64E2eFocusLiveTimedBlockObject != NULL &&
+        sMb64E2eFocusLiveTimedBlockObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+        sMb64E2eFocusLiveTimedBlockObject->oMb64AuthoredType == MB64_OBJECT_TYPE_TIMEDBLOCK;
+    const bool hasFocusedTimedBox = sMb64E2eFocusLiveTimedBoxObject != NULL &&
+        sMb64E2eFocusLiveTimedBoxObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+        sMb64E2eFocusLiveTimedBoxObject->oMb64AuthoredType == MB64_OBJECT_TYPE_TIMED_BOX;
+    const s32 focusedTimedBoxProofState = mb64_e2e_is_timed_box_before_focus()
+        ? MB64_E2E_TIMED_BOX_PROOF_BEFORE
+        : mb64_e2e_is_timed_box_focus()
+            ? MB64_E2E_TIMED_BOX_PROOF_AFTER
+            : MB64_E2E_TIMED_BOX_PROOF_NONE;
+    fprintf(fp,
+            "focus_timed_block_state %d\n"
+            "focus_timed_block_live %d\n"
+            "focus_timed_block_action %d\n"
+            "focus_timed_block_drawable %d\n"
+            "focus_timed_block_hollow_yellow_visual %d\n"
+            "focus_timed_block_solid_yellow_visual %d\n"
+            "focus_timed_block_switch_action %d\n"
+            "focus_timed_box_cork_live %d\n"
+            "focus_timed_box_cork_action %d\n"
+            "focus_timed_box_cork_drawable %d\n"
+            "focus_timed_box_cork_tangible %d\n"
+            "focus_timed_box_cork_visual %d\n"
+            "focus_timed_block_x %.3f\n"
+            "focus_timed_block_y %.3f\n"
+            "focus_timed_block_z %.3f\n",
+            focusedTimedBoxProofState,
+            hasFocusedTimedBlock ? 1 : 0,
+            hasFocusedTimedBlock ? sMb64E2eFocusLiveTimedBlockObject->oAction : -1,
+            hasFocusedTimedBlock &&
+                (sMb64E2eFocusLiveTimedBlockObject->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
+                (sMb64E2eFocusLiveTimedBlockObject->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0 ? 1 : 0,
+            hasFocusedTimedBlock && mb64_objects_uses_timed_block_hollow_yellow_visual(
+                sMb64E2eFocusLiveTimedBlockObject) ? 1 : 0,
+            hasFocusedTimedBlock && mb64_objects_uses_timed_block_solid_yellow_visual(
+                sMb64E2eFocusLiveTimedBlockObject) ? 1 : 0,
+            sMb64E2eFocusLiveTimedBoxSwitch != NULL &&
+                sMb64E2eFocusLiveTimedBoxSwitch->activeFlags != ACTIVE_FLAG_DEACTIVATED
+                    ? sMb64E2eFocusLiveTimedBoxSwitch->oAction
+                    : -1,
+            hasFocusedTimedBox ? 1 : 0,
+            hasFocusedTimedBox ? sMb64E2eFocusLiveTimedBoxObject->oAction : -1,
+            hasFocusedTimedBox &&
+                (sMb64E2eFocusLiveTimedBoxObject->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
+                (sMb64E2eFocusLiveTimedBoxObject->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0 ? 1 : 0,
+            hasFocusedTimedBox && sMb64E2eFocusLiveTimedBoxObject->oIntangibleTimer == 0 ? 1 : 0,
+            hasFocusedTimedBox && mb64_objects_uses_timed_box_visual(
+                sMb64E2eFocusLiveTimedBoxObject) ? 1 : 0,
+            hasFocusedTimedBlock ? (double)sMb64E2eFocusLiveTimedBlockObject->oPosX : 0.0,
+            hasFocusedTimedBlock ? (double)sMb64E2eFocusLiveTimedBlockObject->oPosY : 0.0,
+            hasFocusedTimedBlock ? (double)sMb64E2eFocusLiveTimedBlockObject->oPosZ : 0.0);
     fprintf(fp,
             "focus_live_flamethrower %d\n"
             "focus_live_flamethrower_flames %d\n"
@@ -4375,7 +4472,12 @@ void mb64_e2e_write_state(void) {
             "banshee_boxes_probe_paired_stacks %d\n"
             "banshee_boxes_probe_contacted_stacks %d\n"
             "banshee_boxes_probe_supported_stacks %d\n"
-            "banshee_boxes_probe_max_contact_gap %.3f\n",
+            "banshee_boxes_probe_max_contact_gap %.3f\n"
+            "banshee_ledge_probe_passed %d\n"
+            "banshee_ledge_probe_authored_platforms %d\n"
+            "banshee_ledge_probe_blocked_platforms %d\n"
+            "banshee_ledge_probe_live_platform %d\n"
+            "banshee_ledge_probe_max_gap %.3f\n",
             sMb64E2eCalescentBullyRecoveryPassed,
             sMb64E2eCalescentBullyEnteredKnockback,
             sMb64E2eCalescentBullyExitedKnockback,
@@ -4401,7 +4503,12 @@ void mb64_e2e_write_state(void) {
             sMb64E2eBansheeBoxesProbePairedStacks,
             sMb64E2eBansheeBoxesProbeContactedStacks,
             sMb64E2eBansheeBoxesProbeSupportedStacks,
-            (double)sMb64E2eBansheeBoxesProbeMaxContactGap);
+            (double)sMb64E2eBansheeBoxesProbeMaxContactGap,
+            sMb64E2eBansheeLedgeProbePassed,
+            sMb64E2eBansheeLedgeProbeAuthoredPlatforms,
+            sMb64E2eBansheeLedgeProbeBlockedPlatforms,
+            sMb64E2eBansheeLedgeProbeLivePlatform,
+            (double)sMb64E2eBansheeLedgeProbeMaxGap);
     fclose(fp);
 }
 
@@ -4441,6 +4548,7 @@ bool mb64_e2e_collision_debug_origin(Vec3f out) {
 
 bool mb64_e2e_should_suppress_debug_hud(void) {
     return strcmp(sMb64E2eActiveTarget, "secret_star") == 0 ||
+        strcmp(sMb64E2eActiveTarget, "banshee_ledge_clearance") == 0 ||
         (sMb64E2eSecretStarProbeVisualStar != NULL &&
          sMb64E2eSecretStarProbeVisualStar->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
          sMb64E2eSecretStarProbeVisualHoldFrames > 0);
@@ -5424,6 +5532,9 @@ static void mb64_e2e_reset_runtime_proof_state(void) {
     sMb64E2eFocusLiveFireSpitterFlame = NULL;
     sMb64E2eFocusLiveCoinObject = NULL;
     sMb64E2eFocusLiveMoneybagObject = NULL;
+    sMb64E2eFocusLiveTimedBoxObject = NULL;
+    sMb64E2eFocusLiveTimedBlockObject = NULL;
+    sMb64E2eFocusLiveTimedBoxSwitch = NULL;
     sMb64E2eFocusLiveStarObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
     sMb64E2eFocusLiveBooObject = NULL;
@@ -5536,6 +5647,9 @@ static void mb64_e2e_invalidate_live_focus_after_object_respawn(void) {
     sMb64E2eFocusLiveFireSpitterFlame = NULL;
     sMb64E2eFocusLiveCoinObject = NULL;
     sMb64E2eFocusLiveMoneybagObject = NULL;
+    sMb64E2eFocusLiveTimedBoxObject = NULL;
+    sMb64E2eFocusLiveTimedBlockObject = NULL;
+    sMb64E2eFocusLiveTimedBoxSwitch = NULL;
     sMb64E2eFocusLiveStarObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
     sMb64E2eFocusLiveLakituObject = NULL;
@@ -5612,6 +5726,9 @@ void mb64_e2e_reset_focus_for_level_load(void) {
     sMb64E2eFocusLiveFireSpitterFlame = NULL;
     sMb64E2eFocusLiveCoinObject = NULL;
     sMb64E2eFocusLiveMoneybagObject = NULL;
+    sMb64E2eFocusLiveTimedBoxObject = NULL;
+    sMb64E2eFocusLiveTimedBlockObject = NULL;
+    sMb64E2eFocusLiveTimedBoxSwitch = NULL;
     sMb64E2eFocusLiveStarObject = NULL;
     sMb64E2eFocusLiveRfboxObject = NULL;
     sMb64E2eFocusLiveTreeObject = NULL;
@@ -7270,6 +7387,102 @@ static bool mb64_e2e_focus_stands_on_block(const char *target) {
     return true;
 }
 
+static bool mb64_e2e_is_timed_box_focus(void) {
+    return mb64_e2e_target_matches(sMb64E2eActiveTarget, MB64_E2E_TIMED_BOX_LEGACY_TARGET) ||
+           mb64_e2e_target_matches(sMb64E2eActiveTarget, MB64_E2E_TIMED_BOX_BEFORE_TARGET) ||
+           mb64_e2e_target_matches(sMb64E2eActiveTarget, MB64_E2E_TIMED_BOX_AFTER_TARGET);
+}
+
+static bool mb64_e2e_is_calescent_timed_box_focus(void) {
+    return mb64_e2e_target_matches(sMb64E2eActiveTarget, MB64_E2E_TIMED_BOX_BEFORE_TARGET) ||
+           mb64_e2e_target_matches(sMb64E2eActiveTarget, MB64_E2E_TIMED_BOX_AFTER_TARGET);
+}
+
+static bool mb64_e2e_is_timed_box_before_focus(void) {
+    return mb64_e2e_target_matches(sMb64E2eActiveTarget, MB64_E2E_TIMED_BOX_BEFORE_TARGET);
+}
+
+static void mb64_e2e_hold_focused_timed_box(void) {
+    struct Object *box = sMb64E2eFocusLiveTimedBoxObject;
+    struct Object *block = sMb64E2eFocusLiveTimedBlockObject;
+    struct Object *floorSwitch = sMb64E2eFocusLiveTimedBoxSwitch;
+    if (!sMb64E2eFocusActive || !mb64_e2e_is_timed_box_focus()) {
+        return;
+    }
+
+    const bool beforeActivation = mb64_e2e_is_timed_box_before_focus();
+    if (floorSwitch != NULL && floorSwitch->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+        floorSwitch->oAction = beforeActivation ? PURPLE_SWITCH_IDLE : PURPLE_SWITCH_TICKING;
+        floorSwitch->oTimer = beforeActivation ? 0 : MB64_E2E_TIMED_BOX_ACTIVE_TIMER;
+    }
+    if (mb64_e2e_is_calescent_timed_box_focus()) {
+        if (block == NULL || block->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            box == NULL || box->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+            return;
+        }
+        block->oAction = beforeActivation
+            ? MB64_TIMED_BOX_ACTION_HIDDEN
+            : MB64_TIMED_BOX_ACTION_ACTIVE;
+        block->oTimer = beforeActivation ? 0 : MB64_E2E_TIMED_BOX_ACTIVE_TIMER;
+        block->oForwardVel = 0.0f;
+        block->oVelY = 0.0f;
+        block->oDrawingDistance = 20000.0f;
+        block->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+        vec3f_set(block->header.gfx.pos, block->oPosX, block->oPosY, block->oPosZ);
+        obj_update_gfx_pos_and_angle(block);
+
+        box->oAction = beforeActivation
+            ? MB64_TIMED_BOX_ACTION_HIDDEN
+            : MB64_TIMED_BOX_ACTION_ACTIVE;
+        box->oTimer = beforeActivation ? 1 : MB64_E2E_TIMED_BOX_ACTIVE_TIMER;
+        box->oIntangibleTimer = beforeActivation ? -1 : 0;
+        box->oForwardVel = 0.0f;
+        box->oVelY = 0.0f;
+        box->oDrawingDistance = 20000.0f;
+        box->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+        vec3f_set(box->header.gfx.pos, box->oPosX, box->oPosY, box->oPosZ);
+        obj_update_gfx_pos_and_angle(box);
+
+        mb64_objects_set_e2e_visibility(block);
+        block->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+        block->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        if (floorSwitch != NULL && floorSwitch->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+            floorSwitch->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            floorSwitch->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        }
+        if (beforeActivation) {
+            box->header.gfx.node.flags &= ~GRAPH_RENDER_ACTIVE;
+            box->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        } else {
+            box->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            box->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        }
+        return;
+    }
+    if (box == NULL || box->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return;
+    }
+    box->oAction = beforeActivation
+        ? MB64_TIMED_BOX_ACTION_HIDDEN
+        : MB64_TIMED_BOX_ACTION_ACTIVE;
+    box->oTimer = beforeActivation ? 1 : MB64_E2E_TIMED_BOX_ACTIVE_TIMER;
+    box->oIntangibleTimer = beforeActivation ? -1 : 0;
+    box->oForwardVel = 0.0f;
+    box->oVelY = 0.0f;
+    box->oDrawingDistance = 20000.0f;
+    box->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+    vec3f_set(box->header.gfx.pos, box->oPosX, box->oPosY, box->oPosZ);
+    obj_update_gfx_pos_and_angle(box);
+    if (beforeActivation) {
+        box->header.gfx.node.flags &= ~GRAPH_RENDER_ACTIVE;
+        box->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+    } else {
+        box->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+        box->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        mb64_objects_set_e2e_visibility(box);
+    }
+}
+
 static void mb64_e2e_spin_camera(void) {
     Vec3f focus;
     Vec3f pos;
@@ -7281,6 +7494,7 @@ static void mb64_e2e_spin_camera(void) {
 
     if (sMb64E2eFocusActive) {
         mb64_e2e_clear_transition();
+        mb64_e2e_hold_focused_timed_box();
     }
 
     if (sMb64E2eFocusActive) {
@@ -9756,12 +9970,13 @@ static void mb64_e2e_sample_purple_switch_hidden_boxes(void) {
         if (obj->oHiddenObjectUnkF4 == switchObj) {
             sMb64E2ePurpleSwitchBoxProbeLinkedBoxes++;
         }
-        if (obj->oAction == 1 && (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0) {
+        if (obj->oAction == MB64_TIMED_BOX_ACTION_ACTIVE &&
+            (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0) {
             sMb64E2ePurpleSwitchBoxProbeVisibleBoxes++;
             if (mb64_objects_uses_cork_box_visual(obj)) {
                 sMb64E2ePurpleSwitchBoxProbeSolidCorkBoxes++;
             }
-            if (mb64_objects_uses_timed_box_visual(obj)) {
+            if (mb64_objects_uses_timed_box_preview_visual(obj)) {
                 sMb64E2ePurpleSwitchBoxProbeHollowBoxes++;
             }
         }
@@ -10655,8 +10870,8 @@ static void mb64_e2e_update_purple_switch_hidden_boxes(void) {
         sMb64E2ePurpleSwitchBoxProbeBoxes > 0 &&
         sMb64E2ePurpleSwitchBoxProbeLinkedBoxes > 0 &&
         sMb64E2ePurpleSwitchBoxProbeVisibleBoxes > 0 &&
-        sMb64E2ePurpleSwitchBoxProbeSolidCorkBoxes == 0 &&
-        sMb64E2ePurpleSwitchBoxProbeHollowBoxes == sMb64E2ePurpleSwitchBoxProbeVisibleBoxes &&
+        sMb64E2ePurpleSwitchBoxProbeSolidCorkBoxes == sMb64E2ePurpleSwitchBoxProbeVisibleBoxes &&
+        sMb64E2ePurpleSwitchBoxProbeHollowBoxes == 0 &&
         sMb64E2ePurpleSwitchBoxProbeSwitchAction == PURPLE_SWITCH_TICKING) {
         sMb64E2ePurpleSwitchBoxProbePassed = 1;
     } else if (--sMb64E2ePurpleSwitchBoxProbeFrames <= 0) {
@@ -14478,6 +14693,7 @@ static void mb64_e2e_update_death_respawn_probe(void) {
     if (sMb64E2eDeathRespawnProbeSawWarp &&
         sDelayedWarpOp == WARP_OP_NONE &&
         !gWarpTransition.isActive &&
+        gMarioState->action == ACT_IDLE &&
         sMb64E2eDeathRespawnProbeDistance <= 30.0f &&
         sMb64E2eDeathRespawnProbeLivesAfter == sMb64E2eDeathRespawnProbeLivesBefore - 1) {
         sMb64E2eDeathRespawnProbePassed = 1;
@@ -14494,8 +14710,9 @@ static void mb64_e2e_update_death_respawn_probe(void) {
     sMb64E2eDeathRespawnProbeFrames--;
     if (sMb64E2eDeathRespawnProbeFrames == 0) {
         sMb64E2eDeathRespawnProbePassed = 0;
-        printf("[MB64_E2E] death respawn probe failed saw_warp=%d distance=%.3f pos=(%.1f,%.1f,%.1f) spawn=(%.1f,%.1f,%.1f) delayed=%d transition=%d\n",
+        printf("[MB64_E2E] death respawn probe failed saw_warp=%d action=0x%x distance=%.3f pos=(%.1f,%.1f,%.1f) spawn=(%.1f,%.1f,%.1f) delayed=%d transition=%d\n",
                sMb64E2eDeathRespawnProbeSawWarp,
+               gMarioState->action,
                (double)sMb64E2eDeathRespawnProbeDistance,
                (double)gMarioState->pos[0], (double)gMarioState->pos[1], (double)gMarioState->pos[2],
                (double)spawnX, (double)spawnY, (double)spawnZ,
@@ -18823,6 +19040,109 @@ static bool mb64_e2e_focus_banshee_breakable_boxes(const char *target) {
     return true;
 }
 
+static bool mb64_e2e_focus_banshee_ledge_clearance(const char *target) {
+    if (target == NULL || strcmp(target, "banshee_ledge_clearance") != 0) {
+        return false;
+    }
+
+    const mb64_ledge_grab_config_t *ledgeConfig = mb64_ledge_grab_config();
+    struct Object *focusPlatform = NULL;
+    Vec3f focusPoint = { 0.0f, 0.0f, 0.0f };
+    sMb64E2eBansheeLedgeProbePassed = 0;
+    sMb64E2eBansheeLedgeProbeAuthoredPlatforms = 0;
+    sMb64E2eBansheeLedgeProbeBlockedPlatforms = 0;
+    sMb64E2eBansheeLedgeProbeLivePlatform = 0;
+    sMb64E2eBansheeLedgeProbeMaxGap = 0.0f;
+
+    if (gMb64Level != NULL) {
+        for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
+            const mb64_obj_t *authored = &gMb64Level->objects[i];
+            if (authored->type != MB64_OBJECT_TYPE_WOODPLAT ||
+                authored->bparam != MB64_WOODPLAT_FULL) {
+                continue;
+            }
+
+            const f32 x = mb64_e2e_grid_x(authored->x) + MB64_E2E_TILE_HALF_SCALE;
+            const f32 ledgeY = mb64_e2e_object_y(authored->y) +
+                mb64_woodplat_piece_height(authored->bparam);
+            const f32 z = mb64_e2e_grid_z(authored->z) + MB64_E2E_TILE_HALF_SCALE;
+            f32 ceilingY = 0.0f;
+            sMb64E2eBansheeLedgeProbeAuthoredPlatforms++;
+            if (mb64_integration_ledge_grab_has_clearance(x, ledgeY, z, &ceilingY)) {
+                continue;
+            }
+
+            const f32 gap = absf(ceilingY - ledgeY);
+            sMb64E2eBansheeLedgeProbeBlockedPlatforms++;
+            sMb64E2eBansheeLedgeProbeMaxGap = MAX(
+                sMb64E2eBansheeLedgeProbeMaxGap, gap);
+            if (focusPlatform == NULL) {
+                focusPlatform = mb64_objects_find_nearest_authored_type(
+                    MB64_OBJECT_TYPE_WOODPLAT,
+                    x,
+                    mb64_e2e_object_y(authored->y),
+                    z);
+                vec3f_set(focusPoint, x, ledgeY, z);
+            }
+        }
+    }
+
+    if (focusPlatform != NULL) {
+        sMb64E2eBansheeLedgeProbeLivePlatform = 1;
+        focusPlatform->oPosX = focusPoint[0];
+        focusPlatform->oPosY = focusPoint[1] -
+            mb64_woodplat_piece_height(focusPlatform->oBehParams2ndByte);
+        focusPlatform->oPosZ = focusPoint[2];
+        focusPlatform->oVelX = 0.0f;
+        focusPlatform->oVelY = 0.0f;
+        focusPlatform->oVelZ = 0.0f;
+        focusPlatform->oForwardVel = 0.0f;
+        if (focusPlatform->prevObj != NULL) {
+            obj_copy_pos(focusPlatform->prevObj, focusPlatform);
+        }
+        obj_update_gfx_pos_and_angle(focusPlatform);
+        mb64_objects_set_e2e_visibility(focusPlatform);
+        sMb64E2eFocusLiveBansheeLedgePlatform = focusPlatform;
+        vec3f_set(sMb64E2eBansheeLedgeStagePoint,
+                  focusPlatform->oPosX,
+                  focusPlatform->oPosY,
+                  focusPlatform->oPosZ);
+    }
+
+    sMb64E2eBansheeLedgeProbePassed =
+        sMb64E2eBansheeLedgeProbeAuthoredPlatforms == 6 &&
+        sMb64E2eBansheeLedgeProbeBlockedPlatforms ==
+            sMb64E2eBansheeLedgeProbeAuthoredPlatforms &&
+        sMb64E2eBansheeLedgeProbeLivePlatform == 1 &&
+        sMb64E2eBansheeLedgeProbeMaxGap <
+            ledgeConfig->minimum_ceiling_clearance ? 1 : 0;
+
+    if (sMb64E2eBansheeLedgeProbePassed) {
+        mb64_e2e_begin_enemy_focus(
+            target,
+            focusPoint[0] + MB64_E2E_TILE_HALF_SCALE,
+            focusPoint[1] - 20.0f,
+            focusPoint[2],
+            620.0f,
+            180.0f,
+            560.0f);
+        gOverrideFOV = 36.0f;
+    }
+
+    printf("[MB64_E2E] Banshee ledge clearance passed=%d authored=%d blocked=%d live=%d max_gap=%.3f threshold=%.1f focus=(%.1f,%.1f,%.1f)\n",
+           sMb64E2eBansheeLedgeProbePassed,
+           sMb64E2eBansheeLedgeProbeAuthoredPlatforms,
+           sMb64E2eBansheeLedgeProbeBlockedPlatforms,
+           sMb64E2eBansheeLedgeProbeLivePlatform,
+           (double)sMb64E2eBansheeLedgeProbeMaxGap,
+           (double)ledgeConfig->minimum_ceiling_clearance,
+           (double)focusPoint[0],
+           (double)focusPoint[1],
+           (double)focusPoint[2]);
+    fflush(stdout);
+    return true;
+}
+
 static void mb64_e2e_focus_object(void) {
     const char *target = sMb64E2eRequestedFocusTarget[0] != '\0' ? sMb64E2eRequestedFocusTarget : NULL;
     if (sMb64E2eKoopaRewardStarFocusHoldFrames > 0 &&
@@ -18866,6 +19186,7 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eFocusLiveMrIObject = NULL;
         sMb64E2eFocusLiveMrIIris = NULL;
         sMb64E2eFocusLiveThwompObject = NULL;
+        sMb64E2eFocusLiveBansheeLedgePlatform = NULL;
         sMb64E2eFocusThwompStageActive = false;
         vec3f_set(sMb64E2ePokeyStagePoint, 0.0f, 0.0f, 0.0f);
         mb64_e2e_clear_focus_tile();
@@ -18910,6 +19231,10 @@ static void mb64_e2e_focus_object(void) {
     }
 
     if (mb64_e2e_focus_banshee_breakable_boxes(target)) {
+        return;
+    }
+
+    if (mb64_e2e_focus_banshee_ledge_clearance(target)) {
         return;
     }
 
@@ -19622,38 +19947,180 @@ static void mb64_e2e_focus_object(void) {
                (double)sMb64E2eFocusCameraOffset[2]);
         return;
     }
-    if (target != NULL && strcmp(target, "purple_switch_hidden_box") == 0 &&
-        focus->type == MB64_OBJECT_TYPE_TIMED_BOX) {
+    if (target != NULL &&
+        (strcmp(target, MB64_E2E_TIMED_BOX_BEFORE_TARGET) == 0 ||
+         strcmp(target, MB64_E2E_TIMED_BOX_AFTER_TARGET) == 0) &&
+        focus->type == MB64_OBJECT_TYPE_TIMEDBLOCK) {
+        const bool beforeActivation = strcmp(target, MB64_E2E_TIMED_BOX_BEFORE_TARGET) == 0;
         const f32 authoredY = mb64_e2e_object_y(focus->y);
-        struct Object *liveBox = mb64_objects_find_nearest_authored_type(
-            MB64_OBJECT_TYPE_TIMED_BOX, focusX, authoredY, focusZ);
+        struct Object *liveBlock = sMb64E2eFocusLiveTimedBlockObject;
+        if (liveBlock == NULL || liveBlock->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            liveBlock->oMb64AuthoredType != MB64_OBJECT_TYPE_TIMEDBLOCK) {
+            liveBlock = mb64_objects_find_nearest_authored_type(
+                MB64_OBJECT_TYPE_TIMEDBLOCK, focusX, authoredY, focusZ);
+        }
+        struct Object *liveSwitch = sMb64E2eFocusLiveTimedBoxSwitch;
+        if (liveSwitch == NULL || liveSwitch->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            !obj_has_behavior(liveSwitch, bhvMb64FloorSwitchHiddenObjects)) {
+            liveSwitch = mb64_e2e_nearest_object_with_behavior(
+                bhvMb64FloorSwitchHiddenObjects, focusX, authoredY, focusZ, 4096.0f);
+        }
+        struct Object *liveBox = sMb64E2eFocusLiveTimedBoxObject;
+        if (liveBox == NULL || liveBox->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            liveBox->oMb64AuthoredType != MB64_OBJECT_TYPE_TIMED_BOX) {
+            liveBox = mb64_objects_find_nearest_authored_type(
+                MB64_OBJECT_TYPE_TIMED_BOX, focusX, authoredY, focusZ);
+        }
+        f32 stageX = focusX;
+        f32 stageY = authoredY;
+        f32 stageZ = focusZ;
+        mb64_collision_last_spawn_pos(&stageX, &stageY, &stageZ);
+        stageX += MB64_E2E_TIMED_BOX_STAGE_X_OFFSET;
+        stageY += MB64_E2E_TIMED_BOX_STAGE_Y_OFFSET;
+        stageZ += MB64_E2E_TIMED_BOX_STAGE_Z_OFFSET;
+
+        if (liveSwitch != NULL) {
+            liveSwitch->oPosX = stageX;
+            liveSwitch->oPosY = stageY;
+            liveSwitch->oPosZ = stageZ;
+            liveSwitch->oHomeX = stageX;
+            liveSwitch->oHomeY = stageY;
+            liveSwitch->oHomeZ = stageZ;
+            liveSwitch->oAction = beforeActivation ? PURPLE_SWITCH_IDLE : PURPLE_SWITCH_TICKING;
+            liveSwitch->oTimer = beforeActivation ? 0 : MB64_E2E_TIMED_BOX_ACTIVE_TIMER;
+            liveSwitch->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+            liveSwitch->oDrawingDistance = 20000.0f;
+            liveSwitch->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+            obj_update_gfx_pos_and_angle(liveSwitch);
+        }
+        if (liveBlock != NULL) {
+            liveBlock->oPosX = stageX;
+            liveBlock->oPosY = stageY;
+            liveBlock->oPosZ = stageZ;
+            liveBlock->oHomeX = stageX;
+            liveBlock->oHomeY = stageY;
+            liveBlock->oHomeZ = stageZ;
+            liveBlock->oHiddenObjectUnkF4 = liveSwitch;
+            liveBlock->oAction = beforeActivation
+                ? MB64_TIMED_BOX_ACTION_HIDDEN
+                : MB64_TIMED_BOX_ACTION_ACTIVE;
+            liveBlock->oTimer = beforeActivation ? 0 : MB64_E2E_TIMED_BOX_ACTIVE_TIMER;
+            liveBlock->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+            liveBlock->oDrawingDistance = 20000.0f;
+            liveBlock->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+            obj_update_gfx_pos_and_angle(liveBlock);
+        }
+        if (liveBox != NULL) {
+            liveBox->oPosX = stageX + MB64_E2E_TIMED_BOX_CORK_X_OFFSET;
+            liveBox->oPosY = stageY + MB64_E2E_TIMED_BOX_CORK_Y_OFFSET;
+            liveBox->oPosZ = stageZ + MB64_E2E_TIMED_BOX_CORK_Z_OFFSET;
+            liveBox->oHomeX = liveBox->oPosX;
+            liveBox->oHomeY = liveBox->oPosY;
+            liveBox->oHomeZ = liveBox->oPosZ;
+            liveBox->oHiddenObjectUnkF4 = liveSwitch;
+            liveBox->oAction = beforeActivation
+                ? MB64_TIMED_BOX_ACTION_HIDDEN
+                : MB64_TIMED_BOX_ACTION_ACTIVE;
+            liveBox->oTimer = beforeActivation ? 1 : MB64_E2E_TIMED_BOX_ACTIVE_TIMER;
+            liveBox->oIntangibleTimer = beforeActivation ? -1 : 0;
+            liveBox->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+            liveBox->oDrawingDistance = 20000.0f;
+            liveBox->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+            obj_update_gfx_pos_and_angle(liveBox);
+        }
+        sMb64E2eFocusLiveTimedBlockObject = liveBlock;
+        sMb64E2eFocusLiveTimedBoxObject = liveBox;
+        sMb64E2eFocusLiveTimedBoxSwitch = liveSwitch;
+        focusX = stageX + 80.0f;
+        focusY = stageY + 125.0f;
+        focusZ = stageZ;
+        if (liveBlock != NULL) {
+            mb64_objects_set_e2e_visibility(liveBlock);
+        }
+        if (liveSwitch != NULL) {
+            liveSwitch->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            liveSwitch->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        }
+        if (!beforeActivation && liveBox != NULL) {
+            liveBox->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            liveBox->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        }
+        vec3f_set(sMb64E2eFocusMarioPoint, focusX + 700.0f, focusY + 120.0f, focusZ + 760.0f);
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = true;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+        vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+        vec3f_set(sMb64E2eFocusCameraOffset,
+                  MB64_E2E_TIMED_BOX_CAMERA_X_OFFSET,
+                  MB64_E2E_TIMED_BOX_CAMERA_Y_OFFSET,
+                  MB64_E2E_TIMED_BOX_CAMERA_Z_OFFSET);
+        sMb64E2eForceFocusCameraOffset = true;
+        gOverrideFOV = MB64_E2E_TIMED_BOX_CAMERA_FOV;
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_e2e_schedule_focus_ack(target, 4);
+        printf("[MB64_E2E] focused Calescent timed block state=%s type=%u bparam=%u grid=(%u,%u,%u) live_block=%d live_switch=%d live_cork=%d staged=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
+               beforeActivation ? "before" : "after",
+               focus->type, focus->bparam, focus->x, focus->y, focus->z,
+               liveBlock != NULL,
+               liveSwitch != NULL,
+               liveBox != NULL,
+               (double)stageX, (double)stageY, (double)stageZ,
+               (double)focusX, (double)focusY, (double)focusZ,
+               (double)sMb64E2eFocusCameraOffset[0],
+               (double)sMb64E2eFocusCameraOffset[1],
+               (double)sMb64E2eFocusCameraOffset[2]);
+        return;
+    }
+    if (target != NULL && strcmp(target, MB64_E2E_TIMED_BOX_LEGACY_TARGET) == 0 &&
+        focus->type == MB64_OBJECT_TYPE_TIMED_BOX) {
+        const bool beforeActivation = strcmp(target, MB64_E2E_TIMED_BOX_BEFORE_TARGET) == 0;
+        const f32 authoredY = mb64_e2e_object_y(focus->y);
+        struct Object *liveBox = sMb64E2eFocusLiveTimedBoxObject;
+        if (liveBox == NULL || liveBox->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+            liveBox->oMb64AuthoredType != MB64_OBJECT_TYPE_TIMED_BOX) {
+            liveBox = mb64_objects_find_nearest_authored_type(
+                MB64_OBJECT_TYPE_TIMED_BOX, focusX, authoredY, focusZ);
+        }
         struct Object *liveSwitch = mb64_e2e_nearest_object_with_behavior(
             bhvMb64FloorSwitchHiddenObjects, focusX, authoredY, focusZ, 4096.0f);
         if (liveSwitch != NULL) {
-            liveSwitch->oAction = PURPLE_SWITCH_TICKING;
-            liveSwitch->oTimer = 10;
+            liveSwitch->oAction = beforeActivation ? PURPLE_SWITCH_IDLE : PURPLE_SWITCH_TICKING;
+            liveSwitch->oTimer = beforeActivation ? 0 : MB64_E2E_TIMED_BOX_ACTIVE_TIMER;
         }
         if (liveBox != NULL) {
             f32 spawnX = focusX;
             f32 spawnY = authoredY;
             f32 spawnZ = focusZ;
             mb64_collision_last_spawn_pos(&spawnX, &spawnY, &spawnZ);
-            liveBox->oPosX = spawnX - 320.0f;
-            liveBox->oPosY = spawnY + 5000.0f;
-            liveBox->oPosZ = spawnZ - 480.0f;
+            liveBox->oPosX = spawnX + MB64_E2E_TIMED_BOX_STAGE_X_OFFSET;
+            liveBox->oPosY = spawnY + MB64_E2E_TIMED_BOX_STAGE_Y_OFFSET;
+            liveBox->oPosZ = spawnZ + MB64_E2E_TIMED_BOX_STAGE_Z_OFFSET;
             liveBox->oHomeX = liveBox->oPosX;
             liveBox->oHomeY = liveBox->oPosY;
             liveBox->oHomeZ = liveBox->oPosZ;
             liveBox->oHiddenObjectUnkF4 = liveSwitch;
-            liveBox->oAction = 1;
-            liveBox->oTimer = 10;
+            liveBox->oAction = beforeActivation
+                ? MB64_TIMED_BOX_ACTION_HIDDEN
+                : MB64_TIMED_BOX_ACTION_ACTIVE;
+            liveBox->oTimer = beforeActivation ? 0 : MB64_E2E_TIMED_BOX_ACTIVE_TIMER;
+            liveBox->oIntangibleTimer = beforeActivation ? -1 : 0;
             liveBox->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
             liveBox->oDrawingDistance = 20000.0f;
             liveBox->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
-            liveBox->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
-            liveBox->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            if (beforeActivation) {
+                liveBox->header.gfx.node.flags &= ~GRAPH_RENDER_ACTIVE;
+                liveBox->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+            } else {
+                liveBox->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+                liveBox->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+                mb64_objects_set_e2e_visibility(liveBox);
+            }
             obj_update_gfx_pos_and_angle(liveBox);
-            mb64_objects_set_e2e_visibility(liveBox);
+            sMb64E2eFocusLiveTimedBoxObject = liveBox;
+            sMb64E2eFocusLiveTimedBoxSwitch = liveSwitch;
             focusX = liveBox->oPosX;
             focusY = liveBox->oPosY + 125.0f;
             focusZ = liveBox->oPosZ;
@@ -19667,13 +20134,17 @@ static void mb64_e2e_focus_object(void) {
             gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        vec3f_set(sMb64E2eFocusCameraOffset, 760.0f, 420.0f, 980.0f);
+        vec3f_set(sMb64E2eFocusCameraOffset,
+                  MB64_E2E_TIMED_BOX_CAMERA_X_OFFSET,
+                  MB64_E2E_TIMED_BOX_CAMERA_Y_OFFSET,
+                  MB64_E2E_TIMED_BOX_CAMERA_Z_OFFSET);
         sMb64E2eForceFocusCameraOffset = true;
-        gOverrideFOV = 45.0f;
+        gOverrideFOV = MB64_E2E_TIMED_BOX_CAMERA_FOV;
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
         mb64_e2e_schedule_focus_ack(target, 4);
-        printf("[MB64_E2E] focused purple switch hidden box type=%u bparam=%u grid=(%u,%u,%u) live_box=%d live_switch=%d staged=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
+        printf("[MB64_E2E] focused timed box state=%s type=%u bparam=%u grid=(%u,%u,%u) live_box=%d live_switch=%d staged=(%.1f,%.1f,%.1f) camera_focus=(%.1f,%.1f,%.1f) camera_offset=(%.1f,%.1f,%.1f)\n",
+               beforeActivation ? "before" : "after",
                focus->type, focus->bparam, focus->x, focus->y, focus->z,
                liveBox != NULL,
                liveSwitch != NULL,
@@ -20800,6 +21271,7 @@ void mb64_e2e_before_area_update(void) {
     mb64_e2e_hold_secret_star_visual(false);
     mb64_e2e_hold_focused_lakitu();
     mb64_e2e_hold_focused_flamethrower();
+    mb64_e2e_hold_focused_timed_box();
     if (sMb64E2eFocusActive &&
         mb64_e2e_target_matches(sMb64E2eActiveTarget, "boo") &&
         sMb64E2eFocusLiveBooObject != NULL &&
@@ -20953,6 +21425,7 @@ void mb64_e2e_after_area_update(void) {
     mb64_e2e_update_lakitu_throw();
     mb64_e2e_hold_focused_lakitu();
     mb64_e2e_hold_focused_flamethrower();
+    mb64_e2e_hold_focused_timed_box();
     mb64_e2e_hold_lakitu_throw_projectile();
     mb64_e2e_hold_focused_coin_visual();
     mb64_e2e_update_breakable_secret_trigger();
@@ -20970,6 +21443,25 @@ void mb64_e2e_update_camera(void) {
 }
 
 void mb64_e2e_after_camera_update(void) {
+    if (sMb64E2eFocusActive &&
+        mb64_e2e_target_matches(sMb64E2eActiveTarget, "banshee_ledge_clearance") &&
+        sMb64E2eFocusLiveBansheeLedgePlatform != NULL &&
+        sMb64E2eFocusLiveBansheeLedgePlatform->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+        struct Object *platform = sMb64E2eFocusLiveBansheeLedgePlatform;
+        platform->oPosX = sMb64E2eBansheeLedgeStagePoint[0];
+        platform->oPosY = sMb64E2eBansheeLedgeStagePoint[1];
+        platform->oPosZ = sMb64E2eBansheeLedgeStagePoint[2];
+        platform->oVelX = 0.0f;
+        platform->oVelY = 0.0f;
+        platform->oVelZ = 0.0f;
+        platform->oForwardVel = 0.0f;
+        if (platform->prevObj != NULL) {
+            obj_copy_pos(platform->prevObj, platform);
+        }
+        mb64_objects_set_e2e_visibility(platform);
+        obj_update_gfx_pos_and_angle(platform);
+        return;
+    }
     if (sMb64E2eFocusActive &&
         mb64_e2e_target_matches(sMb64E2eActiveTarget, "banshee_breakable_boxes") &&
         sMb64E2eFocusLiveBansheeBox != NULL &&

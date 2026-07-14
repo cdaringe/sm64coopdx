@@ -46,6 +46,13 @@ struct Mb64ObjectSpawnDiagnostics {
     u32 missingRemovedSyncRedCoinsCollected;
 };
 
+struct Mb64RenderGuardDiagnostics {
+    u32 rejectedDescendantCount;
+    u32 undeclaredDependencyCount;
+    u32 modelMismatchCount;
+    u32 missingGraphCount;
+};
+
 struct Mb64HiddenStarGateDiagnostics {
     u32 triggerStarTrackedSlots;
     u32 hiddenHolders;
@@ -114,6 +121,7 @@ struct Object *mb64_objects_stage_moneybag_revealed_for_e2e(
 int mb64_objects_moneybag_uses_expected_model(struct Object *moneybag);
 int mb64_objects_moneybag_hidden_uses_expected_model(struct Object *coin);
 void mb64_objects_get_spawn_diagnostics(struct Mb64ObjectSpawnDiagnostics *diag);
+void mb64_objects_get_render_guard_diagnostics(struct Mb64RenderGuardDiagnostics *diag);
 void mb64_objects_get_network_diagnostics(struct Mb64ObjectNetworkDiagnostics *diag);
 const struct Mb64ObjectNetworkDiagnosticCount *mb64_objects_network_diagnostic(
     const struct Mb64ObjectNetworkDiagnostics *diag,
@@ -176,6 +184,9 @@ u32 mb64_objects_e2e_visible_hidden_secret_star_holders(void);
 void mb64_objects_get_hidden_star_gate_diagnostics(struct Mb64HiddenStarGateDiagnostics *diag);
 int mb64_objects_uses_cork_box_visual(const struct Object *obj);
 int mb64_objects_uses_timed_box_visual(const struct Object *obj);
+int mb64_objects_uses_timed_box_preview_visual(const struct Object *obj);
+int mb64_objects_uses_timed_block_hollow_yellow_visual(const struct Object *obj);
+int mb64_objects_uses_timed_block_solid_yellow_visual(const struct Object *obj);
 u32 mb64_objects_e2e_stale_track_prunes(void);
 
 #endif /* MB64_OBJECTS_H */

@@ -472,6 +472,11 @@ u32 check_ledge_grab(struct MarioState *m, struct Surface *wall, Vec3f intendedP
 
     if (!ledgeFloor) { return FALSE; }
 
+    if (!mb64_integration_ledge_grab_has_clearance(
+            ledgePos[0], ledgePos[1], ledgePos[2], NULL)) {
+        return FALSE;
+    }
+
     if (gLevelValues.fixCollisionBugs && gLevelValues.fixCollisionBugsFalseLedgeGrab) {
         // fix false ledge grabs
         if (!ledgeFloor || ledgeFloor->normal.y < 0.90630779f) {
