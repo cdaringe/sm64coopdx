@@ -306,14 +306,16 @@ void bhv_hidden_red_coin_star_init(void) {
     }
 
     s16 redCoins = count_objects_with_behavior(bhvRedCoin);
-    if (redCoins == 0) {
+    s16 remainingRedCoins = mb64_integration_red_coin_remaining_count(redCoins);
+    if (remainingRedCoins == 0) {
         struct Object *star = spawn_object_abs_with_rot(o, 0, MODEL_STAR, bhvStar, o->oPosX, o->oPosY, o->oPosZ, 0, 0, 0);
         if (star != NULL) { star->oBehParams = o->oBehParams; }
         o->activeFlags = ACTIVE_FLAG_DEACTIVATED;
     }
 
     if (gCurrentArea) {
-        o->oHiddenStarTriggerCounter = gCurrentArea->numRedCoins - redCoins;
+        o->oHiddenStarTriggerCounter = mb64_integration_red_coin_collected_count(
+            gCurrentArea->numRedCoins, redCoins);
     }
 
     // We haven't interacted with a player yet.

@@ -50,8 +50,11 @@ void bhv_red_coin_loop(void) {
         // ...and there is a red coin star in the level...
         if (o->parentObj != NULL) {
             s16 redCoins = count_objects_with_behavior(bhvRedCoin) - 1;
+            s16 remainingRedCoins = mb64_integration_red_coin_remaining_count(redCoins);
             if (gCurrentArea) {
-                o->parentObj->oHiddenStarTriggerCounter = gCurrentArea->numRedCoins - redCoins;
+                o->parentObj->oHiddenStarTriggerCounter =
+                    mb64_integration_red_coin_collected_count(
+                        gCurrentArea->numRedCoins, redCoins);
             }
 
             // Set the last person who interacted with a red coin to the
@@ -70,8 +73,8 @@ void bhv_red_coin_loop(void) {
 
             // On all versions but the JP version, each coin collected plays a higher noise.
 #ifndef VERSION_JP
-            if (redCoins < 8) {
-                play_sound(SOUND_MENU_COLLECT_RED_COIN + ((7 - redCoins) << 16), gGlobalSoundSource);
+            if (remainingRedCoins < 8) {
+                play_sound(SOUND_MENU_COLLECT_RED_COIN + ((7 - remainingRedCoins) << 16), gGlobalSoundSource);
             } else {
                 play_sound(SOUND_MENU_COLLECT_RED_COIN, gGlobalSoundSource);
             }

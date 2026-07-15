@@ -632,9 +632,13 @@ static Vec3f sMb64E2eBansheeLedgeStagePoint = { 0.0f, 0.0f, 0.0f };
 static s32 sMb64E2eRedCoinUiProbePassed = -1;
 static s32 sMb64E2eRedCoinUiProbeFrames = 0;
 static s32 sMb64E2eRedCoinUiProbeAuthoredRedCoins = 0;
+static s32 sMb64E2eRedCoinUiProbeDirectRedCoins = 0;
+static s32 sMb64E2eRedCoinUiProbeImbuedRedCoins = 0;
 static s32 sMb64E2eRedCoinUiProbeAreaRedCoins = 0;
 static s32 sMb64E2eRedCoinUiProbeLiveBefore = 0;
 static s32 sMb64E2eRedCoinUiProbeLiveAfter = 0;
+static s32 sMb64E2eRedCoinUiProbePendingImbues = 0;
+static s32 sMb64E2eRedCoinUiProbeCollectedBefore = 0;
 static s32 sMb64E2eRedCoinUiProbeCollected = 0;
 static s32 sMb64E2eRedCoinUiProbePauseCollected = 0;
 static s32 sMb64E2eRedCoinUiProbeOrangeNumbers = 0;
@@ -3028,9 +3032,13 @@ void mb64_e2e_write_state(void) {
             "big_bully_wall_hit_probe_final_signed %.3f\n"
             "red_coin_ui_probe_passed %d\n"
             "red_coin_ui_probe_authored_red_coins %d\n"
+            "red_coin_ui_probe_direct_red_coins %d\n"
+            "red_coin_ui_probe_imbued_red_coins %d\n"
             "red_coin_ui_probe_area_red_coins %d\n"
             "red_coin_ui_probe_live_before %d\n"
             "red_coin_ui_probe_live_after %d\n"
+            "red_coin_ui_probe_pending_imbues %d\n"
+            "red_coin_ui_probe_collected_before %d\n"
             "red_coin_ui_probe_collected %d\n"
             "red_coin_ui_probe_pause_collected %d\n"
             "red_coin_ui_probe_orange_numbers %d\n"
@@ -3760,9 +3768,13 @@ void mb64_e2e_write_state(void) {
             (double)sMb64E2eBigBullyWallHitProbeFinalSigned,
             sMb64E2eRedCoinUiProbePassed,
             sMb64E2eRedCoinUiProbeAuthoredRedCoins,
+            sMb64E2eRedCoinUiProbeDirectRedCoins,
+            sMb64E2eRedCoinUiProbeImbuedRedCoins,
             sMb64E2eRedCoinUiProbeAreaRedCoins,
             sMb64E2eRedCoinUiProbeLiveBefore,
             sMb64E2eRedCoinUiProbeLiveAfter,
+            sMb64E2eRedCoinUiProbePendingImbues,
+            sMb64E2eRedCoinUiProbeCollectedBefore,
             sMb64E2eRedCoinUiProbeCollected,
             sMb64E2eRedCoinUiProbePauseCollected,
             sMb64E2eRedCoinUiProbeOrangeNumbers,
@@ -9234,8 +9246,9 @@ static void mb64_e2e_sample_red_coin_ui(void) {
     sMb64E2eRedCoinUiProbeAreaRedCoins =
         gCurrentArea != NULL ? gCurrentArea->numRedCoins : -1;
     sMb64E2eRedCoinUiProbeLiveAfter = count_objects_with_behavior(bhvRedCoin);
-    sMb64E2eRedCoinUiProbeCollected =
-        sMb64E2eRedCoinUiProbeAreaRedCoins - sMb64E2eRedCoinUiProbeLiveAfter;
+    sMb64E2eRedCoinUiProbePendingImbues = mb64_objects_pending_red_coin_imbues();
+    sMb64E2eRedCoinUiProbeCollected = mb64_objects_red_coin_collected_count(
+        sMb64E2eRedCoinUiProbeAreaRedCoins, sMb64E2eRedCoinUiProbeLiveAfter);
     sMb64E2eRedCoinUiProbePauseCollected = sMb64E2eRedCoinUiProbeCollected;
     sMb64E2eRedCoinUiProbeOrangeNumbers = count_objects_with_behavior(bhvOrangeNumber);
     sMb64E2eRedCoinUiProbeOrangeNumberAnimState = -1;
@@ -9369,12 +9382,18 @@ static bool mb64_e2e_probe_sign_dialogs(void) {
 static bool mb64_e2e_probe_red_coin_ui(void) {
     sMb64E2eRedCoinUiProbePassed = 0;
     sMb64E2eRedCoinUiProbeFrames = 0;
-    sMb64E2eRedCoinUiProbeAuthoredRedCoins =
+    sMb64E2eRedCoinUiProbeAuthoredRedCoins = (s32)mb64_level_red_coin_count(gMb64Level);
+    sMb64E2eRedCoinUiProbeDirectRedCoins =
         mb64_e2e_count_authored_objects(MB64_OBJECT_TYPE_RED_COIN);
+    sMb64E2eRedCoinUiProbeImbuedRedCoins =
+        mb64_e2e_count_authored_imbues(MB64_IMBUE_RED_COIN);
     sMb64E2eRedCoinUiProbeAreaRedCoins =
         gCurrentArea != NULL ? gCurrentArea->numRedCoins : -1;
     sMb64E2eRedCoinUiProbeLiveBefore = count_objects_with_behavior(bhvRedCoin);
     sMb64E2eRedCoinUiProbeLiveAfter = sMb64E2eRedCoinUiProbeLiveBefore;
+    sMb64E2eRedCoinUiProbePendingImbues = mb64_objects_pending_red_coin_imbues();
+    sMb64E2eRedCoinUiProbeCollectedBefore = mb64_objects_red_coin_collected_count(
+        sMb64E2eRedCoinUiProbeAreaRedCoins, sMb64E2eRedCoinUiProbeLiveBefore);
     sMb64E2eRedCoinUiProbeCollected = 0;
     sMb64E2eRedCoinUiProbePauseCollected = 0;
     sMb64E2eRedCoinUiProbeOrangeNumbers = 0;
@@ -9383,20 +9402,30 @@ static bool mb64_e2e_probe_red_coin_ui(void) {
 
     if (sMb64E2eRedCoinUiProbeAuthoredRedCoins <= 0 ||
         sMb64E2eRedCoinUiProbeAreaRedCoins != sMb64E2eRedCoinUiProbeAuthoredRedCoins ||
-        sMb64E2eRedCoinUiProbeLiveBefore != sMb64E2eRedCoinUiProbeAuthoredRedCoins) {
-        printf("[MB64_E2E] red coin ui probe failed to start authored_reds=%d area_reds=%d live_reds=%d\n",
+        sMb64E2eRedCoinUiProbeLiveBefore + sMb64E2eRedCoinUiProbePendingImbues !=
+            sMb64E2eRedCoinUiProbeAuthoredRedCoins ||
+        sMb64E2eRedCoinUiProbeCollectedBefore != 0) {
+        printf("[MB64_E2E] red coin ui probe failed to start authored_reds=%d direct=%d imbued=%d area_reds=%d live_reds=%d pending=%d collected=%d\n",
                sMb64E2eRedCoinUiProbeAuthoredRedCoins,
+               sMb64E2eRedCoinUiProbeDirectRedCoins,
+               sMb64E2eRedCoinUiProbeImbuedRedCoins,
                sMb64E2eRedCoinUiProbeAreaRedCoins,
-               sMb64E2eRedCoinUiProbeLiveBefore);
+               sMb64E2eRedCoinUiProbeLiveBefore,
+               sMb64E2eRedCoinUiProbePendingImbues,
+               sMb64E2eRedCoinUiProbeCollectedBefore);
         return false;
     }
 
     sMb64E2eRedCoinUiProbePassed = -1;
     sMb64E2eRedCoinUiProbeFrames = 1;
-    printf("[MB64_E2E] red coin ui probe started authored_reds=%d area_reds=%d live_reds=%d\n",
+    printf("[MB64_E2E] red coin ui probe started authored_reds=%d direct=%d imbued=%d area_reds=%d live_reds=%d pending=%d collected=%d\n",
            sMb64E2eRedCoinUiProbeAuthoredRedCoins,
+           sMb64E2eRedCoinUiProbeDirectRedCoins,
+           sMb64E2eRedCoinUiProbeImbuedRedCoins,
            sMb64E2eRedCoinUiProbeAreaRedCoins,
-           sMb64E2eRedCoinUiProbeLiveBefore);
+           sMb64E2eRedCoinUiProbeLiveBefore,
+           sMb64E2eRedCoinUiProbePendingImbues,
+           sMb64E2eRedCoinUiProbeCollectedBefore);
     return true;
 }
 
@@ -9416,15 +9445,17 @@ static void mb64_e2e_update_red_coin_ui(void) {
     mb64_e2e_sample_red_coin_ui();
 
     if (sMb64E2eRedCoinUiProbeCollected == 1 &&
+        sMb64E2eRedCoinUiProbeLiveAfter == sMb64E2eRedCoinUiProbeLiveBefore - 1 &&
         sMb64E2eRedCoinUiProbePauseCollected == 1 &&
         sMb64E2eRedCoinUiProbeOrangeNumbers > 0 &&
         sMb64E2eRedCoinUiProbeOrangeNumberAnimState == 1 &&
         sMb64E2eRedCoinUiProbeOrangeRenderAllowed == 1) {
         sMb64E2eRedCoinUiProbePassed = 1;
         sMb64E2eRedCoinUiProbeFrames = 0;
-        printf("[MB64_E2E] red coin ui probe passed area_reds=%d live_after=%d collected=%d orange_numbers=%d anim_state=%d render_allowed=%d\n",
+        printf("[MB64_E2E] red coin ui probe passed area_reds=%d live_after=%d pending=%d collected=%d orange_numbers=%d anim_state=%d render_allowed=%d\n",
                sMb64E2eRedCoinUiProbeAreaRedCoins,
                sMb64E2eRedCoinUiProbeLiveAfter,
+               sMb64E2eRedCoinUiProbePendingImbues,
                sMb64E2eRedCoinUiProbeCollected,
                sMb64E2eRedCoinUiProbeOrangeNumbers,
                sMb64E2eRedCoinUiProbeOrangeNumberAnimState,
@@ -9432,10 +9463,11 @@ static void mb64_e2e_update_red_coin_ui(void) {
     } else if (sMb64E2eRedCoinUiProbeFrames > 80) {
         sMb64E2eRedCoinUiProbePassed = 0;
         sMb64E2eRedCoinUiProbeFrames = 0;
-        printf("[MB64_E2E] red coin ui probe failed area_reds=%d live_before=%d live_after=%d collected=%d pause_collected=%d orange_numbers=%d anim_state=%d render_allowed=%d\n",
+        printf("[MB64_E2E] red coin ui probe failed area_reds=%d live_before=%d live_after=%d pending=%d collected=%d pause_collected=%d orange_numbers=%d anim_state=%d render_allowed=%d\n",
                sMb64E2eRedCoinUiProbeAreaRedCoins,
                sMb64E2eRedCoinUiProbeLiveBefore,
                sMb64E2eRedCoinUiProbeLiveAfter,
+               sMb64E2eRedCoinUiProbePendingImbues,
                sMb64E2eRedCoinUiProbeCollected,
                sMb64E2eRedCoinUiProbePauseCollected,
                sMb64E2eRedCoinUiProbeOrangeNumbers,
@@ -9446,8 +9478,7 @@ static void mb64_e2e_update_red_coin_ui(void) {
 
 static bool mb64_e2e_probe_red_coin_star(void) {
     sMb64E2eRedCoinStarProbePassed = 0;
-    sMb64E2eRedCoinStarProbeAuthoredRedCoins =
-        mb64_e2e_count_authored_objects(MB64_OBJECT_TYPE_RED_COIN);
+    sMb64E2eRedCoinStarProbeAuthoredRedCoins = (s32)mb64_level_red_coin_count(gMb64Level);
     sMb64E2eRedCoinStarProbeAreaRedCoins =
         gCurrentArea != NULL ? gCurrentArea->numRedCoins : -1;
     sMb64E2eRedCoinStarProbeLiveRedCoins = count_objects_with_behavior(bhvRedCoin);
@@ -14727,8 +14758,7 @@ static bool mb64_e2e_probe_death_state_reset(void) {
     sMb64E2eDeathStateResetProbePhase = MB64_E2E_DEATH_RESET_PHASE_COLLECT;
     sMb64E2eDeathStateResetProbeSawWarp = 0;
     sMb64E2eDeathStateResetProbeDistance = -1.0f;
-    sMb64E2eDeathStateResetProbeAuthoredRedCoins =
-        mb64_e2e_count_authored_objects(MB64_OBJECT_TYPE_RED_COIN);
+    sMb64E2eDeathStateResetProbeAuthoredRedCoins = (s32)mb64_level_red_coin_count(gMb64Level);
     sMb64E2eDeathStateResetProbeCollectedRedCoins = count_objects_with_behavior(bhvRedCoin);
     sMb64E2eDeathStateResetProbeResetRedCoins = 0;
     sMb64E2eDeathStateResetProbeResetHiddenStars = count_objects_with_behavior(bhvHiddenRedCoinStar);

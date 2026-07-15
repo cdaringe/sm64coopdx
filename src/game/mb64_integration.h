@@ -77,6 +77,10 @@ bool mb64_integration_surface_has_no_cam_collision(s16 surfaceType);
 /* False when MB64 source semantics intentionally omit the water-plunge upwarp. */
 bool mb64_integration_allows_water_plunge_upwarp(void);
 
+/* Include MB64 red-coin imbues that have not spawned their collectible yet. */
+s32 mb64_integration_red_coin_remaining_count(s32 liveRedCoins);
+s32 mb64_integration_red_coin_collected_count(s32 totalRedCoins, s32 liveRedCoins);
+
 /* MB64 ledge grabs require source-parity headroom at the resolved hang point. */
 bool mb64_integration_ledge_grab_has_clearance(f32 x, f32 ledgeY, f32 z,
                                                f32 *ceilingY);

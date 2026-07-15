@@ -7507,11 +7507,9 @@ static void mb64_update_red_coin_star_counter_from_live_reds(void) {
         return;
     }
 
-    s32 liveRedCoins = count_objects_with_behavior(bhvRedCoin);
-    s32 collectedRedCoins = (s32)gCurrentArea->numRedCoins - liveRedCoins;
-    if (collectedRedCoins < 0) {
-        collectedRedCoins = 0;
-    }
+    const s32 liveRedCoins = count_objects_with_behavior(bhvRedCoin);
+    const s32 collectedRedCoins = mb64_objects_red_coin_collected_count(
+        gCurrentArea->numRedCoins, liveRedCoins);
     sMb64MissingRemovedSyncRedCoinsCollected = (u32)collectedRedCoins;
 
     for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
@@ -7526,6 +7524,25 @@ static void mb64_update_red_coin_star_counter_from_live_reds(void) {
             obj = (struct Object *) obj->header.next;
         }
     }
+}
+
+s32 mb64_objects_pending_red_coin_imbues(void) {
+    s32 count = 0;
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            mb64_objects_is_tracked_spawned_object(obj) &&
+            obj->oImbue == MB64_IMBUE_RED_COIN) {
+            count++;
+        }
+    }
+    return count;
+}
+
+s32 mb64_objects_red_coin_collected_count(s32 totalRedCoins, s32 liveRedCoins) {
+    const s32 remaining = liveRedCoins + mb64_objects_pending_red_coin_imbues();
+    const s32 collected = totalRedCoins - remaining;
+    return collected > 0 ? collected : 0;
 }
 
 static u32 mb64_objects_apply_missing_removed_sync_ids(void) {
@@ -9312,6 +9329,8 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
         return;
     }
 
+    const u32 authoredRedCoins = mb64_level_red_coin_count(lvl);
+    redCoinCount = authoredRedCoins > UINT8_MAX ? UINT8_MAX : (u8)authoredRedCoins;
     if (lvl->objects != NULL) {
         for (u32 i = 0; i < lvl->header.object_count; i++) {
             const mb64_obj_t *src = &lvl->objects[i];
@@ -9322,8 +9341,6 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
                 }
             } else if (src->type == MB64_OBJECT_TYPE_TRIGGER_STAR) {
                 hasTriggerStar = true;
-            } else if (src->type == MB64_OBJECT_TYPE_RED_COIN && redCoinCount < 255) {
-                redCoinCount++;
             }
         }
     }

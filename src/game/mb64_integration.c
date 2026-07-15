@@ -813,6 +813,21 @@ bool mb64_integration_allows_water_plunge_upwarp(void) {
     return !mb64_integration_is_active();
 }
 
+s32 mb64_integration_red_coin_remaining_count(s32 liveRedCoins) {
+    if (!mb64_integration_is_active()) {
+        return liveRedCoins;
+    }
+    return liveRedCoins + mb64_objects_pending_red_coin_imbues();
+}
+
+s32 mb64_integration_red_coin_collected_count(s32 totalRedCoins, s32 liveRedCoins) {
+    if (!mb64_integration_is_active()) {
+        const s32 collected = totalRedCoins - liveRedCoins;
+        return collected > 0 ? collected : 0;
+    }
+    return mb64_objects_red_coin_collected_count(totalRedCoins, liveRedCoins);
+}
+
 bool mb64_integration_ledge_grab_has_clearance(f32 x, f32 ledgeY, f32 z,
                                                f32 *ceilingY) {
     const mb64_ledge_grab_config_t *config = mb64_ledge_grab_config();

@@ -2370,7 +2370,8 @@ void render_pause_red_coins(void) {
     if (gCurrentArea == NULL) { return; }
 
     if (gCurrentArea->numRedCoins > 0 && mb64_integration_is_active()) {
-        u8 collected = gCurrentArea->numRedCoins - count_objects_with_behavior(bhvRedCoin);
+        u8 collected = mb64_integration_red_coin_collected_count(
+            gCurrentArea->numRedCoins, count_objects_with_behavior(bhvRedCoin));
         render_mb64_pause_red_coin_counter(collected, gCurrentArea->numRedCoins);
         return;
     }

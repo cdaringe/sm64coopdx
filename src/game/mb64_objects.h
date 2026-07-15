@@ -114,6 +114,8 @@ struct Waypoint *mb64_objects_koopa_the_quick_trajectory(struct Object *koopa);
 s32 mb64_objects_koopa_the_quick_trajectory_index(struct Object *koopa, struct Waypoint *waypoint);
 u32 mb64_objects_get_debug_labels(struct Mb64ObjectDebugLabel *labels, u32 capacity);
 u32 mb64_objects_count_authored_stars(const mb64_level_t *lvl);
+s32 mb64_objects_pending_red_coin_imbues(void);
+s32 mb64_objects_red_coin_collected_count(s32 totalRedCoins, s32 liveRedCoins);
 int mb64_objects_hidden_star_trigger_is_unlocked(struct Object *trigger);
 int mb64_objects_moneybag_hidden_update(struct Object *obj);
 struct Object *mb64_objects_stage_moneybag_revealed_for_e2e(
