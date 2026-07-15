@@ -4640,6 +4640,7 @@ void mb64_e2e_write_state(void) {
             sMb64E2eBansheeLedgeProbeLivePlatform,
             (double)sMb64E2eBansheeLedgeProbeMaxGap);
     fclose(fp);
+    sMb64E2eForceStateWrite = false;
 }
 
 static bool mb64_e2e_wants_onoff_block_collision_debug(void) {
@@ -13137,12 +13138,14 @@ static void mb64_e2e_update_pole_climb(void) {
                 sMb64E2ePoleJumpProbeMaxDistance >= MB64_E2E_POLE_JUMP_CLEAR_DISTANCE &&
                 (gMarioState->action & ACT_FLAG_ON_POLE) == 0;
             sMb64E2ePoleClimbProbePassed = sMb64E2ePoleJumpProbePassed;
+            sMb64E2eForceStateWrite = true;
         }
     }
 
     if (--sMb64E2ePoleClimbProbeFrames <= 0 && sMb64E2ePoleClimbProbePassed < 0) {
         sMb64E2ePoleJumpProbePassed = 0;
         sMb64E2ePoleClimbProbePassed = 0;
+        sMb64E2eForceStateWrite = true;
     }
 
     if (sMb64E2ePoleClimbProbePassed >= 0) {
