@@ -226,6 +226,10 @@ void bhv_generic_bowling_ball_spawner_loop(void) {
                 bowlingBall = spawn_object(o, bowlingBallModel, bhvBowlingBall);
                 if (bowlingBall != NULL) {
                     bowlingBall->oBehParams2ndByte = o->oBehParams2ndByte;
+                    /* MB64 can spawn a child outside CoopDx's default active
+                     * radius. Bind its MB64 physics immediately so the child
+                     * is active before its first behavior tick. */
+                    mb64_objects_configure_bowling_ball_physics(bowlingBall);
 
                     // send out the bowlingBall object
                     struct Object* spawn_objects[] = { bowlingBall };
