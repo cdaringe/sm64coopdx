@@ -27,6 +27,7 @@
 #include "interaction.h"
 #include "behavior_actions.h"
 #include "object_list_processor.h"
+#include "object_collision.h"
 #include "object_fields.h"
 #include "object_helpers.h"
 #include "obj_behaviors.h"
@@ -601,6 +602,22 @@ static s32 sMb64E2eCalescentBullyFinalCounter = -1;
 static s32 sMb64E2eCalescentBullyMaxCounter = 0;
 static f32 sMb64E2eCalescentBullyFinalSpeed = 0.0f;
 static s32 sMb64E2eCalescentBullyFinalAnim = -1;
+static s32 sMb64E2eCalescentBullyAuthoredStars = 0;
+static s32 sMb64E2eCalescentBullySourceImbue = -1;
+static f32 sMb64E2eCalescentBullyScale = 0.0f;
+static f32 sMb64E2eCalescentBullyHitboxRadius = 0.0f;
+static f32 sMb64E2eCalescentBullyHitboxHeight = 0.0f;
+static f32 sMb64E2eCalescentBullyHurtboxRadius = 0.0f;
+static f32 sMb64E2eCalescentBullyHurtboxHeight = 0.0f;
+static s32 sMb64E2eCalescentBullyOutsideOverlap = -1;
+static s32 sMb64E2eCalescentBullyInsideOverlap = -1;
+static s32 sMb64E2eCalescentBullyInteractionResult = 0;
+static f32 sMb64E2eCalescentBullyInitialSpeed = 0.0f;
+static f32 sMb64E2eCalescentBullyExpectedSpeed = 0.0f;
+static f32 sMb64E2eCalescentBullyScaledSpeed = 0.0f;
+static f32 sMb64E2eCalescentBullyDisplacement = 0.0f;
+static s32 sMb64E2eCalescentBullyDeathStarDelta = -1;
+static s32 sMb64E2eCalescentBullyDeathInactive = 0;
 static s32 sMb64E2eCalescentBowlingPassed = -1;
 static s32 sMb64E2eCalescentBowlingAuthored = 0;
 static s32 sMb64E2eCalescentBowlingControllerHidden = 0;
@@ -4511,6 +4528,22 @@ void mb64_e2e_write_state(void) {
             "calescent_bully_max_counter %d\n"
             "calescent_bully_final_speed %.3f\n"
             "calescent_bully_final_anim %d\n"
+            "calescent_bully_authored_stars %d\n"
+            "calescent_bully_source_imbue %d\n"
+            "calescent_bully_scale %.3f\n"
+            "calescent_bully_hitbox_radius %.3f\n"
+            "calescent_bully_hitbox_height %.3f\n"
+            "calescent_bully_hurtbox_radius %.3f\n"
+            "calescent_bully_hurtbox_height %.3f\n"
+            "calescent_bully_outside_overlap %d\n"
+            "calescent_bully_inside_overlap %d\n"
+            "calescent_bully_interaction_result %d\n"
+            "calescent_bully_initial_speed %.3f\n"
+            "calescent_bully_expected_speed %.3f\n"
+            "calescent_bully_scaled_speed %.3f\n"
+            "calescent_bully_displacement %.3f\n"
+            "calescent_bully_death_star_delta %d\n"
+            "calescent_bully_death_inactive %d\n"
             "wiggler_probe_passed %d\n"
             "wiggler_probe_body_parts %d\n"
             "wiggler_probe_drawable_body_parts %d\n"
@@ -4542,6 +4575,22 @@ void mb64_e2e_write_state(void) {
             sMb64E2eCalescentBullyMaxCounter,
             (double)sMb64E2eCalescentBullyFinalSpeed,
             sMb64E2eCalescentBullyFinalAnim,
+            sMb64E2eCalescentBullyAuthoredStars,
+            sMb64E2eCalescentBullySourceImbue,
+            (double)sMb64E2eCalescentBullyScale,
+            (double)sMb64E2eCalescentBullyHitboxRadius,
+            (double)sMb64E2eCalescentBullyHitboxHeight,
+            (double)sMb64E2eCalescentBullyHurtboxRadius,
+            (double)sMb64E2eCalescentBullyHurtboxHeight,
+            sMb64E2eCalescentBullyOutsideOverlap,
+            sMb64E2eCalescentBullyInsideOverlap,
+            sMb64E2eCalescentBullyInteractionResult,
+            (double)sMb64E2eCalescentBullyInitialSpeed,
+            (double)sMb64E2eCalescentBullyExpectedSpeed,
+            (double)sMb64E2eCalescentBullyScaledSpeed,
+            (double)sMb64E2eCalescentBullyDisplacement,
+            sMb64E2eCalescentBullyDeathStarDelta,
+            sMb64E2eCalescentBullyDeathInactive,
             sMb64E2eWigglerProbePassed,
             sMb64E2eWigglerProbeBodyParts,
             sMb64E2eWigglerProbeDrawableBodyParts,
@@ -18921,12 +18970,56 @@ static bool mb64_e2e_focus_calescent_bully_recovery(const char *target) {
         bully->oFloorHeight = floorY;
         bully->oMoveFlags = OBJ_MOVE_ON_GROUND;
     }
-    bully->oInteractStatus |= INT_STATUS_INTERACTED;
+
+    const mb64_object_hitbox_t *hitbox = mb64_bully_hitbox(MB64_BULLY_SIZE_BIG);
+    const mb64_bully_movement_config_t *movement =
+        mb64_bully_movement_config(MB64_BULLY_SIZE_BIG);
+    sMb64E2eCalescentBullyAuthoredStars =
+        gMb64Level != NULL ? (s32)mb64_objects_count_authored_stars(gMb64Level) : -1;
+    sMb64E2eCalescentBullySourceImbue = source->imbue;
+    sMb64E2eCalescentBullyScale = bully->header.gfx.scale[0];
+    sMb64E2eCalescentBullyHitboxRadius = bully->hitboxRadius;
+    sMb64E2eCalescentBullyHitboxHeight = bully->hitboxHeight;
+    sMb64E2eCalescentBullyHurtboxRadius = bully->hurtboxRadius;
+    sMb64E2eCalescentBullyHurtboxHeight = bully->hurtboxHeight;
+    sMb64E2eCalescentBullyExpectedSpeed = mb64_bully_kick_velocity(MB64_BULLY_SIZE_BIG);
+    sMb64E2eCalescentBullyScaledSpeed =
+        movement->kick_velocity_numerator / (hitbox->radius * bully->header.gfx.scale[0]);
+
+    if (gMarioObject != NULL) {
+        const f32 overlapDistance = bully->hitboxRadius + gMarioObject->hitboxRadius;
+        gMarioObject->numCollidedObjs = 0;
+        bully->numCollidedObjs = 0;
+        gMarioObject->oPosX = bully->oPosX;
+        gMarioObject->oPosY = bully->oPosY;
+        gMarioObject->oPosZ = bully->oPosZ - overlapDistance - 1.0f;
+        sMb64E2eCalescentBullyOutsideOverlap =
+            detect_object_hitbox_overlap(gMarioObject, bully);
+        gMarioObject->numCollidedObjs = 0;
+        bully->numCollidedObjs = 0;
+        gMarioObject->oPosZ = bully->oPosZ - overlapDistance + 1.0f;
+        sMb64E2eCalescentBullyInsideOverlap =
+            detect_object_hitbox_overlap(gMarioObject, bully);
+        gMarioObject->numCollidedObjs = 0;
+        bully->numCollidedObjs = 0;
+        vec3f_set(gMarioState->pos,
+                  gMarioObject->oPosX,
+                  gMarioObject->oPosY,
+                  gMarioObject->oPosZ);
+        gMarioState->faceAngle[1] = 0;
+        gMarioState->action = ACT_JUMP_KICK;
+        gMarioState->flags |= MARIO_KICKING;
+        sMb64E2eCalescentBullyInteractionResult =
+            interact_bully(gMarioState, INTERACT_BULLY, bully);
+    }
+    sMb64E2eCalescentBullyInitialSpeed = bully->oForwardVel;
+
     struct Object *previous = gCurrentObject;
     gCurrentObject = bully;
     bully_check_mario_collision();
     sMb64E2eCalescentBullyEnteredKnockback = bully->oAction == BULLY_ACT_KNOCKBACK;
-    bully->oForwardVel = 30.0f;
+    const f32 knockbackStartX = bully->oPosX;
+    const f32 knockbackStartZ = bully->oPosZ;
     for (s32 frame = 0; frame < 120 && bully->oAction == BULLY_ACT_KNOCKBACK; frame++) {
         bhv_bully_loop();
         sMb64E2eCalescentBullyMaxCounter = MAX(
@@ -18940,18 +19033,83 @@ static bool mb64_e2e_focus_calescent_bully_recovery(const char *target) {
     sMb64E2eCalescentBullyFinalCounter = bully->oBullyKBTimerAndMinionKOCounter;
     sMb64E2eCalescentBullyFinalSpeed = bully->oForwardVel;
     sMb64E2eCalescentBullyFinalAnim = bully->header.gfx.animInfo.animID;
+    const f32 knockbackDx = bully->oPosX - knockbackStartX;
+    const f32 knockbackDz = bully->oPosZ - knockbackStartZ;
+    sMb64E2eCalescentBullyDisplacement =
+        sqrtf(knockbackDx * knockbackDx + knockbackDz * knockbackDz);
+
+    const s32 starsBefore = mb64_e2e_count_live_behavior(bhvStar) +
+        mb64_e2e_count_live_behavior(bhvSpawnedStar) +
+        mb64_e2e_count_live_behavior(bhvStarSpawnCoordinates);
+    struct Object *deathBully = mb64_objects_stage_big_bully_variant_for_e2e(
+        MB64_OBJECT_TYPE_BIG_BULLY,
+        x + MB64_E2E_TILE_SCALE,
+        y,
+        z,
+        (s16)(source->rot * 0x4000));
+    if (deathBully != NULL) {
+        deathBully->oImbue = source->imbue;
+        deathBully->oMb64AuthoredImbue = source->imbue;
+        deathBully->oInteractStatus = 0;
+        deathBully->oAction = BULLY_ACT_LAVA_DEATH;
+        deathBully->oTimer = 31;
+        gCurrentObject = deathBully;
+        bhv_bully_loop();
+        sMb64E2eCalescentBullyDeathInactive =
+            deathBully->activeFlags == ACTIVE_FLAG_DEACTIVATED;
+    }
+    gCurrentObject = previous;
+    const s32 starsAfter = mb64_e2e_count_live_behavior(bhvStar) +
+        mb64_e2e_count_live_behavior(bhvSpawnedStar) +
+        mb64_e2e_count_live_behavior(bhvStarSpawnCoordinates);
+    sMb64E2eCalescentBullyDeathStarDelta = starsAfter - starsBefore;
     sMb64E2eCalescentBullyRecoveryPassed =
-        floor != NULL && sMb64E2eCalescentBullyEnteredKnockback &&
+        floor != NULL && source->imbue == MB64_IMBUE_NONE &&
+        sMb64E2eCalescentBullyAuthoredStars == 7 &&
+        absf(sMb64E2eCalescentBullyScale - 2.0f) < 0.01f &&
+        absf(sMb64E2eCalescentBullyHitboxRadius - hitbox->radius) < 0.01f &&
+        absf(sMb64E2eCalescentBullyHitboxHeight - hitbox->height) < 0.01f &&
+        absf(sMb64E2eCalescentBullyHurtboxRadius - hitbox->hurtbox_radius) < 0.01f &&
+        absf(sMb64E2eCalescentBullyHurtboxHeight - hitbox->hurtbox_height) < 0.01f &&
+        sMb64E2eCalescentBullyOutsideOverlap == 0 &&
+        sMb64E2eCalescentBullyInsideOverlap == 1 &&
+        sMb64E2eCalescentBullyInteractionResult == 1 &&
+        absf(sMb64E2eCalescentBullyInitialSpeed - sMb64E2eCalescentBullyExpectedSpeed) < 0.01f &&
+        absf(sMb64E2eCalescentBullyInitialSpeed - sMb64E2eCalescentBullyScaledSpeed) > 10.0f &&
+        sMb64E2eCalescentBullyDisplacement > 200.0f &&
+        sMb64E2eCalescentBullyDeathStarDelta == 0 &&
+        sMb64E2eCalescentBullyDeathInactive == 1 &&
+        sMb64E2eCalescentBullyEnteredKnockback &&
         sMb64E2eCalescentBullyExitedKnockback &&
         bully->oAction == BULLY_ACT_CHASE_MARIO &&
         bully->oBullyKBTimerAndMinionKOCounter == 0 &&
         bully->header.gfx.animInfo.animID != 3 ? 1 : 0;
 
+    const s16 focusYaw = atan2s(620.0f, 780.0f);
+    bully->oMoveAngleYaw = focusYaw;
+    bully->oFaceAngleYaw = focusYaw;
+    bully->header.gfx.angle[1] = focusYaw;
     mb64_objects_set_e2e_visibility(bully);
     mb64_e2e_begin_enemy_focus(target, bully->oPosX, bully->oPosY + 130.0f, bully->oPosZ,
                                620.0f, 300.0f, 780.0f);
-    printf("[MB64_E2E] Calescent bully recovery passed=%d entered=%d exited=%d action=%d counter=%d max_counter=%d speed=%.2f anim=%d source=(%u,%u,%u)\n",
+    printf("[MB64_E2E] Calescent bully parity passed=%d stars=%d imbue=%d scale=%.2f hitbox=%.1fx%.1f hurtbox=%.1fx%.1f overlap=%d/%d interact=%d speed=%.3f/%.3f rejected=%.3f displacement=%.1f deathStarDelta=%d deathInactive=%d entered=%d exited=%d action=%d counter=%d maxCounter=%d finalSpeed=%.2f anim=%d source=(%u,%u,%u)\n",
            sMb64E2eCalescentBullyRecoveryPassed,
+           sMb64E2eCalescentBullyAuthoredStars,
+           sMb64E2eCalescentBullySourceImbue,
+           (double)sMb64E2eCalescentBullyScale,
+           (double)sMb64E2eCalescentBullyHitboxRadius,
+           (double)sMb64E2eCalescentBullyHitboxHeight,
+           (double)sMb64E2eCalescentBullyHurtboxRadius,
+           (double)sMb64E2eCalescentBullyHurtboxHeight,
+           sMb64E2eCalescentBullyOutsideOverlap,
+           sMb64E2eCalescentBullyInsideOverlap,
+           sMb64E2eCalescentBullyInteractionResult,
+           (double)sMb64E2eCalescentBullyInitialSpeed,
+           (double)sMb64E2eCalescentBullyExpectedSpeed,
+           (double)sMb64E2eCalescentBullyScaledSpeed,
+           (double)sMb64E2eCalescentBullyDisplacement,
+           sMb64E2eCalescentBullyDeathStarDelta,
+           sMb64E2eCalescentBullyDeathInactive,
            sMb64E2eCalescentBullyEnteredKnockback,
            sMb64E2eCalescentBullyExitedKnockback,
            sMb64E2eCalescentBullyFinalAction,

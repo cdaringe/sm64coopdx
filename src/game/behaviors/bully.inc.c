@@ -70,6 +70,7 @@ void bhv_small_bully_init(void) {
     o->oBullyLastNetworkPlayerIndex = UNKNOWN_GLOBAL_INDEX;
 
     obj_set_hitbox(o, &sSmallBullyHitbox);
+    mb64_objects_apply_authored_bully_hitbox(o);
     bhv_bully_network_init();
 }
 
@@ -93,6 +94,7 @@ void bhv_big_bully_init(void) {
     o->oBullyLastNetworkPlayerIndex = UNKNOWN_GLOBAL_INDEX;
 
     obj_set_hitbox(o, &sBigBullyHitbox);
+    mb64_objects_apply_authored_bully_hitbox(o);
     bhv_bully_network_init();
 
     if (gCurrCourseNum == COURSE_LLL) {
@@ -275,6 +277,9 @@ void bully_spawn_coin(void) {
 
 void bully_act_level_death(void) {
     if (obj_lava_death() == 1) {
+        if (mb64_objects_handle_authored_bully_lava_death(o)) {
+            return;
+        }
         if (o->oBehParams2ndByte == BULLY_BP_SIZE_SMALL) {
             if (o->oBullySubtype == BULLY_STYPE_MINION)
                 o->parentObj->oBullyKBTimerAndMinionKOCounter++;
@@ -341,7 +346,9 @@ void bhv_bully_loop(void) {
             break;
 
         case BULLY_ACT_DEATH_PLANE_DEATH:
-            o->activeFlags = ACTIVE_FLAG_DEACTIVATED;
+            if (!mb64_objects_handle_authored_bully_death_plane(o)) {
+                o->activeFlags = ACTIVE_FLAG_DEACTIVATED;
+            }
             break;
     }
 

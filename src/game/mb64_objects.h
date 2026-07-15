@@ -87,6 +87,9 @@ int mb64_objects_apply_conveyor_platform_displacement(struct Object *obj, struct
 int mb64_objects_step_authored_bully(struct Object *obj);
 int mb64_objects_begin_authored_bully_knockback(struct Object *obj);
 int mb64_objects_update_authored_bully_knockback(struct Object *obj);
+int mb64_objects_apply_authored_bully_hitbox(struct Object *obj);
+int mb64_objects_handle_authored_bully_lava_death(struct Object *obj);
+int mb64_objects_handle_authored_bully_death_plane(struct Object *obj);
 f32 mb64_objects_authored_wiggler_walk_speed(struct Object *obj, f32 fallbackSpeed);
 int mb64_objects_update_authored_wiggler_shrink(struct Object *obj);
 int mb64_objects_update_authored_wiggler_fall(struct Object *obj);

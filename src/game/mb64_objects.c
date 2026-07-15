@@ -7427,6 +7427,104 @@ static bool mb64_object_is_authored_bully(const struct Object *obj) {
            mb64_object_is_bully(obj);
 }
 
+int mb64_objects_apply_authored_bully_hitbox(struct Object *obj) {
+    if (!mb64_object_is_authored_bully(obj)) {
+        return FALSE;
+    }
+
+    const mb64_bully_variant_t *variant =
+        mb64_bully_variant_for_type((u8)obj->oMb64AuthoredType);
+    const mb64_object_hitbox_t *hitbox = mb64_bully_hitbox(variant->size_param);
+    obj->oDamageOrCoinValue = hitbox->damage_or_coin_value;
+    obj->oHealth = hitbox->health;
+    obj->oNumLootCoins = hitbox->num_loot_coins;
+    obj->hitboxDownOffset = hitbox->down_offset;
+    obj->hitboxRadius = hitbox->radius;
+    obj->hitboxHeight = hitbox->height;
+    obj->hurtboxRadius = hitbox->hurtbox_radius;
+    obj->hurtboxHeight = hitbox->hurtbox_height;
+    return TRUE;
+}
+
+static void mb64_objects_adjust_authored_bully_drop_home(
+    struct Object *obj, const mb64_bully_death_config_t *config) {
+    if (obj == NULL || config == NULL || obj->oImbue == MB64_IMBUE_STAR) {
+        return;
+    }
+
+    const s16 angle = atan2s(obj->oHomeZ - obj->oPosZ, obj->oHomeX - obj->oPosX);
+    obj->oHomeX += config->nonstar_home_inset * sins(angle);
+    obj->oHomeZ += config->nonstar_home_inset * coss(angle);
+    struct Surface *floor = NULL;
+    const f32 floorY = find_floor(
+        obj->oHomeX,
+        obj->oHomeY + config->floor_probe_offset_y,
+        obj->oHomeZ,
+        &floor);
+    if (floor != NULL && floorY > obj->oHomeY - config->floor_max_drop) {
+        obj->oHomeY = floorY;
+    }
+}
+
+static struct Object *mb64_objects_drop_authored_bully_imbue(
+    struct Object *obj, const mb64_bully_death_config_t *config) {
+    if (obj == NULL || config == NULL || obj->oImbue == MB64_IMBUE_NONE ||
+        !mb64_network_is_local_authority(obj)) {
+        return NULL;
+    }
+    if (obj->oImbue != MB64_IMBUE_STAR) {
+        return mb64_objects_drop_imbued_object(obj, config->imbue_drop_y_offset);
+    }
+
+    struct Surface *ceiling = NULL;
+    const f32 ceilingY = find_ceil(
+        obj->oHomeX, obj->oHomeY + 10.0f, obj->oHomeZ, &ceiling);
+    f32 starY = obj->oHomeY + config->imbue_drop_y_offset;
+    if (ceiling != NULL) {
+        starY = MIN(starY, ceilingY - config->star_ceiling_clearance);
+    }
+    struct Object *drop = spawn_default_star(obj->oHomeX, starY, obj->oHomeZ);
+    if (drop != NULL) {
+        obj->oImbue = MB64_IMBUE_NONE;
+        obj->oMb64AuthoredImbue = MB64_IMBUE_NONE;
+    }
+    return drop;
+}
+
+int mb64_objects_handle_authored_bully_lava_death(struct Object *obj) {
+    if (!mb64_object_is_authored_bully(obj)) {
+        return FALSE;
+    }
+
+    const mb64_bully_variant_t *variant =
+        mb64_bully_variant_for_type((u8)obj->oMb64AuthoredType);
+    const mb64_bully_death_config_t *config = mb64_bully_death_config(variant->size_param);
+    if (config->spawn_mist) {
+        spawn_mist_particles();
+    }
+    mb64_objects_adjust_authored_bully_drop_home(obj, config);
+    if (obj->oImbue != MB64_IMBUE_NONE) {
+        (void)mb64_objects_drop_authored_bully_imbue(obj, config);
+    } else if (config->spawn_fallback_coin) {
+        bully_spawn_coin();
+    }
+    return TRUE;
+}
+
+int mb64_objects_handle_authored_bully_death_plane(struct Object *obj) {
+    if (!mb64_object_is_authored_bully(obj)) {
+        return FALSE;
+    }
+
+    const mb64_bully_variant_t *variant =
+        mb64_bully_variant_for_type((u8)obj->oMb64AuthoredType);
+    const mb64_bully_death_config_t *config = mb64_bully_death_config(variant->size_param);
+    mb64_objects_adjust_authored_bully_drop_home(obj, config);
+    (void)mb64_objects_drop_authored_bully_imbue(obj, config);
+    obj->activeFlags = ACTIVE_FLAG_DEACTIVATED;
+    return TRUE;
+}
+
 int mb64_objects_begin_authored_bully_knockback(struct Object *obj) {
     if (!mb64_object_is_authored_bully(obj)) {
         return FALSE;
@@ -8638,6 +8736,7 @@ void mb64_objects_stage_bully_for_e2e(struct Object *obj, f32 x, f32 y, f32 z, s
     if (obj->header.gfx.scale[0] <= 0.0f) {
         obj_scale(obj, 1.0f);
     }
+    mb64_objects_apply_authored_bully_hitbox(obj);
     vec3f_set(obj->header.gfx.pos, x, y, z);
     obj->header.gfx.angle[0] = 0;
     obj->header.gfx.angle[1] = yaw;
