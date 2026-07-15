@@ -78,13 +78,31 @@ struct Mb64ObjectDebugLabel {
     char text[64];
 };
 
+struct Mb64BowlingBallRetirementDiagnostics {
+    u32 controllers;
+    u32 liveBalls;
+    u32 peakLiveBalls;
+    u32 retiredTotal;
+    u32 retiredPathEnd;
+    u32 retiredWall;
+};
+
 void mb64_objects_spawn(const mb64_level_t *lvl);
 void mb64_objects_free(void);
+u32 mb64_objects_lifecycle_cleanup_last_count(void);
+u32 mb64_objects_lifecycle_cleanup_total_count(void);
+u32 mb64_objects_lifecycle_references_cleared_last_count(void);
 void mb64_objects_update_visuals(void);
 const Collision *mb64_objects_platform_on_track_collision(
     struct Object *obj, const Collision *fallback);
 int mb64_objects_platform_on_track_activate(struct Object *obj, f32 *forwardVel);
 int mb64_objects_platform_on_track_speed(struct Object *obj, f32 *forwardVel);
+int mb64_objects_platform_on_track_preserve_uniform_scale(struct Object *obj);
+int mb64_objects_bowling_ball_should_retire(struct Object *ball,
+                                            int pathReachedEnd,
+                                            int hitWall);
+void mb64_objects_get_bowling_ball_retirement_diagnostics(
+    struct Mb64BowlingBallRetirementDiagnostics *diag);
 bool mb64_objects_note_missing_removed_sync_id(u32 syncId);
 void mb64_objects_clear_missing_removed_sync_ids(void);
 int mb64_objects_apply_conveyor_platform_displacement(struct Object *obj, struct Object *platform);
@@ -94,6 +112,7 @@ int mb64_objects_update_authored_bully_knockback(struct Object *obj);
 int mb64_objects_apply_authored_bully_hitbox(struct Object *obj);
 int mb64_objects_handle_authored_bully_lava_death(struct Object *obj);
 int mb64_objects_handle_authored_bully_death_plane(struct Object *obj);
+int mb64_objects_resolve_authored_reward(struct Object *obj, struct Object **starDrop);
 f32 mb64_objects_authored_wiggler_walk_speed(struct Object *obj, f32 fallbackSpeed);
 int mb64_objects_update_authored_wiggler_shrink(struct Object *obj);
 int mb64_objects_update_authored_wiggler_fall(struct Object *obj);
@@ -105,6 +124,8 @@ int mb64_objects_start_koopa_the_quick_race(struct Object *koopa);
 int mb64_objects_koopa_the_quick_reward_star_pos(struct Object *koopa, Vec3f out);
 int mb64_objects_configure_bowling_ball_spawner(struct Object *spawner);
 int mb64_objects_configure_bowling_ball_physics(struct Object *ball);
+void mb64_objects_mark_runtime_child(struct Object *obj);
+int mb64_objects_is_runtime_child(const struct Object *obj);
 int mb64_objects_set_bowling_ball_waypoints(struct Object *ball);
 int mb64_objects_set_bowling_ball_initial_velocity(struct Object *ball);
 int mb64_objects_clamp_bowling_ball_velocity(struct Object *ball);

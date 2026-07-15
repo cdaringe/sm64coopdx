@@ -426,7 +426,10 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     if (target != NULL && strcmp(target, "blue_coin") == 0) { return firstBlueCoin; }
     if (target != NULL && strcmp(target, "platform_looping") == 0) { return firstPlatformLooping; }
     if (target != NULL && strcmp(target, "platform_track") == 0) { return firstPlatformTrack != NULL ? firstPlatformTrack : firstPlatformLooping; }
-    if (target != NULL && strcmp(target, "calescent_bowling_ball_motion") == 0) {
+    if (target != NULL &&
+        (strcmp(target, "calescent_bowling_ball_motion") == 0 ||
+         strcmp(target, "everything_bowling_ball_retirement") == 0 ||
+         strcmp(target, "everything_lifecycle_reset") == 0)) {
         return bowlingBallWithHighestPath;
     }
     if (target != NULL && strcmp(target, "fire_spinner") == 0) {

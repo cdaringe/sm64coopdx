@@ -217,6 +217,10 @@ static u8 spawn_star_deduplication(u32* array, u8* count, u32 behParams) {
 struct Object *spawn_default_star(f32 x, f32 y, f32 z) {
     if (sCurrPlayMode != PLAY_MODE_NORMAL && sCurrPlayMode != PLAY_MODE_PAUSED) { return NULL; }
     if (o == NULL) { return NULL; }
+    struct Object *authoredReward = NULL;
+    if (mb64_objects_resolve_authored_reward(o, &authoredReward)) {
+        return authoredReward;
+    }
     u32 behParams = o->oBehParams;
 
     // de-duplication checking

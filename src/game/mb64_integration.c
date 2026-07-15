@@ -828,6 +828,14 @@ int mb64_integration_platform_on_track_speed(struct Object *obj, f32 *forwardVel
         && mb64_objects_platform_on_track_speed(obj, forwardVel);
 }
 
+f32 mb64_integration_platform_on_track_scale_y(struct Object *obj, f32 hostScaleY) {
+    if (!mb64_integration_is_active() ||
+        !mb64_objects_platform_on_track_preserve_uniform_scale(obj)) {
+        return hostScaleY;
+    }
+    return obj->header.gfx.scale[0];
+}
+
 s32 mb64_integration_red_coin_remaining_count(s32 liveRedCoins) {
     if (!mb64_integration_is_active()) {
         return liveRedCoins;

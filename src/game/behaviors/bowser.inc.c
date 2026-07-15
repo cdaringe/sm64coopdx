@@ -876,6 +876,14 @@ void bowser_act_dance(void) {
 }
 
 void bowser_spawn_grand_star_key(void) {
+    struct Object *authoredReward = NULL;
+    if (mb64_objects_resolve_authored_reward(o, &authoredReward)) {
+        if (authoredReward != NULL) {
+            gSecondCameraFocus = authoredReward;
+            cur_obj_play_sound_2(SOUND_GENERAL2_BOWSER_KEY);
+        }
+        return;
+    }
     struct Object* reward = NULL;
     if (BITS) {
         struct Object* prevReward = cur_obj_nearest_object_with_behavior(bhvGrandStar);

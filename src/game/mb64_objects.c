@@ -139,6 +139,7 @@ static struct Object *mb64_objects_prepare_e2e_runtime_coin(struct Object *coin,
                                                             enum ModelExtendedId visualOverride);
 
 static u32 sMb64ConveyorTexscrollFrames = 0;
+static bool sMb64AuthoredRewardResolving = false;
 static s16 sMb64ConveyorTexscrollFirstTc = 0;
 static s16 sMb64ConveyorTexscrollLatestTc = 0;
 static s16 sMb64ConveyorTexscrollPreviousTc = 0;
@@ -372,6 +373,9 @@ static struct Object *sRuntimeCoinVisualObjects[OBJECT_POOL_CAPACITY];
 static enum ModelExtendedId sRuntimeCoinVisualModels[OBJECT_POOL_CAPACITY];
 static u32 sRuntimeCoinVisualCount = 0;
 static u32 sMb64TrackedObjectStalePrunes = 0;
+static u32 sMb64LifecycleCleanupLastCount = 0;
+static u32 sMb64LifecycleCleanupTotalCount = 0;
+static u32 sMb64LifecycleReferencesClearedLastCount = 0;
 static u8 sMb64PlayOnOff = FALSE;
 static u16 sMb64BulletBillModel = MODEL_NONE;
 static u16 sMb64PokeyHeadModel = MODEL_NONE;
@@ -566,6 +570,7 @@ static void mb64_clear_spawned_object_slot(u32 index);
 static bool mb64_tracked_object_matches(u32 index);
 static struct Object *mb64_tracked_object_at(u32 index);
 static bool mb64_object_is_thwomp_family(const struct Object *obj);
+static bool mb64_object_is_player_object(const struct Object *obj);
 
 enum {
     MB64_TRACKED_OBJECT_COIN_FORMATION_PART = -1,
@@ -574,6 +579,8 @@ enum {
     MB64_TRACKED_OBJECT_RUNTIME_COIN = -4,
     MB64_TRACKED_OBJECT_RUNTIME_BLUE_COIN = -5,
     MB64_TRACKED_OBJECT_BULLET_BILL_CHILD = -6,
+    MB64_TRACKED_OBJECT_RUNTIME_EFFECT = -7,
+    MB64_TRACKED_OBJECT_RUNTIME_CHILD = -8,
 };
 
 static const char *mb64_imbue_name(u8 imbue) {
@@ -1273,6 +1280,66 @@ static struct Object *mb64_objects_bowling_ball_spawner(struct Object *ball) {
     return mb64_objects_is_authored_bowling_ball_spawner(spawner) ? spawner : NULL;
 }
 
+static u32 sMb64BowlingBallsRetiredTotal = 0;
+static u32 sMb64BowlingBallsRetiredPathEnd = 0;
+static u32 sMb64BowlingBallsRetiredWall = 0;
+static u32 sMb64BowlingBallsPeakLive = 0;
+
+int mb64_objects_bowling_ball_should_retire(struct Object *ball,
+                                            int pathReachedEnd,
+                                            int hitWall) {
+    if (mb64_objects_bowling_ball_spawner(ball) == NULL) {
+        return pathReachedEnd;
+    }
+    const mb64_bowling_ball_config_t *config = mb64_bowling_ball_config();
+    /* MB64 trajectories may legitimately cross open air. CoopDx reports no
+     * floor for those spans, so retire only once the child has actually fallen
+     * below the engine boundary, or has contacted a death-plane surface. */
+    const bool belowFloorBoundary = ball->oFloor == NULL &&
+        ball->oPosY < gLevelValues.floorLowerLimit + config->death_barrier_clearance;
+    const bool onDeathPlane = ball->oFloor != NULL &&
+        ball->oFloorType == SURFACE_DEATH_PLANE &&
+        ball->oPosY < ball->oFloorHeight + config->death_barrier_clearance;
+    const bool leftPlayableFloor = belowFloorBoundary || onDeathPlane;
+    if (!mb64_bowling_ball_should_retire(pathReachedEnd != 0,
+                                         hitWall != 0,
+                                         leftPlayableFloor)) {
+        return FALSE;
+    }
+    sMb64BowlingBallsRetiredTotal++;
+    if (pathReachedEnd) {
+        sMb64BowlingBallsRetiredPathEnd++;
+    }
+    if (hitWall) {
+        sMb64BowlingBallsRetiredWall++;
+    }
+    return TRUE;
+}
+
+void mb64_objects_get_bowling_ball_retirement_diagnostics(
+    struct Mb64BowlingBallRetirementDiagnostics *diag) {
+    if (diag == NULL) {
+        return;
+    }
+    memset(diag, 0, sizeof(*diag));
+    for (u32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (mb64_objects_is_authored_bowling_ball_spawner(obj)) {
+            diag->controllers++;
+        } else if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+                   mb64_objects_bowling_ball_spawner(obj) != NULL) {
+            diag->liveBalls++;
+        }
+    }
+    if (diag->liveBalls > sMb64BowlingBallsPeakLive) {
+        sMb64BowlingBallsPeakLive = diag->liveBalls;
+    }
+    diag->peakLiveBalls = sMb64BowlingBallsPeakLive;
+    diag->retiredTotal = sMb64BowlingBallsRetiredTotal;
+    diag->retiredPathEnd = sMb64BowlingBallsRetiredPathEnd;
+    diag->retiredWall = sMb64BowlingBallsRetiredWall;
+}
+
 static struct Waypoint *mb64_objects_bowling_ball_trajectory_for_spawner(
     const struct Object *spawner) {
     const mb64_bowling_ball_config_t *config = mb64_bowling_ball_config();
@@ -1309,11 +1376,29 @@ int mb64_objects_configure_bowling_ball_physics(struct Object *ball) {
         return FALSE;
     }
     const mb64_bowling_ball_config_t *config = mb64_bowling_ball_config();
+    /* Keep ownership stable if the controller dies before its child. Parent
+     * pointers alone are unsafe once the object pool reuses the controller's
+     * slot for an unrelated actor. */
+    mb64_objects_mark_runtime_child(ball);
     ball->oGravity = config->gravity;
     ball->oFriction = config->friction;
     ball->oBuoyancy = config->buoyancy;
     ball->oWallHitboxRadius = config->wall_hitbox_radius;
+    if (config->active_from_afar) {
+        ball->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    }
     return TRUE;
+}
+
+void mb64_objects_mark_runtime_child(struct Object *obj) {
+    if (obj != NULL && obj->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+        obj->oMb64AuthoredType = MB64_TRACKED_OBJECT_RUNTIME_CHILD;
+    }
+}
+
+int mb64_objects_is_runtime_child(const struct Object *obj) {
+    return obj != NULL && obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+        obj->oMb64AuthoredType == MB64_TRACKED_OBJECT_RUNTIME_CHILD;
 }
 
 int mb64_objects_set_bowling_ball_waypoints(struct Object *ball) {
@@ -1668,6 +1753,11 @@ int mb64_objects_platform_on_track_speed(struct Object *obj, f32 *forwardVel) {
     }
     *forwardVel = mb64_looping_platform_config()->forward_vel;
     return true;
+}
+
+int mb64_objects_platform_on_track_preserve_uniform_scale(struct Object *obj) {
+    return obj != NULL &&
+        mb64_platform_preserves_uniform_scale((u8)obj->oMb64AuthoredType);
 }
 
 static s32 mb64_tree_model_for_param(u8 bparam) {
@@ -2612,6 +2702,7 @@ static enum ModelExtendedId mb64_child_model_extended_id(mb64_child_model_t mode
         case MB64_CHILD_MODEL_SPARKLES_ANIMATION: return E_MODEL_SPARKLES_ANIMATION;
         case MB64_CHILD_MODEL_SPARKLES: return E_MODEL_SPARKLES;
         case MB64_CHILD_MODEL_RED_FLAME_SHADOW: return E_MODEL_RED_FLAME_SHADOW;
+        case MB64_CHILD_MODEL_DIRT_ANIMATION: return E_MODEL_DIRT_ANIMATION;
         case MB64_CHILD_MODEL_NONE:
         default: return E_MODEL_NONE;
     }
@@ -6219,6 +6310,7 @@ static void mb64_breakable_box_spawn_fragments(
             continue;
         }
         fragment->oAnimState = config->fragment_anim_state;
+        fragment->oMb64AuthoredType = MB64_TRACKED_OBJECT_RUNTIME_EFFECT;
         fragment->oPosY += config->fragment_spawn_y_offset;
         fragment->oMoveAngleYaw = random_u16();
         fragment->oFaceAngleYaw = fragment->oMoveAngleYaw;
@@ -7017,6 +7109,67 @@ static void mb64_objects_unload_behavior(const BehaviorScript *behavior) {
     }
 }
 
+/* Capture ownership before unloading any authored root. Dynamic children use
+ * parent ancestry to establish MB64 ownership, so unloading roots first makes
+ * those children indistinguishable from vanilla objects. A later object-pool
+ * reuse can then turn the stale parent pointer into an apparent attachment to
+ * an unrelated actor. */
+static u32 mb64_objects_unload_owned_pool_objects(void) {
+    bool owned[OBJECT_POOL_CAPACITY] = { false };
+    u32 count = 0;
+
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        owned[i] = obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            !mb64_object_is_player_object(obj) &&
+            mb64_objects_is_spawned(obj);
+    }
+
+    u32 referencesCleared = 0;
+    for (u8 player = 0; player < MAX_PLAYERS; player++) {
+        struct MarioState *m = &gMarioStates[player];
+#define MB64_CLEAR_OWNED_MARIO_REFERENCE(field) \
+        do { \
+            for (s32 ownedIndex = 0; m->field != NULL && ownedIndex < OBJECT_POOL_CAPACITY; ownedIndex++) { \
+                if (owned[ownedIndex] && m->field == &gObjectPool[ownedIndex]) { \
+                    m->field = NULL; \
+                    referencesCleared++; \
+                    break; \
+                } \
+            } \
+        } while (0)
+        MB64_CLEAR_OWNED_MARIO_REFERENCE(heldObj);
+        MB64_CLEAR_OWNED_MARIO_REFERENCE(heldByObj);
+        MB64_CLEAR_OWNED_MARIO_REFERENCE(interactObj);
+        MB64_CLEAR_OWNED_MARIO_REFERENCE(riddenObj);
+        MB64_CLEAR_OWNED_MARIO_REFERENCE(usedObj);
+#undef MB64_CLEAR_OWNED_MARIO_REFERENCE
+        if (m->marioObj != NULL) {
+            for (s32 ownedIndex = 0; m->marioObj->platform != NULL &&
+                 ownedIndex < OBJECT_POOL_CAPACITY; ownedIndex++) {
+                if (owned[ownedIndex] && m->marioObj->platform == &gObjectPool[ownedIndex]) {
+                    m->marioObj->platform = NULL;
+                    referencesCleared++;
+                    break;
+                }
+            }
+        }
+    }
+
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        if (!owned[i]) {
+            continue;
+        }
+        mb64_objects_unload_active(&gObjectPool[i]);
+        count++;
+    }
+
+    sMb64LifecycleCleanupLastCount = count;
+    sMb64LifecycleCleanupTotalCount += count;
+    sMb64LifecycleReferencesClearedLastCount = referencesCleared;
+    return count;
+}
+
 static bool mb64_object_is_player_object(const struct Object *obj) {
     if (obj == NULL) {
         return false;
@@ -7067,6 +7220,12 @@ static u32 mb64_objects_count_vanilla_level_objects(void) {
 
 void mb64_objects_free(void) {
     if (gCurrentArea != NULL) {
+        const u32 lifecycleCleaned = mb64_objects_unload_owned_pool_objects();
+        if (lifecycleCleaned > 0) {
+            printf("[MB64_OBJECTS] lifecycle cleanup unloaded=%u references_cleared=%u total=%u\n",
+                   lifecycleCleaned, sMb64LifecycleReferencesClearedLastCount,
+                   sMb64LifecycleCleanupTotalCount);
+        }
         mb64_objects_unload_behavior(bhvMb64BulletBill);
         mb64_objects_unload_behavior(bhvMb64WoodPlatCol);
         mb64_objects_unload_active(sMb64E2eBulletBillDisplay);
@@ -7127,6 +7286,18 @@ void mb64_objects_free(void) {
     sMb64RenderGuardFallbackRecord = (struct Mb64RenderGuardAuditRecord) { 0 };
 }
 
+u32 mb64_objects_lifecycle_cleanup_last_count(void) {
+    return sMb64LifecycleCleanupLastCount;
+}
+
+u32 mb64_objects_lifecycle_cleanup_total_count(void) {
+    return sMb64LifecycleCleanupTotalCount;
+}
+
+u32 mb64_objects_lifecycle_references_cleared_last_count(void) {
+    return sMb64LifecycleReferencesClearedLastCount;
+}
+
 static bool mb64_objects_is_tracked_spawned_object(const struct Object *obj) {
     for (u32 i = 0; i < sSpawnedObjectCount; i++) {
         if (sSpawnedObjects[i] == obj && mb64_tracked_object_matches(i)) {
@@ -7152,6 +7323,9 @@ static bool mb64_object_has_mb64_owned_type(const struct Object *obj) {
         case MB64_TRACKED_OBJECT_EXCLAMATION_BOX_CONTENT:
         case MB64_TRACKED_OBJECT_RUNTIME_COIN:
         case MB64_TRACKED_OBJECT_RUNTIME_BLUE_COIN:
+        case MB64_TRACKED_OBJECT_BULLET_BILL_CHILD:
+        case MB64_TRACKED_OBJECT_RUNTIME_EFFECT:
+        case MB64_TRACKED_OBJECT_RUNTIME_CHILD:
             return true;
         default:
             return false;
@@ -7402,6 +7576,12 @@ int mb64_objects_is_render_allowed(const struct Object *obj) {
     if (obj == NULL) {
         return FALSE;
     }
+    /* A retired pool entry cannot be submitted for rendering. Treat it as
+     * inert here so its just-cleared ownership/model state cannot create a
+     * false undeclared-child diagnostic during end-of-frame traversal. */
+    if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        return TRUE;
+    }
 
     // The player bubble is an engine-owned attachment, not an MB64-authored object.
     const bool allowed = mb64_objects_is_spawned(obj) ||
@@ -7429,6 +7609,9 @@ static const char *mb64_object_debug_name(const struct Object *obj) {
         case MB64_TRACKED_OBJECT_EXCLAMATION_BOX_CONTENT: return "exclamation_box_content";
         case MB64_TRACKED_OBJECT_RUNTIME_COIN: return "runtime_coin";
         case MB64_TRACKED_OBJECT_RUNTIME_BLUE_COIN: return "runtime_blue_coin";
+        case MB64_TRACKED_OBJECT_BULLET_BILL_CHILD: return "bullet_bill_child";
+        case MB64_TRACKED_OBJECT_RUNTIME_EFFECT: return "runtime_effect";
+        case MB64_TRACKED_OBJECT_RUNTIME_CHILD: return "runtime_child";
         default: break;
     }
 
@@ -8457,7 +8640,9 @@ static struct Object *mb64_objects_drop_imbued_object(struct Object *obj, f32 yO
 
     switch (obj->oImbue) {
         case MB64_IMBUE_STAR:
+            sMb64AuthoredRewardResolving = true;
             drop = spawn_default_star(obj->oHomeX, obj->oHomeY + yOffset, obj->oHomeZ);
+            sMb64AuthoredRewardResolving = false;
             break;
         case MB64_IMBUE_TRIGGER:
             consumed = mb64_objects_arm_imbued_trigger_proxy(obj);
@@ -8526,6 +8711,29 @@ static struct Object *mb64_objects_drop_imbued_object(struct Object *obj, f32 yO
 
     gCurrentObject = previous;
     return drop;
+}
+
+int mb64_objects_resolve_authored_reward(struct Object *obj, struct Object **starDrop) {
+    if (starDrop != NULL) {
+        *starDrop = NULL;
+    }
+    if (sMb64AuthoredRewardResolving || !mb64_integration_is_active() || obj == NULL ||
+        obj->oMb64AuthoredType < 0 || obj->oMb64AuthoredType >= MB64_OBJECT_TYPE_COUNT) {
+        return FALSE;
+    }
+
+    const mb64_object_spec_t *spec =
+        mb64_object_catalog_get((unsigned int)obj->oMb64AuthoredType);
+    if (spec == NULL || spec->reward_policy != MB64_OBJECT_REWARD_AUTHORED_IMBUE) {
+        return FALSE;
+    }
+
+    const bool starImbue = obj->oImbue == MB64_IMBUE_STAR;
+    struct Object *drop = mb64_objects_drop_imbued_object(obj, spec->reward_y_offset);
+    if (starDrop != NULL && starImbue) {
+        *starDrop = drop;
+    }
+    return TRUE;
 }
 
 int mb64_objects_thwomp_try_death_drop(struct Object *obj) {
@@ -9613,6 +9821,10 @@ void mb64_objects_spawn(const mb64_level_t *lvl) {
     u32 syncInitialized = 0;
 
     mb64_objects_free();
+    sMb64BowlingBallsRetiredTotal = 0;
+    sMb64BowlingBallsRetiredPathEnd = 0;
+    sMb64BowlingBallsRetiredWall = 0;
+    sMb64BowlingBallsPeakLive = 0;
     u32 vanillaRemoved = mb64_objects_unload_vanilla_level_objects();
     mb64_network_begin_initial_objects();
     mb64_objects_reset_conveyor_texscroll_diagnostics();

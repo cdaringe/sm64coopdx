@@ -104,7 +104,7 @@ static void render_mb64_e2e_stamp(void) {
     const char *focusTarget = getenv("MB64_E2E_FOCUS_TARGET");
     const char *focusFile = getenv("MB64_E2E_FOCUS_FILE");
     const char *testLabelFile = getenv("MB64_E2E_TEST_LABEL_FILE");
-    char fileTarget[32] = { 0 };
+    char fileTarget[64] = { 0 };
     char testLabel[HUD_TEST_LABEL_MAX] = { 0 };
     char displayLabel[HUD_TEST_LABEL_MAX] = { 0 };
     char displayStamp[HUD_TEST_LABEL_MAX] = { 0 };

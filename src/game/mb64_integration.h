@@ -85,6 +85,7 @@ const Collision *mb64_integration_platform_on_track_collision(
     struct Object *obj, const Collision *fallback);
 int mb64_integration_platform_on_track_activate(struct Object *obj, f32 *forwardVel);
 int mb64_integration_platform_on_track_speed(struct Object *obj, f32 *forwardVel);
+f32 mb64_integration_platform_on_track_scale_y(struct Object *obj, f32 hostScaleY);
 
 /* Include MB64 red-coin imbues that have not spawned their collectible yet. */
 s32 mb64_integration_red_coin_remaining_count(s32 liveRedCoins);

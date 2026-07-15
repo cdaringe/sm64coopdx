@@ -102,7 +102,8 @@ void bhv_bowling_ball_roll_loop(void) {
 
     bowling_ball_set_hitbox();
 
-    if (sp18 == -1) {
+    if (mb64_objects_bowling_ball_should_retire(
+            o, sp18 == -1, (collisionFlags & OBJ_COL_FLAG_HIT_WALL) != 0)) {
         if (is_point_within_radius_of_mario(o->oPosX, o->oPosY, o->oPosZ, 7000)) {
             spawn_mist_particles();
             spawn_mist_particles_variable(0, 0, 92.0f);

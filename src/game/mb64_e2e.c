@@ -636,6 +636,24 @@ static f32 sMb64E2eCalescentBowlingDisplacement = 0.0f;
 static f32 sMb64E2eCalescentBowlingDrop = 0.0f;
 static Vec3f sMb64E2eCalescentBowlingStart = { 0.0f, 0.0f, 0.0f };
 static struct Object *sMb64E2eFocusLiveCalescentBowlingBall = NULL;
+static s32 sMb64E2eBowlingRetirementPassed = -1;
+static s32 sMb64E2eBowlingRetirementAuthoredControllers = 0;
+static s32 sMb64E2eBowlingRetirementValidPaths = 0;
+static s32 sMb64E2eBowlingRetirementStaged = 0;
+static s32 sMb64E2eBowlingRetirementPathEnd = 0;
+static s32 sMb64E2eBowlingRetirementWall = 0;
+static s32 sMb64E2eBowlingRetirementStagedSurvivors = 0;
+static s32 sMb64E2eBowlingRetirementLiveAfter = 0;
+static s32 sMb64E2eBowlingRetirementControllersAfter = 0;
+static s32 sMb64E2eLifecycleResetPassed = -1;
+static s32 sMb64E2eLifecycleResetOwnedDescendants = 0;
+static s32 sMb64E2eLifecycleResetInactiveBeforeRespawn = 0;
+static s32 sMb64E2eLifecycleResetRuntimeChildrenAfter = -1;
+static s32 sMb64E2eLifecycleResetStaleParentsAfter = -1;
+static s32 sMb64E2eLifecycleResetReferencesCleared = 0;
+static s32 sMb64E2eLifecycleResetMarioReferencesAfter = -1;
+static s32 sMb64E2eLifecycleResetGrindelsAtSpawn = -1;
+static u32 sMb64E2eLifecycleResetCleanupCount = 0;
 static s32 sMb64E2eWigglerProbePassed = -1;
 static s32 sMb64E2eWigglerProbeBodyParts = 0;
 static s32 sMb64E2eWigglerProbeDrawableBodyParts = 0;
@@ -987,10 +1005,12 @@ static s32 sMb64DebugPoseLogOnce = 0;
 static s32 sMb64DebugPoseLogSerial = 0;
 static s32 sMb64E2eFocusRequestSerial = 0;
 static s32 sMb64E2eAppliedFocusSerial = 0;
-static char sMb64E2eRequestedFocusTarget[32] = { 0 };
-static char sMb64E2eActiveTarget[32] = { 0 };
+#define MB64_E2E_TARGET_MAX 64
+
+static char sMb64E2eRequestedFocusTarget[MB64_E2E_TARGET_MAX] = { 0 };
+static char sMb64E2eActiveTarget[MB64_E2E_TARGET_MAX] = { 0 };
 static s32 sMb64E2eKoopaRewardStarFocusHoldFrames = 0;
-static char sMb64E2ePendingFocusAckTarget[32] = { 0 };
+static char sMb64E2ePendingFocusAckTarget[MB64_E2E_TARGET_MAX] = { 0 };
 static s32 sMb64E2ePendingFocusAckSerial = 0;
 static s32 sMb64E2ePendingFocusAckFrames = 0;
 static u16 sMb64E2eCameraSpinYaw = 0;
@@ -1899,6 +1919,7 @@ static struct Object *sMb64E2eFocusLiveStarObject = NULL;
 static struct Object *sMb64E2eFocusLiveMrIObject = NULL;
 static struct Object *sMb64E2eFocusLiveMrIIris = NULL;
 static struct Object *sMb64E2eFocusLiveThwompObject = NULL;
+static struct Object *sMb64E2eFocusLivePathPlatformObject = NULL;
 static bool sMb64E2eFocusThwompStageActive = false;
 static struct Object *sMb64E2ePokeyLootCoin = NULL;
 static struct Object *sMb64E2eMrILootCoin = NULL;
@@ -4549,6 +4570,44 @@ void mb64_e2e_write_state(void) {
             (double)sMb64E2eCalescentBowlingDisplacement,
             (double)sMb64E2eCalescentBowlingDrop);
     fprintf(fp,
+            "bowling_retirement_passed %d\n"
+            "bowling_retirement_authored_controllers %d\n"
+            "bowling_retirement_valid_paths %d\n"
+            "bowling_retirement_staged %d\n"
+            "bowling_retirement_path_end %d\n"
+            "bowling_retirement_wall %d\n"
+            "bowling_retirement_staged_survivors %d\n"
+            "bowling_retirement_live_after %d\n"
+            "bowling_retirement_controllers_after %d\n",
+            sMb64E2eBowlingRetirementPassed,
+            sMb64E2eBowlingRetirementAuthoredControllers,
+            sMb64E2eBowlingRetirementValidPaths,
+            sMb64E2eBowlingRetirementStaged,
+            sMb64E2eBowlingRetirementPathEnd,
+            sMb64E2eBowlingRetirementWall,
+            sMb64E2eBowlingRetirementStagedSurvivors,
+            sMb64E2eBowlingRetirementLiveAfter,
+            sMb64E2eBowlingRetirementControllersAfter);
+    fprintf(fp,
+            "lifecycle_reset_passed %d\n"
+            "lifecycle_reset_owned_descendants %d\n"
+            "lifecycle_reset_inactive_before_respawn %d\n"
+            "lifecycle_reset_runtime_children_after %d\n"
+            "lifecycle_reset_stale_parents_after %d\n"
+            "lifecycle_reset_references_cleared %d\n"
+            "lifecycle_reset_mario_references_after %d\n"
+            "lifecycle_reset_grindels_at_spawn %d\n"
+            "lifecycle_reset_cleanup_count %u\n",
+            sMb64E2eLifecycleResetPassed,
+            sMb64E2eLifecycleResetOwnedDescendants,
+            sMb64E2eLifecycleResetInactiveBeforeRespawn,
+            sMb64E2eLifecycleResetRuntimeChildrenAfter,
+            sMb64E2eLifecycleResetStaleParentsAfter,
+            sMb64E2eLifecycleResetReferencesCleared,
+            sMb64E2eLifecycleResetMarioReferencesAfter,
+            sMb64E2eLifecycleResetGrindelsAtSpawn,
+            sMb64E2eLifecycleResetCleanupCount);
+    fprintf(fp,
             "calescent_bully_recovery_passed %d\n"
             "calescent_bully_entered_knockback %d\n"
             "calescent_bully_exited_knockback %d\n"
@@ -4643,6 +4702,26 @@ void mb64_e2e_write_state(void) {
             sMb64E2eBansheeLedgeProbeBlockedPlatforms,
             sMb64E2eBansheeLedgeProbeLivePlatform,
             (double)sMb64E2eBansheeLedgeProbeMaxGap);
+    const bool pathPlatformLive =
+        sMb64E2eFocusLivePathPlatformObject != NULL &&
+        sMb64E2eFocusLivePathPlatformObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+        mb64_platform_preserves_uniform_scale(
+            (u8)sMb64E2eFocusLivePathPlatformObject->oMb64AuthoredType);
+    fprintf(fp,
+            "focus_live_path_platform %d\n"
+            "focus_path_platform_scale_x %.3f\n"
+            "focus_path_platform_scale_y %.3f\n"
+            "focus_path_platform_scale_z %.3f\n"
+            "focus_path_platform_uniform_scale %d\n",
+            pathPlatformLive,
+            pathPlatformLive ? (double)sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[0] : -1.0,
+            pathPlatformLive ? (double)sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[1] : -1.0,
+            pathPlatformLive ? (double)sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[2] : -1.0,
+            pathPlatformLive &&
+                fabsf(sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[0] -
+                      sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[1]) < 0.001f &&
+                fabsf(sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[1] -
+                      sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[2]) < 0.001f);
     fclose(fp);
     sMb64E2eForceStateWrite = false;
 }
@@ -5685,6 +5764,7 @@ static void mb64_e2e_reset_runtime_proof_state(void) {
     sMb64E2eFocusLiveMrIObject = NULL;
     sMb64E2eFocusLiveMrIIris = NULL;
     sMb64E2eFocusLiveThwompObject = NULL;
+    sMb64E2eFocusLivePathPlatformObject = NULL;
     sMb64E2eFocusThwompStageActive = false;
     sMb64E2eFocusMarioPlaced = false;
     sMb64E2eGameplayReleaseFrames = 0;
@@ -5800,6 +5880,7 @@ static void mb64_e2e_invalidate_live_focus_after_object_respawn(void) {
     sMb64E2eFocusLiveMrIObject = NULL;
     sMb64E2eFocusLiveMrIIris = NULL;
     sMb64E2eFocusLiveThwompObject = NULL;
+    sMb64E2eFocusLivePathPlatformObject = NULL;
     sMb64E2eFocusThwompStageActive = false;
     vec3f_set(sMb64E2ePokeyStagePoint, 0.0f, 0.0f, 0.0f);
     sMb64E2eFocusLiveBullyYaw = 0x8000;
@@ -5871,6 +5952,7 @@ void mb64_e2e_reset_focus_for_level_load(void) {
     sMb64E2eFocusLiveMrIObject = NULL;
     sMb64E2eFocusLiveMrIIris = NULL;
     sMb64E2eFocusLiveThwompObject = NULL;
+    sMb64E2eFocusLivePathPlatformObject = NULL;
     vec3f_set(sMb64E2ePokeyStagePoint, 0.0f, 0.0f, 0.0f);
     sMb64E2eFocusLiveBullyYaw = 0x8000;
     mb64_e2e_clear_focus_tile();
@@ -7508,6 +7590,7 @@ static bool mb64_e2e_focus_stands_on_block(const char *target) {
     sMb64E2eFocusLiveMrIObject = NULL;
     sMb64E2eFocusLiveMrIIris = NULL;
     sMb64E2eFocusLiveThwompObject = NULL;
+    sMb64E2eFocusLivePathPlatformObject = NULL;
     mb64_e2e_reset_enemy_loot_probe();
     sMb64E2eFocusActive = true;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
@@ -10585,7 +10668,8 @@ static void mb64_e2e_update_breakable_secret_trigger(void) {
         }
         if (fragment->header.gfx.sharedChild != NULL &&
             (fragment->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
-            (fragment->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0) {
+            (fragment->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0 &&
+            mb64_objects_is_render_allowed(fragment)) {
             drawableTriangles++;
         }
         if (fragment->oTimer < minTimer) {
@@ -19029,6 +19113,257 @@ static bool mb64_e2e_focus_calescent_bowling_ball_motion(const char *target) {
     return true;
 }
 
+static bool mb64_e2e_focus_everything_bowling_ball_retirement(const char *target) {
+    enum { MB64_E2E_BOWLING_RETIREMENT_STAGED_COUNT = 6 };
+    if (target == NULL || strcmp(target, "everything_bowling_ball_retirement") != 0) {
+        return false;
+    }
+
+    const mb64_obj_t *source = mb64_e2e_find_focus_object(target);
+    if (source == NULL || gMb64Level == NULL) {
+        sMb64E2eBowlingRetirementPassed = 0;
+        return true;
+    }
+    const f32 sourceX = mb64_e2e_grid_x(source->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 sourceY = mb64_e2e_object_y(source->y) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 sourceZ = mb64_e2e_grid_z(source->z) + MB64_E2E_TILE_HALF_SCALE;
+    struct Object *spawner = mb64_objects_find_nearest_authored_type(
+        MB64_OBJECT_TYPE_BOWLING_BALL, sourceX, sourceY, sourceZ);
+    if (spawner == NULL || !mb64_objects_configure_bowling_ball_spawner(spawner)) {
+        sMb64E2eBowlingRetirementPassed = 0;
+        return true;
+    }
+
+    sMb64E2eBowlingRetirementAuthoredControllers = 0;
+    sMb64E2eBowlingRetirementValidPaths = 0;
+    const u32 minimumWaypoints = mb64_bowling_ball_config()->minimum_waypoint_count;
+    for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
+        const mb64_obj_t *obj = &gMb64Level->objects[i];
+        if (obj->type != MB64_OBJECT_TYPE_BOWLING_BALL) {
+            continue;
+        }
+        sMb64E2eBowlingRetirementAuthoredControllers++;
+        if (obj->bparam >= MB64_MAX_TRAJECTORIES) {
+            continue;
+        }
+        const mb64_traj_t *path =
+            &gMb64Level->trajectories[obj->bparam * MB64_TRAJECTORY_LENGTH];
+        u32 points = 0;
+        while (points < MB64_TRAJECTORY_LENGTH && path[points].t >= 0) {
+            points++;
+        }
+        sMb64E2eBowlingRetirementValidPaths += points >= minimumWaypoints;
+    }
+
+    struct Mb64BowlingBallRetirementDiagnostics before;
+    struct Mb64BowlingBallRetirementDiagnostics after;
+    mb64_objects_get_bowling_ball_retirement_diagnostics(&before);
+    struct Object *staged[MB64_E2E_BOWLING_RETIREMENT_STAGED_COUNT] = { NULL };
+    const u32 model = mb64_objects_bowling_ball_child_model(spawner, MODEL_BOWLING_BALL);
+    sMb64E2eBowlingRetirementStaged = 0;
+    for (u32 i = 0; i < ARRAY_COUNT(staged); i++) {
+        staged[i] = spawn_object(spawner, model, bhvBowlingBall);
+        if (staged[i] == NULL) {
+            continue;
+        }
+        staged[i]->oBehParams2ndByte = spawner->oBehParams2ndByte;
+        mb64_objects_configure_bowling_ball_physics(staged[i]);
+        sMb64E2eBowlingRetirementStaged++;
+        const bool pathEnd = i < ARRAY_COUNT(staged) / 2;
+        const bool hitWall = !pathEnd;
+        if (mb64_objects_bowling_ball_should_retire(staged[i], pathEnd, hitWall)) {
+            staged[i]->activeFlags = ACTIVE_FLAG_DEACTIVATED;
+        }
+    }
+    mb64_objects_get_bowling_ball_retirement_diagnostics(&after);
+    sMb64E2eBowlingRetirementPathEnd =
+        (s32)(after.retiredPathEnd - before.retiredPathEnd);
+    sMb64E2eBowlingRetirementWall =
+        (s32)(after.retiredWall - before.retiredWall);
+    sMb64E2eBowlingRetirementStagedSurvivors = 0;
+    for (u32 i = 0; i < ARRAY_COUNT(staged); i++) {
+        sMb64E2eBowlingRetirementStagedSurvivors +=
+            staged[i] != NULL && staged[i]->activeFlags != ACTIVE_FLAG_DEACTIVATED;
+    }
+    sMb64E2eBowlingRetirementLiveAfter = after.liveBalls;
+    sMb64E2eBowlingRetirementControllersAfter = after.controllers;
+    sMb64E2eBowlingRetirementPassed =
+        sMb64E2eBowlingRetirementAuthoredControllers > 0 &&
+        sMb64E2eBowlingRetirementValidPaths ==
+            sMb64E2eBowlingRetirementAuthoredControllers &&
+        sMb64E2eBowlingRetirementStaged == MB64_E2E_BOWLING_RETIREMENT_STAGED_COUNT &&
+        sMb64E2eBowlingRetirementPathEnd == MB64_E2E_BOWLING_RETIREMENT_STAGED_COUNT / 2 &&
+        sMb64E2eBowlingRetirementWall == MB64_E2E_BOWLING_RETIREMENT_STAGED_COUNT / 2 &&
+        sMb64E2eBowlingRetirementStagedSurvivors == 0 &&
+        sMb64E2eBowlingRetirementLiveAfter <= sMb64E2eBowlingRetirementControllersAfter;
+
+    vec3f_set(sMb64E2eFocusPoint, sourceX, sourceY, sourceZ);
+    vec3f_set(sMb64E2eFocusCameraOffset, 1000.0f, 520.0f, 1000.0f);
+    vec3f_set(sMb64E2eFocusMarioPoint, sourceX + 1800.0f, sourceY, sourceZ + 1800.0f);
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = true;
+    sMb64E2eForceFocusCameraOffset = true;
+    sMb64E2eFocusActive = true;
+    sMb64E2eFocusMarioPlaced = true;
+    mb64_e2e_clear_focus_tile();
+    if (gMarioObject != NULL) {
+        gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+    }
+    gOverrideFOV = 38.0f;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+    mb64_e2e_schedule_focus_ack(target, 6);
+    printf("[MB64_E2E] EVERYTHING bowling retirement passed=%d authored=%d valid_paths=%d staged=%d path_end=%d wall=%d survivors=%d live=%d controllers=%d\n",
+           sMb64E2eBowlingRetirementPassed,
+           sMb64E2eBowlingRetirementAuthoredControllers,
+           sMb64E2eBowlingRetirementValidPaths,
+           sMb64E2eBowlingRetirementStaged,
+           sMb64E2eBowlingRetirementPathEnd,
+           sMb64E2eBowlingRetirementWall,
+           sMb64E2eBowlingRetirementStagedSurvivors,
+           sMb64E2eBowlingRetirementLiveAfter,
+           sMb64E2eBowlingRetirementControllersAfter);
+    fflush(stdout);
+    return true;
+}
+
+static bool mb64_e2e_focus_everything_lifecycle_reset(const char *target) {
+    enum { MB64_E2E_LIFECYCLE_DESCENDANT_COUNT = 3 };
+    if (target == NULL || strcmp(target, "everything_lifecycle_reset") != 0) {
+        return false;
+    }
+
+    const mb64_obj_t *source = mb64_e2e_find_focus_object(target);
+    if (source == NULL || gMb64Level == NULL || gMarioObject == NULL || gMarioState == NULL) {
+        sMb64E2eLifecycleResetPassed = 0;
+        return true;
+    }
+
+    const f32 sourceX = mb64_e2e_grid_x(source->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 sourceY = mb64_e2e_object_y(source->y) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 sourceZ = mb64_e2e_grid_z(source->z) + MB64_E2E_TILE_HALF_SCALE;
+    struct Object *spawner = mb64_objects_find_nearest_authored_type(
+        MB64_OBJECT_TYPE_BOWLING_BALL, sourceX, sourceY, sourceZ);
+    if (spawner == NULL) {
+        sMb64E2eLifecycleResetPassed = 0;
+        return true;
+    }
+
+    const u16 sentinelModels[MB64_E2E_LIFECYCLE_DESCENDANT_COUNT] = {
+        MODEL_BOWLING_BALL,
+        MODEL_BULLY_BOSS,
+        MODEL_SSL_GRINDEL,
+    };
+    struct Object *descendants[MB64_E2E_LIFECYCLE_DESCENDANT_COUNT] = { NULL };
+    struct GraphNode *grindelGraph = NULL;
+    sMb64E2eLifecycleResetOwnedDescendants = 0;
+    for (u32 i = 0; i < ARRAY_COUNT(descendants); i++) {
+        descendants[i] = spawn_object(spawner, sentinelModels[i], bhvStaticObject);
+        if (descendants[i] == NULL) {
+            continue;
+        }
+        descendants[i]->oPosX = sourceX;
+        descendants[i]->oPosY = sourceY - 4000.0f;
+        descendants[i]->oPosZ = sourceZ;
+        mb64_objects_mark_runtime_child(descendants[i]);
+        sMb64E2eLifecycleResetOwnedDescendants +=
+            descendants[i]->parentObj == spawner &&
+            mb64_objects_is_runtime_child(descendants[i]) &&
+            mb64_objects_is_render_allowed(descendants[i]);
+        if (sentinelModels[i] == MODEL_SSL_GRINDEL) {
+            grindelGraph = descendants[i]->header.gfx.sharedChild;
+        }
+    }
+
+    struct Object *referenceTarget = descendants[0];
+    if (referenceTarget != NULL) {
+        gMarioState->heldObj = referenceTarget;
+        gMarioState->heldByObj = referenceTarget;
+        gMarioState->interactObj = referenceTarget;
+        gMarioState->riddenObj = referenceTarget;
+        gMarioState->usedObj = referenceTarget;
+        gMarioObject->platform = referenceTarget;
+    }
+
+    mb64_objects_free();
+    sMb64E2eLifecycleResetCleanupCount = mb64_objects_lifecycle_cleanup_last_count();
+    sMb64E2eLifecycleResetReferencesCleared =
+        (s32)mb64_objects_lifecycle_references_cleared_last_count();
+    sMb64E2eLifecycleResetInactiveBeforeRespawn = 0;
+    for (u32 i = 0; i < ARRAY_COUNT(descendants); i++) {
+        sMb64E2eLifecycleResetInactiveBeforeRespawn += descendants[i] != NULL &&
+            descendants[i]->activeFlags == ACTIVE_FLAG_DEACTIVATED;
+    }
+
+    mb64_objects_spawn(gMb64Level);
+    sMb64E2eLifecycleResetRuntimeChildrenAfter = 0;
+    sMb64E2eLifecycleResetStaleParentsAfter = 0;
+    sMb64E2eLifecycleResetGrindelsAtSpawn = 0;
+    f32 spawnX = 0.0f;
+    f32 spawnY = 0.0f;
+    f32 spawnZ = 0.0f;
+    mb64_collision_last_spawn_pos(&spawnX, &spawnY, &spawnZ);
+    for (s32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+        struct Object *obj = &gObjectPool[i];
+        if (obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+            continue;
+        }
+        if (mb64_objects_is_runtime_child(obj)) {
+            sMb64E2eLifecycleResetRuntimeChildrenAfter++;
+            sMb64E2eLifecycleResetStaleParentsAfter += obj->parentObj != NULL &&
+                obj->parentObj->activeFlags != ACTIVE_FLAG_DEACTIVATED;
+        }
+        const f32 dx = obj->oPosX - spawnX;
+        const f32 dy = obj->oPosY - spawnY;
+        const f32 dz = obj->oPosZ - spawnZ;
+        if (grindelGraph != NULL && obj->header.gfx.sharedChild == grindelGraph &&
+            dx * dx + dy * dy + dz * dz <= 400.0f * 400.0f) {
+            sMb64E2eLifecycleResetGrindelsAtSpawn++;
+        }
+    }
+
+    sMb64E2eLifecycleResetMarioReferencesAfter =
+        (gMarioState->heldObj != NULL) +
+        (gMarioState->heldByObj != NULL) +
+        (gMarioState->interactObj != NULL) +
+        (gMarioState->riddenObj != NULL) +
+        (gMarioState->usedObj != NULL) +
+        (gMarioObject->platform != NULL);
+    sMb64E2eLifecycleResetPassed =
+        sMb64E2eLifecycleResetOwnedDescendants == MB64_E2E_LIFECYCLE_DESCENDANT_COUNT &&
+        sMb64E2eLifecycleResetInactiveBeforeRespawn == MB64_E2E_LIFECYCLE_DESCENDANT_COUNT &&
+        sMb64E2eLifecycleResetCleanupCount >= MB64_E2E_LIFECYCLE_DESCENDANT_COUNT &&
+        sMb64E2eLifecycleResetReferencesCleared >= 6 &&
+        sMb64E2eLifecycleResetRuntimeChildrenAfter == 0 &&
+        sMb64E2eLifecycleResetStaleParentsAfter == 0 &&
+        sMb64E2eLifecycleResetMarioReferencesAfter == 0 &&
+        sMb64E2eLifecycleResetGrindelsAtSpawn == 0;
+
+    Vec3f marioSpawn = { spawnX, spawnY, spawnZ };
+    mb64_e2e_place_mario_exact(marioSpawn, 0xA000);
+    vec3f_copy(sMb64E2eFocusMarioPoint, marioSpawn);
+    vec3f_set(sMb64E2eFocusPoint, spawnX, spawnY + 100.0f, spawnZ);
+    vec3f_set(sMb64E2eFocusCameraOffset, 700.0f, 360.0f, 700.0f);
+    sMb64E2eFocusMarioActive = true;
+    sMb64E2eFocusMarioPlaced = true;
+    sMb64E2eHideMarioForFocus = false;
+    sMb64E2eForceFocusCameraOffset = true;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+    mb64_e2e_schedule_focus_ack(target, 6);
+    printf("[MB64_E2E] EVERYTHING lifecycle reset passed=%d owned=%d inactive=%d cleanup=%u refs=%d runtime_after=%d stale_parents=%d mario_refs=%d grindels_at_spawn=%d\n",
+           sMb64E2eLifecycleResetPassed,
+           sMb64E2eLifecycleResetOwnedDescendants,
+           sMb64E2eLifecycleResetInactiveBeforeRespawn,
+           sMb64E2eLifecycleResetCleanupCount,
+           sMb64E2eLifecycleResetReferencesCleared,
+           sMb64E2eLifecycleResetRuntimeChildrenAfter,
+           sMb64E2eLifecycleResetStaleParentsAfter,
+           sMb64E2eLifecycleResetMarioReferencesAfter,
+           sMb64E2eLifecycleResetGrindelsAtSpawn);
+    fflush(stdout);
+    return true;
+}
+
 static bool mb64_e2e_focus_calescent_bully_recovery(const char *target) {
     if (target == NULL || strcmp(target, "calescent_bully_recovery") != 0) {
         return false;
@@ -19691,6 +20026,13 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
 
+    if (mb64_e2e_focus_everything_bowling_ball_retirement(target)) {
+        return;
+    }
+    if (mb64_e2e_focus_everything_lifecycle_reset(target)) {
+        return;
+    }
+
     if (mb64_e2e_focus_calescent_bully_recovery(target)) {
         return;
     }
@@ -19998,6 +20340,8 @@ static void mb64_e2e_focus_object(void) {
             sMb64E2eFocusMarioActive = false;
             sMb64E2eHideMarioForFocus = false;
             vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+            sMb64E2eFocusLivePathPlatformObject = mb64_objects_find_nearest_authored_type(
+                focus->type, focusX, focusY, focusZ);
             vec3f_set(sMb64E2eFocusCameraOffset, x - focusX, y - focusY, z - focusZ);
             sMb64E2eFocusActive = true;
             snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");

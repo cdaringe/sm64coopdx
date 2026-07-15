@@ -113,7 +113,7 @@ void bhv_platform_on_track_init(void) {
         o->oBehParams2ndByte = o->oMoveAngleYaw; // TODO: Weird?
 
         if (o->oPlatformOnTrackType == PLATFORM_ON_TRACK_TYPE_CHECKERED) {
-            o->header.gfx.scale[1] = 2.0f;
+            o->header.gfx.scale[1] = mb64_integration_platform_on_track_scale_y(o, 2.0f);
         }
     }
 }
