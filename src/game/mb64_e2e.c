@@ -4390,6 +4390,14 @@ void mb64_e2e_write_state(void) {
     const bool hasFocusedTimedBox = sMb64E2eFocusLiveTimedBoxObject != NULL &&
         sMb64E2eFocusLiveTimedBoxObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
         sMb64E2eFocusLiveTimedBoxObject->oMb64AuthoredType == MB64_OBJECT_TYPE_TIMED_BOX;
+    const bool focusedTimedBlockFloor = hasFocusedTimedBlock && gMarioState != NULL &&
+        gMarioState->floor != NULL &&
+        gMarioState->floor->object == sMb64E2eFocusLiveTimedBlockObject;
+    const bool focusedTimedBlockPlatform = hasFocusedTimedBlock && gMarioObject != NULL &&
+        gMarioObject->platform == sMb64E2eFocusLiveTimedBlockObject;
+    const f32 focusedTimedBlockFloorGap = focusedTimedBlockFloor && gMarioState != NULL
+        ? absf(gMarioState->pos[1] - gMarioState->floorHeight)
+        : 10000.0f;
     const s32 focusedTimedBoxProofState = mb64_e2e_is_timed_box_before_focus()
         ? MB64_E2E_TIMED_BOX_PROOF_BEFORE
         : mb64_e2e_is_timed_box_focus()
@@ -4403,6 +4411,13 @@ void mb64_e2e_write_state(void) {
             "focus_timed_block_hollow_yellow_visual %d\n"
             "focus_timed_block_solid_yellow_visual %d\n"
             "focus_timed_block_switch_action %d\n"
+            "focus_timed_block_exact_tile %d\n"
+            "focus_timed_block_collision_distance %.3f\n"
+            "focus_timed_block_collision_configured %d\n"
+            "focus_timed_block_surfaces %u\n"
+            "focus_timed_block_floor_is_block %d\n"
+            "focus_timed_block_platform_is_block %d\n"
+            "focus_timed_block_floor_gap %.3f\n"
             "focus_timed_box_cork_live %d\n"
             "focus_timed_box_cork_action %d\n"
             "focus_timed_box_cork_drawable %d\n"
@@ -4425,6 +4440,16 @@ void mb64_e2e_write_state(void) {
                 sMb64E2eFocusLiveTimedBoxSwitch->activeFlags != ACTIVE_FLAG_DEACTIVATED
                     ? sMb64E2eFocusLiveTimedBoxSwitch->oAction
                     : -1,
+            hasFocusedTimedBlock &&
+                (sMb64E2eFocusLiveTimedBlockObject->oFlags & OBJ_FLAG_EXACT_TILE_SIZE) != 0 ? 1 : 0,
+            hasFocusedTimedBlock
+                ? (double)sMb64E2eFocusLiveTimedBlockObject->oCollisionDistance
+                : 0.0,
+            hasFocusedTimedBlock && sMb64E2eFocusLiveTimedBlockObject->collisionData != NULL ? 1 : 0,
+            hasFocusedTimedBlock ? sMb64E2eFocusLiveTimedBlockObject->numSurfaces : 0,
+            focusedTimedBlockFloor ? 1 : 0,
+            focusedTimedBlockPlatform ? 1 : 0,
+            (double)focusedTimedBlockFloorGap,
             hasFocusedTimedBox ? 1 : 0,
             hasFocusedTimedBox ? sMb64E2eFocusLiveTimedBoxObject->oAction : -1,
             hasFocusedTimedBox &&
@@ -20425,12 +20450,21 @@ static void mb64_e2e_focus_object(void) {
             liveBox->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
             liveBox->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
         }
-        vec3f_set(sMb64E2eFocusMarioPoint, focusX + 700.0f, focusY + 120.0f, focusZ + 760.0f);
-        sMb64E2eFocusMarioActive = false;
-        sMb64E2eHideMarioForFocus = true;
-        if (gMarioObject != NULL) {
-            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        const mb64_timed_block_config_t *timedBlockConfig = mb64_timed_block_config();
+        vec3f_set(sMb64E2eFocusMarioPoint,
+                  stageX,
+                  stageY + timedBlockConfig->collision_top_y + 80.0f,
+                  stageZ);
+        if (gMarioState != NULL && gMarioObject != NULL) {
+            mb64_e2e_place_mario_exact(sMb64E2eFocusMarioPoint, 0xA000);
+            vec3f_set(gMarioState->vel, 0.0f, -12.0f, 0.0f);
+            gMarioState->forwardVel = 0.0f;
+            gMarioObject->platform = NULL;
+            set_mario_action(gMarioState, ACT_FREEFALL, 0);
         }
+        sMb64E2eFocusMarioActive = true;
+        sMb64E2eFocusMarioPlaced = true;
+        sMb64E2eHideMarioForFocus = false;
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
         vec3f_set(sMb64E2eFocusCameraOffset,
                   MB64_E2E_TIMED_BOX_CAMERA_X_OFFSET,

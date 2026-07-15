@@ -426,8 +426,8 @@ GUARDED_LIBMB64_BEHAVIOR_ADAPTERS: dict[str, GuardedBehaviorAdapter] = {
         "bhvMb64TimedBlock",
         frozenset({
             "mb64_floor_switch_hidden_box_timer(",
-            "mb64_timed_block_is_solid(",
-            "mb64_timed_block_show_on_model(",
+            "mb64_timed_block_config(",
+            "mb64_timed_block_state(",
         }),
     ),
     "OBJECT_TYPE_TOAD": GuardedBehaviorAdapter(

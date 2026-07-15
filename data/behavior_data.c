@@ -647,7 +647,7 @@ extern void bhv_mb64_timed_block_init(void);
 extern void bhv_mb64_timed_block_loop(void);
 const BehaviorScript bhvMb64TimedBlock[] = {
     BEGIN(OBJ_LIST_SURFACE),
-    OR_INT(oFlags, OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE),
+    OR_INT(oFlags, (OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE | OBJ_FLAG_EXACT_TILE_SIZE)),
     LOAD_COLLISION_DATA(onoffblock_collision),
     SET_FLOAT(oCollisionDistance, 128),
     SET_HOME(),

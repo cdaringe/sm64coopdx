@@ -3108,16 +3108,25 @@ static void mb64_apply_conveyor_visual(struct Object *obj) {
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
 
-static void mb64_apply_timed_block_visual(struct Object *obj, bool showOnModel) {
+static void mb64_apply_timed_block_state(
+    struct Object *obj,
+    mb64_timed_block_state_t state
+) {
     if (obj == NULL) {
         return;
     }
     obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
-        showOnModel
-            ? (Gfx *) onoffblock1_000_displaylist_mesh_layer_1_mat_override_yellowblock_1
-            : (Gfx *) onoffblock2_000_displaylist_mesh_layer_1_mat_override_yellowblock_1,
+        state.visual == MB64_TIMED_BLOCK_VISUAL_SOLID
+            ? (Gfx *) onoffblock2_000_displaylist_mesh_layer_1_mat_override_yellowblock_1
+            : (Gfx *) onoffblock1_000_displaylist_mesh_layer_1_mat_override_yellowblock_1,
         LAYER_OPAQUE);
-    obj->oAnimState = showOnModel ? 2 : 3;
+    obj->collisionData = (Collision *) segmented_to_virtual(onoffblock_collision);
+    const mb64_timed_block_config_t *config = mb64_timed_block_config();
+    if (config->exact_tile_size) {
+        obj->oFlags |= OBJ_FLAG_EXACT_TILE_SIZE;
+    }
+    obj->oCollisionDistance = config->collision_distance;
+    obj->oAnimState = state.visual == MB64_TIMED_BLOCK_VISUAL_SOLID ? 2 : 3;
     obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
     obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
 }
@@ -3557,7 +3566,7 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
             break;
 
         case MB64_OBJECT_TYPE_TIMEDBLOCK:
-            mb64_apply_timed_block_visual(obj, true);
+            mb64_apply_timed_block_state(obj, mb64_timed_block_state(0));
             break;
 
         case MB64_OBJECT_TYPE_RFBOX:
@@ -4187,7 +4196,7 @@ void bhv_mb64_conveyor_loop(void) {
 }
 
 void bhv_mb64_timed_block_init(void) {
-    mb64_apply_timed_block_visual(o, true);
+    mb64_apply_timed_block_state(o, mb64_timed_block_state(0));
 }
 
 static int mb64_timed_block_hidden_timer(void) {
@@ -4207,8 +4216,9 @@ static int mb64_timed_block_hidden_timer(void) {
 
 void bhv_mb64_timed_block_loop(void) {
     const int hiddenTimer = mb64_timed_block_hidden_timer();
-    mb64_apply_timed_block_visual(o, mb64_timed_block_show_on_model(hiddenTimer));
-    if (mb64_timed_block_is_solid(hiddenTimer)) {
+    const mb64_timed_block_state_t state = mb64_timed_block_state(hiddenTimer);
+    mb64_apply_timed_block_state(o, state);
+    if (state.collision_enabled) {
         load_object_collision_model();
     }
 }
