@@ -59,17 +59,16 @@ struct ModelUtilsInfo {
     enum ModelExtendedId extId;
     u8 layer;
     u16 loadedId;
-    bool isPermanent;
     bool isDisplayList;
     const void* asset;
 };
 
 #define UNLOADED_ID 0
 
-#define MODEL_UTIL_GEO(x, y)           [x] = { .extId = x, .asset = y, .layer = LAYER_OPAQUE, .isPermanent = false, .isDisplayList = false, .loadedId = UNLOADED_ID, }
-#define MODEL_UTIL_DL(x, y, z)         [x] = { .extId = x, .asset = y, .layer = z,            .isPermanent = false, .isDisplayList = true,  .loadedId = UNLOADED_ID, }
-#define MODEL_UTIL_GEO_PERM(x, y, w)   [x] = { .extId = x, .asset = y, .layer = LAYER_OPAQUE, .isPermanent = true,  .isDisplayList = false, .loadedId = w,           }
-#define MODEL_UTIL_DL_PERM(x, y, z, w) [x] = { .extId = x, .asset = y, .layer = z,            .isPermanent = true,  .isDisplayList = true,  .loadedId = w,           }
+#define MODEL_UTIL_GEO(x, y)           [x] = { .extId = x, .asset = y, .layer = LAYER_OPAQUE, .isDisplayList = false, .loadedId = UNLOADED_ID, }
+#define MODEL_UTIL_DL(x, y, z)         [x] = { .extId = x, .asset = y, .layer = z,            .isDisplayList = true,  .loadedId = UNLOADED_ID, }
+#define MODEL_UTIL_GEO_PERM(x, y, w)   [x] = { .extId = x, .asset = y, .layer = LAYER_OPAQUE, .isDisplayList = false, .loadedId = w,           }
+#define MODEL_UTIL_DL_PERM(x, y, z, w) [x] = { .extId = x, .asset = y, .layer = z,            .isDisplayList = true,  .loadedId = w,           }
 
 struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO(E_MODEL_NONE, NULL),
@@ -150,7 +149,6 @@ struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO(E_MODEL_CHUCKYA,                 chuckya_geo),
     MODEL_UTIL_GEO(E_MODEL_TRAJECTORY_MARKER_BALL,  bowling_ball_track_geo),
     MODEL_UTIL_GEO(E_MODEL_BULLET_BILL,             bullet_bill_geo),
-    MODEL_UTIL_DL (E_MODEL_MB64_BULLET_BILL,        bullet_bill_seg5_dl_0500E8A8, LAYER_OPAQUE),
     MODEL_UTIL_GEO(E_MODEL_YELLOW_SPHERE,           yellow_sphere_geo),
     MODEL_UTIL_GEO(E_MODEL_HOOT,                    hoot_geo),
     MODEL_UTIL_GEO(E_MODEL_YOSHI_EGG,               yoshi_egg_geo),
@@ -159,11 +157,6 @@ struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO(E_MODEL_BLARGG,                  blargg_geo),
     MODEL_UTIL_GEO(E_MODEL_BULLY,                   bully_geo),
     MODEL_UTIL_GEO(E_MODEL_BULLY_BOSS,              bully_boss_geo),
-    MODEL_UTIL_GEO(E_MODEL_MB64_ONOFF_SWITCH,       onoffswitch_geo),
-    MODEL_UTIL_GEO(E_MODEL_MB64_ONOFF_BLOCK_OFF,    onoffblock1_geo),
-    MODEL_UTIL_GEO(E_MODEL_MB64_ONOFF_BLOCK_ON,     onoffblock2_geo),
-    MODEL_UTIL_GEO(E_MODEL_MB64_BILL_MAKER,         blaster_geo),
-    MODEL_UTIL_GEO(E_MODEL_MB64_HAMMER,             hammer_geo),
     MODEL_UTIL_GEO(E_MODEL_WATER_BOMB,              water_bomb_geo),
     MODEL_UTIL_GEO(E_MODEL_WATER_BOMB_SHADOW,       water_bomb_shadow_geo),
     MODEL_UTIL_GEO(E_MODEL_KING_BOBOMB,             king_bobomb_geo),
@@ -241,8 +234,6 @@ struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO(E_MODEL_MR_I,                    mr_i_geo),
     MODEL_UTIL_GEO(E_MODEL_DORRIE,                  dorrie_geo),
     MODEL_UTIL_GEO(E_MODEL_SNUFIT,                  snufit_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_POKEY_BODY,        pokey_body_part_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_POKEY_HEAD,        pokey_head_geo),
     MODEL_UTIL_GEO(E_MODEL_ERROR_MODEL,             error_model_geo),
 
     // level
@@ -469,39 +460,6 @@ struct ModelUtilsInfo sModels[E_MODEL_MAX] = {
     MODEL_UTIL_GEO_PERM(E_MODEL_WARIOS_METAL_CAP,          warios_metal_cap_geo,          MODEL_WARIOS_METAL_CAP),
     MODEL_UTIL_GEO_PERM(E_MODEL_WARIOS_WING_CAP,           warios_wing_cap_geo,           MODEL_WARIOS_WING_CAP),
     MODEL_UTIL_GEO_PERM(E_MODEL_WARIOS_WINGED_METAL_CAP,   warios_winged_metal_cap_geo,   MODEL_WARIOS_WINGED_METAL_CAP),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_WOODPLAT,                 woodplat_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_FATPLAT,                  fatplat_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_MOTOS,                    RCP_HmsEnemymotos_basedata_A),
-    MODEL_UTIL_GEO(E_MODEL_REX,                            rex_geo),
-    MODEL_UTIL_GEO(E_MODEL_PODOBOO,                        podoboo_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_CRABLET,                  crab_geo),
-    MODEL_UTIL_GEO(E_MODEL_HAMMER_BRO,                     HammerBroGeo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_CHICKEN,                  chicken_geo),
-    MODEL_UTIL_GEO(E_MODEL_BADGE,                          badge_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_RFBOX,                    rfbox_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_SHOWRUNNER,               showrunner_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_CROWBAR,                  crowbar_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_MASK,                     billmask_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_MOLEMAN,                  moleman3_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_COBIE,                    cobie2_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_SHOWRUNNER_SPIKE,         srspike_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_SHOWRUNNER_BALL,          srball_1_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_SHOWRUNNER_BALL_2,        srball_2_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_SHOWRUNNER_STAR,          metalstar_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_TOAD,                     mb64_maker_toad_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_TUXIE,                    mb64_maker_penguin_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_UKIKI,                    mb64_maker_ukiki_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_TREE_1,                   bubbly_tree_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_TREE_2,                   palm_tree_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_TREE_3,                   spiky_tree_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_TREE_4,                   snow_tree_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_TREE_5,                   bubbly_tree_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_TREE_6,                   spiky_tree_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_PIPE,                     warp_pipe_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_GRINDEL,                  ssl_geo_000734),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_FIREBAR,                  spooner_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_FLAMETHROWER,             gooner_geo),
-    MODEL_UTIL_GEO(E_MODEL_MAKER_IMBUE_TRIGGER,            imbuet_geo),
 };
 
 #define CUSTOM_MODEL_CHUNK_SIZE 256
@@ -509,22 +467,12 @@ static u16 sCustomModelsCount = 0;
 static u16 sMaxCustomModelsCount = CUSTOM_MODEL_CHUNK_SIZE;
 struct ModelUtilsInfo *sCustomModels = NULL;
 
-static void smlua_model_util_clear_builtin_session_model_ids(void) {
-    for (u32 i = 0; i < E_MODEL_MAX; i++) {
-        struct ModelUtilsInfo *m = &sModels[i];
-        if (!m->isPermanent) {
-            m->loadedId = UNLOADED_ID;
-        }
-    }
-}
-
 void smlua_model_util_initialize(void) {
     // Allocate the custom models array. We start off with a maximum of 256 custom models.
     sCustomModels = (struct ModelUtilsInfo *)calloc(sMaxCustomModelsCount, sizeof(struct ModelUtilsInfo));
 }
 
 void smlua_model_util_clear(void) {
-    smlua_model_util_clear_builtin_session_model_ids();
     sCustomModelsCount = 0;
     sMaxCustomModelsCount = CUSTOM_MODEL_CHUNK_SIZE;
     if (sCustomModels) { free(sCustomModels); }
@@ -552,23 +500,6 @@ u16 smlua_model_util_load(enum ModelExtendedId extId) {
         dynos_model_load_dl(&id, MODEL_POOL_SESSION, info->layer, (void*)info->asset);
     } else {
         dynos_model_load_geo(&id, MODEL_POOL_SESSION, (void*)info->asset, true);
-    }
-    return (u16)id;
-}
-
-u16 smlua_model_util_load_fresh(enum ModelExtendedId extId) {
-    if (extId == E_MODEL_NONE) { return MODEL_NONE; }
-    if (!extId || (u32)extId >= (u32)E_MODEL_MAX + (u32)sCustomModelsCount) { extId = E_MODEL_ERROR_MODEL; }
-
-    struct ModelUtilsInfo* info = (extId < E_MODEL_MAX)
-        ? &sModels[extId]
-        : &sCustomModels[extId - E_MODEL_MAX];
-
-    u32 id = UNLOADED_ID;
-    if (info->isDisplayList) {
-        dynos_model_load_dl(&id, MODEL_POOL_SESSION, info->layer, (void*)info->asset);
-    } else {
-        dynos_model_load_geo(&id, MODEL_POOL_SESSION, (void*)info->asset, false);
     }
     return (u16)id;
 }
@@ -691,7 +622,6 @@ enum ModelExtendedId smlua_model_util_get_id(const char* name) {
     info->asset = asset;
     info->loadedId = UNLOADED_ID;
     info->extId = E_MODEL_MAX + customIndex;
-    info->isPermanent = false;
     info->isDisplayList = false;
     info->layer = LAYER_OPAQUE;
 

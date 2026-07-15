@@ -81,6 +81,10 @@ struct Mb64ObjectDebugLabel {
 void mb64_objects_spawn(const mb64_level_t *lvl);
 void mb64_objects_free(void);
 void mb64_objects_update_visuals(void);
+const Collision *mb64_objects_platform_on_track_collision(
+    struct Object *obj, const Collision *fallback);
+int mb64_objects_platform_on_track_activate(struct Object *obj, f32 *forwardVel);
+int mb64_objects_platform_on_track_speed(struct Object *obj, f32 *forwardVel);
 bool mb64_objects_note_missing_removed_sync_id(u32 syncId);
 void mb64_objects_clear_missing_removed_sync_ids(void);
 int mb64_objects_apply_conveyor_platform_displacement(struct Object *obj, struct Object *platform);

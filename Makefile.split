@@ -148,6 +148,8 @@ $(BUILD_DIR)/actors/common1.o:  $(COINS_PIPE_TEXTURES:%.png=$(BUILD_DIR)/%.inc.c
 $(BUILD_DIR)/actors/custom0.o:  $(CUSTOM_TEXTURES:%.png=$(BUILD_DIR)/%.inc.c)
 $(BUILD_DIR)/actors/zcustom0.o: $(ZCUSTOM_TEXTURES:%.png=$(BUILD_DIR)/%.inc.c)
 
+include actors/mb64_maker.mk
+
 # Actor Elf Files
 $(BUILD_DIR)/actors/group0.elf:  SEGMENT_ADDRESS := 0x04000000
 $(BUILD_DIR)/actors/group1.elf:  SEGMENT_ADDRESS := 0x05000000

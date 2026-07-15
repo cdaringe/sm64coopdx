@@ -232,6 +232,14 @@ MB64_PLATFORM_BEHAVIOR_ALIASES: dict[str, tuple[str, str]] = {
 }
 
 GUARDED_LIBMB64_BEHAVIOR_ADAPTERS: dict[str, GuardedBehaviorAdapter] = {
+    "OBJECT_TYPE_BIG_PIRANHA_PLANT": GuardedBehaviorAdapter(
+        "bhvFirePiranhaPlantBig",
+        "bhvMb64FirePiranhaPlantBig",
+        frozenset({
+            "MB64_FIRE_PIRANHA_BIG_BEH_PARAMS",
+            "GOTO(bhvFirePiranhaPlant",
+        }),
+    ),
     "OBJECT_TYPE_BADGE": GuardedBehaviorAdapter(
         "bhvBadge", "bhvMb64Badge", frozenset({"mb64_badge_config()"}),
     ),
@@ -656,7 +664,11 @@ def parse_mb64_specs(path: Path) -> dict[str, Mb64ObjectSpec]:
     return specs
 
 
-def parse_coop_adapters(path: Path, extra_constants: dict[str, str]) -> dict[str, CoopAdapterSpec]:
+def parse_coop_adapters(
+    path: Path,
+    extra_constants: dict[str, str],
+    mb64_specs: dict[str, Mb64ObjectSpec],
+) -> dict[str, CoopAdapterSpec]:
     adapters: dict[str, CoopAdapterSpec] = {}
     source = path.read_text()
     constants = {**extra_constants, **parse_c_constants(source)}
@@ -669,44 +681,40 @@ def parse_coop_adapters(path: Path, extra_constants: dict[str, str]) -> dict[str
         if type_name.startswith("MB64_OBJECT_TYPE_"):
             type_name = "OBJECT_TYPE_" + type_name[len("MB64_OBJECT_TYPE_"):]
         fields = split_fields(body)
+        catalog_spec = mb64_specs.get(type_name)
         support = "spawn"
-        behavior = model = y_offset = scale = None
-        billboard = False
+        behavior = model = None
+        y_offset = catalog_spec.y_offset if catalog_spec is not None else None
+        scale = catalog_spec.scale if catalog_spec is not None else None
+        billboard = catalog_spec.billboard if catalog_spec is not None else False
         if macro == "MB64_LEVEL_MODEL":
             raise ValueError(
                 f"{type_name}: MB64 adapter must not use level-local MODEL_* ids; "
                 "bind a stable E_MODEL_* or MB64-owned generated model instead"
             )
         if macro == "MB64_EXT_MODEL":
-            if len(fields) != 6:
-                raise ValueError(f"{type_name}: expected 6 adapter fields, got {len(fields)}")
-            model = constants.get(fields[1], fields[1])
-            behavior = fields[2]
-            y_offset = fields[3]
-            scale = constants.get(fields[4], fields[4])
-            billboard = COOP_BILLBOARD_FLAG in fields[5]
-        elif macro == "MB64_NATIVE_GEO":
-            if len(fields) != 5:
-                raise ValueError(f"{type_name}: expected 5 adapter fields, got {len(fields)}")
-            model = "MODEL_NONE"
+            if len(fields) != 3:
+                raise ValueError(f"{type_name}: expected 3 adapter fields, got {len(fields)}")
+            model = constants.get(fields[0], fields[0])
             behavior = fields[1]
-            y_offset = fields[2]
-            scale = constants.get(fields[3], fields[3])
-            billboard = COOP_BILLBOARD_FLAG in fields[4]
+        elif macro == "MB64_NATIVE_GEO":
+            if len(fields) != 2:
+                raise ValueError(f"{type_name}: expected 2 adapter fields, got {len(fields)}")
+            model = "MODEL_NONE"
+            behavior = fields[0]
         elif macro == "MB64_NATIVE_GEO_MODEL":
-            if len(fields) != 6:
-                raise ValueError(f"{type_name}: expected 6 adapter fields, got {len(fields)}")
-            model = constants.get(fields[1], fields[1])
-            behavior = fields[2]
-            y_offset = fields[3]
-            scale = constants.get(fields[4], fields[4])
-            billboard = COOP_BILLBOARD_FLAG in fields[5]
+            if len(fields) != 3:
+                raise ValueError(f"{type_name}: expected 3 adapter fields, got {len(fields)}")
+            model = constants.get(fields[0], fields[0])
+            behavior = fields[1]
         elif macro == "MB64_SKIP_OBJECT":
             support = "skip"
         elif macro == "MB64_UNSUPPORTED_OBJECT":
             support = "unsupported"
         else:
             raise ValueError(f"{type_name}: unknown adapter macro {macro}")
+        if fields and "MB64_OBJ_TREE_VARIANT" in fields[-1]:
+            billboard = False
         adapters[type_name] = CoopAdapterSpec(
             type_name=type_name,
             support=support,
@@ -749,6 +757,9 @@ def guarded_adapter_source(path: Path) -> str:
     behavior_data = coop_root / "data" / "behavior_data.c"
     if behavior_data.exists():
         source = f"{source}\n{behavior_data.read_text()}"
+    behavior_scripts = coop_root / "src" / "game" / "mb64_behavior_scripts.inc"
+    if behavior_scripts.exists():
+        source = f"{source}\n{behavior_scripts.read_text()}"
     return source
 
 
@@ -848,8 +859,9 @@ def platform_alias_allowed(type_name: str, expected: str | None, actual: str | N
         return False
     return (
         "mb64_looping_platform_config()" in adapter_source
-        and "PLATFORM_ON_TRACK_TYPE_MB64_LOOPING" in adapter_source
-        and "PLATFORM_ON_TRACK_BP_MB64_LOOPING" in adapter_source
+        and "mb64_objects_platform_on_track_collision(" in adapter_source
+        and "mb64_objects_platform_on_track_activate(" in adapter_source
+        and "mb64_objects_platform_on_track_speed(" in adapter_source
         and "PLATFORM_ON_TRACK_BP_RETURN_TO_START" in adapter_source
         and "PLATFORM_ON_TRACK_BP_DONT_DISAPPEAR" in adapter_source
     )
@@ -914,7 +926,7 @@ def main() -> int:
 
     mb64_specs = parse_mb64_specs(args.mb64_data)
     mb64_api_constants = parse_c_constants(args.mb64_api.read_text()) if args.mb64_api else {}
-    coop_adapters = parse_coop_adapters(args.coop_adapter, mb64_api_constants)
+    coop_adapters = parse_coop_adapters(args.coop_adapter, mb64_api_constants, mb64_specs)
     coop_adapter_source = args.coop_adapter.read_text()
     guard_source = guarded_adapter_source(args.coop_adapter)
     native_model_bindings = parse_native_model_bindings(args.coop_adapter)

@@ -10,6 +10,16 @@ struct BehaviorTableEntry {
 
 #define BHV_ENTRY(BHV) [id_##BHV] = { .id = id_##BHV, .script = BHV, .name = #BHV }
 
+#define BEHAVIOR_TABLE_EXTENSION_LIMIT 4
+
+struct BehaviorTableExtension {
+    const struct BehaviorTableExtensionEntry *entries;
+    u32 count;
+};
+
+static struct BehaviorTableExtension sBehaviorTableExtensions[BEHAVIOR_TABLE_EXTENSION_LIMIT];
+static u32 sBehaviorTableExtensionCount;
+
 const struct BehaviorTableEntry gBehaviorTable[id_bhv_max_count] = {
     BHV_ENTRY(bhv1Up),
     BHV_ENTRY(bhv1upJumpOnApproach),
@@ -553,61 +563,58 @@ const struct BehaviorTableEntry gBehaviorTable[id_bhv_max_count] = {
     BHV_ENTRY(RM_Scroll_Texture),
     BHV_ENTRY(editor_Scroll_Texture),
     BHV_ENTRY(bhvAmbientLight),
-    BHV_ENTRY(bhvPointLight),
-    BHV_ENTRY(bhvFirePiranhaPlantBig),
-    BHV_ENTRY(bhvMb64BMask),
-    BHV_ENTRY(bhvMb64Badge),
-    BHV_ENTRY(bhvMb64BlueCoinMotos),
-    BHV_ENTRY(bhvMb64BreakableBox),
-    BHV_ENTRY(bhvMb64BreakableBoxFragment),
-    BHV_ENTRY(bhvMb64BreakableBoxRf),
-    BHV_ENTRY(bhvMb64BulletBill),
-    BHV_ENTRY(bhvMb64BulletBillCannon),
-    BHV_ENTRY(bhvMb64Chicken),
-    BHV_ENTRY(bhvMb64Cobie),
-    BHV_ENTRY(bhvMb64Conveyor),
-    BHV_ENTRY(bhvMb64CosmicProjectile),
-    BHV_ENTRY(bhvMb64Crablet),
-    BHV_ENTRY(bhvMb64CrowbarPower),
-    BHV_ENTRY(bhvMb64ExclamationBox),
-    BHV_ENTRY(bhvMb64FireBro),
-    BHV_ENTRY(bhvMb64FireBroBall),
-    BHV_ENTRY(bhvMb64Flamethrower),
-    BHV_ENTRY(bhvMb64FlamethrowerFlame),
-    BHV_ENTRY(bhvMb64FireSpinner),
-    BHV_ENTRY(bhvMb64FloorSwitchHiddenObjects),
-    BHV_ENTRY(bhvMb64GreenCoin),
-    BHV_ENTRY(bhvMb64Hammer),
-    BHV_ENTRY(bhvMb64HammerBro),
-    BHV_ENTRY(bhvMb64HiddenObject),
-    BHV_ENTRY(bhvMb64Moleman),
-    BHV_ENTRY(bhvMb64Motos),
-    BHV_ENTRY(bhvMb64MotosHand),
-    BHV_ENTRY(bhvMb64Noteblock),
-    BHV_ENTRY(bhvMb64OnOffBlock),
-    BHV_ENTRY(bhvMb64OnOffButton),
-    BHV_ENTRY(bhvMb64Phantasm),
-    BHV_ENTRY(bhvMb64Podoboo),
-    BHV_ENTRY(bhvMb64Pokey),
-    BHV_ENTRY(bhvMb64PokeyBodyPart),
-    BHV_ENTRY(bhvMb64Rex),
-    BHV_ENTRY(bhvMb64Showrunner),
-    BHV_ENTRY(bhvMb64ShowrunnerFlame),
-    BHV_ENTRY(bhvMb64ShowrunnerSpike),
-    BHV_ENTRY(bhvMb64ShowrunnerTennis),
-    BHV_ENTRY(bhvMb64ShowrunnerTennisTrail),
-    BHV_ENTRY(bhvMb64TimedBlock),
-    BHV_ENTRY(bhvMb64Toad),
-    BHV_ENTRY(bhvMb64Tuxie),
-    BHV_ENTRY(bhvMb64Ukiki),
-    BHV_ENTRY(bhvMb64WoodPlat),
-    BHV_ENTRY(bhvMb64WoodPlatCol)
+    BHV_ENTRY(bhvPointLight)
 };
+
+void behavior_table_register_extension(
+    const struct BehaviorTableExtensionEntry *entries, u32 count) {
+    if (entries == NULL || count == 0) {
+        return;
+    }
+    for (u32 i = 0; i < sBehaviorTableExtensionCount; i++) {
+        if (sBehaviorTableExtensions[i].entries == entries) {
+            return;
+        }
+    }
+    assert(sBehaviorTableExtensionCount < BEHAVIOR_TABLE_EXTENSION_LIMIT);
+    sBehaviorTableExtensions[sBehaviorTableExtensionCount++] =
+        (struct BehaviorTableExtension) { entries, count };
+}
+
+static enum BehaviorId get_id_from_extension_behavior(const BehaviorScript *behavior) {
+    for (u32 i = 0; i < sBehaviorTableExtensionCount; i++) {
+        const struct BehaviorTableExtension *extension = &sBehaviorTableExtensions[i];
+        for (u32 j = 0; j < extension->count; j++) {
+            if (extension->entries[j].script == behavior) {
+                return extension->entries[j].id;
+            }
+        }
+    }
+    return id_bhv_max_count;
+}
+
+static const struct BehaviorTableExtensionEntry *get_extension_behavior_entry(enum BehaviorId id) {
+    for (u32 i = 0; i < sBehaviorTableExtensionCount; i++) {
+        const struct BehaviorTableExtension *extension = &sBehaviorTableExtensions[i];
+        for (u32 j = 0; j < extension->count; j++) {
+            if (extension->entries[j].id == id) {
+                return &extension->entries[j];
+            }
+        }
+    }
+    return NULL;
+}
 
 enum BehaviorId get_id_from_behavior(const BehaviorScript* behavior) {
     if (behavior == NULL) { return id_bhv_max_count; }
-    if ((behavior[0] >> 24) != 0x00) { return get_id_from_vanilla_behavior(behavior); } // check for BEGIN
-    if ((behavior[1] >> 24) != 0x39) { return get_id_from_vanilla_behavior(behavior); } // check for ID
+    if ((behavior[0] >> 24) != 0x00) {
+        enum BehaviorId id = get_id_from_vanilla_behavior(behavior);
+        return id != id_bhv_max_count ? id : get_id_from_extension_behavior(behavior);
+    }
+    if ((behavior[1] >> 24) != 0x39) {
+        enum BehaviorId id = get_id_from_vanilla_behavior(behavior);
+        return id != id_bhv_max_count ? id : get_id_from_extension_behavior(behavior);
+    }
     return (enum BehaviorId)(behavior[1] & 0xFFFF);
 }
 
@@ -625,7 +632,12 @@ const BehaviorScript* get_behavior_from_id(enum BehaviorId id) {
     if (behavior != NULL) {
         return behavior;
     }
-    return get_vanilla_behavior_from_id(id);
+    const BehaviorScript *vanillaBehavior = get_vanilla_behavior_from_id(id);
+    if (vanillaBehavior != NULL) {
+        return vanillaBehavior;
+    }
+    const struct BehaviorTableExtensionEntry *entry = get_extension_behavior_entry(id);
+    return entry != NULL ? entry->script : NULL;
 }
 
 const BehaviorScript* get_vanilla_behavior_from_id(enum BehaviorId id) {
@@ -638,6 +650,10 @@ const BehaviorScript* get_vanilla_behavior_from_id(enum BehaviorId id) {
 const char* get_behavior_name_from_id(enum BehaviorId id) {
     if (id >= 0 && id < id_bhv_max_count) {
         return gBehaviorTable[id].name;
+    }
+    const struct BehaviorTableExtensionEntry *entry = get_extension_behavior_entry(id);
+    if (entry != NULL) {
+        return entry->name;
     }
     return smlua_get_behavior_name_from_id(id);
 }
@@ -653,6 +669,14 @@ enum BehaviorId get_id_from_behavior_name(const char* name) {
     for (enum BehaviorId id = 0; id < id_bhv_max_count; id++) {
         if (gBehaviorTable[id].name && strcmp(name, gBehaviorTable[id].name) == 0) {
             return id;
+        }
+    }
+    for (u32 i = 0; i < sBehaviorTableExtensionCount; i++) {
+        const struct BehaviorTableExtension *extension = &sBehaviorTableExtensions[i];
+        for (u32 j = 0; j < extension->count; j++) {
+            if (strcmp(name, extension->entries[j].name) == 0) {
+                return extension->entries[j].id;
+            }
         }
     }
     return id_bhv_max_count;

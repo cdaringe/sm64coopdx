@@ -50,28 +50,6 @@
 #define MODEL_LEVEL_GEOMETRY_15                0x15
 #define MODEL_LEVEL_GEOMETRY_16                0x16
 
-// Reserved MB64 actor model slots loaded by the MB64 BOB host level.
-#define MODEL_MB64_MAKER_MOTOS                 MODEL_LEVEL_GEOMETRY_03
-#define MODEL_MB64_REX                         MODEL_LEVEL_GEOMETRY_04
-#define MODEL_MB64_PODOBOO                     MODEL_LEVEL_GEOMETRY_05
-#define MODEL_MB64_MAKER_CRABLET               MODEL_LEVEL_GEOMETRY_06
-#define MODEL_MB64_HAMMER_BRO                  MODEL_LEVEL_GEOMETRY_07
-#define MODEL_MB64_MAKER_CHICKEN               MODEL_LEVEL_GEOMETRY_08
-#define MODEL_MB64_BADGE                       MODEL_LEVEL_GEOMETRY_09
-#define MODEL_MB64_MAKER_SHOWRUNNER            MODEL_LEVEL_GEOMETRY_0A
-#define MODEL_MB64_MAKER_CROWBAR               MODEL_LEVEL_GEOMETRY_0B
-#define MODEL_MB64_MAKER_MASK                  MODEL_LEVEL_GEOMETRY_0C
-#define MODEL_MB64_MAKER_MOLEMAN               MODEL_LEVEL_GEOMETRY_0D
-#define MODEL_MB64_MAKER_COBIE                 MODEL_LEVEL_GEOMETRY_0E
-#define MODEL_MB64_HAMMER                      MODEL_LEVEL_GEOMETRY_0F
-#define MODEL_MB64_MAKER_SHOWRUNNER_SPIKE      MODEL_LEVEL_GEOMETRY_10
-#define MODEL_MB64_MAKER_SHOWRUNNER_BALL       MODEL_LEVEL_GEOMETRY_11
-#define MODEL_MB64_MAKER_SHOWRUNNER_BALL_2     MODEL_LEVEL_GEOMETRY_12
-#define MODEL_MB64_MAKER_SHOWRUNNER_STAR       MODEL_LEVEL_GEOMETRY_13
-#define MODEL_MB64_MAKER_RFBOX                 MODEL_LEVEL_GEOMETRY_14
-#define MODEL_MB64_MAKER_FIREBAR               MODEL_LEVEL_GEOMETRY_15
-#define MODEL_MB64_MAKER_FLAMETHROWER          MODEL_LEVEL_GEOMETRY_16
-
 #define MODEL_BOB_BUBBLY_TREE                  0x17        // bubbly_tree_geo
 #define MODEL_WDW_BUBBLY_TREE                  0x17        // bubbly_tree_geo
 #define MODEL_CASTLE_GROUNDS_BUBBLY_TREE       0x17        // bubbly_tree_geo
@@ -556,6 +534,9 @@
 #define MODEL_SEAWEED                     0xC1        // seaweed_geo
 #define MODEL_AMP                         0xC2        // amp_geo
 #define MODEL_BOBOMB_BUDDY                0xC3        // bobomb_buddy_geo
+// find me
+// find me
+// find me
 #define MODEL_SSL_TOX_BOX                 0xC7        // ssl_geo_000630
 #define MODEL_BOWSER_KEY_CUTSCENE         0xC8        // bowser_key_cutscene_geo
 #define MODEL_DL_CANNON_LID               0xC9        // cannon_closed_seg8_dl_080048E0

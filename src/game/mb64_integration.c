@@ -1,13 +1,5 @@
 /**
- * mb64_integration.c — libmb64 linkage + level loader for sm64coopdx.
- *
- * Scenario 9:  references mb64_load/mb64_free so the linker pulls libmb64.a.
- * Scenario 10: Lua C bindings (mb64_integration_load exposed via smlua).
- * Scenario 11: mb64_integration_load() also triggers mb64_render_build() so
- *              the geometry display list is ready for the first frame.
- * Scenario 12: mb64_integration_load() calls mb64_collision_load() when an
- *              area is active (Lua-trigger path); mb64_collision_free() is
- *              called on unload.
+ * mb64_integration.c - libmb64 linkage and level lifecycle for sm64coopdx.
  */
 
 #include <stdio.h>
@@ -21,7 +13,10 @@
 #include "mb64_collision.h"
 #include "mb64_objects.h"
 #include "mb64_network.h"
+#include "mb64_models.h"
+#include "mb64_object_fields.h"
 #include "mb64_e2e.h"
+#include "mb64_behavior_data.h"
 #include "mb64_tile_types.h"
 #include "mb64_units.h"
 #include "audio/external.h"
@@ -367,14 +362,9 @@ static void mb64_integration_apply_theme(const mb64_level_t *lvl) {
            SEQUENCE_ARGS(4, mb64_integration_music_sequence_for_e2e(lvl->header.seq[0])));
 }
 
-/**
- * mb64_integration_load() — Load an .mb64 file and store the result.
- *
- * Also calls mb64_render_build() to prepare 3-D geometry (scenario 11),
- * and fills the debug-HUD globals (scenario 5).
- * Returns 1 on success, 0 on failure.
- */
+/* Load an .mb64 file and prepare its render, collision, and object state. */
 static int mb64_integration_load_internal(const char *path, bool force) {
+    mb64_behavior_data_register();
     if (path == NULL || path[0] == '\0') {
         return 0;
     }
@@ -390,6 +380,7 @@ static int mb64_integration_load_internal(const char *path, bool force) {
     mb64_render_free();
     mb64_collision_free();
     mb64_objects_free();
+    mb64_models_clear();
     mb64_free(gMb64Level);
     gMb64Level = NULL;
     sMb64LoadedPath[0] = '\0';
@@ -414,7 +405,7 @@ static int mb64_integration_load_internal(const char *path, bool force) {
     }
     snprintf(sMb64LoadedPath, sizeof(sMb64LoadedPath), "%s", path);
 
-    /* Populate debug HUD globals (scenario 5). */
+    /* Populate debug HUD globals. */
     gMb64TileCount   = (s32)gMb64Level->header.tile_count;
     gMb64ObjectCount = (s32)gMb64Level->header.object_count;
     /* Author field (31 bytes + NUL) doubles as level name. */
@@ -432,7 +423,7 @@ static int mb64_integration_load_internal(const char *path, bool force) {
            path, gMb64Level->header.tile_count,
            gMb64Level->header.object_count, loadMs);
 
-    /* Build 3-D geometry display list (scenario 11). */
+    /* Build the 3-D geometry display list. */
     const u32 renderStartMs = mb64_integration_now_ms();
     mb64_render_build(gMb64Level);
     sMb64IntegrationTiming.renderMs = mb64_integration_now_ms() - renderStartMs;
@@ -811,6 +802,30 @@ bool mb64_integration_surface_has_no_cam_collision(s16 surfaceType) {
 
 bool mb64_integration_allows_water_plunge_upwarp(void) {
     return !mb64_integration_is_active();
+}
+
+bool mb64_integration_floor_prevents_fall_damage(struct MarioState *m) {
+    return mb64_integration_is_active() && m != NULL && m->floor != NULL
+        && m->floor->object != NULL
+        && obj_has_behavior(m->floor->object, bhvMb64Noteblock);
+}
+
+const Collision *mb64_integration_platform_on_track_collision(
+    struct Object *obj, const Collision *fallback) {
+    if (!mb64_integration_is_active()) {
+        return fallback;
+    }
+    return mb64_objects_platform_on_track_collision(obj, fallback);
+}
+
+int mb64_integration_platform_on_track_activate(struct Object *obj, f32 *forwardVel) {
+    return mb64_integration_is_active()
+        && mb64_objects_platform_on_track_activate(obj, forwardVel);
+}
+
+int mb64_integration_platform_on_track_speed(struct Object *obj, f32 *forwardVel) {
+    return mb64_integration_is_active()
+        && mb64_objects_platform_on_track_speed(obj, forwardVel);
 }
 
 s32 mb64_integration_red_coin_remaining_count(s32 liveRedCoins) {

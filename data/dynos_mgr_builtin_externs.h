@@ -2376,7 +2376,10 @@ extern ALIGNED8 const Texture cake_end_texture_47[];
  // Display lists //
 ///////////////////
 
-#define DISPLAY_LIST(name) \
+#define DISPLAY_LIST_CONST(name) \
 extern const Gfx name[];
+#define DISPLAY_LIST_MUTABLE(name) \
+extern Gfx name[];
 #include "include/display_lists.inl"
-#undef DISPLAY_LIST
+#undef DISPLAY_LIST_CONST
+#undef DISPLAY_LIST_MUTABLE

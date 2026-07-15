@@ -22,6 +22,7 @@
 #include "pc/network/network.h"
 #include "pc/lua/smlua.h"
 #include "hardcoded.h"
+#include "mb64_integration.h"
 
 /* |description|
 Plays a spinning sound at specific animation frames for flips (usually side flips or certain jump flips).
@@ -105,11 +106,8 @@ s32 check_fall_damage(struct MarioState *m, u32 hardFallAction) {
 
     fallHeight = m->peakHeight - m->pos[1];
 
-    if (m->floor && m->floor->object) {
-        struct Object *floorObject = m->floor->object;
-        if (obj_has_behavior(floorObject, bhvMb64Noteblock)) {
-            return FALSE;
-        }
+    if (mb64_integration_floor_prevents_fall_damage(m)) {
+        return FALSE;
     }
 
 #pragma GCC diagnostic push

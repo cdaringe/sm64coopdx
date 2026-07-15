@@ -45,7 +45,10 @@
 #include "mb64_integration.h"
 #include "mb64_collision.h"
 #include "mb64_network.h"
+#include "mb64_models.h"
 #include "mb64_objects.h"
+#include "mb64_behavior_data.h"
+#include "mb64_object_fields.h"
 #include "mb64_render.h"
 #include "mb64_e2e.h"
 #include "mb64_e2e_targets.h"
@@ -56,7 +59,7 @@
 #include "pc/network/sync_object.h"
 #include "pc/lua/utils/smlua_audio_utils.h"
 #include "pc/lua/utils/smlua_model_utils.h"
-#include "actors/blaster/collision_header.h"
+#include "actors/mb64_blaster/collision_header.h"
 
 extern struct Object *gCurrentObject;
 extern u32 perform_water_step(struct MarioState *m);
@@ -12631,7 +12634,7 @@ static bool mb64_e2e_stage_bullet_bill_cannon_probe(const char *target) {
         return false;
     }
 
-    const u16 model = smlua_model_util_load(E_MODEL_MB64_BILL_MAKER);
+    const u16 model = mb64_model_load(E_MODEL_MB64_BILL_MAKER);
     struct Object *cannon = spawn_object_abs_with_rot(
         gMarioObject,
         0,

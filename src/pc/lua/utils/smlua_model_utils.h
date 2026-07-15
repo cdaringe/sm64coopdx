@@ -165,8 +165,6 @@ enum ModelExtendedId {
     E_MODEL_MR_I,
     E_MODEL_DORRIE,
     E_MODEL_SNUFIT,
-    E_MODEL_MAKER_POKEY_BODY,
-    E_MODEL_MAKER_POKEY_HEAD,
     E_MODEL_ERROR_MODEL,
 
     // level
@@ -393,47 +391,6 @@ enum ModelExtendedId {
     E_MODEL_WARIOS_METAL_CAP,
     E_MODEL_WARIOS_WING_CAP,
     E_MODEL_WARIOS_WINGED_METAL_CAP,
-    E_MODEL_MAKER_WOODPLAT,
-    E_MODEL_MAKER_FATPLAT,
-    E_MODEL_MAKER_MOTOS,
-    E_MODEL_REX,
-    E_MODEL_PODOBOO,
-    E_MODEL_MAKER_CRABLET,
-    E_MODEL_HAMMER_BRO,
-    E_MODEL_MAKER_CHICKEN,
-    E_MODEL_BADGE,
-    E_MODEL_MAKER_RFBOX,
-    E_MODEL_MAKER_SHOWRUNNER,
-    E_MODEL_MAKER_CROWBAR,
-    E_MODEL_MAKER_MASK,
-    E_MODEL_MAKER_MOLEMAN,
-    E_MODEL_MAKER_COBIE,
-    E_MODEL_MAKER_SHOWRUNNER_SPIKE,
-    E_MODEL_MAKER_SHOWRUNNER_BALL,
-    E_MODEL_MAKER_SHOWRUNNER_BALL_2,
-    E_MODEL_MAKER_SHOWRUNNER_STAR,
-    E_MODEL_MAKER_TOAD,
-    E_MODEL_MAKER_TUXIE,
-    E_MODEL_MAKER_UKIKI,
-    E_MODEL_MAKER_TREE_1,
-    E_MODEL_MAKER_TREE_2,
-    E_MODEL_MAKER_TREE_3,
-    E_MODEL_MAKER_TREE_4,
-    E_MODEL_MAKER_TREE_5,
-    E_MODEL_MAKER_TREE_6,
-    E_MODEL_MAKER_PIPE,
-    E_MODEL_MAKER_GRINDEL,
-    E_MODEL_MAKER_FIREBAR,
-    E_MODEL_MAKER_FLAMETHROWER,
-    E_MODEL_MAKER_IMBUE_TRIGGER,
-
-    /* MB64-only extended models are appended to avoid renumbering vanilla IDs. */
-    E_MODEL_MB64_BULLET_BILL,
-    E_MODEL_MB64_ONOFF_SWITCH,
-    E_MODEL_MB64_ONOFF_BLOCK_OFF,
-    E_MODEL_MB64_ONOFF_BLOCK_ON,
-    E_MODEL_MB64_BILL_MAKER,
-    E_MODEL_MB64_HAMMER,
 
     E_MODEL_MAX
 };
@@ -442,7 +399,6 @@ void smlua_model_util_initialize(void);
 void smlua_model_util_clear(void);
 void smlua_model_util_store_in_slot(u32 slot, const char* name);
 u16 smlua_model_util_load(enum ModelExtendedId extId);
-u16 smlua_model_util_load_fresh(enum ModelExtendedId extId);
 void smlua_model_util_register_model_id(u32 id, const void *asset);
 u16 smlua_model_util_ext_id_to_id(enum ModelExtendedId extId);
 enum ModelExtendedId smlua_model_util_id_to_ext_id(u16 id);

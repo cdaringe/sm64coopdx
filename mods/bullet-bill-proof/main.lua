@@ -45,16 +45,9 @@ local function find_bullet()
     return best
 end
 
-local function selected_model()
-    if MODE == "manual-mb64-model" then
-        return E_MODEL_MB64_BULLET_BILL or 74
-    end
-    return E_MODEL_BULLET_BILL
-end
-
 local function spawn_manual_bullet()
     if spawned ~= nil then return spawned end
-    spawned = spawn_non_sync_object(id_bhvBulletBill, selected_model(), 1280, 3712, 968, function(o)
+    spawned = spawn_non_sync_object(id_bhvBulletBill, E_MODEL_BULLET_BILL, 1280, 3712, 968, function(o)
         o.oMoveAngleYaw = 0x8000
         o.oFaceAngleYaw = 0x8000
         o.oHomeX = 1280

@@ -545,57 +545,18 @@ enum BehaviorId {
     id_bhvStarNumber,
     id_bhvAmbientLight,
     id_bhvPointLight,
-    id_bhvFirePiranhaPlantBig,
-    id_bhvMb64BMask,
-    id_bhvMb64Badge,
-    id_bhvMb64BlueCoinMotos,
-    id_bhvMb64BreakableBox,
-    id_bhvMb64BreakableBoxFragment,
-    id_bhvMb64BreakableBoxRf,
-    id_bhvMb64BulletBill,
-    id_bhvMb64BulletBillCannon,
-    id_bhvMb64Chicken,
-    id_bhvMb64Cobie,
-    id_bhvMb64Conveyor,
-    id_bhvMb64CosmicProjectile,
-    id_bhvMb64Crablet,
-    id_bhvMb64CrowbarPower,
-    id_bhvMb64ExclamationBox,
-    id_bhvMb64FireBro,
-    id_bhvMb64FireBroBall,
-    id_bhvMb64Flamethrower,
-    id_bhvMb64FlamethrowerFlame,
-    id_bhvMb64FireSpinner,
-    id_bhvMb64FloorSwitchHiddenObjects,
-    id_bhvMb64GreenCoin,
-    id_bhvMb64Hammer,
-    id_bhvMb64HammerBro,
-    id_bhvMb64HiddenObject,
-    id_bhvMb64Moleman,
-    id_bhvMb64Motos,
-    id_bhvMb64MotosHand,
-    id_bhvMb64Noteblock,
-    id_bhvMb64OnOffBlock,
-    id_bhvMb64OnOffButton,
-    id_bhvMb64Phantasm,
-    id_bhvMb64Podoboo,
-    id_bhvMb64Pokey,
-    id_bhvMb64PokeyBodyPart,
-    id_bhvMb64Rex,
-    id_bhvMb64Showrunner,
-    id_bhvMb64ShowrunnerFlame,
-    id_bhvMb64ShowrunnerSpike,
-    id_bhvMb64ShowrunnerTennis,
-    id_bhvMb64ShowrunnerTennisTrail,
-    id_bhvMb64TimedBlock,
-    id_bhvMb64Toad,
-    id_bhvMb64Tuxie,
-    id_bhvMb64Ukiki,
-    id_bhvMb64WoodPlat,
-    id_bhvMb64WoodPlatCol,
 
     id_bhv_max_count // must be the last in the list
 };
+
+struct BehaviorTableExtensionEntry {
+    enum BehaviorId id;
+    const BehaviorScript *script;
+    const char *name;
+};
+
+void behavior_table_register_extension(
+    const struct BehaviorTableExtensionEntry *entries, u32 count);
 
 /* |description|Gets the behavior ID of the provided `behavior`|descriptionEnd| */
 enum BehaviorId get_id_from_behavior(const BehaviorScript* behavior);

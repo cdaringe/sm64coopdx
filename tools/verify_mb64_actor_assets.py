@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import importlib.util
 import re
 import sys
 from dataclasses import dataclass
@@ -252,6 +253,17 @@ def is_external_mb64_texture(rule: AssetRule) -> bool:
     )
 
 
+def load_actor_exporter(mb64_root: Path):
+    path = mb64_root / "libmb64/export_coopdx_actor_assets.py"
+    spec = importlib.util.spec_from_file_location("mb64_actor_exporter", path)
+    if spec is None or spec.loader is None:
+        raise SystemExit(f"could not load MB64 actor exporter: {path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mb64-root", required=True, type=Path)
@@ -263,6 +275,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    exporter = load_actor_exporter(args.mb64_root)
     manifest = read_actor_manifest(args.mb64_root)
     rules = discover_asset_rules(args.mb64_root, args.coop_root, manifest.actor_roots)
     rules.extend(manifest.extra_asset_rules)
@@ -295,18 +308,16 @@ def main() -> int:
             failures += 1
             print(f"MB64 actor binary asset drift: {rule.path} ({rule.mode})", file=sys.stderr)
             continue
-        mb64_text = normalize(read_text(mb64_path), rule.mode)
-        coop_text = normalize(read_text(coop_path), rule.mode)
-        if rule.mode == "renamed-root":
-            mb64_text = normalize_renamed_root_text(mb64_text, source_path, rule.path)
-        if rule.mode == "metalstar-coopdx-symbols":
-            mb64_text = normalize_metalstar_coopdx_text(mb64_text, source_path)
-        if mb64_text == coop_text:
+        expected_text = exporter.adapt_text(
+            read_text(mb64_path), Path(source_path), Path(rule.path), rule.mode
+        )
+        coop_text = read_text(coop_path)
+        if expected_text == coop_text:
             continue
         failures += 1
         print(f"MB64 actor asset drift: {rule.path} ({rule.mode})", file=sys.stderr)
         diff = difflib.unified_diff(
-            mb64_text.splitlines(),
+            expected_text.splitlines(),
             coop_text.splitlines(),
             fromfile=f"MB64/{source_path}",
             tofile=f"CoopDx/{rule.path}",

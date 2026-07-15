@@ -416,42 +416,6 @@ static const void *sDynosBuiltinActors[] = {
     define_builtin(warios_metal_cap_geo),
     define_builtin(warios_wing_cap_geo),
     define_builtin(warios_winged_metal_cap_geo),
-    // MB64 maker models
-    define_builtin(onoffswitch_geo),
-    define_builtin(onoffblock1_geo),
-    define_builtin(onoffblock2_geo),
-    define_builtin(onoffbutton_geo),
-    define_builtin(blaster_geo),
-    define_builtin(loopingp_geo),
-    define_builtin(woodplat_geo),
-    define_builtin(fatplat_geo),
-    define_builtin(noteblock_geo),
-    define_builtin(conveyor_geo),
-    define_builtin(conveyor_half_geo),
-    define_builtin(conveyor_slope_geo),
-    define_builtin(conveyor_dslope_geo),
-    define_builtin(RCP_HmsEnemymotos_basedata_A),
-    define_builtin(rex_geo),
-    define_builtin(podoboo_geo),
-    define_builtin(crab_geo),
-    define_builtin(HammerBroGeo),
-    define_builtin(hammer_geo),
-    define_builtin(chicken_geo),
-    define_builtin(badge_geo),
-    define_builtin(imbue_badge_geo),
-    define_builtin(rfbox_geo),
-    define_builtin(showrunner_geo),
-    define_builtin(srspike_geo),
-    define_builtin(srball_1_geo),
-    define_builtin(srball_2_geo),
-    define_builtin(metalstar_geo),
-    define_builtin(crowbar_geo),
-    define_builtin(billmask_geo),
-    define_builtin(moleman3_geo),
-    define_builtin(cobie2_geo),
-    define_builtin(gooner_geo),
-    define_builtin(spooner_geo),
-    define_builtin(imbuet_geo),
 };
 
 const GeoLayout* DynOS_Builtin_Actor_GetFromName(const char* aDataName) {
@@ -2151,9 +2115,11 @@ String DynOS_Builtin_Func_CheckMisuse(const void* aData, u8 aFuncType) {
 ///////////////////
 
 static const void *sDynosBuiltinDisplayLists[] = {
-#define DISPLAY_LIST(name) define_builtin(name),
+#define DISPLAY_LIST_CONST(name) define_builtin(name),
+#define DISPLAY_LIST_MUTABLE(name) define_builtin(name),
 #include "include/display_lists.inl"
-#undef DISPLAY_LIST
+#undef DISPLAY_LIST_CONST
+#undef DISPLAY_LIST_MUTABLE
 };
 
 const Gfx *DynOS_Builtin_Gfx_GetFromName(const char *aDataName) {

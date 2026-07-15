@@ -77,6 +77,15 @@ bool mb64_integration_surface_has_no_cam_collision(s16 surfaceType);
 /* False when MB64 source semantics intentionally omit the water-plunge upwarp. */
 bool mb64_integration_allows_water_plunge_upwarp(void);
 
+/* True when the active MB64 floor absorbs landing damage. */
+bool mb64_integration_floor_prevents_fall_damage(struct MarioState *m);
+
+/* Optional platform-on-track policy supplied only while MB64 is active. */
+const Collision *mb64_integration_platform_on_track_collision(
+    struct Object *obj, const Collision *fallback);
+int mb64_integration_platform_on_track_activate(struct Object *obj, f32 *forwardVel);
+int mb64_integration_platform_on_track_speed(struct Object *obj, f32 *forwardVel);
+
 /* Include MB64 red-coin imbues that have not spawned their collectible yet. */
 s32 mb64_integration_red_coin_remaining_count(s32 liveRedCoins);
 s32 mb64_integration_red_coin_collected_count(s32 totalRedCoins, s32 liveRedCoins);

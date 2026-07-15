@@ -751,17 +751,31 @@ def verify_looping_platform_libmb64_boundary(coop_root: Path) -> list[str]:
             f"{', '.join(missing_calls)}"
         )
 
-    mb64_branch_matches = list(
-        re.finditer(
-            r"PLATFORM_ON_TRACK_BP_MB64_LOOPING(?P<body>.*?)(?:\}\s*else|return;|\n\s*\})",
-            platform,
-            re.DOTALL,
-        )
-    )
-    if any("15.0f" in match.group("body") for match in mb64_branch_matches):
+    required_hooks = {
+        "mb64_integration_platform_on_track_collision(",
+        "mb64_integration_platform_on_track_activate(",
+        "mb64_integration_platform_on_track_speed(",
+    }
+    missing_hooks = sorted(hook for hook in required_hooks if hook not in platform)
+    if missing_hooks:
         failures.append(
-            "MB64 looping-platform speed belongs in libmb64, not raw 15.0f "
-            "literals inside platform_on_track.inc.c MB64 branches."
+            "The stock platform behavior must delegate optional platform policy "
+            f"through narrow integration hooks; missing: {', '.join(missing_hooks)}"
+        )
+
+    forbidden_core_tokens = sorted(
+        token for token in (
+            '#include "mb64.h"',
+            "mb64_looping_platform_config(",
+            "PLATFORM_ON_TRACK_BP_MB64_LOOPING",
+            "PLATFORM_ON_TRACK_TYPE_MB64_LOOPING",
+            "loopingp_collision",
+        ) if token in platform
+    )
+    if forbidden_core_tokens:
+        failures.append(
+            "The stock platform behavior contains MB64-owned policy instead of "
+            f"a neutral hook: {', '.join(forbidden_core_tokens)}"
         )
 
     return failures

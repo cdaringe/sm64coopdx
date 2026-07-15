@@ -46,12 +46,17 @@
 #include "object_list_processor.h"
 #include "mb64_render.h"
 #include "mb64_integration.h"
+#include "mb64_object_fields.h"
 #include "mb64_collision.h"
 #include "debug_hud.h"
 #include "game_init.h"
 #include "surface_terrains.h"
-#include "actors/maker/header.h"
+#include "actors/mb64_maker/header.h"
 #include "mb64_units.h"
+
+extern Gfx mat_maker_MakerMCWater[];
+extern Gfx mat_maker_MakerMCLava[];
+extern Gfx mat_maker_MakerMCFlowingLava[];
 
 /* ── Coordinate constants ─────────────────────────────────────────────── */
 

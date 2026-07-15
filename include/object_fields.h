@@ -98,7 +98,7 @@
 #define /*0x13C*/ oParentRelativePosY         OBJECT_FIELD_F32(O_PARENT_RELATIVE_POS_INDEX + 1)
 #define /*0x140*/ oParentRelativePosZ         OBJECT_FIELD_F32(O_PARENT_RELATIVE_POS_INDEX + 2)
 #define /*0x144*/ oBehParams2ndByte           OBJECT_FIELD_S32(0x2F)
-#define /*0x148*/ oMb64AuthoredType           OBJECT_FIELD_S32(0x30)
+// 0x148 unused, possibly a third param byte.
 #define /*0x14C*/ oAction                     OBJECT_FIELD_S32(0x31)
 #define /*0x150*/ oSubAction                  OBJECT_FIELD_S32(0x32)
 #define /*0x154*/ oTimer                      OBJECT_FIELD_S32(0x33)
@@ -123,8 +123,6 @@
 #define /*0x1A0*/ oRoom                       OBJECT_FIELD_S32(0x46)
 #define /*0x1A4*/ oSyncDeath                  OBJECT_FIELD_U32(0x47)
 #define /*0x1A8*/ oUnk1A8                     OBJECT_FIELD_U32(0x48)
-#define /*0x1A8*/ oMb64AuthoredImbue          OBJECT_FIELD_S32(0x48)
-#define /*0x1A8*/ oImbue                      oMb64AuthoredImbue
 // 0x1AC-0x1B2 (0x48-0x4A) are object specific and defined below the common fields.
 #define /*0x1B4*/ oWallAngle                  OBJECT_FIELD_S32(0x4B)
 #define /*0x1B8*/ oFloorType                  OBJECT_FIELD_S16(0x4C, 0)
@@ -818,27 +816,10 @@
 #define /*0x104*/ oPokeyTargetYaw           OBJECT_FIELD_S32(0x1F)
 #define /*0x108*/ oPokeyChangeTargetTimer   OBJECT_FIELD_S32(0x20)
 #define /*0x10C*/ oPokeyTurningAwayFromWall OBJECT_FIELD_S32(0x21)
-#define /*0x110*/ oMb64PokeyQuicksandDepth  OBJECT_FIELD_F32(0x22)
-
-/* MB64 Crablet */
-#define /*0x110*/ oMb64CrabletQuicksandDepth OBJECT_FIELD_F32(0x22)
 
 /* Pokey Body Part */
 #define /*0x0F8*/ oPokeyBodyPartDeathDelayAfterHeadKilled OBJECT_FIELD_S32(0x1C)
 #define /*0x110*/ oPokeyBodyPartBlinkTimer                OBJECT_FIELD_S32(0x22)
-
-/* MB64 Motos */
-#define /*0x088*/ oMb64MotosAnchorAction  OBJECT_FIELD_S32(0x00)
-#define /*0x100*/ oMb64MotosEscapeActions OBJECT_FIELD_S32(0x1E)
-
-/* MB64 Showrunner */
-#define /*0x0F4*/ oMb64ShowrunnerSpikeAttacksLeft OBJECT_FIELD_S32(0x1B)
-#define /*0x0F8*/ oMb64ShowrunnerSpikeClose       OBJECT_FIELD_S16(0x1C, 0)
-#define /*0x0FA*/ oMb64ShowrunnerSpikeLockedAngle OBJECT_FIELD_S16(0x1C, 1)
-#define /*0x0FC*/ oMb64ShowrunnerTennisBool       OBJECT_FIELD_S32(0x1D)
-#define /*0x100*/ oMb64ShowrunnerSpikeX           OBJECT_FIELD_F32(0x1E)
-#define /*0x104*/ oMb64ShowrunnerSpikeY           OBJECT_FIELD_F32(0x1F)
-#define /*0x108*/ oMb64ShowrunnerSpikeZ           OBJECT_FIELD_F32(0x20)
 
 /* DDD Pole */
 #define /*0x0F4*/ oDDDPoleVel       OBJECT_FIELD_F32(0x1B)
@@ -1185,10 +1166,6 @@
 #define /*0x0FC*/ oWoodenPostSpeedY           OBJECT_FIELD_F32(0x1D)
 #define /*0x100*/ oWoodenPostMarioPounding    OBJECT_FIELD_S32(0x1E)
 #define /*0x104*/ oWoodenPostOffsetY          OBJECT_FIELD_F32(0x1F)
-
-/* MB64 Wooden Platform */
-#define /*0x0F4*/ oWoodPlatAbovePlatform      OBJECT_FIELD_OBJ(0x1C)
-#define /*0x0F8*/ oWoodPlatIsStacked          OBJECT_FIELD_S32(0x1D)
 
 /* Yoshi */
 #define /*0x0F4*/ oYoshiBlinkTimer OBJECT_FIELD_S32(0x1B)
