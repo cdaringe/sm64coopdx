@@ -40,6 +40,9 @@ Trajectory sThiTinyMetalBallTraj[] = {
 };
 
 void bhv_bowling_ball_init(void) {
+    if (mb64_objects_configure_bowling_ball_physics(o)) {
+        return;
+    }
     o->oGravity = 5.5f;
     o->oFriction = 1.0f;
     o->oBuoyancy = 2.0f;
@@ -53,6 +56,9 @@ void bowling_ball_set_hitbox(void) {
 }
 
 void bowling_ball_set_waypoints(void) {
+    if (mb64_objects_set_bowling_ball_waypoints(o)) {
+        return;
+    }
     switch (o->oBehParams2ndByte) {
         case BBALL_BP_STYPE_BOB_UPPER:
             o->oPathedStartWaypoint = segmented_to_virtual(gBehaviorValues.trajectories.BowlingBallBobTrajectory);
@@ -86,8 +92,11 @@ void bhv_bowling_ball_roll_loop(void) {
     sp18 = cur_obj_follow_path(sp18);
 
     o->oBowlingBallTargetYaw = o->oPathedTargetYaw;
-    o->oMoveAngleYaw = approach_s16_symmetric(o->oMoveAngleYaw, o->oBowlingBallTargetYaw, 0x400);
-    if (o->oForwardVel > 70.0) {
+    o->oMoveAngleYaw = approach_s16_symmetric(
+        o->oMoveAngleYaw,
+        o->oBowlingBallTargetYaw,
+        mb64_objects_bowling_ball_yaw_step(o, 0x400));
+    if (!mb64_objects_clamp_bowling_ball_velocity(o) && o->oForwardVel > 70.0) {
         o->oForwardVel = 70.0;
     }
 
@@ -114,6 +123,10 @@ void bhv_bowling_ball_initializeLoop(void) {
     sp1c = cur_obj_follow_path(sp1c);
 
     o->oMoveAngleYaw = o->oPathedTargetYaw;
+
+    if (mb64_objects_set_bowling_ball_initial_velocity(o)) {
+        return;
+    }
 
     switch (o->oBehParams2ndByte) {
         case BBALL_BP_STYPE_BOB_UPPER:
@@ -159,6 +172,9 @@ void bhv_bowling_ball_loop(void) {
 }
 
 void bhv_generic_bowling_ball_spawner_init(void) {
+    if (mb64_objects_configure_bowling_ball_spawner(o)) {
+        return;
+    }
     switch (o->oBehParams2ndByte) {
         case BBALL_BP_STYPE_BOB_UPPER:
             o->oBBallSpawnerMaxSpawnDist = 7000.0f;
@@ -190,7 +206,9 @@ void bhv_generic_bowling_ball_spawner_loop(void) {
     struct Object* player = nearest_player_to_object(o);
     if (!player) { return; }
 
-    if (is_point_within_radius_of_mario(o->oPosX, o->oPosY, o->oPosZ, 1000)
+    if (is_point_within_radius_of_mario(
+            o->oPosX, o->oPosY, o->oPosZ,
+            mb64_objects_bowling_ball_exclusion_distance(o, 1000.0f))
         || (o->oPosY < player->header.gfx.pos[1]))
         return;
 
@@ -202,13 +220,15 @@ void bhv_generic_bowling_ball_spawner_loop(void) {
                     return;
                 }
                 // this branch only runs for one player at a time
-                bowlingBall = spawn_object(o, MODEL_BOWLING_BALL, bhvBowlingBall);
+                const u32 bowlingBallModel =
+                    mb64_objects_bowling_ball_child_model(o, MODEL_BOWLING_BALL);
+                bowlingBall = spawn_object(o, bowlingBallModel, bhvBowlingBall);
                 if (bowlingBall != NULL) {
                     bowlingBall->oBehParams2ndByte = o->oBehParams2ndByte;
 
                     // send out the bowlingBall object
                     struct Object* spawn_objects[] = { bowlingBall };
-                    u32 models[] = { MODEL_BOWLING_BALL };
+                    u32 models[] = { bowlingBallModel };
                     network_send_spawn_objects(spawn_objects, models, 1);
                 }
             }

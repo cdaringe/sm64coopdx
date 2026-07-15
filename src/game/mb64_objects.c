@@ -1218,6 +1218,107 @@ static struct Waypoint *mb64_trajectory_for_object(const mb64_obj_t *src) {
     return sMb64Trajectories[src->bparam];
 }
 
+static bool mb64_objects_is_authored_bowling_ball_spawner(const struct Object *spawner) {
+    return mb64_integration_is_active() && spawner != NULL &&
+        spawner->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+        spawner->oMb64AuthoredType == MB64_OBJECT_TYPE_BOWLING_BALL &&
+        obj_has_behavior((struct Object *)spawner, bhvBobBowlingBallSpawner);
+}
+
+static struct Object *mb64_objects_bowling_ball_spawner(struct Object *ball) {
+    if (ball == NULL || !obj_has_behavior(ball, bhvBowlingBall)) {
+        return NULL;
+    }
+    struct Object *spawner = ball->parentObj;
+    return mb64_objects_is_authored_bowling_ball_spawner(spawner) ? spawner : NULL;
+}
+
+static struct Waypoint *mb64_objects_bowling_ball_trajectory_for_spawner(
+    const struct Object *spawner) {
+    const mb64_bowling_ball_config_t *config = mb64_bowling_ball_config();
+    if (!mb64_objects_is_authored_bowling_ball_spawner(spawner) ||
+        spawner->oBehParams2ndByte < 0 ||
+        spawner->oBehParams2ndByte >= MB64_TRAJECTORY_COUNT ||
+        mb64_trajectory_point_count((u8)spawner->oBehParams2ndByte) <
+            config->minimum_waypoint_count) {
+        return NULL;
+    }
+    return sMb64Trajectories[spawner->oBehParams2ndByte];
+}
+
+int mb64_objects_configure_bowling_ball_spawner(struct Object *spawner) {
+    if (!mb64_objects_is_authored_bowling_ball_spawner(spawner)) {
+        return FALSE;
+    }
+
+    const mb64_bowling_ball_config_t *config = mb64_bowling_ball_config();
+    spawner->oBBallSpawnerMaxSpawnDist =
+        mb64_objects_bowling_ball_trajectory_for_spawner(spawner) != NULL
+            ? config->spawner_max_distance
+            : 0.0f;
+    spawner->oBBallSpawnerSpawnOdds = config->spawner_spawn_odds;
+    spawner->oBBallSpawnerPeriodMinus1 = config->spawner_period_minus_one;
+    if (config->hide_spawner) {
+        spawner->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+    }
+    return TRUE;
+}
+
+int mb64_objects_configure_bowling_ball_physics(struct Object *ball) {
+    if (mb64_objects_bowling_ball_spawner(ball) == NULL) {
+        return FALSE;
+    }
+    const mb64_bowling_ball_config_t *config = mb64_bowling_ball_config();
+    ball->oGravity = config->gravity;
+    ball->oFriction = config->friction;
+    ball->oBuoyancy = config->buoyancy;
+    ball->oWallHitboxRadius = config->wall_hitbox_radius;
+    return TRUE;
+}
+
+int mb64_objects_set_bowling_ball_waypoints(struct Object *ball) {
+    struct Object *spawner = mb64_objects_bowling_ball_spawner(ball);
+    if (spawner == NULL) {
+        return FALSE;
+    }
+    struct Waypoint *path = mb64_objects_bowling_ball_trajectory_for_spawner(spawner);
+    if (path == NULL) {
+        ball->activeFlags = ACTIVE_FLAG_DEACTIVATED;
+        return TRUE;
+    }
+    ball->oBehParams2ndByte = spawner->oBehParams2ndByte;
+    ball->oPathedStartWaypoint = path;
+    return TRUE;
+}
+
+int mb64_objects_set_bowling_ball_initial_velocity(struct Object *ball) {
+    if (mb64_objects_bowling_ball_spawner(ball) == NULL) {
+        return FALSE;
+    }
+    ball->oForwardVel = mb64_bowling_ball_config()->initial_forward_vel;
+    return TRUE;
+}
+
+int mb64_objects_clamp_bowling_ball_velocity(struct Object *ball) {
+    if (mb64_objects_bowling_ball_spawner(ball) == NULL) {
+        return FALSE;
+    }
+    ball->oForwardVel = mb64_bowling_ball_clamped_forward_velocity(ball->oForwardVel);
+    return TRUE;
+}
+
+s16 mb64_objects_bowling_ball_yaw_step(struct Object *ball, s16 fallbackStep) {
+    return mb64_objects_bowling_ball_spawner(ball) != NULL
+        ? (s16)mb64_bowling_ball_config()->yaw_approach_step
+        : fallbackStep;
+}
+
+f32 mb64_objects_bowling_ball_exclusion_distance(struct Object *spawner, f32 fallbackDistance) {
+    return mb64_objects_is_authored_bowling_ball_spawner(spawner)
+        ? mb64_bowling_ball_config()->spawner_exclusion_distance
+        : fallbackDistance;
+}
+
 struct Waypoint *mb64_objects_koopa_the_quick_trajectory(struct Object *koopa) {
     if (!mb64_integration_is_active() || koopa == NULL ||
         koopa->oMb64AuthoredType != MB64_OBJECT_TYPE_KOOPA_THE_QUICK ||
@@ -2463,6 +2564,24 @@ static bool mb64_prepare_child_models_for_type(u8 type) {
             return false;
         }
     }
+}
+
+u32 mb64_objects_bowling_ball_child_model(struct Object *spawner, u32 fallbackModel) {
+    if (!mb64_objects_is_authored_bowling_ball_spawner(spawner)) {
+        return fallbackModel;
+    }
+    const mb64_child_model_dependency_t *dependency =
+        mb64_object_child_model_dependency(MB64_OBJECT_TYPE_BOWLING_BALL, 0);
+    if (dependency == NULL || dependency->model != MB64_CHILD_MODEL_BOWLING_BALL) {
+        return fallbackModel;
+    }
+    const u16 model = mb64_resolve_extended_model(E_MODEL_BOWLING_BALL);
+    return model != MODEL_NONE && model != MODEL_ERROR_MODEL ? model : fallbackModel;
+}
+
+int mb64_objects_bowling_ball_uses_expected_model(struct Object *ball) {
+    return mb64_objects_bowling_ball_spawner(ball) != NULL &&
+        mb64_object_uses_extended_model(ball, E_MODEL_BOWLING_BALL);
 }
 
 u32 mb64_objects_fire_spitter_flame_model(struct Object *spitter, u32 fallbackModel) {

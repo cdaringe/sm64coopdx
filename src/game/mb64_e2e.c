@@ -601,6 +601,21 @@ static s32 sMb64E2eCalescentBullyFinalCounter = -1;
 static s32 sMb64E2eCalescentBullyMaxCounter = 0;
 static f32 sMb64E2eCalescentBullyFinalSpeed = 0.0f;
 static s32 sMb64E2eCalescentBullyFinalAnim = -1;
+static s32 sMb64E2eCalescentBowlingPassed = -1;
+static s32 sMb64E2eCalescentBowlingAuthored = 0;
+static s32 sMb64E2eCalescentBowlingControllerHidden = 0;
+static s32 sMb64E2eCalescentBowlingPathIndex = -1;
+static s32 sMb64E2eCalescentBowlingPathBound = 0;
+static s32 sMb64E2eCalescentBowlingFrames = 0;
+static s32 sMb64E2eCalescentBowlingDrawable = 0;
+static s32 sMb64E2eCalescentBowlingExpectedModel = 0;
+static s32 sMb64E2eCalescentBowlingRenderAllowed = 0;
+static f32 sMb64E2eCalescentBowlingInitialSpeed = 0.0f;
+static f32 sMb64E2eCalescentBowlingFinalSpeed = 0.0f;
+static f32 sMb64E2eCalescentBowlingDisplacement = 0.0f;
+static f32 sMb64E2eCalescentBowlingDrop = 0.0f;
+static Vec3f sMb64E2eCalescentBowlingStart = { 0.0f, 0.0f, 0.0f };
+static struct Object *sMb64E2eFocusLiveCalescentBowlingBall = NULL;
 static s32 sMb64E2eWigglerProbePassed = -1;
 static s32 sMb64E2eWigglerProbeBodyParts = 0;
 static s32 sMb64E2eWigglerProbeDrawableBodyParts = 0;
@@ -1095,6 +1110,7 @@ static void mb64_e2e_update_all_stars_exit_prompt(void);
 static void mb64_e2e_update_blue_coin_switch(void);
 static void mb64_e2e_update_big_chill_bully_knockback(void);
 static void mb64_e2e_update_big_bully_wall_hit(void);
+static void mb64_e2e_update_calescent_bowling_ball_motion(void);
 static void mb64_e2e_update_mr_i_loot_probe(void);
 static void mb64_e2e_focus_loot_coin_for_visual(struct Object *coin);
 static void mb64_e2e_stage_loot_coin_for_visual(struct Object *coin, f32 x, f32 y, f32 z, f32 scale);
@@ -1601,6 +1617,7 @@ static void mb64_e2e_update_commands(void) {
     mb64_e2e_update_red_coin_ui();
     mb64_e2e_update_big_chill_bully_knockback();
     mb64_e2e_update_big_bully_wall_hit();
+    mb64_e2e_update_calescent_bowling_ball_motion();
     mb64_e2e_update_red_coin_star();
     mb64_e2e_update_secret_star();
     mb64_e2e_update_star_collection();
@@ -4459,6 +4476,33 @@ void mb64_e2e_write_state(void) {
                 mb64_objects_tree_uses_expected_model(sMb64E2eFocusLiveTreeObject) ? 1 : 0,
             waterShade[0], waterShade[1], waterShade[2], waterShade[3]);
     fprintf(fp,
+            "calescent_bowling_passed %d\n"
+            "calescent_bowling_authored %d\n"
+            "calescent_bowling_controller_hidden %d\n"
+            "calescent_bowling_path_index %d\n"
+            "calescent_bowling_path_bound %d\n"
+            "calescent_bowling_frames %d\n"
+            "calescent_bowling_drawable %d\n"
+            "calescent_bowling_expected_model %d\n"
+            "calescent_bowling_render_allowed %d\n"
+            "calescent_bowling_initial_speed %.3f\n"
+            "calescent_bowling_final_speed %.3f\n"
+            "calescent_bowling_displacement %.3f\n"
+            "calescent_bowling_drop %.3f\n",
+            sMb64E2eCalescentBowlingPassed,
+            sMb64E2eCalescentBowlingAuthored,
+            sMb64E2eCalescentBowlingControllerHidden,
+            sMb64E2eCalescentBowlingPathIndex,
+            sMb64E2eCalescentBowlingPathBound,
+            sMb64E2eCalescentBowlingFrames,
+            sMb64E2eCalescentBowlingDrawable,
+            sMb64E2eCalescentBowlingExpectedModel,
+            sMb64E2eCalescentBowlingRenderAllowed,
+            (double)sMb64E2eCalescentBowlingInitialSpeed,
+            (double)sMb64E2eCalescentBowlingFinalSpeed,
+            (double)sMb64E2eCalescentBowlingDisplacement,
+            (double)sMb64E2eCalescentBowlingDrop);
+    fprintf(fp,
             "calescent_bully_recovery_passed %d\n"
             "calescent_bully_entered_knockback %d\n"
             "calescent_bully_exited_knockback %d\n"
@@ -5556,6 +5600,7 @@ static void mb64_e2e_reset_runtime_proof_state(void) {
     sMb64E2eFocusLiveSnufitProjectile = NULL;
     sMb64E2eFocusLiveWigglerObject = NULL;
     sMb64E2eFocusLiveWigglerSwitch = NULL;
+    sMb64E2eFocusLiveCalescentBowlingBall = NULL;
     sMb64E2eFocusLiveTreeObject = NULL;
     sMb64E2eFocusLiveLakituObject = NULL;
     sMb64E2eFocusLiveMrIObject = NULL;
@@ -18704,6 +18749,149 @@ static void mb64_e2e_stage_wiggler_side_profile(struct Object *wiggler, bool def
     }
 }
 
+static void mb64_e2e_update_calescent_bowling_ball_motion(void) {
+    if (!mb64_e2e_target_matches(sMb64E2eActiveTarget,
+                                 "calescent_bowling_ball_motion") ||
+        sMb64E2eFocusLiveCalescentBowlingBall == NULL) {
+        return;
+    }
+
+    struct Object *ball = sMb64E2eFocusLiveCalescentBowlingBall;
+    if (ball->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        sMb64E2eCalescentBowlingPassed = 0;
+        return;
+    }
+
+    sMb64E2eCalescentBowlingFrames++;
+    if (sMb64E2eCalescentBowlingInitialSpeed == 0.0f &&
+        ball->oAction == BBALL_ACT_ROLL) {
+        sMb64E2eCalescentBowlingInitialSpeed = ball->oForwardVel;
+    }
+    const f32 dx = ball->oPosX - sMb64E2eCalescentBowlingStart[0];
+    const f32 dy = ball->oPosY - sMb64E2eCalescentBowlingStart[1];
+    const f32 dz = ball->oPosZ - sMb64E2eCalescentBowlingStart[2];
+    sMb64E2eCalescentBowlingDisplacement = sqrtf(dx * dx + dy * dy + dz * dz);
+    sMb64E2eCalescentBowlingDrop = sMb64E2eCalescentBowlingStart[1] - ball->oPosY;
+    sMb64E2eCalescentBowlingFinalSpeed = ball->oForwardVel;
+    sMb64E2eCalescentBowlingPathBound = ball->oPathedStartWaypoint != NULL;
+    sMb64E2eCalescentBowlingDrawable = mb64_e2e_object_is_drawable(ball);
+    sMb64E2eCalescentBowlingExpectedModel =
+        mb64_objects_bowling_ball_uses_expected_model(ball);
+    sMb64E2eCalescentBowlingRenderAllowed = mb64_objects_is_render_allowed(ball);
+    mb64_objects_set_e2e_visibility(ball);
+    vec3f_set(sMb64E2eFocusPoint, ball->oPosX, ball->oPosY, ball->oPosZ);
+    vec3f_set(sMb64E2eFocusCameraOffset, 700.0f, 260.0f, 700.0f);
+    gOverrideFOV = 34.0f;
+
+    const mb64_bowling_ball_config_t *config = mb64_bowling_ball_config();
+    if (sMb64E2eCalescentBowlingFrames >= 12) {
+        sMb64E2eCalescentBowlingPassed =
+            sMb64E2eCalescentBowlingAuthored == 8 &&
+            sMb64E2eCalescentBowlingControllerHidden == 1 &&
+            sMb64E2eCalescentBowlingPathIndex > BBALL_BP_STYPE_THI_SMALL &&
+            sMb64E2eCalescentBowlingPathBound == 1 &&
+            absf(sMb64E2eCalescentBowlingInitialSpeed - config->initial_forward_vel) < 0.01f &&
+            sMb64E2eCalescentBowlingFinalSpeed >= config->minimum_forward_vel &&
+            sMb64E2eCalescentBowlingFinalSpeed <= config->maximum_forward_vel &&
+            sMb64E2eCalescentBowlingDisplacement >= config->initial_forward_vel * 4.0f &&
+            sMb64E2eCalescentBowlingDrop >= MB64_E2E_TILE_HALF_SCALE &&
+            sMb64E2eCalescentBowlingDrawable == 1 &&
+            sMb64E2eCalescentBowlingExpectedModel == 1 &&
+            sMb64E2eCalescentBowlingRenderAllowed == 1 ? 1 : 0;
+    }
+}
+
+static bool mb64_e2e_focus_calescent_bowling_ball_motion(const char *target) {
+    if (target == NULL || strcmp(target, "calescent_bowling_ball_motion") != 0) {
+        return false;
+    }
+
+    const mb64_obj_t *source = mb64_e2e_find_focus_object(target);
+    if (source == NULL || gMb64Level == NULL) {
+        sMb64E2eCalescentBowlingPassed = 0;
+        return true;
+    }
+    const f32 sourceX = mb64_e2e_grid_x(source->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 sourceY = mb64_e2e_object_y(source->y) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 sourceZ = mb64_e2e_grid_z(source->z) + MB64_E2E_TILE_HALF_SCALE;
+    struct Object *spawner = mb64_objects_find_nearest_authored_type(
+        MB64_OBJECT_TYPE_BOWLING_BALL, sourceX, sourceY, sourceZ);
+    if (spawner == NULL || !mb64_objects_configure_bowling_ball_spawner(spawner)) {
+        sMb64E2eCalescentBowlingPassed = 0;
+        return true;
+    }
+
+    sMb64E2eCalescentBowlingPassed = -1;
+    sMb64E2eCalescentBowlingAuthored = 0;
+    for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
+        sMb64E2eCalescentBowlingAuthored +=
+            gMb64Level->objects[i].type == MB64_OBJECT_TYPE_BOWLING_BALL;
+    }
+    sMb64E2eCalescentBowlingControllerHidden =
+        (spawner->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) != 0;
+    sMb64E2eCalescentBowlingPathIndex = source->bparam;
+    sMb64E2eCalescentBowlingPathBound = 0;
+    sMb64E2eCalescentBowlingFrames = 0;
+    sMb64E2eCalescentBowlingDrawable = 0;
+    sMb64E2eCalescentBowlingExpectedModel = 0;
+    sMb64E2eCalescentBowlingRenderAllowed = 0;
+    sMb64E2eCalescentBowlingInitialSpeed = 0.0f;
+    sMb64E2eCalescentBowlingFinalSpeed = 0.0f;
+    sMb64E2eCalescentBowlingDisplacement = 0.0f;
+    sMb64E2eCalescentBowlingDrop = 0.0f;
+
+    const u32 model = mb64_objects_bowling_ball_child_model(spawner, MODEL_BOWLING_BALL);
+    struct Object *ball = spawn_object(spawner, model, bhvBowlingBall);
+    if (ball == NULL) {
+        sMb64E2eCalescentBowlingPassed = 0;
+        return true;
+    }
+    ball->oBehParams2ndByte = spawner->oBehParams2ndByte;
+    ball->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+    ball->oDrawingDistance = 20000.0f;
+    ball->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+    vec3f_set(sMb64E2eCalescentBowlingStart, ball->oPosX, ball->oPosY, ball->oPosZ);
+    sMb64E2eFocusLiveCalescentBowlingBall = ball;
+    mb64_objects_set_e2e_visibility(ball);
+
+    const mb64_traj_t *path =
+        &gMb64Level->trajectories[source->bparam * MB64_TRAJECTORY_LENGTH];
+    const f32 path0X = mb64_e2e_grid_x(path[0].x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 path0Y = mb64_e2e_grid_y(path[0].y) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 path0Z = mb64_e2e_grid_z(path[0].z) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 path1X = mb64_e2e_grid_x(path[1].x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 path1Y = mb64_e2e_grid_y(path[1].y) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 path1Z = mb64_e2e_grid_z(path[1].z) + MB64_E2E_TILE_HALF_SCALE;
+    vec3f_set(sMb64E2eFocusPoint,
+              (path0X + path1X) * 0.5f,
+              (path0Y + path1Y) * 0.5f,
+              (path0Z + path1Z) * 0.5f);
+    vec3f_set(sMb64E2eFocusCameraOffset, 900.0f, 360.0f, 900.0f);
+    vec3f_set(sMb64E2eFocusMarioPoint, sourceX + 1800.0f, sourceY - 300.0f, sourceZ);
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = true;
+    sMb64E2eForceFocusCameraOffset = true;
+    sMb64E2eFocusActive = true;
+    sMb64E2eFocusMarioPlaced = true;
+    mb64_e2e_clear_focus_tile();
+    if (gMarioObject != NULL) {
+        gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+    }
+    gOverrideFOV = 38.0f;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+    mb64_e2e_schedule_focus_ack(target, 18);
+    printf("[MB64_E2E] focused Calescent bowling ball authored=%d path=%d controller_hidden=%d source=(%u,%u,%u) camera_focus=(%.1f,%.1f,%.1f)\n",
+           sMb64E2eCalescentBowlingAuthored,
+           sMb64E2eCalescentBowlingPathIndex,
+           sMb64E2eCalescentBowlingControllerHidden,
+           source->x, source->y, source->z,
+           (double)sMb64E2eFocusPoint[0],
+           (double)sMb64E2eFocusPoint[1],
+           (double)sMb64E2eFocusPoint[2]);
+    fflush(stdout);
+    return true;
+}
+
 static bool mb64_e2e_focus_calescent_bully_recovery(const char *target) {
     if (target == NULL || strcmp(target, "calescent_bully_recovery") != 0) {
         return false;
@@ -19249,6 +19437,10 @@ static void mb64_e2e_focus_object(void) {
     }
 
     if (mb64_e2e_focus_scuttlebug(target)) {
+        return;
+    }
+
+    if (mb64_e2e_focus_calescent_bowling_ball_motion(target)) {
         return;
     }
 

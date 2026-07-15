@@ -98,6 +98,7 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     const mb64_obj_t *firstBulletBillMaker = NULL;
     const mb64_obj_t *firstPlatformTrack = NULL;
     const mb64_obj_t *firstPlatformLooping = NULL;
+    const mb64_obj_t *bowlingBallWithHighestPath = NULL;
     const mb64_obj_t *firstFireSpinner = NULL;
     const mb64_obj_t *bestFireSpinner = NULL;
     const mb64_obj_t *firstWoodPlat = NULL;
@@ -237,6 +238,11 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         }
         if (obj->type == MB64_OBJECT_TYPE_PLATFORM_LOOPING && firstPlatformLooping == NULL) {
             firstPlatformLooping = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_BOWLING_BALL &&
+            (bowlingBallWithHighestPath == NULL ||
+             obj->bparam > bowlingBallWithHighestPath->bparam)) {
+            bowlingBallWithHighestPath = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_FIRE_SPINNER && firstFireSpinner == NULL) {
             firstFireSpinner = obj;
@@ -413,6 +419,9 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     if (target != NULL && strcmp(target, "blue_coin") == 0) { return firstBlueCoin; }
     if (target != NULL && strcmp(target, "platform_looping") == 0) { return firstPlatformLooping; }
     if (target != NULL && strcmp(target, "platform_track") == 0) { return firstPlatformTrack != NULL ? firstPlatformTrack : firstPlatformLooping; }
+    if (target != NULL && strcmp(target, "calescent_bowling_ball_motion") == 0) {
+        return bowlingBallWithHighestPath;
+    }
     if (target != NULL && strcmp(target, "fire_spinner") == 0) {
         return firstFireSpinner != NULL ? firstFireSpinner : bestFireSpinner;
     }
