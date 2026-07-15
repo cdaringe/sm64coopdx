@@ -19914,6 +19914,11 @@ static void mb64_e2e_focus_object(void) {
                 sMb64E2eForceFocusCameraOffset = false;
             } else if (target != NULL && strcmp(target, "slope") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 700.0f, 420.0f, 900.0f);
+            } else if (target != NULL && strcmp(target, "slope_rot2") == 0) {
+                focusY = mb64_e2e_grid_y(tile->y) + 150.0f;
+                vec3f_set(sMb64E2eFocusCameraOffset, -700.0f, 280.0f, -900.0f);
+                sMb64E2eForceFocusCameraOffset = true;
+                gOverrideFOV = 34.0f;
             } else if (target != NULL && strcmp(target, "quicksand") == 0) {
                 focusY = mb64_e2e_grid_y(tile->y) + MB64_E2E_TILE_SCALE + 12.0f;
                 vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 920.0f, 240.0f);
