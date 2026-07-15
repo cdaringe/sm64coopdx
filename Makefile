@@ -413,25 +413,6 @@ TOOLS_DIR := tools
 # in the makefile that we want should cover assets.)
 
 PYTHON := python3
-MB64_SOURCE_DIR ?= ../Mario-Builder-64
-MB64_OBJECT_PARITY_STAMP = $(BUILD_DIR)/mb64_object_parity.stamp
-MB64_OBJECT_PARITY_REPORT = $(BUILD_DIR)/mb64_object_parity_report.tsv
-MB64_ACTOR_ASSET_PARITY_STAMP = $(BUILD_DIR)/mb64_actor_asset_parity.stamp
-MB64_MUSIC_ASSET_PARITY_STAMP = $(BUILD_DIR)/mb64_music_asset_parity.stamp
-MB64_ARCHITECTURE_STAMP = $(BUILD_DIR)/mb64_architecture.stamp
-MB64_ACTOR_ASSET_DEPS = \
-	$(shell $(PYTHON) tools/verify_mb64_actor_assets.py \
-		--mb64-root $(MB64_SOURCE_DIR) \
-		--coop-root . \
-		--print-deps 2>/dev/null)
-MB64_ACTOR_TEXTURES = \
-	$(patsubst $(MB64_SOURCE_DIR)/actors/coin/%.png,actors/mb64_coin/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/coin/*.png)) \
-	$(patsubst $(MB64_SOURCE_DIR)/actors/toad/%.png,actors/mb64_toad/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/toad/*.png)) \
-	$(patsubst $(MB64_SOURCE_DIR)/actors/penguin/%.png,actors/mb64_penguin/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/penguin/*.png)) \
-	$(patsubst $(MB64_SOURCE_DIR)/actors/pokey/%.png,actors/mb64_pokey/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/pokey/*.png)) \
-	$(patsubst $(MB64_SOURCE_DIR)/actors/tree/%.png,actors/mb64_tree/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/tree/*.png)) \
-	$(patsubst $(MB64_SOURCE_DIR)/actors/ukiki/%.png,actors/mb64_ukiki/%.png,$(wildcard $(MB64_SOURCE_DIR)/actors/ukiki/*.png))
-MB64_ACTOR_TEXTURE_BUILD_FILES = $(addprefix $(BUILD_DIR)/,$(MB64_ACTOR_TEXTURES:.png=.inc.c))
 
 ifeq ($(filter clean distclean print-%,$(MAKECMDGOALS)),)
   ifeq ($(WINDOWS_AUTO_BUILDER),0)
@@ -938,11 +919,6 @@ ifeq ($(COOPNET),1)
   endif
 endif
 
-RPC_LIB_TARGETS := $(addprefix $(BUILD_DIR)/,$(RPC_LIBS))
-DISCORD_SDK_LIB_TARGETS := $(addprefix $(BUILD_DIR)/,$(DISCORD_SDK_LIBS))
-COOPNET_LIB_TARGETS := $(addprefix $(BUILD_DIR)/,$(COOPNET_LIBS))
-
-# mb64 library (scenario 9: compile and link sm64coopdx against libmb64.a)
 ifneq ($(TARGET_N64),1)
   LDFLAGS += -Llib/mb64 -lmb64
 endif
@@ -1178,20 +1154,14 @@ load: $(ROM)
 
 libultra: $(BUILD_DIR)/libultra.a
 
-ifneq ($(strip $(RPC_LIBS)),)
-$(RPC_LIB_TARGETS):
+$(BUILD_DIR)/$(RPC_LIBS):
 	@$(CP) -f $(RPC_LIBS) $(BUILD_DIR)
-endif
 
-ifneq ($(strip $(DISCORD_SDK_LIBS)),)
-$(DISCORD_SDK_LIB_TARGETS):
+$(BUILD_DIR)/$(DISCORD_SDK_LIBS):
 	@$(CP) -f $(DISCORD_SDK_LIBS) $(BUILD_DIR)
-endif
 
-ifneq ($(strip $(COOPNET_LIBS)),)
-$(COOPNET_LIB_TARGETS):
+$(BUILD_DIR)/$(COOPNET_LIBS):
 	@$(CP) -f $(COOPNET_LIBS) $(BUILD_DIR)
-endif
 
 $(BUILD_DIR)/$(UPDATER_EXEC):
 	@$(CP) -f $(UPDATER_EXEC) $(BUILD_DIR)
@@ -1216,80 +1186,6 @@ endif
 $(BUILD_DIR)/src/game/characters.o:   $(SOUND_SAMPLE_TABLES)
 $(SOUND_BIN_DIR)/sound_data.o:        $(SOUND_BIN_DIR)/sound_data.ctl.inc.c $(SOUND_BIN_DIR)/sound_data.tbl.inc.c $(SOUND_BIN_DIR)/sequences.bin.inc.c $(SOUND_BIN_DIR)/bank_sets.inc.c
 $(BUILD_DIR)/levels/scripts.o:        $(BUILD_DIR)/include/level_headers.h
-
-$(MB64_OBJECT_PARITY_STAMP): Makefile tools/verify_mb64_object_parity.py src/game/mb64_objects.c $(MB64_SOURCE_DIR)/src/mb64/data.c $(MB64_SOURCE_DIR)/libmb64/mb64.h
-	@mkdir -p $(@D)
-	$(V)$(PYTHON) tools/verify_mb64_object_parity.py \
-		--mb64-data $(MB64_SOURCE_DIR)/src/mb64/data.c \
-		--mb64-api $(MB64_SOURCE_DIR)/libmb64/mb64.h \
-		--coop-adapter src/game/mb64_objects.c \
-		--report $(MB64_OBJECT_PARITY_REPORT)
-	@touch $@
-
-$(BUILD_DIR)/src/game/mb64_objects.o: $(MB64_OBJECT_PARITY_STAMP)
-
-$(MB64_ACTOR_ASSET_PARITY_STAMP): Makefile tools/verify_mb64_actor_assets.py $(MB64_ACTOR_ASSET_DEPS)
-	@mkdir -p $(@D)
-	$(V)$(PYTHON) tools/verify_mb64_actor_assets.py \
-		--mb64-root $(MB64_SOURCE_DIR) \
-		--coop-root .
-	@touch $@
-
-$(BUILD_DIR)/actors/group2_geo.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
-$(BUILD_DIR)/actors/common1.o: \
-	$(MB64_ACTOR_TEXTURE_BUILD_FILES) \
-	$(BUILD_DIR)/actors/metalstar/custom_metalstartex.rgba16.inc.c \
-	$(BUILD_DIR)/actors/metalstar/star_eye.rgba16.inc.c
-$(BUILD_DIR)/actors/group5.o: $(MB64_ACTOR_TEXTURE_BUILD_FILES)
-$(BUILD_DIR)/actors/mb64_maker.o: $(MB64_ACTOR_ASSET_PARITY_STAMP) \
-	$(MB64_ACTOR_TEXTURE_BUILD_FILES)
-$(BUILD_DIR)/src/game/mb64_objects.o: $(MB64_ACTOR_ASSET_PARITY_STAMP)
-
-$(MB64_MUSIC_ASSET_PARITY_STAMP): Makefile tools/verify_mb64_music_assets.py \
-	mods/mb64-loader/main.lua \
-	mods/mb64-loader/sound/28_redhot.m64 \
-	mods/mb64-loader/sound/37_bk_bubblegloop_swamp.m64 \
-	mods/mb64-loader/sound/72_pm_forever_forest.m64 \
-	sound/sound_banks/11.json \
-	sound/sound_banks/19.json \
-	sound/sound_banks/25.json \
-	$(MB64_SOURCE_DIR)/sound/sequences/us/28_redhot.m64 \
-	$(MB64_SOURCE_DIR)/sound/sequences/us/37_bk_bubblegloop_swamp.m64 \
-	$(MB64_SOURCE_DIR)/sound/sequences/us/72_pm_forever_forest.m64 \
-	$(MB64_SOURCE_DIR)/sound/sequences.json \
-	$(MB64_SOURCE_DIR)/sound/sound_banks/11.json \
-	$(MB64_SOURCE_DIR)/sound/sound_banks/19.json \
-	$(MB64_SOURCE_DIR)/sound/sound_banks/25.json
-	@mkdir -p $(@D)
-	$(V)$(PYTHON) tools/verify_mb64_music_assets.py \
-		--mb64-root $(MB64_SOURCE_DIR) \
-		--coop-root .
-	@touch $@
-
-$(BUILD_DIR)/src/game/mb64_integration.o: $(MB64_MUSIC_ASSET_PARITY_STAMP)
-
-$(MB64_ARCHITECTURE_STAMP): Makefile \
-	tools/verify_mb64_architecture.py \
-	src/game/level_update.c \
-	src/game/mb64_collision.c \
-	src/game/mb64_e2e.c \
-	src/game/mb64_e2e_targets.c \
-	src/game/mb64_integration.c \
-	src/game/mb64_objects.c \
-	src/game/mb64_render.c \
-	src/game/object_helpers.c \
-	src/pc/lua/smlua_functions.c \
-	src/pc/lua/smlua_mb64_collision_probe.c \
-	src/pc/lua/smlua_mb64_performance.c \
-	include/behavior_data.h \
-	include/object_constants.h \
-	data/behavior_data.c \
-	mods/mb64-loader/main.lua
-	@mkdir -p $(@D)
-	$(V)$(PYTHON) tools/verify_mb64_architecture.py --coop-root .
-	@touch $@
-
-$(BUILD_DIR)/src/game/level_update.o: $(MB64_ARCHITECTURE_STAMP)
 
 ifeq ($(VERSION),sh)
   $(BUILD_DIR)/src/audio/load.o: $(SOUND_BIN_DIR)/bank_sets.inc.c $(SOUND_BIN_DIR)/sequences_header.inc.c $(SOUND_BIN_DIR)/ctl_header.inc.c $(SOUND_BIN_DIR)/tbl_header.inc.c
@@ -1337,41 +1233,6 @@ DUMMY != mkdir -p $(ALL_DIRS)
 # Texture Generation                                                           #
 #==============================================================================#
 TEXTURE_ENCODING := u8
-
-$(BUILD_DIR)/actors/mb64_coin/%.ia16.inc.c: $(MB64_SOURCE_DIR)/actors/coin/%.ia8.png
-	$(call print,Converting:,$<,$@)
-	@mkdir -p $(@D)
-	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f ia16
-
-$(BUILD_DIR)/actors/mb64_coin/%.inc.c: $(MB64_SOURCE_DIR)/actors/coin/%.png
-	$(call print,Converting:,$<,$@)
-	@mkdir -p $(@D)
-	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f $(lastword ,$(subst ., ,$(basename $<)))
-
-$(BUILD_DIR)/actors/mb64_toad/%.inc.c: $(MB64_SOURCE_DIR)/actors/toad/%.png
-	$(call print,Converting:,$<,$@)
-	@mkdir -p $(@D)
-	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f $(lastword ,$(subst ., ,$(basename $<)))
-
-$(BUILD_DIR)/actors/mb64_penguin/%.inc.c: $(MB64_SOURCE_DIR)/actors/penguin/%.png
-	$(call print,Converting:,$<,$@)
-	@mkdir -p $(@D)
-	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f $(lastword ,$(subst ., ,$(basename $<)))
-
-$(BUILD_DIR)/actors/mb64_pokey/%.inc.c: $(MB64_SOURCE_DIR)/actors/pokey/%.png
-	$(call print,Converting:,$<,$@)
-	@mkdir -p $(@D)
-	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f $(lastword ,$(subst ., ,$(basename $<)))
-
-$(BUILD_DIR)/actors/mb64_tree/%.inc.c: $(MB64_SOURCE_DIR)/actors/tree/%.png
-	$(call print,Converting:,$<,$@)
-	@mkdir -p $(@D)
-	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f $(lastword ,$(subst ., ,$(basename $<)))
-
-$(BUILD_DIR)/actors/mb64_ukiki/%.inc.c: $(MB64_SOURCE_DIR)/actors/ukiki/%.png
-	$(call print,Converting:,$<,$@)
-	@mkdir -p $(@D)
-	$(V)$(N64GRAPHICS) -s $(TEXTURE_ENCODING) -i $@ -g $< -f $(lastword ,$(subst ., ,$(basename $<)))
 
 # Convert PNGs to RGBA32, RGBA16, IA16, IA8, IA4, IA1, I8, I4 binary files
 $(BUILD_DIR)/%: %.png

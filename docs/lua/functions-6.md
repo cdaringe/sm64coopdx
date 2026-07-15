@@ -7914,3 +7914,4 @@ This function is designed for rotating the camera to face Mario's facing angle w
 ---
 
 [< prev](functions-5.md) | [1](functions.md) | [2](functions-2.md) | [3](functions-3.md) | [4](functions-4.md) | [5](functions-5.md) | 6 | [7](functions-7.md) | [next >](functions-7.md)]
+

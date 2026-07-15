@@ -27,12 +27,12 @@ Hierarchy RCP_HmsEnemymotos_basedata_A[] = {
     hmsBegin()
 #if softspriteON
       hmsJoint(RM_SURF,NULL,0,279,0)  /* body_sprite(35) */
-	  hmsBegin()
-		hmsBboard(0,0,0)
-	    hmsBegin()
-		  hmsGfx(RM_SPRITE,RCP_motos_body)
-	  	hmsEnd()
-	  hmsEnd()
+      hmsBegin()
+        hmsBboard(0,0,0)
+        hmsBegin()
+          hmsGfx(RM_SPRITE,RCP_motos_body)
+        hmsEnd()
+      hmsEnd()
 #else
       hmsJoint(RM_SURF,RCP_motos_basedata_A11,0,279,0)  /* body_sprite(35) */
 #endif
@@ -59,12 +59,12 @@ Hierarchy RCP_HmsEnemymotos_basedata_A[] = {
                hmsBegin()
 #if softspriteON
                   hmsJoint(RM_SURF,NULL,0,0,0)  /* R_arm_sprite(3) */
-				  hmsBegin()
-				  		hmsBboard(0,0,0)
-						hmsBegin()
-						  hmsGfx(RM_SPRITE, RCP_motos_arm)
-						hmsEnd()
-				  hmsEnd()
+                  hmsBegin()
+                        hmsBboard(0,0,0)
+                        hmsBegin()
+                          hmsGfx(RM_SPRITE, RCP_motos_arm)
+                        hmsEnd()
+                  hmsEnd()
 #else
                   hmsJoint(RM_SURF,RCP_motos_basedata_A0,0,0,0)  /* L_arm_sprite(0) */
 #endif
@@ -95,12 +95,12 @@ Hierarchy RCP_HmsEnemymotos_basedata_A[] = {
 
 #if softspriteON
                   hmsJoint(RM_SURF,NULL,0,0,0)  /* R_arm_sprite(3) */
-				  hmsBegin()
-				    hmsBboard(0,0,0)
-				    hmsBegin()
-					  hmsGfx(RM_SPRITE, RCP_motos_arm)
-				    hmsEnd()
-				  hmsEnd()
+                  hmsBegin()
+                    hmsBboard(0,0,0)
+                    hmsBegin()
+                      hmsGfx(RM_SPRITE, RCP_motos_arm)
+                    hmsEnd()
+                  hmsEnd()
 #else
                   hmsJoint(RM_SURF,RCP_motos_basedata_A3,0,0,0)  /* R_arm_sprite(3) */
 #endif
@@ -123,12 +123,12 @@ Hierarchy RCP_HmsEnemymotos_basedata_A[] = {
 
 #if softspriteON
                   hmsJoint(RM_SURF, NULL,0,0,0)  /* L_foot_sprite(7) */
-				  hmsBegin()
-				    hmsBboard(0,0,0)
-				    hmsBegin()
-					  hmsGfx(RM_SPRITE, RCP_motos_leg)
-				    hmsEnd()
-				  hmsEnd()
+                  hmsBegin()
+                    hmsBboard(0,0,0)
+                    hmsBegin()
+                      hmsGfx(RM_SPRITE, RCP_motos_leg)
+                    hmsEnd()
+                  hmsEnd()
 #else
                   hmsJoint(RM_SURF,RCP_motos_basedata_A7,0,0,0)  /* L_foot_sprite(7) */
 #endif
@@ -149,12 +149,12 @@ Hierarchy RCP_HmsEnemymotos_basedata_A[] = {
 
 #if softspriteON
                   hmsJoint(RM_SURF,NULL,0,0,0)  /* R_foot_sprite(9) */
-				  hmsBegin()
-				      hmsBboard(0,0,0)
-					  hmsBegin()
-					 	 hmsGfx(RM_SPRITE, RCP_motos_leg)
-				      hmsEnd()
-				  hmsEnd()
+                  hmsBegin()
+                      hmsBboard(0,0,0)
+                      hmsBegin()
+                         hmsGfx(RM_SPRITE, RCP_motos_leg)
+                      hmsEnd()
+                  hmsEnd()
 #else
                   hmsJoint(RM_SURF,RCP_motos_basedata_A9,0,0,0)  /* R_foot_sprite(9) */
 #endif

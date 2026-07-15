@@ -18,4 +18,3 @@ extern Gfx chicken_Head_skinned[];
 extern Gfx chicken_LWing_mesh[];
 extern Gfx chicken_RWing_mesh[];
 extern Gfx chicken_material_revert_render_settings[];
-

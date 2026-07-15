@@ -19,7 +19,7 @@ static const Vtx bully_seg5_vertex_05000000[] = {
 };
 
 // 0x050000E0
-ALIGNED8 const Texture bully_seg5_texture_050000E0[] = {
+ALIGNED8 static const Texture bully_seg5_texture_050000E0[] = {
 #include "actors/bully/bully_horn.rgba16.inc.c"
 };
 
@@ -68,25 +68,25 @@ const Gfx bully_seg5_dl_05000398[] = {
 // 0x05000450
 
 // 0x05000468
-ALIGNED8 const Texture bully_seg5_texture_05000468[] = {
+ALIGNED8 static const Texture bully_seg5_texture_05000468[] = {
 #include "actors/bully/bully_left_side.rgba16.inc.c"
 };
 
 // 0x05001468
-ALIGNED8 const Texture bully_seg5_texture_05001468[] = {
+ALIGNED8 static const Texture bully_seg5_texture_05001468[] = {
 #include "actors/bully/bully_right_side.rgba16.inc.c"
 };
 
 // 0x05002468
-ALIGNED8 const Texture bully_seg5_texture_05002468[] = {
+ALIGNED8 static const Texture bully_seg5_texture_05002468[] = {
 #include "actors/bully/bully_eye.rgba16.inc.c"
 };
 
 // 0x05002C68
 static const Vtx bully_seg5_vertex_05002C68[] = {
-    {{{    27,    -35,      0}, 0, {     0,      0}, {0x0c, 0x82, 0x04, 0xff}}},
-    {{{    56,    -16,    -27}, 0, {     0,      0}, {0x16, 0xae, 0xa3, 0xff}}},
-    {{{    72,    -16,      0}, 0, {     0,      0}, {0x59, 0xa7, 0x04, 0xff}}},
+    {{{    27,    -35,      0}, 0, {     0,      0}, {0x0c, 0x82, 0x04, 0x00}}},
+    {{{    56,    -16,    -27}, 0, {     0,      0}, {0x16, 0xae, 0xa3, 0x00}}},
+    {{{    72,    -16,      0}, 0, {     0,      0}, {0x59, 0xa7, 0x04, 0x00}}},
     {{{    56,     28,    -46}, 0, {     0,      0}, {0x65, 0xdf, 0xbd, 0xff}}},
     {{{    90,     28,      0}, 0, {     0,      0}, {0x65, 0xdf, 0xbd, 0xff}}},
     {{{   -17,    -17,      0}, 0, {     0,      0}, {0xd7, 0xc5, 0x98, 0xff}}},
@@ -103,16 +103,16 @@ static const Vtx bully_seg5_vertex_05002C68[] = {
 // 0x05002D48
 static const Vtx bully_seg5_vertex_05002D48[] = {
     {{{    90,     28,      0}, 0, {     0,      0}, {0xff, 0x7f, 0x00, 0xff}}},
-    {{{    56,     28,    -46}, 0, {     0,      0}, {0xff, 0x7f, 0x00, 0xff}}},
-    {{{   -37,     27,      0}, 0, {     0,      0}, {0xff, 0x7f, 0x00, 0xff}}},
+    {{{    56,     28,    -46}, 0, {     0,      0}, {0xff, 0x7f, 0x00, 0x00}}},
+    {{{   -37,     27,      0}, 0, {     0,      0}, {0xff, 0x7f, 0x00, 0x00}}},
     {{{    55,     28,     41}, 0, {     0,      0}, {0xff, 0x7f, 0x00, 0xff}}},
 };
 
 // 0x05002D88
 static const Vtx bully_seg5_vertex_05002D88[] = {
-    {{{    72,    -16,      0}, 0, {     0,      0}, {0x59, 0xa7, 0xfc, 0xff}}},
-    {{{    56,    -16,     27}, 0, {     0,      0}, {0x16, 0xae, 0x5d, 0xff}}},
-    {{{    27,    -35,      0}, 0, {     0,      0}, {0x0c, 0x82, 0xfc, 0xff}}},
+    {{{    72,    -16,      0}, 0, {     0,      0}, {0x59, 0xa7, 0xfc, 0x00}}},
+    {{{    56,    -16,     27}, 0, {     0,      0}, {0x16, 0xae, 0x5d, 0x00}}},
+    {{{    27,    -35,      0}, 0, {     0,      0}, {0x0c, 0x82, 0xfc, 0x00}}},
     {{{    90,     28,      0}, 0, {     0,      0}, {0x65, 0xdf, 0x43, 0xff}}},
     {{{    56,     28,     46}, 0, {     0,      0}, {0x65, 0xdf, 0x43, 0xff}}},
     {{{    56,     28,     46}, 0, {     0,      0}, {0xd0, 0xde, 0x70, 0xff}}},
@@ -129,16 +129,16 @@ static const Vtx bully_seg5_vertex_05002D88[] = {
 // 0x05002E68
 static const Vtx bully_seg5_vertex_05002E68[] = {
     {{{    55,     28,    -41}, 0, {     0,      0}, {0xff, 0x7f, 0x00, 0xff}}},
-    {{{   -37,     27,      0}, 0, {     0,      0}, {0xff, 0x7f, 0x00, 0xff}}},
-    {{{    56,     28,     46}, 0, {     0,      0}, {0xff, 0x7f, 0x00, 0xff}}},
+    {{{   -37,     27,      0}, 0, {     0,      0}, {0xff, 0x7f, 0x00, 0x00}}},
+    {{{    56,     28,     46}, 0, {     0,      0}, {0xff, 0x7f, 0x00, 0x00}}},
     {{{    90,     28,      0}, 0, {     0,      0}, {0xff, 0x7f, 0x00, 0xff}}},
 };
 
 // 0x05002F08
 static const Vtx bully_seg5_vertex_05002F08[] = {
-    {{{  -133,    -40,     39}, 0, {     0,      0}, {0x8b, 0xdd, 0x22, 0xff}}},
-    {{{  -134,     -1,     55}, 0, {     0,      0}, {0x8b, 0x00, 0x30, 0xff}}},
-    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0xff}}},
+    {{{  -133,    -40,     39}, 0, {     0,      0}, {0x8b, 0xdd, 0x22, 0x00}}},
+    {{{  -134,     -1,     55}, 0, {     0,      0}, {0x8b, 0x00, 0x30, 0x00}}},
+    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0x00}}},
     {{{  -102,    -73,     72}, 0, {     0,      0}, {0xa7, 0xc0, 0x3f, 0xff}}},
     {{{  -102,      0,    102}, 0, {     0,      0}, {0xa6, 0x00, 0x59, 0xff}}},
     {{{   -54,    -95,     94}, 0, {     0,      0}, {0xd0, 0xad, 0x52, 0xff}}},
@@ -157,8 +157,8 @@ static const Vtx bully_seg5_vertex_05002F08[] = {
 // 0x05003008
 static const Vtx bully_seg5_vertex_05003008[] = {
     {{{  -133,    -56,      0}, 0, {     0,      0}, {0x8b, 0xcf, 0x00, 0xff}}},
-    {{{  -133,    -40,     39}, 0, {     0,      0}, {0x8b, 0xdd, 0x22, 0xff}}},
-    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0xff}}},
+    {{{  -133,    -40,     39}, 0, {     0,      0}, {0x8b, 0xdd, 0x22, 0x00}}},
+    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0x00}}},
     {{{  -101,   -103,      0}, 0, {     0,      0}, {0xa7, 0xa6, 0x00, 0xff}}},
     {{{  -102,    -73,     72}, 0, {     0,      0}, {0xa7, 0xc0, 0x3f, 0xff}}},
     {{{   -54,   -134,      0}, 0, {     0,      0}, {0xd0, 0x8b, 0x00, 0xff}}},
@@ -177,8 +177,8 @@ static const Vtx bully_seg5_vertex_05003008[] = {
 // 0x05003108
 static const Vtx bully_seg5_vertex_05003108[] = {
     {{{  -133,    -40,    -39}, 0, {     0,      0}, {0x8b, 0xdd, 0xde, 0xff}}},
-    {{{  -133,    -56,      0}, 0, {     0,      0}, {0x8b, 0xcf, 0x00, 0xff}}},
-    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0xff}}},
+    {{{  -133,    -56,      0}, 0, {     0,      0}, {0x8b, 0xcf, 0x00, 0x00}}},
+    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0x00}}},
     {{{  -102,    -73,    -72}, 0, {     0,      0}, {0xa7, 0xc0, 0xc1, 0xff}}},
     {{{  -101,   -103,      0}, 0, {     0,      0}, {0xa7, 0xa6, 0x00, 0xff}}},
     {{{   -54,    -95,    -94}, 0, {     0,      0}, {0xd0, 0xad, 0xae, 0xff}}},
@@ -197,8 +197,8 @@ static const Vtx bully_seg5_vertex_05003108[] = {
 // 0x05003208
 static const Vtx bully_seg5_vertex_05003208[] = {
     {{{  -134,     -1,    -55}, 0, {     0,      0}, {0x8b, 0x00, 0xd0, 0xff}}},
-    {{{  -133,    -40,    -39}, 0, {     0,      0}, {0x8b, 0xdd, 0xde, 0xff}}},
-    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0xff}}},
+    {{{  -133,    -40,    -39}, 0, {     0,      0}, {0x8b, 0xdd, 0xde, 0x00}}},
+    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0x00}}},
     {{{  -102,      0,   -102}, 0, {     0,      0}, {0xa6, 0x00, 0xa7, 0xff}}},
     {{{  -102,    -73,    -72}, 0, {     0,      0}, {0xa7, 0xc0, 0xc1, 0xff}}},
     {{{   -55,      0,   -134}, 0, {     0,      0}, {0xd0, 0x00, 0x8b, 0xff}}},
@@ -217,8 +217,8 @@ static const Vtx bully_seg5_vertex_05003208[] = {
 // 0x05003308
 static const Vtx bully_seg5_vertex_05003308[] = {
     {{{  -134,     38,    -39}, 0, {     0,      0}, {0x8b, 0x21, 0xde, 0xff}}},
-    {{{  -134,     -1,    -55}, 0, {     0,      0}, {0x8b, 0x00, 0xd0, 0xff}}},
-    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0xff}}},
+    {{{  -134,     -1,    -55}, 0, {     0,      0}, {0x8b, 0x00, 0xd0, 0x00}}},
+    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0x00}}},
     {{{  -103,     71,    -72}, 0, {     0,      0}, {0xa6, 0x3e, 0xc1, 0xff}}},
     {{{  -102,      0,   -102}, 0, {     0,      0}, {0xa6, 0x00, 0xa7, 0xff}}},
     {{{   -56,     94,    -94}, 0, {     0,      0}, {0xcf, 0x52, 0xae, 0xff}}},
@@ -237,8 +237,8 @@ static const Vtx bully_seg5_vertex_05003308[] = {
 // 0x05003408
 static const Vtx bully_seg5_vertex_05003408[] = {
     {{{  -134,     54,      0}, 0, {     0,      0}, {0x8b, 0x2f, 0x00, 0xff}}},
-    {{{  -134,     38,    -39}, 0, {     0,      0}, {0x8b, 0x21, 0xde, 0xff}}},
-    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0xff}}},
+    {{{  -134,     38,    -39}, 0, {     0,      0}, {0x8b, 0x21, 0xde, 0x00}}},
+    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0x00}}},
     {{{  -103,    101,      0}, 0, {     0,      0}, {0xa6, 0x58, 0x00, 0xff}}},
     {{{  -103,     71,    -72}, 0, {     0,      0}, {0xa6, 0x3e, 0xc1, 0xff}}},
     {{{   -56,    133,      0}, 0, {     0,      0}, {0xcf, 0x74, 0x00, 0xff}}},
@@ -257,8 +257,8 @@ static const Vtx bully_seg5_vertex_05003408[] = {
 // 0x05003508
 static const Vtx bully_seg5_vertex_05003508[] = {
     {{{  -134,     38,     39}, 0, {     0,      0}, {0x8b, 0x21, 0x22, 0xff}}},
-    {{{  -134,     54,      0}, 0, {     0,      0}, {0x8b, 0x2f, 0x00, 0xff}}},
-    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0xff}}},
+    {{{  -134,     54,      0}, 0, {     0,      0}, {0x8b, 0x2f, 0x00, 0x00}}},
+    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0x00}}},
     {{{  -103,     71,     72}, 0, {     0,      0}, {0xa6, 0x3e, 0x3f, 0xff}}},
     {{{  -103,    101,      0}, 0, {     0,      0}, {0xa6, 0x58, 0x00, 0xff}}},
     {{{   -56,     94,     94}, 0, {     0,      0}, {0xcf, 0x52, 0x52, 0xff}}},
@@ -277,8 +277,8 @@ static const Vtx bully_seg5_vertex_05003508[] = {
 // 0x05003608
 static const Vtx bully_seg5_vertex_05003608[] = {
     {{{  -134,     -1,     55}, 0, {     0,      0}, {0x8b, 0x00, 0x30, 0xff}}},
-    {{{  -134,     38,     39}, 0, {     0,      0}, {0x8b, 0x21, 0x22, 0xff}}},
-    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0xff}}},
+    {{{  -134,     38,     39}, 0, {     0,      0}, {0x8b, 0x21, 0x22, 0x00}}},
+    {{{  -145,     -1,      0}, 0, {     0,      0}, {0x81, 0xff, 0x00, 0x00}}},
     {{{  -102,      0,    102}, 0, {     0,      0}, {0xa6, 0x00, 0x59, 0xff}}},
     {{{  -103,     71,     72}, 0, {     0,      0}, {0xa6, 0x3e, 0x3f, 0xff}}},
     {{{   -55,      0,    134}, 0, {     0,      0}, {0xd0, 0x00, 0x75, 0xff}}},
@@ -437,8 +437,6 @@ const Gfx bully_seg5_dl_05003D08[] = {
 const Gfx bully_seg5_dl_05003D40[] = {
     gsDPPipeSync(),
     gsDPSetCombineMode(G_CC_DECALRGBA, G_CC_DECALRGBA),
-    gsDPSetRenderMode(G_RM_AA_ZB_TEX_EDGE, G_RM_AA_ZB_TEX_EDGE2),
-    gsDPSetAlphaCompare(G_AC_THRESHOLD),
     gsSPClearGeometryMode(G_LIGHTING),
     gsDPSetTile(G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_WRAP | G_TX_NOMIRROR, G_TX_NOMASK, G_TX_NOLOD, G_TX_WRAP | G_TX_NOMIRROR, G_TX_NOMASK, G_TX_NOLOD),
     gsSPTexture(0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_ON),
@@ -449,8 +447,6 @@ const Gfx bully_seg5_dl_05003D40[] = {
     gsSPDisplayList(bully_seg5_dl_05003D08),
     gsSPTexture(0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_OFF),
     gsDPPipeSync(),
-    gsDPSetAlphaCompare(G_AC_NONE),
-    gsDPSetRenderMode(G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2),
     gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE),
     gsSPSetGeometryMode(G_LIGHTING),
     gsSPEndDisplayList(),
@@ -496,8 +492,6 @@ const Gfx bully_seg5_dl_05003E70[] = {
 const Gfx bully_seg5_dl_05003EA8[] = {
     gsDPPipeSync(),
     gsDPSetCombineMode(G_CC_DECALRGBA, G_CC_DECALRGBA),
-    gsDPSetRenderMode(G_RM_AA_ZB_TEX_EDGE, G_RM_AA_ZB_TEX_EDGE2),
-    gsDPSetAlphaCompare(G_AC_THRESHOLD),
     gsSPClearGeometryMode(G_LIGHTING),
     gsDPSetTile(G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_WRAP | G_TX_NOMIRROR, G_TX_NOMASK, G_TX_NOLOD, G_TX_WRAP | G_TX_NOMIRROR, G_TX_NOMASK, G_TX_NOLOD),
     gsSPTexture(0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_ON),
@@ -508,8 +502,6 @@ const Gfx bully_seg5_dl_05003EA8[] = {
     gsSPDisplayList(bully_seg5_dl_05003E70),
     gsSPTexture(0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_OFF),
     gsDPPipeSync(),
-    gsDPSetAlphaCompare(G_AC_NONE),
-    gsDPSetRenderMode(G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2),
     gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE),
     gsSPSetGeometryMode(G_LIGHTING),
     gsSPEndDisplayList(),
@@ -540,8 +532,6 @@ const Gfx bully_seg5_dl_05003F80[] = {
 const Gfx bully_seg5_dl_05003FC8[] = {
     gsDPPipeSync(),
     gsDPSetCombineMode(G_CC_DECALRGBA, G_CC_DECALRGBA),
-    gsDPSetRenderMode(G_RM_AA_ZB_TEX_EDGE, G_RM_AA_ZB_TEX_EDGE2),
-    gsDPSetAlphaCompare(G_AC_THRESHOLD),
     gsSPClearGeometryMode(G_LIGHTING),
     gsDPSetTile(G_IM_FMT_RGBA, G_IM_SIZ_16b, 0, 0, G_TX_LOADTILE, 0, G_TX_WRAP | G_TX_NOMIRROR, G_TX_NOMASK, G_TX_NOLOD, G_TX_WRAP | G_TX_NOMIRROR, G_TX_NOMASK, G_TX_NOLOD),
     gsSPTexture(0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_ON),
@@ -551,8 +541,6 @@ const Gfx bully_seg5_dl_05003FC8[] = {
     gsSPDisplayList(bully_seg5_dl_05003F80),
     gsSPTexture(0xFFFF, 0xFFFF, 0, G_TX_RENDERTILE, G_OFF),
     gsDPPipeSync(),
-    gsDPSetAlphaCompare(G_AC_NONE),
-    gsDPSetRenderMode(G_RM_AA_ZB_OPA_SURF, G_RM_AA_ZB_OPA_SURF2),
     gsDPSetCombineMode(G_CC_SHADE, G_CC_SHADE),
     gsSPSetGeometryMode(G_LIGHTING),
     gsSPEndDisplayList(),
