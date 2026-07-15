@@ -71,6 +71,7 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     const mb64_obj_t *lowBully = NULL;
     const mb64_obj_t *firstBigBully = NULL;
     const mb64_obj_t *firstBigChillBully = NULL;
+    const mb64_obj_t *firstKingBobomb = NULL;
     const mb64_obj_t *firstWiggler = NULL;
     const mb64_obj_t *firstBreakableBox = NULL;
     const mb64_obj_t *firstThwomp = NULL;
@@ -154,6 +155,9 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         }
         if (obj->type == MB64_OBJECT_TYPE_BIG_BULLY && firstBigBully == NULL) {
             firstBigBully = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_KING_BOBOMB && firstKingBobomb == NULL) {
+            firstKingBobomb = obj;
         }
         if (obj->type == MB64_OBJECT_TYPE_THWOMP && firstThwomp == NULL) {
             firstThwomp = obj;
@@ -371,6 +375,9 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     }
     if (target != NULL && strcmp(target, "calescent_bully_recovery") == 0) {
         return firstBigBully;
+    }
+    if (target != NULL && strcmp(target, "king_bobomb_transparency") == 0) {
+        return firstKingBobomb;
     }
     if (target != NULL &&
         (strcmp(target, "wiggler") == 0 || strcmp(target, "wiggler_defeat") == 0)) {

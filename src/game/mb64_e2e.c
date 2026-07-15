@@ -996,6 +996,7 @@ static struct Object *sMb64E2eFocusLiveLakituObject = NULL;
 static struct Object *sMb64E2eFocusLiveBooObject = NULL;
 static struct Object *sMb64E2eFocusLiveScuttlebugObject = NULL;
 static struct Object *sMb64E2eFocusLiveMotosObject = NULL;
+static struct Object *sMb64E2eFocusLiveKingBobombObject = NULL;
 static struct Object *sMb64E2eFocusLiveSnufitObject = NULL;
 static struct Object *sMb64E2eFocusLiveSnufitProjectile = NULL;
 static struct Object *sMb64E2eFocusLiveWigglerObject = NULL;
@@ -18569,7 +18570,6 @@ static bool mb64_e2e_focus_debug_pose_target(const char *target) {
                                      CHATEAU_INTERNAL_FACES_TARGET_Z);
         mb64_e2e_probe_chateau_internal_faces();
     } else if (strcmp(target, "bowling_ball_transparency") == 0 ||
-               strcmp(target, "king_bobomb_transparency") == 0 ||
                strcmp(target, "bowser_bomb_transparency") == 0) {
         token = MB64_E2E_ISSUE91_BILLBOARD_ALPHA_POSE;
     }
@@ -18636,6 +18636,63 @@ static bool mb64_e2e_focus_debug_pose_target(const char *target) {
            tile != NULL ? tile->y : -1,
            tile != NULL ? tile->z : -1);
     fflush(stdout);
+    return true;
+}
+
+static bool mb64_e2e_focus_king_bobomb_transparency(const char *target) {
+    enum {
+        KING_BOBOMB_STAGE_X = -128,
+        KING_BOBOMB_STAGE_Z = -896,
+    };
+    if (target == NULL || strcmp(target, "king_bobomb_transparency") != 0) {
+        return false;
+    }
+
+    const mb64_obj_t *focus = mb64_e2e_find_focus_object(target);
+    if (focus == NULL) {
+        return true;
+    }
+    const f32 authoredX = mb64_e2e_grid_x(focus->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 authoredY = mb64_e2e_object_y(focus->y);
+    const f32 authoredZ = mb64_e2e_grid_z(focus->z) + MB64_E2E_TILE_HALF_SCALE;
+    struct Object *king = mb64_objects_find_nearest_authored_type(
+        MB64_OBJECT_TYPE_KING_BOBOMB, authoredX, authoredY, authoredZ);
+    struct Surface *floor = NULL;
+    const f32 floorY = find_floor(KING_BOBOMB_STAGE_X, 10000.0f, KING_BOBOMB_STAGE_Z, &floor);
+    if (king == NULL || floor == NULL || floorY < -10000.0f) {
+        return true;
+    }
+
+    vec3f_set(sMb64E2eFocusPoint, KING_BOBOMB_STAGE_X, floorY + 210.0f, KING_BOBOMB_STAGE_Z);
+    vec3f_set(sMb64E2eFocusCameraOffset, -900.0f, 360.0f, 1500.0f);
+    sMb64E2eForceFocusCameraOffset = true;
+    sMb64E2eFocusMarioActive = false;
+    sMb64E2eHideMarioForFocus = true;
+    gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+    gOverrideFOV = 36.0f;
+    king->oPosX = KING_BOBOMB_STAGE_X;
+    king->oPosY = floorY;
+    king->oPosZ = KING_BOBOMB_STAGE_Z;
+    king->oHomeX = KING_BOBOMB_STAGE_X;
+    king->oHomeY = floorY;
+    king->oHomeZ = KING_BOBOMB_STAGE_Z;
+    king->oForwardVel = 0.0f;
+    king->oVelY = 0.0f;
+    king->oFaceAngleYaw = 0;
+    king->oMoveAngleYaw = 0;
+    king->oDrawingDistance = 20000.0f;
+    king->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+    king->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+    king->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+    obj_update_gfx_pos_and_angle(king);
+    sMb64E2eFocusLiveKingBobombObject = king;
+    sMb64E2eFocusActive = true;
+    snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+    mb64_objects_set_e2e_visibility(king);
+    mb64_e2e_ack_focus(target);
+    printf("[MB64_E2E] focused King Bob-omb type=%u grid=(%u,%u,%u) live=1 stage=(%.1f,%.1f,%.1f)\n",
+           focus->type, focus->x, focus->y, focus->z,
+           (double)king->oPosX, (double)king->oPosY, (double)king->oPosZ);
     return true;
 }
 
@@ -19585,6 +19642,7 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eFocusLiveBooObject = NULL;
         sMb64E2eFocusLiveScuttlebugObject = NULL;
         sMb64E2eFocusLiveMotosObject = NULL;
+        sMb64E2eFocusLiveKingBobombObject = NULL;
         sMb64E2eFocusLiveSnufitObject = NULL;
         sMb64E2eFocusLiveSnufitProjectile = NULL;
         sMb64E2eFocusLiveMrIObject = NULL;
@@ -19643,6 +19701,10 @@ static void mb64_e2e_focus_object(void) {
     }
 
     if (mb64_e2e_focus_banshee_ledge_clearance(target)) {
+        return;
+    }
+
+    if (mb64_e2e_focus_king_bobomb_transparency(target)) {
         return;
     }
 
@@ -21843,6 +21905,22 @@ void mb64_e2e_after_area_update(void) {
     mb64_e2e_hold_focused_lakitu();
     mb64_e2e_hold_focused_flamethrower();
     mb64_e2e_hold_focused_timed_box();
+    if (sMb64E2eFocusActive &&
+        mb64_e2e_target_matches(sMb64E2eActiveTarget, "king_bobomb_transparency") &&
+        sMb64E2eFocusLiveKingBobombObject != NULL &&
+        sMb64E2eFocusLiveKingBobombObject->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+        struct Object *king = sMb64E2eFocusLiveKingBobombObject;
+        king->oPosX = sMb64E2eFocusPoint[0];
+        king->oPosY = sMb64E2eFocusPoint[1] - 210.0f;
+        king->oPosZ = sMb64E2eFocusPoint[2];
+        king->oForwardVel = 0.0f;
+        king->oVelY = 0.0f;
+        king->oFaceAngleYaw = 0;
+        king->oMoveAngleYaw = 0;
+        king->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+        king->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        obj_update_gfx_pos_and_angle(king);
+    }
     mb64_e2e_hold_lakitu_throw_projectile();
     mb64_e2e_hold_focused_coin_visual();
     mb64_e2e_update_breakable_secret_trigger();
