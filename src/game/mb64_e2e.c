@@ -19187,6 +19187,25 @@ static bool mb64_e2e_focus_everything_bowling_ball_retirement(const char *target
     }
     sMb64E2eBowlingRetirementLiveAfter = after.liveBalls;
     sMb64E2eBowlingRetirementControllersAfter = after.controllers;
+    if (after.liveBalls > after.controllers) {
+        for (u32 i = 0; i < OBJECT_POOL_CAPACITY; i++) {
+            struct Object *ball = &gObjectPool[i];
+            if (ball->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+                !obj_has_behavior(ball, bhvBowlingBall) ||
+                !mb64_objects_is_runtime_child(ball)) {
+                continue;
+            }
+            printf("[MB64_E2E] bowling survivor slot=%u action=%d timer=%d active=0x%x flags=0x%x move=0x%x pos=(%.1f,%.1f,%.1f) vel=(%.1f,%.1f) path=%p prev=%p prev_flags=0x%x floor=%p floor_y=%.1f\n",
+                   i, ball->oAction, ball->oTimer, ball->activeFlags, ball->oFlags,
+                   ball->oMoveFlags,
+                   (double)ball->oPosX, (double)ball->oPosY, (double)ball->oPosZ,
+                   (double)ball->oForwardVel, (double)ball->oVelY,
+                   (void *)ball->oPathedStartWaypoint,
+                   (void *)ball->oPathedPrevWaypoint,
+                   ball->oPathedPrevWaypointFlags,
+                   (void *)ball->oFloor, (double)ball->oFloorHeight);
+        }
+    }
     sMb64E2eBowlingRetirementPassed =
         sMb64E2eBowlingRetirementAuthoredControllers > 0 &&
         sMb64E2eBowlingRetirementValidPaths ==

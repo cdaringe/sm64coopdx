@@ -1285,22 +1285,68 @@ static u32 sMb64BowlingBallsRetiredPathEnd = 0;
 static u32 sMb64BowlingBallsRetiredWall = 0;
 static u32 sMb64BowlingBallsPeakLive = 0;
 
+int mb64_objects_follow_bowling_ball_path(struct Object *ball, int *handled) {
+    if (handled != NULL) {
+        *handled = FALSE;
+    }
+    if (mb64_objects_bowling_ball_spawner(ball) == NULL ||
+        ball->oPathedStartWaypoint == NULL) {
+        return PATH_NONE;
+    }
+    if (handled != NULL) {
+        *handled = TRUE;
+    }
+    if (ball->oPathedPrevWaypointFlags == 0) {
+        ball->oPathedPrevWaypoint = ball->oPathedStartWaypoint;
+        ball->oPathedPrevWaypointFlags = WAYPOINT_FLAGS_INITIALIZED;
+    }
+    struct Waypoint *start = ball->oPathedStartWaypoint;
+    struct Waypoint *previous = ball->oPathedPrevWaypoint;
+    if (previous == NULL) {
+        previous = start;
+    }
+    struct Waypoint *target = (previous + 1)->flags != WAYPOINT_FLAGS_END
+        ? previous + 1 : start;
+    ball->oPathedPrevWaypointFlags = previous->flags | WAYPOINT_FLAGS_INITIALIZED;
+
+    const f32 dx = target->pos[0] - ball->oPosX;
+    const f32 dy = target->pos[1] - ball->oPosY;
+    const f32 dz = target->pos[2] - ball->oPosZ;
+    ball->oPathedTargetYaw = atan2s(dz, dx);
+    ball->oPathedTargetPitch = atan2s(sqrtf(sqr(dx) + sqr(dz)), -dy);
+    const int status = mb64_path_follow_status_xz(
+        previous->pos[0], previous->pos[2], target->pos[0], target->pos[2],
+        ball->oPosX, ball->oPosZ, (target + 1)->flags == WAYPOINT_FLAGS_END);
+    if (status != MB64_PATH_NONE) {
+        ball->oPathedPrevWaypoint = target;
+    }
+    return status;
+}
+
 int mb64_objects_bowling_ball_should_retire(struct Object *ball,
                                             int pathReachedEnd,
                                             int hitWall) {
     if (mb64_objects_bowling_ball_spawner(ball) == NULL) {
         return pathReachedEnd;
     }
+    /* MB64's object_step() writes oFloor/oFloorHeight/oFloorType before its
+     * death-barrier check. CoopDx's stock object_step() keeps that result in a
+     * private temporary, so synchronize the authored child here. */
+    struct Surface *floor = NULL;
+    ball->oFloorHeight = find_floor(
+        ball->oPosX, ball->oPosY, ball->oPosZ, &floor);
+    ball->oFloor = floor;
+    ball->oFloorType = floor != NULL ? floor->type : 0;
+    ball->oFloorRoom = floor != NULL ? floor->room : 0;
     const mb64_bowling_ball_config_t *config = mb64_bowling_ball_config();
-    /* MB64 trajectories may legitimately cross open air. CoopDx reports no
-     * floor for those spans, so retire only once the child has actually fallen
-     * below the engine boundary, or has contacted a death-plane surface. */
-    const bool belowFloorBoundary = ball->oFloor == NULL &&
-        ball->oPosY < gLevelValues.floorLowerLimit + config->death_barrier_clearance;
-    const bool onDeathPlane = ball->oFloor != NULL &&
+    /* Match cur_obj_die_if_on_death_barrier() in MB64: a missing floor is
+     * already out of bounds. Waiting for CoopDx's lower limit leaves objects
+     * parked forever at its invalid-floor sentinel. */
+    const bool outsidePlayableFloor = floor == NULL;
+    const bool onDeathPlane = floor != NULL &&
         ball->oFloorType == SURFACE_DEATH_PLANE &&
         ball->oPosY < ball->oFloorHeight + config->death_barrier_clearance;
-    const bool leftPlayableFloor = belowFloorBoundary || onDeathPlane;
+    const bool leftPlayableFloor = outsidePlayableFloor || onDeathPlane;
     if (!mb64_bowling_ball_should_retire(pathReachedEnd != 0,
                                          hitWall != 0,
                                          leftPlayableFloor)) {
@@ -1314,6 +1360,16 @@ int mb64_objects_bowling_ball_should_retire(struct Object *ball,
         sMb64BowlingBallsRetiredWall++;
     }
     return TRUE;
+}
+
+int mb64_objects_bowling_ball_should_retire_after_initial_path(
+    struct Object *ball, int pathReachedEnd) {
+    if (mb64_objects_bowling_ball_spawner(ball) == NULL || !pathReachedEnd) {
+        return FALSE;
+    }
+    sMb64BowlingBallsRetiredTotal++;
+    sMb64BowlingBallsRetiredPathEnd++;
+    return mb64_bowling_ball_should_retire(TRUE, FALSE, FALSE);
 }
 
 void mb64_objects_get_bowling_ball_retirement_diagnostics(
@@ -1386,6 +1442,7 @@ int mb64_objects_configure_bowling_ball_physics(struct Object *ball) {
     ball->oWallHitboxRadius = config->wall_hitbox_radius;
     if (config->active_from_afar) {
         ball->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+        ball->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
     }
     return TRUE;
 }

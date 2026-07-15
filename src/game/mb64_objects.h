@@ -101,6 +101,9 @@ int mb64_objects_platform_on_track_preserve_uniform_scale(struct Object *obj);
 int mb64_objects_bowling_ball_should_retire(struct Object *ball,
                                             int pathReachedEnd,
                                             int hitWall);
+int mb64_objects_follow_bowling_ball_path(struct Object *ball, int *handled);
+int mb64_objects_bowling_ball_should_retire_after_initial_path(
+    struct Object *ball, int pathReachedEnd);
 void mb64_objects_get_bowling_ball_retirement_diagnostics(
     struct Mb64BowlingBallRetirementDiagnostics *diag);
 bool mb64_objects_note_missing_removed_sync_id(u32 syncId);

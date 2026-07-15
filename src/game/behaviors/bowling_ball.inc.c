@@ -89,7 +89,11 @@ void bhv_bowling_ball_roll_loop(void) {
     bowling_ball_set_waypoints();
     collisionFlags = object_step();
 
-    sp18 = cur_obj_follow_path(sp18);
+    s32 mb64PathHandled = FALSE;
+    sp18 = mb64_objects_follow_bowling_ball_path(o, &mb64PathHandled);
+    if (!mb64PathHandled) {
+        sp18 = cur_obj_follow_path(sp18);
+    }
 
     o->oBowlingBallTargetYaw = o->oPathedTargetYaw;
     o->oMoveAngleYaw = approach_s16_symmetric(
@@ -121,7 +125,17 @@ void bhv_bowling_ball_initializeLoop(void) {
 
     bowling_ball_set_waypoints();
 
-    sp1c = cur_obj_follow_path(sp1c);
+    s32 mb64PathHandled = FALSE;
+    sp1c = mb64_objects_follow_bowling_ball_path(o, &mb64PathHandled);
+    if (!mb64PathHandled) {
+        sp1c = cur_obj_follow_path(sp1c);
+    }
+
+    if (mb64_objects_bowling_ball_should_retire_after_initial_path(
+            o, sp1c == PATH_REACHED_END)) {
+        o->activeFlags = ACTIVE_FLAG_DEACTIVATED;
+        return;
+    }
 
     o->oMoveAngleYaw = o->oPathedTargetYaw;
 
