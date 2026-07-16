@@ -54,7 +54,9 @@
     X(Tuxie) \
     X(Ukiki) \
     X(WoodPlat) \
-    X(WoodPlatCol)
+    X(WoodPlatCol) \
+    X(BreakableBoxSmall) \
+    X(LoopingPlatform)
 
 #define MB64_BEHAVIOR_LIST(X) \
     X(BMask) \

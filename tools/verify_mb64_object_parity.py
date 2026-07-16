@@ -232,6 +232,26 @@ MB64_PLATFORM_BEHAVIOR_ALIASES: dict[str, tuple[str, str]] = {
 }
 
 GUARDED_LIBMB64_BEHAVIOR_ADAPTERS: dict[str, GuardedBehaviorAdapter] = {
+    "OBJECT_TYPE_BBOX_SMALL": GuardedBehaviorAdapter(
+        "bhvBreakableBoxSmall",
+        "bhvMb64BreakableBoxSmall",
+        frozenset({
+            "bhv_breakable_box_small_init()",
+            "bhv_breakable_box_small_loop()",
+            "add_obj_to_physics_list(o)",
+            "mb64_adapter_scale(&sAdapters[MB64_OBJECT_TYPE_BBOX_SMALL])",
+        }),
+    ),
+    "OBJECT_TYPE_PLATFORM_LOOPING": GuardedBehaviorAdapter(
+        "bhvLoopingPlatform",
+        "bhvMb64LoopingPlatform",
+        frozenset({
+            "mb64_looping_platform_config()",
+            "MB64_PLATFORM_ON_TRACK_TYPE_LOOPING",
+            "bhv_platform_on_track_update",
+            "loopingp_collision",
+        }),
+    ),
     "OBJECT_TYPE_BIG_PIRANHA_PLANT": GuardedBehaviorAdapter(
         "bhvFirePiranhaPlantBig",
         "bhvMb64FirePiranhaPlantBig",

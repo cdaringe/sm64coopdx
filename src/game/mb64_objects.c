@@ -116,6 +116,11 @@
 #define MB64_THWOMP_DROP_STAR_HEIGHT 384.0f
 #define MB64_THWOMP_E2E_DEATH_PLANE_OFFSET_Y 25.0f
 
+/* CoopDx has four base platform-on-track render/collision variants. The MB64
+ * looping semantic is a fifth adapter-only type; the shared update path only
+ * uses this value for behavior branches, while collision comes from MB64. */
+enum { MB64_PLATFORM_ON_TRACK_TYPE_LOOPING = PLATFORM_ON_TRACK_TYPE_GRATE + 1 };
+
 struct Mb64ObjectAdapter;
 
 static struct GraphNodeDisplayList *mb64_native_display_list_node(const Gfx *displayList, u8 layer);
@@ -463,7 +468,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_WIGGLER] = MB64_EXT_MODEL(E_MODEL_WIGGLER_HEAD, bhvWigglerHead, 0),
     [MB64_OBJECT_TYPE_BOWSER] = MB64_EXT_MODEL(E_MODEL_BOWSER, bhvBowser, 0),
     [MB64_OBJECT_TYPE_PLATFORM_TRACK] = MB64_EXT_MODEL(E_MODEL_CHECKERBOARD_PLATFORM, bhvPlatformOnTrack, 0),
-    [MB64_OBJECT_TYPE_PLATFORM_LOOPING] = MB64_NATIVE_GEO(bhvPlatformOnTrack, MB64_OBJ_MAKER_SCALE),
+    [MB64_OBJECT_TYPE_PLATFORM_LOOPING] = MB64_NATIVE_GEO(bhvMb64LoopingPlatform, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_BOWLING_BALL] = MB64_EXT_MODEL(E_MODEL_BOWLING_BALL, bhvBobBowlingBallSpawner, 0),
     [MB64_OBJECT_TYPE_KOOPA_THE_QUICK] = MB64_EXT_MODEL(E_MODEL_KOOPA_WITH_SHELL, bhvKoopa, 0),
     [MB64_OBJECT_TYPE_PURPLE_SWITCH] = MB64_EXT_MODEL(E_MODEL_PURPLE_SWITCH, bhvMb64FloorSwitchHiddenObjects, MB64_OBJ_MAKER_SCALE),
@@ -492,7 +497,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_MONEYBAG] = MB64_EXT_MODEL(E_MODEL_MONEYBAG, bhvMoneybagHidden, 0),
     [MB64_OBJECT_TYPE_SKEETER] = MB64_EXT_MODEL(E_MODEL_SKEETER, bhvSkeeter, 0),
     [MB64_OBJECT_TYPE_POKEY] = MB64_EXT_MODEL(E_MODEL_MAKER_POKEY_HEAD, bhvMb64Pokey, 0),
-    [MB64_OBJECT_TYPE_BBOX_SMALL] = MB64_EXT_MODEL(E_MODEL_BREAKABLE_BOX_SMALL, bhvBreakableBoxSmall, 0),
+    [MB64_OBJECT_TYPE_BBOX_SMALL] = MB64_EXT_MODEL(E_MODEL_BREAKABLE_BOX_SMALL, bhvMb64BreakableBoxSmall, 0),
     [MB64_OBJECT_TYPE_BBOX_NORMAL] = MB64_NATIVE_GEO(bhvMb64BreakableBox, 0),
     [MB64_OBJECT_TYPE_BBOX_CRAZY] = MB64_EXT_MODEL(E_MODEL_BREAKABLE_BOX_SMALL, bhvJumpingBox, 0),
     [MB64_OBJECT_TYPE_DIAMOND] = MB64_EXT_MODEL(E_MODEL_WDW_WATER_LEVEL_DIAMOND, bhvWaterLevelDiamond, 0),
@@ -1769,6 +1774,8 @@ static void mb64_init_platform_trajectory(struct Object *obj, const mb64_obj_t *
         if (config->does_not_disappear) {
             params |= PLATFORM_ON_TRACK_BP_DONT_DISAPPEAR;
         }
+        params &= ~PLATFORM_ON_TRACK_BP_MASK_TYPE;
+        params |= MB64_PLATFORM_ON_TRACK_TYPE_LOOPING << 4;
         obj->collisionData = segmented_to_virtual(loopingp_collision);
     }
 
@@ -1780,6 +1787,14 @@ static void mb64_init_platform_trajectory(struct Object *obj, const mb64_obj_t *
                      path[1].pos[0] - path[0].pos[0]);
     obj->oFaceAngleYaw = (s16)(yaw + 0x4000);
     obj->oMoveAngleYaw = obj->oFaceAngleYaw;
+}
+
+void bhv_mb64_looping_platform_init(void) {
+    o->oPlatformOnTrackType = MB64_PLATFORM_ON_TRACK_TYPE_LOOPING;
+    o->oPlatformOnTrackIsNotSkiLift = true;
+    o->oPlatformOnTrackIsNotHMC = true;
+    o->oGravity = -1.0f;
+    o->collisionData = segmented_to_virtual(loopingp_collision);
 }
 
 const Collision *mb64_objects_platform_on_track_collision(
@@ -6409,6 +6424,59 @@ void bhv_mb64_breakable_box_loop(void) {
         create_sound_spawner(SOUND_GENERAL_BREAK_BOX);
         mb64_objects_drop_imbued_object(o, config->imbue_drop_y_offset);
         mb64_breakable_box_spawn_break_effect(config);
+    }
+}
+
+void bhv_mb64_breakable_box_small_init(void) {
+    const mb64_throwable_box_config_t *config = mb64_throwable_box_config();
+    bhv_breakable_box_small_init();
+    o->oGravity = config->gravity;
+    o->oFriction = config->friction;
+    o->oBuoyancy = config->buoyancy;
+    o->oWallHitboxRadius = config->wall_hitbox_radius;
+    obj_scale(o, mb64_adapter_scale(&sAdapters[MB64_OBJECT_TYPE_BBOX_SMALL]));
+    add_obj_to_physics_list(o);
+}
+
+static bool mb64_breakable_box_small_has_authored_support(struct Object *obj) {
+    const mb64_throwable_box_config_t *config = mb64_throwable_box_config();
+    if (obj == NULL || gMb64Level == NULL || !config->preserve_authored_stacks) {
+        return false;
+    }
+    for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
+        const mb64_obj_t *authored = &gMb64Level->objects[i];
+        if (authored->type == MB64_OBJECT_TYPE_BBOX_SMALL &&
+            absf(obj->oHomeX - mb64_object_x(authored->x)) <= 2.0f &&
+            absf(obj->oHomeY - mb64_object_y(authored->y, 0.0f)) <= 2.0f &&
+            absf(obj->oHomeZ - mb64_object_z(authored->z)) <= 2.0f) {
+            return mb64_throwable_box_has_authored_support(gMb64Level, authored) != 0;
+        }
+    }
+    return false;
+}
+
+static void mb64_breakable_box_small_preserve_authored_pose(struct Object *obj) {
+    obj->oPosX = obj->oHomeX;
+    obj->oPosY = obj->oHomeY;
+    obj->oPosZ = obj->oHomeZ;
+    obj->oForwardVel = 0.0f;
+    obj->oVelY = 0.0f;
+}
+
+void bhv_mb64_breakable_box_small_loop(void) {
+    /* Native MB64's object_step() registers stepped objects every frame. This
+     * keeps distant authored moving-platform collision active for them. */
+    add_obj_to_physics_list(o);
+    const bool preserveAuthoredStack =
+        o->oHeldState == HELD_FREE && !o->oBreakableBoxSmallReleased &&
+        mb64_breakable_box_small_has_authored_support(o);
+    if (preserveAuthoredStack) {
+        mb64_breakable_box_small_preserve_authored_pose(o);
+    }
+    bhv_breakable_box_small_loop();
+    if (preserveAuthoredStack && o->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+        o->oHeldState == HELD_FREE && !o->oBreakableBoxSmallReleased) {
+        mb64_breakable_box_small_preserve_authored_pose(o);
     }
 }
 

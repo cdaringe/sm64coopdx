@@ -175,6 +175,33 @@ const BehaviorScript bhvMb64BreakableBox[] = {
     END_LOOP(),
 };
 
+extern void bhv_mb64_breakable_box_small_init(void);
+extern void bhv_mb64_breakable_box_small_loop(void);
+const BehaviorScript bhvMb64BreakableBoxSmall[] = {
+    BEGIN(OBJ_LIST_GENACTOR),
+    ID(id_bhvMb64BreakableBoxSmall),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_DIST_TO_MARIO | OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE)),
+    CALL_NATIVE(bhv_mb64_breakable_box_small_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_mb64_breakable_box_small_loop),
+    END_LOOP(),
+};
+
+extern void bhv_mb64_looping_platform_init(void);
+const BehaviorScript bhvMb64LoopingPlatform[] = {
+    BEGIN(OBJ_LIST_SURFACE),
+    ID(id_bhvMb64LoopingPlatform),
+    OR_INT(oFlags, (OBJ_FLAG_COMPUTE_ANGLE_TO_MARIO | OBJ_FLAG_COMPUTE_DIST_TO_MARIO |
+                    OBJ_FLAG_UPDATE_GFX_POS_AND_ANGLE | OBJ_FLAG_EXACT_TILE_SIZE)),
+    SET_FLOAT(oCollisionDistance, 128),
+    SET_FLOAT(oDrawingDistance, 20000),
+    CALL_NATIVE(bhv_mb64_looping_platform_init),
+    BEGIN_LOOP(),
+        CALL_NATIVE(bhv_platform_on_track_update),
+        CALL_NATIVE(load_object_collision_model),
+    END_LOOP(),
+};
+
 extern void bhv_mb64_breakable_box_fragment_loop(void);
 const BehaviorScript bhvMb64BreakableBoxFragment[] = {
     BEGIN(OBJ_LIST_UNIMPORTANT),

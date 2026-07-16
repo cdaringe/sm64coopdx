@@ -74,6 +74,7 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     const mb64_obj_t *firstKingBobomb = NULL;
     const mb64_obj_t *firstWiggler = NULL;
     const mb64_obj_t *firstBreakableBox = NULL;
+    const mb64_obj_t *firstThrowableBox = NULL;
     const mb64_obj_t *firstThwomp = NULL;
     const mb64_obj_t *firstWhomp = NULL;
     const mb64_obj_t *firstFlyGuy = NULL;
@@ -139,6 +140,9 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
         }
         if (obj->type == MB64_OBJECT_TYPE_BBOX_NORMAL && firstBreakableBox == NULL) {
             firstBreakableBox = obj;
+        }
+        if (obj->type == MB64_OBJECT_TYPE_BBOX_SMALL && firstThrowableBox == NULL) {
+            firstThrowableBox = obj;
         }
         bool isBully = obj->type == MB64_OBJECT_TYPE_BULLY ||
                        obj->type == MB64_OBJECT_TYPE_CHILL_BULLY ||
@@ -426,6 +430,7 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     if (target != NULL && strcmp(target, "blue_coin") == 0) { return firstBlueCoin; }
     if (target != NULL && strcmp(target, "platform_looping") == 0) { return firstPlatformLooping; }
     if (target != NULL && strcmp(target, "platform_track") == 0) { return firstPlatformTrack != NULL ? firstPlatformTrack : firstPlatformLooping; }
+    if (target != NULL && strcmp(target, "calescent_platform_boxes") == 0) { return firstThrowableBox; }
     if (target != NULL &&
         (strcmp(target, "calescent_bowling_ball_motion") == 0 ||
          strcmp(target, "everything_bowling_ball_retirement") == 0 ||
