@@ -643,6 +643,7 @@ static s32 sMb64E2eBowlingRetirementStaged = 0;
 static s32 sMb64E2eBowlingRetirementPathEnd = 0;
 static s32 sMb64E2eBowlingRetirementWall = 0;
 static s32 sMb64E2eBowlingRetirementStagedSurvivors = 0;
+static s32 sMb64E2eBowlingRetirementLiveBefore = 0;
 static s32 sMb64E2eBowlingRetirementLiveAfter = 0;
 static s32 sMb64E2eBowlingRetirementControllersAfter = 0;
 static s32 sMb64E2eLifecycleResetPassed = -1;
@@ -4577,6 +4578,7 @@ void mb64_e2e_write_state(void) {
             "bowling_retirement_path_end %d\n"
             "bowling_retirement_wall %d\n"
             "bowling_retirement_staged_survivors %d\n"
+            "bowling_retirement_live_before %d\n"
             "bowling_retirement_live_after %d\n"
             "bowling_retirement_controllers_after %d\n",
             sMb64E2eBowlingRetirementPassed,
@@ -4586,6 +4588,7 @@ void mb64_e2e_write_state(void) {
             sMb64E2eBowlingRetirementPathEnd,
             sMb64E2eBowlingRetirementWall,
             sMb64E2eBowlingRetirementStagedSurvivors,
+            sMb64E2eBowlingRetirementLiveBefore,
             sMb64E2eBowlingRetirementLiveAfter,
             sMb64E2eBowlingRetirementControllersAfter);
     fprintf(fp,
@@ -19158,6 +19161,7 @@ static bool mb64_e2e_focus_everything_bowling_ball_retirement(const char *target
     struct Mb64BowlingBallRetirementDiagnostics before;
     struct Mb64BowlingBallRetirementDiagnostics after;
     mb64_objects_get_bowling_ball_retirement_diagnostics(&before);
+    sMb64E2eBowlingRetirementLiveBefore = before.liveBalls;
     struct Object *staged[MB64_E2E_BOWLING_RETIREMENT_STAGED_COUNT] = { NULL };
     const u32 model = mb64_objects_bowling_ball_child_model(spawner, MODEL_BOWLING_BALL);
     sMb64E2eBowlingRetirementStaged = 0;
@@ -19214,7 +19218,7 @@ static bool mb64_e2e_focus_everything_bowling_ball_retirement(const char *target
         sMb64E2eBowlingRetirementPathEnd == MB64_E2E_BOWLING_RETIREMENT_STAGED_COUNT / 2 &&
         sMb64E2eBowlingRetirementWall == MB64_E2E_BOWLING_RETIREMENT_STAGED_COUNT / 2 &&
         sMb64E2eBowlingRetirementStagedSurvivors == 0 &&
-        sMb64E2eBowlingRetirementLiveAfter <= sMb64E2eBowlingRetirementControllersAfter;
+        sMb64E2eBowlingRetirementLiveAfter <= sMb64E2eBowlingRetirementLiveBefore;
 
     vec3f_set(sMb64E2eFocusPoint, sourceX, sourceY, sourceZ);
     vec3f_set(sMb64E2eFocusCameraOffset, 1000.0f, 520.0f, 1000.0f);
@@ -19231,7 +19235,7 @@ static bool mb64_e2e_focus_everything_bowling_ball_retirement(const char *target
     gOverrideFOV = 38.0f;
     snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
     mb64_e2e_schedule_focus_ack(target, 6);
-    printf("[MB64_E2E] EVERYTHING bowling retirement passed=%d authored=%d valid_paths=%d staged=%d path_end=%d wall=%d survivors=%d live=%d controllers=%d\n",
+    printf("[MB64_E2E] EVERYTHING bowling retirement passed=%d authored=%d valid_paths=%d staged=%d path_end=%d wall=%d survivors=%d live=%d->%d controllers=%d\n",
            sMb64E2eBowlingRetirementPassed,
            sMb64E2eBowlingRetirementAuthoredControllers,
            sMb64E2eBowlingRetirementValidPaths,
@@ -19239,6 +19243,7 @@ static bool mb64_e2e_focus_everything_bowling_ball_retirement(const char *target
            sMb64E2eBowlingRetirementPathEnd,
            sMb64E2eBowlingRetirementWall,
            sMb64E2eBowlingRetirementStagedSurvivors,
+           sMb64E2eBowlingRetirementLiveBefore,
            sMb64E2eBowlingRetirementLiveAfter,
            sMb64E2eBowlingRetirementControllersAfter);
     fflush(stdout);
