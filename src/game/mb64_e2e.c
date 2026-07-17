@@ -20456,9 +20456,37 @@ static void mb64_e2e_focus_object(void) {
     f32 focusZ = mb64_e2e_grid_z(focus->z) + MB64_E2E_TILE_HALF_SCALE;
     if (mb64_object_type_is_boo_variant(focus->type)) {
         const f32 authoredY = mb64_e2e_object_y(focus->y);
+        const mb64_tile_t *stageTile = NULL;
+        Vec3f stagePoint = { focusX, authoredY, focusZ };
+        if (mb64_e2e_find_open_focus_floor(stagePoint, &stageTile)) {
+            mb64_e2e_set_focus_tile(stageTile);
+            focusX = stagePoint[0];
+            focusZ = stagePoint[2];
+        } else {
+            mb64_e2e_clear_focus_tile();
+        }
         struct Object *liveBoo = mb64_objects_find_nearest_authored_type(
             focus->type, focusX, authoredY, focusZ);
+        if (liveBoo == NULL) {
+            liveBoo = mb64_objects_find_nearest_authored_type(
+                focus->type,
+                mb64_e2e_grid_x(focus->x) + MB64_E2E_TILE_HALF_SCALE,
+                authoredY,
+                mb64_e2e_grid_z(focus->z) + MB64_E2E_TILE_HALF_SCALE);
+        }
         if (liveBoo != NULL) {
+            if (stageTile != NULL) {
+                liveBoo->oPosX = stagePoint[0];
+                liveBoo->oPosY = stagePoint[1] + 180.0f;
+                liveBoo->oPosZ = stagePoint[2];
+                liveBoo->oHomeX = liveBoo->oPosX;
+                liveBoo->oHomeY = liveBoo->oPosY;
+                liveBoo->oHomeZ = liveBoo->oPosZ;
+                liveBoo->oVelX = 0.0f;
+                liveBoo->oVelY = 0.0f;
+                liveBoo->oVelZ = 0.0f;
+                liveBoo->oForwardVel = 0.0f;
+            }
             focusX = liveBoo->oPosX;
             focusY = liveBoo->oPosY +
                 (focus->type == MB64_OBJECT_TYPE_BIG_BOO ? 160.0f : 65.0f);
@@ -20494,9 +20522,10 @@ static void mb64_e2e_focus_object(void) {
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
         mb64_e2e_schedule_focus_ack(target, 6);
-        printf("[MB64_E2E] focused boo object type=%u grid=(%u,%u,%u) live=%d expected_model=%d coin_visual=%d camera_focus=(%.1f,%.1f,%.1f)\n",
+        printf("[MB64_E2E] focused boo object type=%u grid=(%u,%u,%u) live=%d staged=%d expected_model=%d coin_visual=%d camera_focus=(%.1f,%.1f,%.1f)\n",
                focus->type, focus->x, focus->y, focus->z,
                liveBoo != NULL,
+               stageTile != NULL,
                mb64_objects_boo_uses_expected_model(liveBoo),
                mb64_objects_boo_uses_coin_visual(liveBoo),
                (double)focusX, (double)focusY, (double)focusZ);

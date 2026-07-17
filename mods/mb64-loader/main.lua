@@ -61,6 +61,9 @@ local gE2eCommandFile = mb64_get_env("MB64_E2E_COMMAND_FILE")
 local gE2eFocusFile = mb64_get_env("MB64_E2E_FOCUS_FILE")
 local gE2eFocusObjects = mb64_get_env("MB64_E2E_FOCUS_OBJECTS")
 local gE2eFocusTarget = mb64_get_env("MB64_E2E_FOCUS_TARGET")
+local gE2eBuildId = mb64_get_env("MB64_E2E_BUILD_ID")
+local gE2eTestLabelFile = mb64_get_env("MB64_E2E_TEST_LABEL_FILE")
+local gE2eTestLabel = ""
 local gE2eFocusDebug = mb64_get_env("MB64_E2E_FOCUS_DEBUG") == "1"
 local gLastE2eFocusDispatchWarningFrame = -10000
 local gLastE2eFocusEmptyPollFrame = -10000
@@ -86,6 +89,7 @@ local gE2eHudEnabled = mb64_get_env("MB64_E2E_BUILD_ID") ~= nil
 local gE2eCleanVisualHud = mb64_get_env("MB64_E2E_CLEAN_VISUAL_HUD") == "1"
     or (mb64_get_env("MB64_E2E_STATE_FILE") ~= nil and mb64_get_env("MB64_E2E_KEEP_LOADER_HUD") ~= "1")
 local gShowDebugHud = gE2eHudEnabled and not gE2eCleanVisualHud
+    and mb64_get_env("MB64_DEBUG_OVERLAY") == nil
 local function env_truthy(value)
     if value == nil then return false end
     local normalized = tostring(value):lower():gsub("^%s+", ""):gsub("%s+$", "")
@@ -111,7 +115,6 @@ end
 
 local gDebugOverlayMetrics = debug_overlay_metrics(mb64_get_env("MB64_DEBUG_OVERLAY"))
 local gCompactOverlay = {
-    enabled = gDebugOverlayMetrics.pos or gDebugOverlayMetrics.coll or gDebugOverlayMetrics.perf,
     metrics = gDebugOverlayMetrics,
     x = 4,
     bottomMargin = 4,
@@ -122,7 +125,6 @@ local gCompactOverlay = {
     sectionBarW = 1,
     sectionGap = 2,
     columnGap = 4,
-    measuredWidth = 0,
 }
 local gCollisionDebug = gDebugOverlayMetrics.coll
 local gObjectDebug = gDebugOverlayMetrics.obj
@@ -185,18 +187,6 @@ local gE2eCameraSpinStep = tonumber(gE2eCameraSpinStepEnv or "") or MB64_E2E_CAM
 if gE2eCameraSpinStep == 0 then
     gE2eCameraSpinStep = MB64_E2E_CAMERA_SPIN_DEFAULT_STEP
 end
-local HUD_STATUS_X = 4
-local HUD_STATUS_Y = 72
-local HUD_SUMMARY_Y = 91
-local HUD_STATUS_SCALE = 0.28
-local HUD_SUMMARY_SCALE = 0.22
-local HUD_STATUS_BG_HEIGHT = 15
-local HUD_SUMMARY_BG_HEIGHT = 13
-local COLLISION_HUD_X = 6
-local COLLISION_HUD_Y = 106
-local COLLISION_HUD_SCALE = 0.40
-local COLLISION_HUD_LINE_H = 11
-local COLLISION_HUD_PAD = 4
 local COLLISION_LOG_INTERVAL_FRAMES = 15
 local COLLISION_LINE_SIZE = 5.5
 
@@ -932,6 +922,7 @@ function gLoaderState.registerModMenu()
 
     hook_mod_menu_checkbox("Show MB64 collision probe", gCollisionDebug, function(_, value)
         gCollisionDebug = value
+        gCompactOverlay.metrics.coll = value
     end)
 
     hook_mod_menu_checkbox("Show MB64 object labels", gObjectDebug, function(_, value)
@@ -1731,20 +1722,6 @@ function gLoaderState.updateCollisionDebugLogging()
 end
 hook_event(HOOK_UPDATE, gLoaderState.updateCollisionDebugLogging)
 
-function gLoaderState.renderTextPanel(lines, x, y, scale, lineH)
-    local maxWidth = 0
-    for i = 1, #lines do
-        maxWidth = math.max(maxWidth, djui_hud_measure_text(lines[i]) * scale)
-    end
-    djui_hud_set_color(255, 255, 255, 235)
-    djui_hud_render_rect(x - COLLISION_HUD_PAD, y - COLLISION_HUD_PAD,
-        maxWidth + COLLISION_HUD_PAD * 2, #lines * lineH + COLLISION_HUD_PAD * 2)
-    djui_hud_set_color(0, 0, 0, 255)
-    for i = 1, #lines do
-        djui_hud_print_text(lines[i], x, y + (i - 1) * lineH, scale)
-    end
-end
-
 function gLoaderState.screenPoint(x, y, z)
     local out = { x = 0, y = 0, z = 0 }
     if not djui_hud_world_pos_to_screen_pos({ x = x, y = y, z = z }, out) then
@@ -1842,28 +1819,6 @@ function gLoaderState.renderCollisionDebug()
     local probe = mb64_get_collision_probe()
     if probe == nil then return end
     gLoaderState.renderCollisionGeometry(probe)
-    if gCompactOverlay.enabled then return end
-    local floor = probe.floor or {}
-    local walls = probe.walls or {}
-    local aheadWalls = probe.aheadWalls or {}
-    local wall = walls[1] or aheadWalls[1] or {}
-    local status = "CLEAR"
-    if (tonumber(probe.wallCount) or 0) > 0 then
-        status = "CONTACT WALL"
-    elseif gLoaderState.collisionProbeBlocked(probe) then
-        status = "PUSHED"
-    elseif (tonumber(probe.aheadWallCount) or 0) > 0 then
-        status = "LOOKAHEAD WALL"
-    end
-    local lines = {
-        string.format("MB64 COLLISION %s", status),
-        string.format("CYAN PROBE  ORANGE HIT  RED CONTACT"),
-        string.format("POS %s %s %s GRID %d %d %d", gLoaderState.fmtNum(probe.x), gLoaderState.fmtNum(probe.y), gLoaderState.fmtNum(probe.z), tonumber(probe.gridX) or -1, tonumber(probe.gridY) or -1, tonumber(probe.gridZ) or -1),
-        string.format("WALLS current=%d ahead=%d look=%s gap=%s", tonumber(probe.wallCount) or 0, tonumber(probe.aheadWallCount) or 0, gLoaderState.fmtNum(probe.aheadWallDistance), gLoaderState.fmtNum(probe.blockerGap)),
-        string.format("BLOCKER type=%s obj=%s n=%.2f %.2f %.2f", tostring(wall.type or "none"), wall.object and "Y" or "N", tonumber(wall.nx) or 0, tonumber(wall.ny) or 0, tonumber(wall.nz) or 0),
-        string.format("PUSH cur %.1f %.1f ahead %.1f %.1f", tonumber(probe.wallPushX) or 0, tonumber(probe.wallPushZ) or 0, tonumber(probe.aheadWallPushX) or 0, tonumber(probe.aheadWallPushZ) or 0),
-    }
-    gLoaderState.renderTextPanel(lines, COLLISION_HUD_X, COLLISION_HUD_Y, COLLISION_HUD_SCALE, COLLISION_HUD_LINE_H)
 end
 
 function gLoaderState.renderObjectDebug()
@@ -1913,6 +1868,25 @@ function gLoaderState.renderNetworkLoading()
     djui_hud_print_text(hud_text(gLoadStatus), 58, 126, 0.26)
 end
 
+function gCompactOverlay.enabled()
+    return gShowDebugHud
+        or gCollisionDebug
+        or gCompactOverlay.metrics.pos
+        or gCompactOverlay.metrics.perf
+end
+
+function gCompactOverlay.testLabel()
+    if gE2eTestLabelFile == nil or io == nil or io.open == nil then
+        return gE2eTestLabel or ""
+    end
+    local file = io.open(gE2eTestLabelFile, "r")
+    if file ~= nil then
+        gE2eTestLabel = file:read("*l") or ""
+        file:close()
+    end
+    return gE2eTestLabel
+end
+
 function gCompactOverlay.clip(value, maxLen)
     local text = hud_text(tostring(value or ""))
     if #text <= maxLen then return text end
@@ -1933,8 +1907,43 @@ function gCompactOverlay.angleY(angle)
     return gCompactOverlay.num(angle.y)
 end
 
+function gCompactOverlay.debugSection()
+    if not gShowDebugHud then return nil end
+    local m = gMarioStates[0]
+    local floor = m ~= nil and m.floor ~= nil and "Y" or "N"
+    local wall = m ~= nil and m.wall ~= nil and "Y" or "N"
+    local ceil = m ~= nil and m.ceil ~= nil and "Y" or "N"
+    local rows = {
+        { "LEVEL", gCompactOverlay.clip(mb64_level_stem(gCurrentPath), 24) },
+        { "STAT", gCompactOverlay.clip(gLoadStatus, 24) },
+        { "MXYZ", m ~= nil and gCompactOverlay.vec3(m.pos) or "0 0 0" },
+        { "ACT", m ~= nil and gCompactOverlay.num(m.action) or "0" },
+        { "HIT", string.format("F %s W %s C %s", floor, wall, ceil) },
+    }
+    if gLevelInfo ~= nil then
+        table.insert(rows, { "DATA", string.format("T %d O %d THEME %d",
+            tonumber(gLevelInfo.tile_count) or 0,
+            tonumber(gLevelInfo.object_count) or 0,
+            tonumber(gLevelInfo.theme) or 0) })
+    end
+    local testLabel = gCompactOverlay.testLabel()
+    if testLabel ~= "" then
+        table.insert(rows, { "TEST", gCompactOverlay.clip(testLabel, 28) })
+    elseif gE2eFocusTarget ~= nil and gE2eFocusTarget ~= "" then
+        table.insert(rows, { "TEST", gCompactOverlay.clip(gE2eFocusTarget, 28) })
+    end
+    if gE2eBuildId ~= nil and gE2eBuildId ~= "" then
+        table.insert(rows, { "BUILD", gCompactOverlay.clip(gE2eBuildId, 28) })
+    end
+    return {
+        id = "debug",
+        color = { 93, 204, 181 },
+        rows = rows,
+    }
+end
+
 function gCompactOverlay.collisionSection()
-    if not gCompactOverlay.metrics.coll or mb64_get_collision_probe == nil then return nil end
+    if not gCollisionDebug or mb64_get_collision_probe == nil then return nil end
     local probe = mb64_get_collision_probe()
     if probe == nil then return nil end
     local walls = probe.walls or {}
@@ -1984,6 +1993,10 @@ end
 function gCompactOverlay.sections()
     local m = gMarioStates[0]
     local sections = {}
+    local debug = gCompactOverlay.debugSection()
+    if debug ~= nil then
+        table.insert(sections, debug)
+    end
     if gCompactOverlay.metrics.pos then
         table.insert(sections, {
             id = "level",
@@ -2025,9 +2038,18 @@ function gCompactOverlay.sections()
 end
 
 function gCompactOverlay.render()
-    if not gCompactOverlay.enabled then return end
+    if not gCompactOverlay.enabled() then return end
 
     local sections = gCompactOverlay.sections()
+    if #sections == 0 then return end
+    local collisionOnly = #sections == 1 and sections[1].id == "collision"
+    local scale = collisionOnly and 0.30 or gCompactOverlay.scale
+    local lineH = collisionOnly and 8.5 or gCompactOverlay.lineH
+    local padX = collisionOnly and 5 or gCompactOverlay.padX
+    local padY = collisionOnly and 4 or gCompactOverlay.padY
+    local sectionBarW = collisionOnly and 2 or gCompactOverlay.sectionBarW
+    local sectionGap = collisionOnly and 4 or gCompactOverlay.sectionGap
+    local columnGap = collisionOnly and 6 or gCompactOverlay.columnGap
     local totalRows = 0
     local labelWidth = 0
     local valueWidth = 0
@@ -2038,82 +2060,50 @@ function gCompactOverlay.render()
         totalRows = totalRows + #sections[i].rows
         for j = 1, #sections[i].rows do
             local row = sections[i].rows[j]
-            labelWidth = math.max(labelWidth, djui_hud_measure_text(row[1]) * gCompactOverlay.scale)
-            valueWidth = math.max(valueWidth, djui_hud_measure_text(row[2]) * gCompactOverlay.scale)
+            labelWidth = math.max(labelWidth, djui_hud_measure_text(row[1]) * scale)
+            valueWidth = math.max(valueWidth, djui_hud_measure_text(row[2]) * scale)
         end
     end
-    local contentWidth = gCompactOverlay.sectionBarW
-        + gCompactOverlay.sectionGap
+    local contentWidth = sectionBarW
+        + sectionGap
         + labelWidth
-        + gCompactOverlay.columnGap
+        + columnGap
         + valueWidth
-    local measuredWidth = math.ceil(gCompactOverlay.padX * 2 + contentWidth)
-    gCompactOverlay.measuredWidth = math.max(gCompactOverlay.measuredWidth, measuredWidth)
-    local height = totalRows * gCompactOverlay.lineH + gCompactOverlay.padY * 2
+    local measuredWidth = math.ceil(padX * 2 + contentWidth)
+    if collisionOnly then measuredWidth = math.max(measuredWidth, 142) end
+    local height = totalRows * lineH + padY * 2
     local yStart = djui_hud_get_screen_height() - gCompactOverlay.bottomMargin - height
 
     djui_hud_set_color(8, 10, 12, 205)
-    djui_hud_render_rect(gCompactOverlay.x, yStart, gCompactOverlay.measuredWidth, height)
+    djui_hud_render_rect(gCompactOverlay.x, yStart, measuredWidth, height)
 
-    local y = yStart + gCompactOverlay.padY
+    local y = yStart + padY
     local textX = gCompactOverlay.x
-        + gCompactOverlay.padX
-        + gCompactOverlay.sectionBarW
-        + gCompactOverlay.sectionGap
+        + padX
+        + sectionBarW
+        + sectionGap
     for i = 1, #sections do
         local section = sections[i]
-        local sectionHeight = #section.rows * gCompactOverlay.lineH
+        local sectionHeight = #section.rows * lineH
         djui_hud_set_color(section.color[1], section.color[2], section.color[3], 255)
         djui_hud_render_rect(
-            gCompactOverlay.x + gCompactOverlay.padX,
+            gCompactOverlay.x + padX,
             y,
-            gCompactOverlay.sectionBarW,
+            sectionBarW,
             sectionHeight
         )
         for j = 1, #sections[i].rows do
             local row = sections[i].rows[j]
             djui_hud_set_color(195, 203, 215, 255)
-            djui_hud_print_text(row[1], textX, y, gCompactOverlay.scale)
+            djui_hud_print_text(row[1], textX, y, scale)
             djui_hud_set_color(255, 255, 255, 255)
-            djui_hud_print_text(row[2], textX + labelWidth + gCompactOverlay.columnGap, y, gCompactOverlay.scale)
-            y = y + gCompactOverlay.lineH
+            djui_hud_print_text(row[2], textX + labelWidth + columnGap, y, scale)
+            y = y + lineH
         end
     end
 end
 
 function gLoaderState.onHudRender()
-    if not gShowDebugHud then
-        gCompactOverlay.render()
-        gLoaderState.renderNetworkLoading()
-        gLoaderState.renderCollisionDebug()
-        gLoaderState.renderObjectDebug()
-        return
-    end
-
-    djui_hud_set_resolution(RESOLUTION_N64)
-    djui_hud_set_font(gCompactOverlay.enabled and FONT_MONO or FONT_NORMAL)
-
-    local status = hud_text("MB64 " .. gLoadStatus)
-    local statusWidth = djui_hud_measure_text(status) * HUD_STATUS_SCALE + 12
-    djui_hud_set_color(255, 255, 255, 235)
-    djui_hud_render_rect(HUD_STATUS_X - 2, HUD_STATUS_Y - 4, statusWidth, HUD_STATUS_BG_HEIGHT)
-    djui_hud_set_color(0, 0, 0, 255)
-    djui_hud_print_text(status, HUD_STATUS_X, HUD_STATUS_Y, HUD_STATUS_SCALE)
-
-    if gLevelInfo ~= nil then
-        local summary = hud_text(string.format("tiles %d objs %d theme %d author %s%s",
-            gLevelInfo.tile_count,
-            gLevelInfo.object_count,
-            gLevelInfo.theme,
-            gLevelInfo.author,
-            gE2eGodMode and " god on" or ""))
-        local summaryWidth = djui_hud_measure_text(summary) * HUD_SUMMARY_SCALE + 12
-        djui_hud_set_color(255, 255, 255, 235)
-        djui_hud_render_rect(HUD_STATUS_X - 2, HUD_SUMMARY_Y - 4, summaryWidth, HUD_SUMMARY_BG_HEIGHT)
-        djui_hud_set_color(0, 0, 0, 255)
-        djui_hud_print_text(summary, HUD_STATUS_X, HUD_SUMMARY_Y, HUD_SUMMARY_SCALE)
-    end
-
     gCompactOverlay.render()
     gLoaderState.renderNetworkLoading()
     gLoaderState.renderCollisionDebug()
