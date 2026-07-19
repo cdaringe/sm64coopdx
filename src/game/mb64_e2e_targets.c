@@ -126,9 +126,13 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     const mb64_obj_t *firstDeadTree = NULL;
     const mb64_obj_t *firstMotos = NULL;
     const mb64_obj_t *firstSnufit = NULL;
+    const mb64_obj_t *firstBadge = NULL;
 
     for (u32 i = 0; i < level->header.object_count; i++) {
         const mb64_obj_t *obj = &level->objects[i];
+        if (obj->type == MB64_OBJECT_TYPE_BADGE && firstBadge == NULL) {
+            firstBadge = obj;
+        }
         if (obj->type == MB64_OBJECT_TYPE_MOTOS && firstMotos == NULL) {
             firstMotos = obj;
         }
@@ -431,6 +435,9 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     if (target != NULL && strcmp(target, "platform_looping") == 0) { return firstPlatformLooping; }
     if (target != NULL && strcmp(target, "platform_track") == 0) { return firstPlatformTrack != NULL ? firstPlatformTrack : firstPlatformLooping; }
     if (target != NULL && strcmp(target, "calescent_platform_boxes") == 0) { return firstThrowableBox; }
+    if (target != NULL &&
+        (strcmp(target, "btcm_badge_hud") == 0 ||
+         strcmp(target, "btcm_badge_hud_full") == 0)) { return firstBadge; }
     if (target != NULL &&
         (strcmp(target, "calescent_bowling_ball_motion") == 0 ||
          strcmp(target, "everything_bowling_ball_retirement") == 0 ||

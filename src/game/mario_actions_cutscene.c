@@ -18,6 +18,7 @@
 #include "level_table.h"
 #include "level_update.h"
 #include "mb64_integration.h"
+#include "mb64_btcm_integration.h"
 #include "mario.h"
 #include "mario_actions_moving.h"
 #include "mario_step.h"
@@ -1813,8 +1814,12 @@ s32 act_squished(struct MarioState *m) {
             } else {
                 if (!(m->flags & MARIO_METAL_CAP) && m->invincTimer == 0) {
                     // cap on: 3 units; cap off: 4.5 units
-                    m->hurtCounter += m->flags & MARIO_CAP_ON_HEAD ? 12 : 18;
-                    play_character_sound_if_no_flag(m, CHAR_SOUND_ATTACKED, MARIO_MARIO_SOUND_PLAYED);
+                    const u8 hurtDelta = mb64_btcm_mario_squish_hurt_delta(m);
+                    m->hurtCounter += hurtDelta;
+                    if (hurtDelta != 0) {
+                        play_character_sound_if_no_flag(m, CHAR_SOUND_ATTACKED,
+                                                       MARIO_MARIO_SOUND_PLAYED);
+                    }
                 }
 
                 // Both of the 1.8's are really floats, but one of them has to

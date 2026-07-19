@@ -21,6 +21,7 @@
 #include "pc/network/network.h"
 #include "pc/lua/smlua.h"
 #include "pc/lua/smlua_hooks.h"
+#include "mb64_btcm_integration.h"
 
 #define MIN_SWIM_STRENGTH 160
 #define MIN_SWIM_SPEED 16.0f
@@ -583,12 +584,13 @@ static s32 act_breaststroke(struct MarioState *m) {
         return TRUE;
     }
 
-    if (m->actionTimer < 6) {
-        m->forwardVel += 0.5f;
-    }
-
-    if (m->actionTimer >= 9) {
-        m->forwardVel += 1.5f;
+    if (!mb64_btcm_apply_breaststroke(m, &sSwimStrength[pIndex])) {
+        if (m->actionTimer < 6) {
+            m->forwardVel += 0.5f;
+        }
+        if (m->actionTimer >= 9) {
+            m->forwardVel += 1.5f;
+        }
     }
 
     if (m->actionTimer >= 2) {
@@ -609,6 +611,8 @@ static s32 act_breaststroke(struct MarioState *m) {
                    m->marioObj->header.gfx.cameraToObject);
         reset_float_globals(m);
     }
+
+    mb64_btcm_apply_fins_strength(m, &sSwimStrength[pIndex]);
 
     if (m->actionTimer < 6 && m->playerIndex == 0) {
         func_sh_8024CA04();
@@ -679,9 +683,13 @@ static s32 act_flutter_kick(struct MarioState *m) {
         return set_mario_action(m, ACT_SWIMMING_END, 0);
     }
 
-    m->forwardVel = approach_f32(m->forwardVel, 12.0f, 0.1f, 0.15f);
     m->actionTimer = 1;
     sSwimStrength[pIndex] = MIN_SWIM_STRENGTH;
+    if (mb64_btcm_apply_flutter_kick(m, &sSwimStrength[pIndex])) {
+        set_character_animation(m, CHAR_ANIM_FLUTTERKICK);
+    } else {
+        m->forwardVel = approach_f32(m->forwardVel, 12.0f, 0.1f, 0.15f);
+    }
 
     if (m->forwardVel < 14.0f) {
         play_swimming_noise(m);

@@ -48,6 +48,7 @@
 #include "mb64_models.h"
 #include "mb64_objects.h"
 #include "mb64_behavior_data.h"
+#include "mb64_btcm_integration.h"
 #include "mb64_object_fields.h"
 #include "mb64_render.h"
 #include "mb64_e2e.h"
@@ -622,6 +623,8 @@ static f32 sMb64E2eCalescentBullyDisplacement = 0.0f;
 static s32 sMb64E2eCalescentBullyDeathStarDelta = -1;
 static s32 sMb64E2eCalescentBullyDeathInactive = 0;
 static s32 sMb64E2eCalescentBowlingPassed = -1;
+static struct Mb64BtcmE2eProbe sMb64E2eBtcmProbe = { 0 };
+static s32 sMb64E2eBtcmBadgeDrawable = 0;
 static s32 sMb64E2eCalescentBowlingAuthored = 0;
 static s32 sMb64E2eCalescentBowlingControllerHidden = 0;
 static s32 sMb64E2eCalescentBowlingPathIndex = -1;
@@ -1916,6 +1919,7 @@ static struct Object *sMb64E2eFocusLiveMoneybagObject = NULL;
 static struct Object *sMb64E2eFocusLiveTimedBoxObject = NULL;
 static struct Object *sMb64E2eFocusLiveTimedBlockObject = NULL;
 static struct Object *sMb64E2eFocusLiveTimedBoxSwitch = NULL;
+static struct Object *sMb64E2eFocusTimedBoxSwitchVisual = NULL;
 static struct Object *sMb64E2eFocusLiveStarObject = NULL;
 static struct Object *sMb64E2eFocusLiveMrIObject = NULL;
 static struct Object *sMb64E2eFocusLiveMrIIris = NULL;
@@ -3446,6 +3450,9 @@ void mb64_e2e_write_state(void) {
             "mb64_render_duplicate_faces %u\n"
             "mb64_render_opaque_faces %u\n"
             "mb64_render_transparent_faces %u\n"
+            "mb64_render_animated_materials %u\n"
+            "mb64_render_animated_prepare_frames %u\n"
+            "mb64_render_animated_window_changed %d\n"
             "mb64_collision_ms %u\n"
             "mb64_objects_ms %u\n"
             "mb64_active_area_total_ms %u\n"
@@ -4202,6 +4209,9 @@ void mb64_e2e_write_state(void) {
             mb64_render_last_duplicate_face_count(),
             mb64_render_last_opaque_face_count(),
             mb64_render_last_transparent_face_count(),
+            mb64_render_animated_material_count(),
+            mb64_render_animated_material_prepare_count(),
+            mb64_render_animated_material_window_changed(),
             timing.collisionMs,
             timing.objectsMs,
             timing.activeAreaTotalMs,
@@ -4507,6 +4517,19 @@ void mb64_e2e_write_state(void) {
             flamethrowerDiag.nearEmitterCount,
             (double)flamethrowerDiag.minForwardDistance,
             (double)flamethrowerDiag.maxForwardDistance);
+    const bool hasFocusedReinforcedBox = sMb64E2eFocusLiveRfboxObject != NULL &&
+        sMb64E2eFocusLiveRfboxObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+        sMb64E2eFocusLiveRfboxObject->oMb64AuthoredType == MB64_OBJECT_TYPE_RFBOX;
+    fprintf(fp,
+            "focus_live_reinforced_box %d\n"
+            "focus_reinforced_box_drawable %d\n"
+            "focus_reinforced_box_expected_visual %d\n",
+            hasFocusedReinforcedBox ? 1 : 0,
+            hasFocusedReinforcedBox && sMb64E2eFocusLiveRfboxObject->header.gfx.sharedChild != NULL &&
+                (sMb64E2eFocusLiveRfboxObject->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
+                (sMb64E2eFocusLiveRfboxObject->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0 ? 1 : 0,
+            hasFocusedReinforcedBox && mb64_objects_uses_reinforced_box_visual(
+                sMb64E2eFocusLiveRfboxObject) ? 1 : 0);
     fprintf(fp,
             "chateau_internal_faces_probe_passed %d\n"
             "chateau_internal_faces_authored_tiles %d\n"
@@ -4730,36 +4753,72 @@ void mb64_e2e_write_state(void) {
                       sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[1]) < 0.001f &&
                 fabsf(sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[1] -
                       sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[2]) < 0.001f);
-    s32 platformBoxAuthored = 0;
-    s32 platformBoxAtAuthored = 0;
-    s32 platformBoxPhysicsRegistered = 0;
+    s32 authoredMovingWoodplats = 0;
     if (gMb64Level != NULL) {
         for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
             const mb64_obj_t *authored = &gMb64Level->objects[i];
-            if (authored->type != MB64_OBJECT_TYPE_BBOX_SMALL) {
+            if (authored->type != MB64_OBJECT_TYPE_WOODPLAT) {
                 continue;
             }
-            platformBoxAuthored++;
-            const f32 x = mb64_e2e_grid_x(authored->x) + MB64_E2E_TILE_HALF_SCALE;
-            const f32 y = mb64_e2e_object_y(authored->y);
-            const f32 z = mb64_e2e_grid_z(authored->z) + MB64_E2E_TILE_HALF_SCALE;
-            struct Object *live = mb64_objects_find_nearest_authored_type(
-                MB64_OBJECT_TYPE_BBOX_SMALL, x, y, z);
-            if (live != NULL && absf(live->oPosX - x) <= 2.0f &&
-                absf(live->oPosY - y) <= 2.0f && absf(live->oPosZ - z) <= 2.0f) {
-                platformBoxAtAuthored++;
-                platformBoxPhysicsRegistered += live->oHasPhysics != 0;
+            for (u32 j = 0; j < gMb64Level->header.object_count; j++) {
+                const mb64_obj_t *candidate = &gMb64Level->objects[j];
+                if (candidate->type == MB64_OBJECT_TYPE_PLATFORM_LOOPING &&
+                    candidate->x == authored->x && candidate->z == authored->z &&
+                    candidate->y + 1 == authored->y) {
+                    authoredMovingWoodplats++;
+                    break;
+                }
             }
         }
     }
+    struct Mb64WoodplatMovingFloorDiagnostics woodplatDiag;
+    mb64_objects_get_woodplat_moving_floor_diagnostics(&woodplatDiag);
     fprintf(fp,
-            "calescent_platform_boxes_passed %d\n"
-            "calescent_platform_boxes_authored %d\n"
-            "calescent_platform_boxes_at_authored %d\n"
-            "calescent_platform_boxes_physics_registered %d\n",
-            platformBoxAuthored == 3 && platformBoxAtAuthored == platformBoxAuthored &&
-                platformBoxPhysicsRegistered == platformBoxAuthored,
-            platformBoxAuthored, platformBoxAtAuthored, platformBoxPhysicsRegistered);
+            "calescent_moving_woodplats_passed %d\n"
+            "calescent_moving_woodplats_authored %d\n"
+            "calescent_moving_woodplats_live %u\n"
+            "calescent_moving_woodplats_supported %u\n"
+            "calescent_moving_woodplats_physics_registered %u\n"
+            "calescent_moving_woodplats_observed_frames %u\n",
+            authoredMovingWoodplats == 2 &&
+                woodplatDiag.liveWoodplats == (u32)authoredMovingWoodplats &&
+                woodplatDiag.supportedByLoopingPlatforms == woodplatDiag.liveWoodplats &&
+                woodplatDiag.physicsRegistered == woodplatDiag.liveWoodplats &&
+                woodplatDiag.minimumObservedFrames >= 120,
+            authoredMovingWoodplats, woodplatDiag.liveWoodplats,
+            woodplatDiag.supportedByLoopingPlatforms, woodplatDiag.physicsRegistered,
+            woodplatDiag.minimumObservedFrames);
+    fprintf(fp,
+            "btcm_badge_hud_passed %u\n"
+            "btcm_badge_drawable %d\n"
+            "btcm_badge_icon_count %u\n"
+            "btcm_health_segments %u\n"
+            "btcm_mana_segments %u\n"
+            "btcm_defense_health %u\n"
+            "btcm_defense_mana %u\n"
+            "btcm_defense_hurt_counter %u\n"
+            "btcm_authored_badges %u\n"
+            "btcm_fins_early_acceleration %u\n"
+            "btcm_fins_late_acceleration %u\n"
+            "btcm_fins_strength %u\n"
+            "btcm_fins_flutter_speed %u\n"
+            "btcm_squish_hurt_delta %u\n"
+            "btcm_magnet_enabled %u\n",
+            sMb64E2eBtcmProbe.passed,
+            sMb64E2eBtcmBadgeDrawable,
+            sMb64E2eBtcmProbe.icon_count,
+            sMb64E2eBtcmProbe.health_segments,
+            sMb64E2eBtcmProbe.mana_segments,
+            sMb64E2eBtcmProbe.defense_health,
+            sMb64E2eBtcmProbe.defense_mana,
+            sMb64E2eBtcmProbe.defense_hurt_counter,
+            sMb64E2eBtcmProbe.authored_badges,
+            sMb64E2eBtcmProbe.fins_early_acceleration,
+            sMb64E2eBtcmProbe.fins_late_acceleration,
+            sMb64E2eBtcmProbe.fins_strength,
+            sMb64E2eBtcmProbe.fins_flutter_speed,
+            sMb64E2eBtcmProbe.squish_hurt_delta,
+            sMb64E2eBtcmProbe.magnet_enabled);
     fclose(fp);
     sMb64E2eForceStateWrite = false;
 }
@@ -7669,9 +7728,37 @@ static void mb64_e2e_hold_focused_timed_box(void) {
     }
 
     const bool beforeActivation = mb64_e2e_is_timed_box_before_focus();
+    const bool legacyVisual = mb64_e2e_target_matches(
+        sMb64E2eActiveTarget, MB64_E2E_TIMED_BOX_LEGACY_TARGET);
+    if (legacyVisual) {
+        mb64_objects_set_e2e_terrain_visibility();
+        if (sMb64E2eFocusTimedBoxSwitchVisual != NULL &&
+            sMb64E2eFocusTimedBoxSwitchVisual->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+            mb64_objects_set_purple_switch_visual_for_e2e(
+                sMb64E2eFocusTimedBoxSwitchVisual);
+            sMb64E2eFocusTimedBoxSwitchVisual->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            sMb64E2eFocusTimedBoxSwitchVisual->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            obj_update_gfx_pos_and_angle(sMb64E2eFocusTimedBoxSwitchVisual);
+        }
+    }
     if (floorSwitch != NULL && floorSwitch->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
-        floorSwitch->oAction = beforeActivation ? PURPLE_SWITCH_IDLE : PURPLE_SWITCH_TICKING;
+        const mb64_floor_switch_config_t *switchConfig = mb64_floor_switch_config();
+        const f32 switchScale = beforeActivation || legacyVisual
+            ? switchConfig->switch_scale
+            : switchConfig->pressed_scale;
+        floorSwitch->oAction = beforeActivation || legacyVisual
+            ? PURPLE_SWITCH_IDLE
+            : PURPLE_SWITCH_TICKING;
         floorSwitch->oTimer = beforeActivation ? 0 : MB64_E2E_TIMED_BOX_ACTIVE_TIMER;
+        floorSwitch->oDrawingDistance = 20000.0f;
+        floorSwitch->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+        obj_set_model(floorSwitch, smlua_model_util_load(E_MODEL_PURPLE_SWITCH));
+        floorSwitch->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+        floorSwitch->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        vec3f_set(floorSwitch->header.gfx.scale, switchScale, switchScale, switchScale);
+        vec3f_set(floorSwitch->header.gfx.pos,
+                  floorSwitch->oPosX, floorSwitch->oPosY, floorSwitch->oPosZ);
+        obj_update_gfx_pos_and_angle(floorSwitch);
     }
     if (mb64_e2e_is_calescent_timed_box_focus()) {
         if (block == NULL || block->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
@@ -7737,7 +7824,9 @@ static void mb64_e2e_hold_focused_timed_box(void) {
     } else {
         box->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
         box->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
-        mb64_objects_set_e2e_visibility(box);
+        if (!legacyVisual) {
+            mb64_objects_set_e2e_visibility(box);
+        }
     }
 }
 
@@ -18495,7 +18584,8 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
         return mb64_e2e_find_material_patch(MB64_MAT_QUICKSAND);
     }
     if (strcmp(target, "animated_ground") == 0) {
-        return mb64_e2e_find_animated_material_patch();
+        const mb64_tile_t *lava = mb64_e2e_find_material_patch(MB64_MAT_VANILLA_LAVA);
+        return lava != NULL ? lava : mb64_e2e_find_animated_material_patch();
     }
     if (strcmp(target, "everything_top_side") == 0 ||
         strcmp(target, "everything_cull_marker") == 0) {
@@ -18505,6 +18595,23 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
             const mb64_tile_t *tile = &gMb64Level->tiles[i];
             if (tile->x == x && tile->y == 0 && tile->z == z &&
                 tile->type == TILE_TYPE_BLOCK) {
+                return tile;
+            }
+        }
+        return NULL;
+    }
+    if (strcmp(target, "everything_retro_fence_material") == 0) {
+        enum {
+            EVERYTHING_RETRO_FENCE_X = 33,
+            EVERYTHING_RETRO_FENCE_Y = 2,
+            EVERYTHING_RETRO_FENCE_Z = 28,
+        };
+        for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+            const mb64_tile_t *tile = &gMb64Level->tiles[i];
+            if (tile->x == EVERYTHING_RETRO_FENCE_X &&
+                tile->y == EVERYTHING_RETRO_FENCE_Y &&
+                tile->z == EVERYTHING_RETRO_FENCE_Z &&
+                tile->type == TILE_TYPE_FENCE) {
                 return tile;
             }
         }
@@ -18944,6 +19051,53 @@ static void mb64_e2e_begin_enemy_focus(const char *target, f32 x, f32 y, f32 z,
     } else {
         mb64_e2e_ack_focus(target);
     }
+}
+
+static bool mb64_e2e_focus_btcm_badge_hud(const char *target) {
+    if (target == NULL ||
+        (strcmp(target, "btcm_badge_hud") != 0 &&
+         strcmp(target, "btcm_badge_hud_full") != 0)) {
+        return false;
+    }
+
+    const bool fullHud = strcmp(target, "btcm_badge_hud_full") == 0;
+    const mb64_obj_t *source = mb64_e2e_find_focus_object(target);
+    if (source == NULL || !mb64_btcm_is_active()) {
+        sMb64E2eBtcmProbe = (struct Mb64BtcmE2eProbe) { 0 };
+        sMb64E2eBtcmBadgeDrawable = 0;
+        return true;
+    }
+
+    const f32 x = mb64_e2e_grid_x(source->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 y = mb64_e2e_object_y(source->y);
+    const f32 z = mb64_e2e_grid_z(source->z) + MB64_E2E_TILE_HALF_SCALE;
+    struct Object *badge = mb64_objects_find_nearest_authored_type(
+        MB64_OBJECT_TYPE_BADGE, x, y, z);
+    if (badge != NULL && !fullHud) {
+        mb64_objects_set_e2e_visibility(badge);
+    }
+    sMb64E2eBtcmBadgeDrawable = fullHud ? 1 : mb64_e2e_object_is_drawable(badge);
+    sMb64E2eBtcmProbe = mb64_btcm_run_e2e_probe(
+        gMarioState, fullHud);
+    sMb64E2eBtcmProbe.passed = sMb64E2eBtcmProbe.passed && sMb64E2eBtcmBadgeDrawable;
+    const f32 focusX = badge != NULL ? badge->oPosX : x;
+    const f32 focusY = badge != NULL ? badge->oPosY + 35.0f : y + 70.0f;
+    const f32 focusZ = badge != NULL ? badge->oPosZ : z;
+    mb64_e2e_begin_enemy_focus(target, focusX, focusY, focusZ, 0.0f, 55.0f, 250.0f);
+    printf("[MB64_E2E] BTCM badge/HUD passed=%u drawable=%d icons=%u health=%u mana=%u defense=%u/%u/%u badge=%u live=(%.1f,%.1f,%.1f)\n",
+           sMb64E2eBtcmProbe.passed,
+           sMb64E2eBtcmBadgeDrawable,
+           sMb64E2eBtcmProbe.icon_count,
+           sMb64E2eBtcmProbe.health_segments,
+           sMb64E2eBtcmProbe.mana_segments,
+           sMb64E2eBtcmProbe.defense_health,
+           sMb64E2eBtcmProbe.defense_mana,
+           sMb64E2eBtcmProbe.defense_hurt_counter,
+           source->bparam,
+           badge != NULL ? (double)badge->oPosX : 0.0,
+           badge != NULL ? (double)badge->oPosY : 0.0,
+           badge != NULL ? (double)badge->oPosZ : 0.0);
+    return true;
 }
 
 static void mb64_e2e_stage_wiggler_side_profile(struct Object *wiggler, bool defeat) {
@@ -20041,6 +20195,20 @@ static bool mb64_e2e_focus_banshee_ledge_clearance(const char *target) {
 
 static void mb64_e2e_focus_object(void) {
     const char *target = sMb64E2eRequestedFocusTarget[0] != '\0' ? sMb64E2eRequestedFocusTarget : NULL;
+    if (sMb64E2eFocusActive && target != NULL &&
+        strcmp(target, "everything_retro_fence_material") == 0) {
+        mb64_objects_set_e2e_terrain_visibility();
+    }
+    if (sMb64E2eFocusActive && target != NULL &&
+        strcmp(target, "calescent_platform_boxes") == 0) {
+        struct Object *woodplat = mb64_objects_find_supported_woodplat();
+        if (woodplat != NULL) {
+            vec3f_set(sMb64E2eFocusPoint,
+                      woodplat->oPosX,
+                      woodplat->oPosY + 80.0f,
+                      woodplat->oPosZ);
+        }
+    }
     if (sMb64E2eKoopaRewardStarFocusHoldFrames > 0 &&
         mb64_e2e_target_matches(sMb64E2eActiveTarget, "koopa_reward_star")) {
         sMb64E2eKoopaRewardStarFocusHoldFrames--;
@@ -20115,11 +20283,38 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
 
+    if (strcmp(target, "calescent_platform_boxes") == 0) {
+        struct Object *woodplat = mb64_objects_find_supported_woodplat();
+        if (woodplat == NULL) {
+            return;
+        }
+        vec3f_set(sMb64E2eFocusPoint,
+                  woodplat->oPosX,
+                  woodplat->oPosY + 80.0f,
+                  woodplat->oPosZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 700.0f, 420.0f, 900.0f);
+        sMb64E2eForceFocusCameraOffset = true;
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = true;
+        gOverrideFOV = 34.0f;
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused Calescent moving woodplat live=(%.1f,%.1f,%.1f) support=%p\n",
+               (double)woodplat->oPosX, (double)woodplat->oPosY,
+               (double)woodplat->oPosZ, (void *)woodplat->platform);
+        return;
+    }
+
     if (mb64_e2e_focus_scuttlebug(target)) {
         return;
     }
 
     if (mb64_e2e_focus_calescent_bowling_ball_motion(target)) {
+        return;
+    }
+
+    if (mb64_e2e_focus_btcm_badge_hud(target)) {
         return;
     }
 
@@ -20278,6 +20473,30 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
 
+    if (target != NULL && strcmp(target, "animated_ground") == 0) {
+        enum {
+            MB64_E2E_BOUNDARY_FLOOR_MESH_Y = -512,
+        };
+        const f32 lavaY = MB64_E2E_BOUNDARY_FLOOR_MESH_Y *
+            MB64_E2E_TILE_SCALE / MB64_TILE_SUBUNITS;
+        mb64_render_set_e2e_animated_only(TRUE);
+        mb64_render_build(gMb64Level);
+        mb64_render_on_level_init();
+        vec3f_set(sMb64E2eFocusPoint, 2048.0f, lavaY + 8.0f, 2048.0f);
+        vec3f_set(sMb64E2eFocusCameraOffset, 1100.0f, 900.0f, 1400.0f);
+        sMb64E2eForceFocusCameraOffset = true;
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = true;
+        mb64_objects_set_e2e_terrain_visibility();
+        gOverrideFOV = 45.0f;
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused isolated animated boundary lava y=%.1f camera=(1100,900,1400)\n",
+               (double)lavaY);
+        return;
+    }
+
     const mb64_tile_t *tile = mb64_e2e_find_focus_tile(target);
     if (tile != NULL) {
         bool iceTransparencyTarget = target != NULL &&
@@ -20306,7 +20525,9 @@ static void mb64_e2e_focus_object(void) {
             sMb64E2eFocusMarioActive = false;
             sMb64E2eHideMarioForFocus = false;
         } else {
-            if (target != NULL && strcmp(target, "fence") == 0) {
+            if (target != NULL &&
+                (strcmp(target, "fence") == 0 ||
+                 strcmp(target, "everything_retro_fence_material") == 0)) {
                 vec3f_set(sMb64E2eFocusCameraOffset, -650.0f, 360.0f, -850.0f);
             } else if (target != NULL && strcmp(target, "fence_spawn_front") == 0) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 260.0f, -900.0f);
@@ -20366,12 +20587,21 @@ static void mb64_e2e_focus_object(void) {
                 vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 920.0f, 240.0f);
                 sMb64E2eForceFocusCameraOffset = true;
                 gOverrideFOV = 34.0f;
+            } else if (target != NULL && strcmp(target, "animated_ground") == 0) {
+                focusY = mb64_e2e_grid_y(tile->y) + MB64_E2E_TILE_SCALE + 8.0f;
+                vec3f_set(sMb64E2eFocusCameraOffset, 0.0f, 760.0f, 300.0f);
+                sMb64E2eForceFocusCameraOffset = true;
+                sMb64E2eHideMarioForFocus = true;
+                gOverrideFOV = 38.0f;
             } else {
                 vec3f_set(sMb64E2eFocusCameraOffset, 1350.0f, 900.0f, 1700.0f);
             }
             sMb64E2eFocusMarioActive = false;
             sMb64E2eHideMarioForFocus = false;
-            if (target != NULL && strcmp(target, "quicksand") == 0) {
+            if (target != NULL &&
+                (strcmp(target, "quicksand") == 0 ||
+                 strcmp(target, "animated_ground") == 0 ||
+                 strcmp(target, "everything_retro_fence_material") == 0)) {
                 sMb64E2eHideMarioForFocus = true;
                 mb64_objects_set_e2e_terrain_visibility();
             }
@@ -21044,20 +21274,39 @@ static void mb64_e2e_focus_object(void) {
             liveBox = mb64_objects_find_nearest_authored_type(
                 MB64_OBJECT_TYPE_TIMED_BOX, focusX, authoredY, focusZ);
         }
-        struct Object *liveSwitch = mb64_e2e_nearest_object_with_behavior(
-            bhvMb64FloorSwitchHiddenObjects, focusX, authoredY, focusZ, 4096.0f);
-        if (liveSwitch != NULL) {
-            liveSwitch->oAction = beforeActivation ? PURPLE_SWITCH_IDLE : PURPLE_SWITCH_TICKING;
-            liveSwitch->oTimer = beforeActivation ? 0 : MB64_E2E_TIMED_BOX_ACTIVE_TIMER;
-        }
+        struct Object *liveSwitch = NULL;
         if (liveBox != NULL) {
+            liveSwitch = liveBox->oHiddenObjectUnkF4;
+            if (liveSwitch == NULL || liveSwitch->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+                !obj_has_behavior(liveSwitch, bhvMb64FloorSwitchHiddenObjects)) {
+                liveSwitch = mb64_objects_find_nearest_authored_type(
+                    MB64_OBJECT_TYPE_PURPLE_SWITCH, focusX, authoredY, focusZ);
+            }
+            if (liveSwitch == NULL || liveSwitch->activeFlags == ACTIVE_FLAG_DEACTIVATED ||
+                !obj_has_behavior(liveSwitch, bhvMb64FloorSwitchHiddenObjects)) {
+                liveSwitch = mb64_e2e_nearest_object_with_behavior(
+                    bhvMb64FloorSwitchHiddenObjects, focusX, authoredY, focusZ, 4096.0f);
+            }
+            if (liveSwitch != NULL) {
+                liveSwitch->oAction = beforeActivation ? PURPLE_SWITCH_IDLE : PURPLE_SWITCH_TICKING;
+                liveSwitch->oTimer = beforeActivation ? 0 : MB64_E2E_TIMED_BOX_ACTIVE_TIMER;
+            }
             f32 spawnX = focusX;
             f32 spawnY = authoredY;
             f32 spawnZ = focusZ;
-            mb64_collision_last_spawn_pos(&spawnX, &spawnY, &spawnZ);
-            liveBox->oPosX = spawnX + MB64_E2E_TIMED_BOX_STAGE_X_OFFSET;
-            liveBox->oPosY = spawnY + MB64_E2E_TIMED_BOX_STAGE_Y_OFFSET;
-            liveBox->oPosZ = spawnZ + MB64_E2E_TIMED_BOX_STAGE_Z_OFFSET;
+            if (liveSwitch != NULL) {
+                spawnX = liveSwitch->oPosX;
+                spawnY = liveSwitch->oPosY;
+                spawnZ = liveSwitch->oPosZ;
+            } else {
+                mb64_collision_last_spawn_pos(&spawnX, &spawnY, &spawnZ);
+                spawnX += MB64_E2E_TIMED_BOX_STAGE_X_OFFSET;
+                spawnY += MB64_E2E_TIMED_BOX_STAGE_Y_OFFSET;
+                spawnZ += MB64_E2E_TIMED_BOX_STAGE_Z_OFFSET;
+            }
+            liveBox->oPosX = spawnX - 800.0f;
+            liveBox->oPosY = spawnY;
+            liveBox->oPosZ = spawnZ;
             liveBox->oHomeX = liveBox->oPosX;
             liveBox->oHomeY = liveBox->oPosY;
             liveBox->oHomeZ = liveBox->oPosZ;
@@ -21081,8 +21330,51 @@ static void mb64_e2e_focus_object(void) {
             obj_update_gfx_pos_and_angle(liveBox);
             sMb64E2eFocusLiveTimedBoxObject = liveBox;
             sMb64E2eFocusLiveTimedBoxSwitch = liveSwitch;
-            focusX = liveBox->oPosX;
-            focusY = liveBox->oPosY + 125.0f;
+            if (liveSwitch != NULL) {
+                const f32 switchScale = mb64_floor_switch_config()->switch_scale;
+                liveSwitch->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+                liveSwitch->oDrawingDistance = 20000.0f;
+                liveSwitch->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+                liveSwitch->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+                liveSwitch->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+                vec3f_set(liveSwitch->header.gfx.scale,
+                          switchScale, switchScale, switchScale);
+                obj_update_gfx_pos_and_angle(liveSwitch);
+            }
+            struct Object *visualSwitch = liveSwitch == NULL ? NULL : spawn_object(
+                liveBox, MODEL_NONE, bhvStaticObject);
+            if (visualSwitch != NULL) {
+                visualSwitch->oMb64AuthoredType = MB64_OBJECT_TYPE_PURPLE_SWITCH;
+                mb64_objects_set_purple_switch_visual_for_e2e(visualSwitch);
+                visualSwitch->oPosX = spawnX;
+                visualSwitch->oPosY = spawnY + 32.0f;
+                visualSwitch->oPosZ = spawnZ;
+                visualSwitch->oHomeX = spawnX;
+                visualSwitch->oHomeY = spawnY + 32.0f;
+                visualSwitch->oHomeZ = spawnZ;
+                visualSwitch->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+                visualSwitch->oDrawingDistance = 20000.0f;
+                visualSwitch->activeFlags &=
+                    ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+                obj_scale(visualSwitch, 1.25f);
+                obj_update_gfx_pos_and_angle(visualSwitch);
+            }
+            sMb64E2eFocusTimedBoxSwitchVisual = visualSwitch;
+            printf("[MB64_E2E] timed box switch visual linked_type=%d linked_graph=%p visual_graph=%p visual=%d\n",
+                   liveSwitch != NULL ? liveSwitch->oMb64AuthoredType : -1,
+                   liveSwitch != NULL ? (void *)liveSwitch->header.gfx.sharedChild : NULL,
+                   visualSwitch != NULL ? (void *)visualSwitch->header.gfx.sharedChild : NULL,
+                   visualSwitch != NULL ? 1 : 0);
+            mb64_objects_set_e2e_terrain_visibility();
+            mb64_objects_set_e2e_visibility(liveBox);
+            if (liveSwitch != NULL) {
+                mb64_objects_set_e2e_visibility(liveSwitch);
+            }
+            if (visualSwitch != NULL) {
+                mb64_objects_set_e2e_visibility(visualSwitch);
+            }
+            focusX = spawnX - 400.0f;
+            focusY = spawnY + 125.0f;
             focusZ = liveBox->oPosZ;
         } else {
             focusY = authoredY + 125.0f;
@@ -21094,12 +21386,9 @@ static void mb64_e2e_focus_object(void) {
             gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
         vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
-        vec3f_set(sMb64E2eFocusCameraOffset,
-                  MB64_E2E_TIMED_BOX_CAMERA_X_OFFSET,
-                  MB64_E2E_TIMED_BOX_CAMERA_Y_OFFSET,
-                  MB64_E2E_TIMED_BOX_CAMERA_Z_OFFSET);
+        vec3f_set(sMb64E2eFocusCameraOffset, 700.0f, 500.0f, 900.0f);
         sMb64E2eForceFocusCameraOffset = true;
-        gOverrideFOV = MB64_E2E_TIMED_BOX_CAMERA_FOV;
+        gOverrideFOV = 45.0f;
         sMb64E2eFocusActive = true;
         snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
         mb64_e2e_schedule_focus_ack(target, 4);

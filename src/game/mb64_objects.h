@@ -87,6 +87,13 @@ struct Mb64BowlingBallRetirementDiagnostics {
     u32 retiredWall;
 };
 
+struct Mb64WoodplatMovingFloorDiagnostics {
+    u32 liveWoodplats;
+    u32 supportedByLoopingPlatforms;
+    u32 physicsRegistered;
+    u32 minimumObservedFrames;
+};
+
 void mb64_objects_spawn(const mb64_level_t *lvl);
 void mb64_objects_free(void);
 u32 mb64_objects_lifecycle_cleanup_last_count(void);
@@ -106,6 +113,9 @@ int mb64_objects_bowling_ball_should_retire_after_initial_path(
     struct Object *ball, int pathReachedEnd);
 void mb64_objects_get_bowling_ball_retirement_diagnostics(
     struct Mb64BowlingBallRetirementDiagnostics *diag);
+void mb64_objects_get_woodplat_moving_floor_diagnostics(
+    struct Mb64WoodplatMovingFloorDiagnostics *diag);
+struct Object *mb64_objects_find_supported_woodplat(void);
 bool mb64_objects_note_missing_removed_sync_id(u32 syncId);
 void mb64_objects_clear_missing_removed_sync_ids(void);
 int mb64_objects_apply_conveyor_platform_displacement(struct Object *obj, struct Object *platform);
@@ -206,6 +216,7 @@ void mb64_objects_set_e2e_visibility(struct Object *visibleObject);
 void mb64_objects_set_e2e_pokey_visibility(struct Object *visiblePokey);
 void mb64_objects_set_e2e_terrain_visibility(void);
 void mb64_objects_restore_e2e_visibility(void);
+void mb64_objects_set_purple_switch_visual_for_e2e(struct Object *obj);
 u32 mb64_objects_e2e_exclamation_box_content_spawns(void);
 u32 mb64_objects_e2e_exclamation_box_content_expected_items(void);
 u32 mb64_objects_e2e_unowned_coin_visuals(void);
@@ -225,6 +236,7 @@ int mb64_objects_e2e_is_thwomp_family(const struct Object *obj);
 u32 mb64_objects_e2e_visible_hidden_secret_star_holders(void);
 void mb64_objects_get_hidden_star_gate_diagnostics(struct Mb64HiddenStarGateDiagnostics *diag);
 int mb64_objects_uses_cork_box_visual(const struct Object *obj);
+int mb64_objects_uses_reinforced_box_visual(const struct Object *obj);
 int mb64_objects_uses_timed_box_visual(const struct Object *obj);
 int mb64_objects_uses_timed_box_preview_visual(const struct Object *obj);
 int mb64_objects_uses_timed_block_hollow_yellow_visual(const struct Object *obj);

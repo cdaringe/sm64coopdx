@@ -27,6 +27,7 @@ static struct ObjectHitbox sMovingBlueCoinHitbox = {
 };
 
 s32 coin_step(s16 *collisionFlagsPtr) {
+    mb64_btcm_update_coin_magnet(o);
     *collisionFlagsPtr = object_step();
 
     obj_check_floor_death(*collisionFlagsPtr, sObjFloor);

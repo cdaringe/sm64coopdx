@@ -17,6 +17,7 @@
 #include "mb64_object_fields.h"
 #include "mb64_e2e.h"
 #include "mb64_behavior_data.h"
+#include "mb64_btcm_integration.h"
 #include "mb64_tile_types.h"
 #include "mb64_units.h"
 #include "audio/external.h"
@@ -398,6 +399,7 @@ static int mb64_integration_load_internal(const char *path, bool force) {
         printf("[MB64_INTEGRATION] ERROR: failed to load %s load_ms=%u\n", path, loadMs);
         return 0;
     }
+    mb64_btcm_begin_level(gMb64Level, gMarioState);
     if (sMb64PendingCollectedStarMaskSeedValid) {
         mb64_integration_set_collected_star_mask(sMb64PendingCollectedStarMaskSeed);
         sMb64PendingCollectedStarMaskSeed = 0;
@@ -425,6 +427,7 @@ static int mb64_integration_load_internal(const char *path, bool force) {
 
     /* Build the 3-D geometry display list. */
     const u32 renderStartMs = mb64_integration_now_ms();
+    mb64_render_set_e2e_animated_only(FALSE);
     mb64_render_build(gMb64Level);
     sMb64IntegrationTiming.renderMs = mb64_integration_now_ms() - renderStartMs;
     printf("[MB64_INTEGRATION] render_build complete render_ms=%u\n",
@@ -1072,6 +1075,7 @@ void mb64_integration_free(void) {
     mb64_render_free();
     mb64_collision_free();
     mb64_objects_free();
+    mb64_btcm_end_level();
     mb64_free(gMb64Level);
     mb64_integration_apply_theme(NULL);
     mb64_integration_restore_collision_selection();

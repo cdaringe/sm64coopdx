@@ -17,6 +17,7 @@
 #include "save_file.h"
 #include "print.h"
 #include "hardcoded.h"
+#include "mb64_btcm_integration.h"
 #include "bettercamera.h"
 #include "pc/configfile.h"
 #include "pc/network/network.h"
@@ -660,7 +661,11 @@ void render_hud(void) {
             }
 
             if (hudDisplayFlags & HUD_DISPLAY_FLAG_POWER && showHud) {
-                render_hud_power_meter();
+                if (mb64_btcm_is_active()) {
+                    mb64_btcm_render_hud();
+                } else {
+                    render_hud_power_meter();
+                }
             }
         }
 

@@ -34,6 +34,7 @@
 #include "hardcoded.h"
 #include "engine/surface_load.h"
 #include "mb64_integration.h"
+#include "mb64_btcm_integration.h"
 #include "mb64_objects.h"
 #include "pc/network/network.h"
 #include "pc/network/network_player.h"

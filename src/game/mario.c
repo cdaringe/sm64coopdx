@@ -39,6 +39,7 @@
 #include "obj_behaviors.h"
 #include "hardcoded.h"
 #include "mb64_collision.h"
+#include "mb64_btcm_integration.h"
 #include "mb64_integration.h"
 #include "pc/configfile.h"
 #include "pc/network/network.h"
@@ -1784,12 +1785,15 @@ void update_mario_health(struct MarioState *m) {
             m->healCounter--;
         }
         if (m->hurtCounter > 0) {
-            m->health -= 0x40;
-            m->hurtCounter--;
+            if (!mb64_btcm_handle_hurt_tick(m)) {
+                m->health -= 0x40;
+                m->hurtCounter--;
+            }
         }
 
-        if (m->health > 0x880) {
-            m->health = 0x880;
+        const s16 maxHealth = mb64_btcm_is_active() ? (s16)mb64_btcm_max_health() : 0x880;
+        if (m->health > maxHealth) {
+            m->health = maxHealth;
         }
         if (m->health < 0x100) {
             if (m != &gMarioStates[0]) {
@@ -2183,6 +2187,7 @@ s32 execute_mario_action(UNUSED struct Object *o) {
         squish_mario_model(gMarioState);
         set_submerged_cam_preset_and_spawn_bubbles(gMarioState);
         update_mario_health(gMarioState);
+        mb64_btcm_update(gMarioState);
         update_mario_info_for_cam(gMarioState);
         mario_update_hitbox_and_cap_model(gMarioState);
 

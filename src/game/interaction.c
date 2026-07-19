@@ -18,6 +18,7 @@
 #include "mario_step.h"
 #include "memory.h"
 #include "mb64_integration.h"
+#include "mb64_btcm_integration.h"
 #include "obj_behaviors.h"
 #include "object_helpers.h"
 #include "save_file.h"
@@ -899,8 +900,10 @@ u32 interact_coin(struct MarioState *m, UNUSED u32 interactType, struct Object *
         return FALSE;
     }
 
+    if (!mb64_btcm_apply_coin(m, o)) {
+        m->healCounter += 4 * o->oDamageOrCoinValue;
+    }
     m->numCoins += o->oDamageOrCoinValue;
-    m->healCounter += 4 * o->oDamageOrCoinValue;
 
     o->oInteractStatus = INT_STATUS_INTERACTED;
 

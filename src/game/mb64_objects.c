@@ -33,6 +33,8 @@
 #include "level_update.h"
 #include "mario.h"
 #include "memory.h"
+#include "rendering_graph_node.h"
+#include "platform_displacement.h"
 #include "spawn_object.h"
 #include "spawn_sound.h"
 #include "rumble_init.h"
@@ -98,6 +100,7 @@
 
 #include "mb64_objects.h"
 #include "mb64_behavior_data.h"
+#include "mb64_btcm_integration.h"
 #include "mb64_collision.h"
 #include "mb64_e2e.h"
 #include "mb64_integration.h"
@@ -280,6 +283,9 @@ Gfx *geo_set_color_env(s32 callContext, struct GraphNode *node, UNUSED void *con
 }
 
 Gfx *geo_badge_material(s32 callContext, struct GraphNode *node, UNUSED void *context) {
+    Gfx *dlStart;
+    Gfx *dlHead;
+    struct Object *obj;
     struct GraphNodeGenerated *currentGraphNode;
 
     if (callContext != GEO_CONTEXT_RENDER) {
@@ -289,7 +295,20 @@ Gfx *geo_badge_material(s32 callContext, struct GraphNode *node, UNUSED void *co
     currentGraphNode = (struct GraphNodeGenerated *) node;
     currentGraphNode->fnNode.node.flags =
         (currentGraphNode->fnNode.node.flags & 0xFF) | (LAYER_ALPHA << 8);
-    return NULL;
+    obj = (struct Object *)gCurGraphNodeObject;
+    if (obj == NULL || obj->oBehParams2ndByte >= MB64_BTCM_BADGE_COUNT) {
+        return NULL;
+    }
+
+    dlStart = alloc_display_list(sizeof(Gfx) * 4);
+    if (dlStart == NULL) {
+        return NULL;
+    }
+    dlHead = dlStart;
+    gSPDisplayList(dlHead++, mb64_badge_icon_table[obj->oBehParams2ndByte]);
+    gSPGeometryMode(dlHead++, 0, G_ZBUFFER);
+    gSPEndDisplayList(dlHead);
+    return dlStart;
 }
 
 #define MB64_OBJECT_LIMIT    1024
@@ -1830,6 +1849,43 @@ int mb64_objects_platform_on_track_speed(struct Object *obj, f32 *forwardVel) {
 int mb64_objects_platform_on_track_preserve_uniform_scale(struct Object *obj) {
     return obj != NULL &&
         mb64_platform_preserves_uniform_scale((u8)obj->oMb64AuthoredType);
+}
+
+void mb64_objects_get_woodplat_moving_floor_diagnostics(
+    struct Mb64WoodplatMovingFloorDiagnostics *diag) {
+    if (diag == NULL) {
+        return;
+    }
+    *diag = (struct Mb64WoodplatMovingFloorDiagnostics) { 0 };
+    for (u32 i = 0; i < sSpawnedObjectCount; i++) {
+        struct Object *obj = mb64_tracked_object_at(i);
+        if (obj == NULL || obj->oMb64AuthoredType != MB64_OBJECT_TYPE_WOODPLAT) {
+            continue;
+        }
+        diag->liveWoodplats++;
+        diag->physicsRegistered += obj->oHasPhysics != 0;
+        if (diag->minimumObservedFrames == 0 || (u32)obj->oTimer < diag->minimumObservedFrames) {
+            diag->minimumObservedFrames = (u32)obj->oTimer;
+        }
+        if (obj->platform != NULL &&
+            obj->platform->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj->platform->oMb64AuthoredType == MB64_OBJECT_TYPE_PLATFORM_LOOPING) {
+            diag->supportedByLoopingPlatforms++;
+        }
+    }
+}
+
+struct Object *mb64_objects_find_supported_woodplat(void) {
+    for (u32 i = 0; i < sSpawnedObjectCount; i++) {
+        struct Object *obj = mb64_tracked_object_at(i);
+        if (obj != NULL && obj->oMb64AuthoredType == MB64_OBJECT_TYPE_WOODPLAT &&
+            obj->platform != NULL &&
+            obj->platform->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj->platform->oMb64AuthoredType == MB64_OBJECT_TYPE_PLATFORM_LOOPING) {
+            return obj;
+        }
+    }
+    return NULL;
 }
 
 static s32 mb64_tree_model_for_param(u8 bparam) {
@@ -3423,6 +3479,13 @@ int mb64_objects_uses_cork_box_visual(const struct Object *obj) {
             LAYER_OPAQUE);
 }
 
+int mb64_objects_uses_reinforced_box_visual(const struct Object *obj) {
+    return obj != NULL && obj->oMb64AuthoredType == MB64_OBJECT_TYPE_RFBOX &&
+        obj->header.gfx.sharedChild == (struct GraphNode *) mb64_cached_display_list_node(
+            sMb64RfboxDisplayList,
+            LAYER_OPAQUE);
+}
+
 int mb64_objects_uses_timed_box_visual(const struct Object *obj) {
     return obj != NULL && obj->oMb64AuthoredType == MB64_OBJECT_TYPE_TIMED_BOX &&
         mb64_objects_uses_cork_box_visual(obj);
@@ -4265,6 +4328,17 @@ void bhv_mb64_woodplat_loop(void) {
         o->oFlags &= ~OBJ_FLAG_SIMPLE_WALL_CHECKS;
     }
     cur_obj_move_standard(config->steep_slope_degrees);
+    if (config->follows_moving_floors && o->oFloor != NULL &&
+        o->oFloor->object != NULL &&
+        o->oFloor->object->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+        /* Native MB64's cur_obj_move_standard() applies its floor object's
+         * displacement after movement. CoopDx omits that MB64 extension, so
+         * preserve the source behavior through its platform API here. */
+        apply_platform_displacement(o, o->oFloor->object);
+        o->platform = o->oFloor->object;
+    } else {
+        o->platform = NULL;
+    }
     cur_obj_resolve_wall_collisions();
 
     if (mb64_woodplat_should_die_on_death_barrier(
@@ -4780,8 +4854,6 @@ static s32 mb64_cur_obj_was_attacked_not_by_mario(void) {
 
     return FALSE;
 }
-
-static u32 sMb64BadgeSessionEquipped = 0;
 
 static u8 mb64_badge_mario_is_collecting(void) {
     if (gMarioState == NULL) {
@@ -6266,7 +6338,7 @@ void bhv_mb64_cobie_loop(void) {
 void bhv_mb64_badge_loop(void) {
     const mb64_badge_config_t *config = mb64_badge_config();
     const u8 badgeId = (u8)o->oBehParams2ndByte;
-    const u8 equipped = mb64_badge_is_equipped(sMb64BadgeSessionEquipped, badgeId);
+    const u8 equipped = mb64_btcm_has_badge(badgeId);
     const u8 overlapsMario = gMarioObject != NULL && detect_object_hitbox_overlap(gMarioObject, o);
     const u8 marioLevelupDance = mb64_badge_mario_is_collecting();
 
@@ -6278,8 +6350,8 @@ void bhv_mb64_badge_loop(void) {
 
             o->oAction = MB64_BADGE_ACT_COLLECT;
             o->oHomeY = 1.0f;
-            if (!equipped && badgeId < 32) {
-                sMb64BadgeSessionEquipped |= (1u << badgeId);
+            if (!equipped && badgeId < MB64_BTCM_BADGE_COUNT) {
+                mb64_btcm_equip_badge(badgeId);
                 if (gMarioState != NULL) {
                     mario_stop_riding_object(gMarioState);
                 }
@@ -6438,46 +6510,11 @@ void bhv_mb64_breakable_box_small_init(void) {
     add_obj_to_physics_list(o);
 }
 
-static bool mb64_breakable_box_small_has_authored_support(struct Object *obj) {
-    const mb64_throwable_box_config_t *config = mb64_throwable_box_config();
-    if (obj == NULL || gMb64Level == NULL || !config->preserve_authored_stacks) {
-        return false;
-    }
-    for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
-        const mb64_obj_t *authored = &gMb64Level->objects[i];
-        if (authored->type == MB64_OBJECT_TYPE_BBOX_SMALL &&
-            absf(obj->oHomeX - mb64_object_x(authored->x)) <= 2.0f &&
-            absf(obj->oHomeY - mb64_object_y(authored->y, 0.0f)) <= 2.0f &&
-            absf(obj->oHomeZ - mb64_object_z(authored->z)) <= 2.0f) {
-            return mb64_throwable_box_has_authored_support(gMb64Level, authored) != 0;
-        }
-    }
-    return false;
-}
-
-static void mb64_breakable_box_small_preserve_authored_pose(struct Object *obj) {
-    obj->oPosX = obj->oHomeX;
-    obj->oPosY = obj->oHomeY;
-    obj->oPosZ = obj->oHomeZ;
-    obj->oForwardVel = 0.0f;
-    obj->oVelY = 0.0f;
-}
-
 void bhv_mb64_breakable_box_small_loop(void) {
     /* Native MB64's object_step() registers stepped objects every frame. This
      * keeps distant authored moving-platform collision active for them. */
     add_obj_to_physics_list(o);
-    const bool preserveAuthoredStack =
-        o->oHeldState == HELD_FREE && !o->oBreakableBoxSmallReleased &&
-        mb64_breakable_box_small_has_authored_support(o);
-    if (preserveAuthoredStack) {
-        mb64_breakable_box_small_preserve_authored_pose(o);
-    }
     bhv_breakable_box_small_loop();
-    if (preserveAuthoredStack && o->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
-        o->oHeldState == HELD_FREE && !o->oBreakableBoxSmallReleased) {
-        mb64_breakable_box_small_preserve_authored_pose(o);
-    }
 }
 
 void bhv_mb64_breakable_box_rf_init(void) {
@@ -7386,7 +7423,6 @@ void mb64_objects_free(void) {
     sMb64WoodPlatModel = MODEL_NONE;
     sMb64FatPlatModel = MODEL_NONE;
     sMb64HammerModel = MODEL_NONE;
-    sMb64BadgeSessionEquipped = 0;
     sMb64E2eBulletBillDisplay = NULL;
     sMb64E2eBigChillBully = NULL;
     sMb64E2eBigBully = NULL;
@@ -9452,6 +9488,13 @@ void mb64_objects_set_e2e_terrain_visibility(void) {
             obj = (struct Object *) obj->header.next;
         }
     }
+}
+
+void mb64_objects_set_purple_switch_visual_for_e2e(struct Object *obj) {
+    if (obj == NULL) {
+        return;
+    }
+    obj_set_model(obj, MODEL_PURPLE_SWITCH);
 }
 
 void mb64_objects_restore_e2e_visibility(void) {

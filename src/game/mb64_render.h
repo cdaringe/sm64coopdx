@@ -31,6 +31,10 @@ u32 mb64_render_last_duplicate_face_count(void);
 /** Number of terrain faces emitted to each render layer by the last build. */
 u32 mb64_render_last_opaque_face_count(void);
 u32 mb64_render_last_transparent_face_count(void);
+u32 mb64_render_animated_material_count(void);
+u32 mb64_render_animated_material_prepare_count(void);
+int mb64_render_animated_material_window_changed(void);
+void mb64_render_set_e2e_animated_only(int enabled);
 
 /** Build static Vtx+Gfx buffers from parsed level tiles.  Call after a
  *  successful mb64_integration_load().  Safe to call with NULL (no-op). */
