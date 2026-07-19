@@ -7844,6 +7844,21 @@ static void mb64_e2e_spin_camera(void) {
         mb64_e2e_hold_focused_timed_box();
     }
 
+    if (sMb64E2eFocusActive &&
+        sMb64E2eFocusLivePathPlatformObject != NULL &&
+        sMb64E2eFocusLivePathPlatformObject->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+        (mb64_e2e_target_matches(sMb64E2eActiveTarget, "platform_track") ||
+         mb64_e2e_target_matches(sMb64E2eActiveTarget, "platform_looping"))) {
+        struct Object *platform = sMb64E2eFocusLivePathPlatformObject;
+        mb64_objects_set_e2e_visibility(platform);
+        platform->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+        platform->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        vec3f_set(sMb64E2eFocusPoint,
+                  platform->oPosX,
+                  platform->oPosY + 80.0f,
+                  platform->oPosZ);
+    }
+
     if (sMb64E2eFocusActive) {
         if (sMb64E2eFocusLivePokey) {
             struct Object *livePokey = mb64_objects_find_nearest_pokey(
@@ -20661,7 +20676,6 @@ static void mb64_e2e_focus_object(void) {
             f32 focusY = mb64_e2e_grid_y(traj[0].y) + 115.0f;
             f32 focusZ = mb64_e2e_grid_z(traj[0].z) + MB64_E2E_TILE_HALF_SCALE;
             f32 x = focusX + 850.0f;
-            f32 y = focusY + 520.0f;
             f32 z = focusZ + 850.0f;
             vec3f_set(sMb64E2eFocusMarioPoint, x, focusY + 120.0f, z);
             sMb64E2eFocusMarioActive = false;
@@ -20669,7 +20683,15 @@ static void mb64_e2e_focus_object(void) {
             vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
             sMb64E2eFocusLivePathPlatformObject = mb64_objects_find_nearest_authored_type(
                 focus->type, focusX, focusY, focusZ);
-            vec3f_set(sMb64E2eFocusCameraOffset, x - focusX, y - focusY, z - focusZ);
+            if (sMb64E2eFocusLivePathPlatformObject != NULL) {
+                focusX = sMb64E2eFocusLivePathPlatformObject->oPosX;
+                focusY = sMb64E2eFocusLivePathPlatformObject->oPosY + 80.0f;
+                focusZ = sMb64E2eFocusLivePathPlatformObject->oPosZ;
+                sMb64E2eHideMarioForFocus = true;
+                mb64_objects_set_e2e_visibility(sMb64E2eFocusLivePathPlatformObject);
+            }
+            vec3f_set(sMb64E2eFocusPoint, focusX, focusY, focusZ);
+            vec3f_set(sMb64E2eFocusCameraOffset, 850.0f, 520.0f, 850.0f);
             sMb64E2eFocusActive = true;
             snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target != NULL ? target : "");
             mb64_e2e_ack_focus(target);
