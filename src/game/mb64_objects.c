@@ -1319,42 +1319,57 @@ static u32 sMb64BowlingBallsRetiredPathEnd = 0;
 static u32 sMb64BowlingBallsRetiredWall = 0;
 static u32 sMb64BowlingBallsPeakLive = 0;
 
-int mb64_objects_follow_bowling_ball_path(struct Object *ball, int *handled) {
+static int mb64_objects_follow_authored_path_xz(struct Object *obj, int *handled,
+                                                f32 finalReachRadius) {
     if (handled != NULL) {
         *handled = FALSE;
     }
-    if (mb64_objects_bowling_ball_spawner(ball) == NULL ||
-        ball->oPathedStartWaypoint == NULL) {
+    if (obj == NULL || obj->oPathedStartWaypoint == NULL) {
         return PATH_NONE;
     }
     if (handled != NULL) {
         *handled = TRUE;
     }
-    if (ball->oPathedPrevWaypointFlags == 0) {
-        ball->oPathedPrevWaypoint = ball->oPathedStartWaypoint;
-        ball->oPathedPrevWaypointFlags = WAYPOINT_FLAGS_INITIALIZED;
+    if (obj->oPathedPrevWaypointFlags == 0) {
+        obj->oPathedPrevWaypoint = obj->oPathedStartWaypoint;
+        obj->oPathedPrevWaypointFlags = WAYPOINT_FLAGS_INITIALIZED;
     }
-    struct Waypoint *start = ball->oPathedStartWaypoint;
-    struct Waypoint *previous = ball->oPathedPrevWaypoint;
+    struct Waypoint *start = obj->oPathedStartWaypoint;
+    struct Waypoint *previous = obj->oPathedPrevWaypoint;
     if (previous == NULL) {
         previous = start;
     }
     struct Waypoint *target = (previous + 1)->flags != WAYPOINT_FLAGS_END
         ? previous + 1 : start;
-    ball->oPathedPrevWaypointFlags = previous->flags | WAYPOINT_FLAGS_INITIALIZED;
+    obj->oPathedPrevWaypointFlags = previous->flags | WAYPOINT_FLAGS_INITIALIZED;
 
-    const f32 dx = target->pos[0] - ball->oPosX;
-    const f32 dy = target->pos[1] - ball->oPosY;
-    const f32 dz = target->pos[2] - ball->oPosZ;
-    ball->oPathedTargetYaw = atan2s(dz, dx);
-    ball->oPathedTargetPitch = atan2s(sqrtf(sqr(dx) + sqr(dz)), -dy);
-    const int status = mb64_path_follow_status_xz(
-        previous->pos[0], previous->pos[2], target->pos[0], target->pos[2],
-        ball->oPosX, ball->oPosZ, (target + 1)->flags == WAYPOINT_FLAGS_END);
+    const f32 dx = target->pos[0] - obj->oPosX;
+    const f32 dy = target->pos[1] - obj->oPosY;
+    const f32 dz = target->pos[2] - obj->oPosZ;
+    obj->oPathedTargetYaw = atan2s(dz, dx);
+    obj->oPathedTargetPitch = atan2s(sqrtf(sqr(dx) + sqr(dz)), -dy);
+    const bool targetIsLast = (target + 1)->flags == WAYPOINT_FLAGS_END;
+    const int status = targetIsLast && finalReachRadius > 0.0f
+        ? mb64_path_follow_status_xz_with_radius(
+            previous->pos[0], previous->pos[2], target->pos[0], target->pos[2],
+            obj->oPosX, obj->oPosZ, TRUE, finalReachRadius)
+        : mb64_path_follow_status_xz(
+            previous->pos[0], previous->pos[2], target->pos[0], target->pos[2],
+            obj->oPosX, obj->oPosZ, targetIsLast);
     if (status != MB64_PATH_NONE) {
-        ball->oPathedPrevWaypoint = target;
+        obj->oPathedPrevWaypoint = target;
     }
     return status;
+}
+
+int mb64_objects_follow_bowling_ball_path(struct Object *ball, int *handled) {
+    if (mb64_objects_bowling_ball_spawner(ball) == NULL) {
+        if (handled != NULL) {
+            *handled = FALSE;
+        }
+        return PATH_NONE;
+    }
+    return mb64_objects_follow_authored_path_xz(ball, handled, 0.0f);
 }
 
 int mb64_objects_bowling_ball_should_retire(struct Object *ball,
@@ -1620,6 +1635,40 @@ int mb64_objects_start_koopa_the_quick_race(struct Object *koopa) {
     koopa->oKoopaTurningAwayFromWall = FALSE;
     koopa->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
     play_race_fanfare();
+    return 1;
+}
+
+int mb64_objects_follow_koopa_the_quick_path(struct Object *koopa, int *handled) {
+    if (mb64_objects_koopa_the_quick_trajectory(koopa) == NULL) {
+        if (handled != NULL) {
+            *handled = FALSE;
+        }
+        return PATH_NONE;
+    }
+    return mb64_objects_follow_authored_path_xz(
+        koopa, handled, mb64_koopa_race_finish_radius());
+}
+
+int mb64_objects_finish_koopa_the_quick_at_endpoint(struct Object *koopa) {
+    struct Waypoint *path = mb64_objects_koopa_the_quick_trajectory(koopa);
+    if (path == NULL || koopa->parentObj == NULL ||
+        koopa->oAction != KOOPA_THE_QUICK_ACT_RACE) {
+        return 0;
+    }
+    const f32 dx = koopa->parentObj->oPosX - koopa->oPosX;
+    const f32 dz = koopa->parentObj->oPosZ - koopa->oPosZ;
+    const f32 finishRadius = mb64_koopa_race_finish_radius();
+    if (dx * dx + dz * dz >= finishRadius * finishRadius) {
+        return 0;
+    }
+    s32 last = 0;
+    while (last + 1 < MB64_TRAJECTORY_WAYPOINTS &&
+           path[last + 1].flags != WAYPOINT_FLAGS_END) {
+        last++;
+    }
+    koopa->oPathedPrevWaypoint = &path[last];
+    koopa->oAction = KOOPA_THE_QUICK_ACT_DECELERATE;
+    koopa->parentObj->oKoopaRaceEndpointKoopaFinished = TRUE;
     return 1;
 }
 

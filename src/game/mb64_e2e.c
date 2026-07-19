@@ -652,6 +652,15 @@ static s32 sMb64E2eBowlingRetirementStagedSurvivors = 0;
 static s32 sMb64E2eBowlingRetirementLiveBefore = 0;
 static s32 sMb64E2eBowlingRetirementLiveAfter = 0;
 static s32 sMb64E2eBowlingRetirementControllersAfter = 0;
+static s32 sMb64E2eKoopaRaceMotionPassed = -1;
+static s32 sMb64E2eKoopaRaceMotionFrames = 0;
+static s32 sMb64E2eKoopaRaceMotionPathIndex = -1;
+static s32 sMb64E2eKoopaRaceMotionMaxPathIndex = -1;
+static s32 sMb64E2eKoopaRaceMotionEndPathIndex = -1;
+static s32 sMb64E2eKoopaRaceMotionAction = -1;
+static f32 sMb64E2eKoopaRaceMotionDistance = 0.0f;
+static Vec3f sMb64E2eKoopaRaceMotionStart = { 0.0f, 0.0f, 0.0f };
+static struct Object *sMb64E2eKoopaRaceMotionObject = NULL;
 static s32 sMb64E2eLifecycleResetPassed = -1;
 static s32 sMb64E2eLifecycleResetOwnedDescendants = 0;
 static s32 sMb64E2eLifecycleResetInactiveBeforeRespawn = 0;
@@ -4601,6 +4610,21 @@ void mb64_e2e_write_state(void) {
             (double)sMb64E2eCalescentBowlingFinalSpeed,
             (double)sMb64E2eCalescentBowlingDisplacement,
             (double)sMb64E2eCalescentBowlingDrop);
+    fprintf(fp,
+            "koopa_race_motion_passed %d\n"
+            "koopa_race_motion_frames %d\n"
+            "koopa_race_motion_path_index %d\n"
+            "koopa_race_motion_max_path_index %d\n"
+            "koopa_race_motion_end_path_index %d\n"
+            "koopa_race_motion_action %d\n"
+            "koopa_race_motion_distance %.3f\n",
+            sMb64E2eKoopaRaceMotionPassed,
+            sMb64E2eKoopaRaceMotionFrames,
+            sMb64E2eKoopaRaceMotionPathIndex,
+            sMb64E2eKoopaRaceMotionMaxPathIndex,
+            sMb64E2eKoopaRaceMotionEndPathIndex,
+            sMb64E2eKoopaRaceMotionAction,
+            (double)sMb64E2eKoopaRaceMotionDistance);
     fprintf(fp,
             "bowling_retirement_passed %d\n"
             "bowling_retirement_authored_controllers %d\n"
@@ -19550,6 +19574,108 @@ static bool mb64_e2e_focus_everything_bowling_ball_retirement(const char *target
     return true;
 }
 
+static bool mb64_e2e_focus_koopa_race_motion(const char *target) {
+    enum { MB64_E2E_KOOPA_RACE_TIMEOUT_FRAMES = 900 };
+    if (target == NULL || strcmp(target, "koopa_race_motion") != 0) {
+        return false;
+    }
+    if (sMb64E2eKoopaRaceMotionPassed >= 0) {
+        return true;
+    }
+
+    if (sMb64E2eKoopaRaceMotionFrames <= 0 ||
+        sMb64E2eKoopaRaceMotionObject == NULL ||
+        sMb64E2eKoopaRaceMotionObject->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+        const mb64_obj_t *source = mb64_e2e_find_focus_object(target);
+        if (source == NULL) {
+            sMb64E2eKoopaRaceMotionPassed = 0;
+            return true;
+        }
+        const f32 sourceX = mb64_e2e_grid_x(source->x) + MB64_E2E_TILE_HALF_SCALE;
+        const f32 sourceY = mb64_e2e_object_y(source->y);
+        const f32 sourceZ = mb64_e2e_grid_z(source->z) + MB64_E2E_TILE_HALF_SCALE;
+        struct Object *koopa = mb64_objects_find_nearest_authored_type(
+            MB64_OBJECT_TYPE_KOOPA_THE_QUICK, sourceX, sourceY, sourceZ);
+        struct Waypoint *path = mb64_objects_koopa_the_quick_trajectory(koopa);
+        if (koopa == NULL || path == NULL || !mb64_objects_start_koopa_the_quick_race(koopa)) {
+            sMb64E2eKoopaRaceMotionPassed = 0;
+            return true;
+        }
+        sMb64E2eKoopaRaceMotionEndPathIndex = 0;
+        while (sMb64E2eKoopaRaceMotionEndPathIndex + 1 < MB64_TRAJECTORY_LENGTH &&
+               path[sMb64E2eKoopaRaceMotionEndPathIndex + 1].flags != WAYPOINT_FLAGS_END) {
+            sMb64E2eKoopaRaceMotionEndPathIndex++;
+        }
+        sMb64E2eKoopaRaceMotionObject = koopa;
+        sMb64E2eKoopaRaceMotionFrames = 1;
+        sMb64E2eKoopaRaceMotionPassed = -1;
+        sMb64E2eKoopaRaceMotionPathIndex = 0;
+        sMb64E2eKoopaRaceMotionMaxPathIndex = 0;
+        sMb64E2eKoopaRaceMotionAction = koopa->oAction;
+        sMb64E2eKoopaRaceMotionDistance = 0.0f;
+        vec3f_copy(sMb64E2eKoopaRaceMotionStart, &koopa->oPosX);
+        koopa->oPrevAction = koopa->oAction;
+        koopa->oTimer = 51;
+        koopa->oDrawingDistance = 20000.0f;
+        koopa->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+        koopa->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        if (koopa->parentObj != NULL) {
+            koopa->parentObj->oKoopaRaceEndpointRaceBegun = TRUE;
+        }
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        printf("[MB64_E2E] Koopa race motion started path=%u end_index=%d pos=(%.1f,%.1f,%.1f)\n",
+               source->bparam, sMb64E2eKoopaRaceMotionEndPathIndex,
+               (double)koopa->oPosX, (double)koopa->oPosY, (double)koopa->oPosZ);
+        fflush(stdout);
+        return true;
+    }
+
+    struct Object *koopa = sMb64E2eKoopaRaceMotionObject;
+    sMb64E2eKoopaRaceMotionFrames++;
+    sMb64E2eKoopaRaceMotionPathIndex = mb64_objects_koopa_the_quick_trajectory_index(
+        koopa, koopa->oPathedPrevWaypoint);
+    if (sMb64E2eKoopaRaceMotionPathIndex > sMb64E2eKoopaRaceMotionMaxPathIndex) {
+        sMb64E2eKoopaRaceMotionMaxPathIndex = sMb64E2eKoopaRaceMotionPathIndex;
+    }
+    sMb64E2eKoopaRaceMotionAction = koopa->oAction;
+    const f32 dx = koopa->oPosX - sMb64E2eKoopaRaceMotionStart[0];
+    const f32 dz = koopa->oPosZ - sMb64E2eKoopaRaceMotionStart[2];
+    sMb64E2eKoopaRaceMotionDistance = sqrtf(dx * dx + dz * dz);
+
+    const bool finished = koopa->oAction >= KOOPA_THE_QUICK_ACT_DECELERATE;
+    if (finished || sMb64E2eKoopaRaceMotionFrames >= MB64_E2E_KOOPA_RACE_TIMEOUT_FRAMES) {
+        sMb64E2eKoopaRaceMotionPassed =
+            finished &&
+            sMb64E2eKoopaRaceMotionMaxPathIndex >= sMb64E2eKoopaRaceMotionEndPathIndex &&
+            sMb64E2eKoopaRaceMotionDistance >= MB64_TILE_SCALE_F;
+        vec3f_set(sMb64E2eFocusPoint, koopa->oPosX, koopa->oPosY + 180.0f, koopa->oPosZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 760.0f, 360.0f, 760.0f);
+        sMb64E2eFocusMarioActive = false;
+        sMb64E2eHideMarioForFocus = true;
+        sMb64E2eForceFocusCameraOffset = true;
+        sMb64E2eFocusActive = true;
+        sMb64E2eFocusMarioPlaced = true;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+        gOverrideFOV = 36.0f;
+        mb64_e2e_schedule_focus_ack(target, 12);
+        printf("[MB64_E2E] Koopa race motion passed=%d frames=%d path=%d max=%d end=%d action=%d timer=%d distance=%.1f pos=(%.1f,%.1f,%.1f) vel=(%.1f,%.1f) move=0x%x\n",
+               sMb64E2eKoopaRaceMotionPassed,
+               sMb64E2eKoopaRaceMotionFrames,
+               sMb64E2eKoopaRaceMotionPathIndex,
+               sMb64E2eKoopaRaceMotionMaxPathIndex,
+               sMb64E2eKoopaRaceMotionEndPathIndex,
+               sMb64E2eKoopaRaceMotionAction,
+               koopa->oTimer,
+               (double)sMb64E2eKoopaRaceMotionDistance,
+               (double)koopa->oPosX, (double)koopa->oPosY, (double)koopa->oPosZ,
+               (double)koopa->oForwardVel, (double)koopa->oVelY, koopa->oMoveFlags);
+        fflush(stdout);
+    }
+    return true;
+}
+
 static bool mb64_e2e_focus_everything_lifecycle_reset(const char *target) {
     enum { MB64_E2E_LIFECYCLE_DESCENDANT_COUNT = 3 };
     if (target == NULL || strcmp(target, "everything_lifecycle_reset") != 0) {
@@ -20396,6 +20522,9 @@ static void mb64_e2e_focus_object(void) {
     }
 
     if (mb64_e2e_focus_everything_bowling_ball_retirement(target)) {
+        return;
+    }
+    if (mb64_e2e_focus_koopa_race_motion(target)) {
         return;
     }
     if (mb64_e2e_focus_everything_lifecycle_reset(target)) {

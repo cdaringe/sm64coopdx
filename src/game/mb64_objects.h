@@ -136,6 +136,8 @@ int mb64_objects_is_spawned(const struct Object *obj);
 int mb64_objects_is_render_allowed(const struct Object *obj);
 int mb64_objects_configure_koopa_the_quick(struct Object *koopa);
 int mb64_objects_start_koopa_the_quick_race(struct Object *koopa);
+int mb64_objects_follow_koopa_the_quick_path(struct Object *koopa, int *handled);
+int mb64_objects_finish_koopa_the_quick_at_endpoint(struct Object *koopa);
 int mb64_objects_koopa_the_quick_reward_star_pos(struct Object *koopa, Vec3f out);
 int mb64_objects_configure_bowling_ball_spawner(struct Object *spawner);
 int mb64_objects_configure_bowling_ball_physics(struct Object *ball);

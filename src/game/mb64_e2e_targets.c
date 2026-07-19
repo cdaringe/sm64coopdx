@@ -127,9 +127,13 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     const mb64_obj_t *firstMotos = NULL;
     const mb64_obj_t *firstSnufit = NULL;
     const mb64_obj_t *firstBadge = NULL;
+    const mb64_obj_t *firstKoopaTheQuick = NULL;
 
     for (u32 i = 0; i < level->header.object_count; i++) {
         const mb64_obj_t *obj = &level->objects[i];
+        if (obj->type == MB64_OBJECT_TYPE_KOOPA_THE_QUICK && firstKoopaTheQuick == NULL) {
+            firstKoopaTheQuick = obj;
+        }
         if (obj->type == MB64_OBJECT_TYPE_BADGE && firstBadge == NULL) {
             firstBadge = obj;
         }
@@ -428,6 +432,7 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     if (target != NULL && strcmp(target, "yellow_coin") == 0) { return highYellowCoin != NULL ? highYellowCoin : firstYellowCoin; }
     if (target != NULL && strcmp(target, "red_coin") == 0) { return highRedCoin != NULL ? highRedCoin : firstRedCoin; }
     if (target != NULL && strcmp(target, "green_coin") == 0) { return firstGreenCoin; }
+    if (target != NULL && strcmp(target, "koopa_race_motion") == 0) { return firstKoopaTheQuick; }
     if (target != NULL && strcmp(target, "coin_formation") == 0) {
         return lowCoinFormation != NULL ? lowCoinFormation : firstCoinFormation;
     }

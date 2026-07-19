@@ -747,7 +747,12 @@ static void koopa_the_quick_act_race(void) {
         cur_obj_push_mario_away_from_cylinder(180.0f, 300.0f);
 
         struct Waypoint* lastPrevWaypoint = o->oPathedPrevWaypoint;
-        if (cur_obj_follow_path(0) == PATH_REACHED_END) {
+        s32 mb64PathHandled = FALSE;
+        s32 pathStatus = mb64_objects_follow_koopa_the_quick_path(o, &mb64PathHandled);
+        if (!mb64PathHandled) {
+            pathStatus = cur_obj_follow_path(0);
+        }
+        if (pathStatus == PATH_REACHED_END) {
             o->oAction = KOOPA_THE_QUICK_ACT_DECELERATE;
             if (sync_object_is_owned_locally(o->oSyncID)) { network_send_object(o); }
         } else {
@@ -949,8 +954,11 @@ static void koopa_the_quick_update(void) {
             o->parentObj->oKoopaRaceEndpointKoopaFinished = TRUE;
         }
     }
-
     cur_obj_move_standard(-78);
+    if (mb64_objects_finish_koopa_the_quick_at_endpoint(o) &&
+        sync_object_is_owned_locally(o->oSyncID)) {
+        network_send_object(o);
+    }
 }
 
 /**
