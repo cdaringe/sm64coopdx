@@ -70,6 +70,14 @@ class ExceptionReportRow:
 # for new fallbacks: unsupported objects must stay unsupported until an MB64
 # behavior/model path exists, and supported mismatches must be listed here.
 PARITY_EXCEPTIONS: dict[str, ExceptionSpec] = {
+    "OBJECT_TYPE_PLATFORM_TRACK": ExceptionSpec(
+        frozenset({"model"}),
+        "CoopDx binds Activated platforms through MB64_NATIVE_GEO so the "
+        "adapter can attach the exact checkerboard platform display list "
+        "exported from libmb64. The verifier therefore sees MODEL_NONE at "
+        "the macro boundary even though mb64_attach_native_geo installs "
+        "MODEL_CHECKERBOARD_PLATFORM's source visual explicitly.",
+    ),
     "OBJECT_TYPE_TREE": ExceptionSpec(
         frozenset({"billboard"}),
         "CoopDx uses MB64's tree model and bhvTree, but must not force the "

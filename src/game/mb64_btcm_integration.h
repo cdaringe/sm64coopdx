@@ -23,6 +23,7 @@ struct Mb64BtcmE2eProbe {
     u16 fins_flutter_speed;
     u8 squish_hurt_delta;
     u8 magnet_enabled;
+    u8 magnet_mana_unchanged;
 };
 void mb64_btcm_begin_level(const mb64_level_t *level, struct MarioState *m);
 void mb64_btcm_end_level(void);

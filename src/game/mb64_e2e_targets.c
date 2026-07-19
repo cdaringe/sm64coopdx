@@ -437,7 +437,8 @@ const mb64_obj_t *mb64_e2e_targets_find_focus_object(const mb64_level_t *level,
     if (target != NULL && strcmp(target, "calescent_platform_boxes") == 0) { return firstThrowableBox; }
     if (target != NULL &&
         (strcmp(target, "btcm_badge_hud") == 0 ||
-         strcmp(target, "btcm_badge_hud_full") == 0)) { return firstBadge; }
+         strcmp(target, "btcm_badge_hud_full") == 0 ||
+         strcmp(target, "btcm_badge_catalog") == 0)) { return firstBadge; }
     if (target != NULL &&
         (strcmp(target, "calescent_bowling_ball_motion") == 0 ||
          strcmp(target, "everything_bowling_ball_retirement") == 0 ||

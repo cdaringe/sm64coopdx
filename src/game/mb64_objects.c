@@ -84,6 +84,9 @@
 #include "actors/mb64_onoffbutton/geo_header.h"
 #include "actors/mb64_loopingp/geo_header.h"
 #include "actors/mb64_loopingp/collision_header.h"
+
+extern const Gfx mb64_checkerboard_platform_seg8_dl_0800D680[];
+extern const Collision mb64_checkerboard_platform_seg8_collision_platform[];
 #include "actors/mb64_rfbox/geo_header.h"
 #include "actors/mb64_woodplat/collision_header.h"
 #include "actors/mb64_conveyor/texscroll.inc.h"
@@ -410,6 +413,13 @@ static u16 sMb64HammerModel = MODEL_NONE;
 static struct Object *sMb64E2eBulletBillDisplay = NULL;
 static struct Object *sMb64E2eBulletBillCompare[4] = { NULL };
 static struct Object *sMb64E2eStaticCatalog[16] = { NULL };
+static struct Object *sMb64E2eBadgeCatalog[MB64_BTCM_BADGE_COUNT] = { NULL };
+
+enum {
+    MB64_BADGE_CATALOG_FACE_CAMERA_YAW = 0x2000,
+};
+
+static const f32 sMb64BadgeCatalogInvSqrtTwo = 0.70710678f;
 static struct Object *sMb64E2eBigChillBully = NULL;
 static struct Object *sMb64E2eBigBully = NULL;
 static struct Object *sMb64E2eConveyor = NULL;
@@ -486,7 +496,7 @@ static const struct Mb64ObjectAdapter sAdapters[MB64_OBJECT_TYPE_COUNT] = {
     [MB64_OBJECT_TYPE_BIG_CHILL_BULLY] = MB64_EXT_MODEL(E_MODEL_CHILL_BULLY, bhvBigChillBully, 0),
     [MB64_OBJECT_TYPE_WIGGLER] = MB64_EXT_MODEL(E_MODEL_WIGGLER_HEAD, bhvWigglerHead, 0),
     [MB64_OBJECT_TYPE_BOWSER] = MB64_EXT_MODEL(E_MODEL_BOWSER, bhvBowser, 0),
-    [MB64_OBJECT_TYPE_PLATFORM_TRACK] = MB64_EXT_MODEL(E_MODEL_CHECKERBOARD_PLATFORM, bhvPlatformOnTrack, 0),
+    [MB64_OBJECT_TYPE_PLATFORM_TRACK] = MB64_NATIVE_GEO(bhvPlatformOnTrack, 0),
     [MB64_OBJECT_TYPE_PLATFORM_LOOPING] = MB64_NATIVE_GEO(bhvMb64LoopingPlatform, MB64_OBJ_MAKER_SCALE),
     [MB64_OBJECT_TYPE_BOWLING_BALL] = MB64_EXT_MODEL(E_MODEL_BOWLING_BALL, bhvBobBowlingBallSpawner, 0),
     [MB64_OBJECT_TYPE_KOOPA_THE_QUICK] = MB64_EXT_MODEL(E_MODEL_KOOPA_WITH_SHELL, bhvKoopa, 0),
@@ -1785,6 +1795,8 @@ static void mb64_init_platform_trajectory(struct Object *obj, const mb64_obj_t *
     }
 
     u16 params = PLATFORM_ON_TRACK_TYPE_CHECKERED << 4;
+    obj->collisionData = segmented_to_virtual(
+        mb64_checkerboard_platform_seg8_collision_platform);
     if (src->type == MB64_OBJECT_TYPE_PLATFORM_LOOPING) {
         const mb64_looping_platform_config_t *config = mb64_looping_platform_config();
         if (config->returns_to_start) {
@@ -1818,10 +1830,17 @@ void bhv_mb64_looping_platform_init(void) {
 
 const Collision *mb64_objects_platform_on_track_collision(
     struct Object *obj, const Collision *fallback) {
-    if (obj == NULL || obj->oMb64AuthoredType != MB64_OBJECT_TYPE_PLATFORM_LOOPING) {
+    if (obj == NULL) {
         return fallback;
     }
-    return loopingp_collision;
+    switch (obj->oMb64AuthoredType) {
+        case MB64_OBJECT_TYPE_PLATFORM_TRACK:
+            return mb64_checkerboard_platform_seg8_collision_platform;
+        case MB64_OBJECT_TYPE_PLATFORM_LOOPING:
+            return loopingp_collision;
+        default:
+            return fallback;
+    }
 }
 
 int mb64_objects_platform_on_track_activate(struct Object *obj, f32 *forwardVel) {
@@ -1849,6 +1868,43 @@ int mb64_objects_platform_on_track_speed(struct Object *obj, f32 *forwardVel) {
 int mb64_objects_platform_on_track_preserve_uniform_scale(struct Object *obj) {
     return obj != NULL &&
         mb64_platform_preserves_uniform_scale((u8)obj->oMb64AuthoredType);
+}
+
+int mb64_objects_platform_on_track_uses_source_visual(struct Object *obj) {
+    if (obj == NULL) {
+        return false;
+    }
+    const Gfx *displayList = NULL;
+    switch (obj->oMb64AuthoredType) {
+        case MB64_OBJECT_TYPE_PLATFORM_TRACK:
+            displayList = mb64_checkerboard_platform_seg8_dl_0800D680;
+            break;
+        case MB64_OBJECT_TYPE_PLATFORM_LOOPING:
+            displayList = loopingp_blaster_001_mesh_layer_1;
+            break;
+        default:
+            return false;
+    }
+    return obj->header.gfx.sharedChild == (struct GraphNode *)
+        mb64_cached_display_list_node(displayList, LAYER_OPAQUE);
+}
+
+int mb64_objects_platform_on_track_uses_source_collision(struct Object *obj) {
+    if (obj == NULL) {
+        return false;
+    }
+    const Collision *expected = NULL;
+    switch (obj->oMb64AuthoredType) {
+        case MB64_OBJECT_TYPE_PLATFORM_TRACK:
+            expected = mb64_checkerboard_platform_seg8_collision_platform;
+            break;
+        case MB64_OBJECT_TYPE_PLATFORM_LOOPING:
+            expected = loopingp_collision;
+            break;
+        default:
+            return false;
+    }
+    return obj->collisionData == segmented_to_virtual(expected);
 }
 
 void mb64_objects_get_woodplat_moving_floor_diagnostics(
@@ -3846,6 +3902,14 @@ static void mb64_attach_native_geo(struct Object *obj, const mb64_obj_t *src, co
         case MB64_OBJECT_TYPE_PLATFORM_LOOPING:
             obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
                 loopingp_blaster_001_mesh_layer_1,
+                LAYER_OPAQUE);
+            obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
+            obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+            break;
+
+        case MB64_OBJECT_TYPE_PLATFORM_TRACK:
+            obj->header.gfx.sharedChild = (struct GraphNode *) mb64_cached_display_list_node(
+                mb64_checkerboard_platform_seg8_dl_0800D680,
                 LAYER_OPAQUE);
             obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE;
             obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
@@ -7398,6 +7462,9 @@ void mb64_objects_free(void) {
         for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eStaticCatalog); i++) {
             mb64_objects_unload_active(sMb64E2eStaticCatalog[i]);
         }
+        for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eBadgeCatalog); i++) {
+            mb64_objects_unload_active(sMb64E2eBadgeCatalog[i]);
+        }
         for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eBulletBillCompare); i++) {
             mb64_objects_unload_active(sMb64E2eBulletBillCompare[i]);
         }
@@ -7430,6 +7497,9 @@ void mb64_objects_free(void) {
     sMb64E2eGreenCoinFocus = NULL;
     for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eStaticCatalog); i++) {
         sMb64E2eStaticCatalog[i] = NULL;
+    }
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eBadgeCatalog); i++) {
+        sMb64E2eBadgeCatalog[i] = NULL;
     }
     for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eBulletBillCompare); i++) {
         sMb64E2eBulletBillCompare[i] = NULL;
@@ -9532,6 +9602,12 @@ void mb64_objects_restore_e2e_visibility(void) {
             sMb64E2eStaticCatalog[i]->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
         }
     }
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eBadgeCatalog); i++) {
+        if (sMb64E2eBadgeCatalog[i] != NULL &&
+            sMb64E2eBadgeCatalog[i]->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+            sMb64E2eBadgeCatalog[i]->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+        }
+    }
 }
 
 static bool mb64_e2e_catalog_contains(struct Object *candidate) {
@@ -9733,6 +9809,137 @@ u32 mb64_objects_stage_static_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing) 
            staged, (u32)ARRAY_COUNT(sCatalogTypes), (double)x, (double)y, (double)z, (double)spacing);
     fflush(stdout);
     return staged;
+}
+
+static bool mb64_e2e_badge_catalog_contains(struct Object *candidate) {
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eBadgeCatalog); i++) {
+        if (sMb64E2eBadgeCatalog[i] == candidate) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static void mb64_objects_set_e2e_badge_catalog_visibility(void) {
+    for (s32 list = 0; list < NUM_OBJ_LISTS; list++) {
+        struct ObjectNode *listHead = &gObjectLists[list];
+        struct Object *obj = (struct Object *)listHead->next;
+        while (obj != (struct Object *)listHead) {
+            if (obj->activeFlags != ACTIVE_FLAG_DEACTIVATED) {
+                if (mb64_e2e_badge_catalog_contains(obj)) {
+                    obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+                } else {
+                    obj->header.gfx.node.flags |= GRAPH_RENDER_INVISIBLE;
+                }
+            }
+            obj = (struct Object *)obj->header.next;
+        }
+    }
+}
+
+u32 mb64_objects_stage_badge_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing) {
+    const f32 catalogVisualScale = 0.5f;
+    const struct Mb64ObjectAdapter *adapter = &sAdapters[MB64_OBJECT_TYPE_BADGE];
+    if (gMarioObject == NULL || adapter->support != MB64_OBJECT_SPAWN ||
+        adapter->behavior == NULL) {
+        return 0;
+    }
+
+    mb64_obj_t src = { 0 };
+    src.type = MB64_OBJECT_TYPE_BADGE;
+    src.x = MB64_GRID_CENTRE;
+    src.y = 0;
+    src.z = MB64_GRID_CENTRE;
+    const u16 model = mb64_resolve_model(&src, adapter);
+    if (model == MODEL_ERROR_MODEL) {
+        return 0;
+    }
+
+    u32 staged = 0;
+    for (u32 badge = 0; badge < MB64_BTCM_BADGE_COUNT; badge++) {
+        struct Object *obj = sMb64E2eBadgeCatalog[badge];
+        if (obj == NULL || obj->activeFlags == ACTIVE_FLAG_DEACTIVATED) {
+            obj = spawn_object(gMarioObject, model, adapter->behavior);
+            sMb64E2eBadgeCatalog[badge] = obj;
+        }
+        if (obj == NULL) {
+            continue;
+        }
+
+        const s32 row = (s32)(badge / 5);
+        const s32 col = (s32)(badge % 5);
+        src.bparam = (u8)badge;
+        const f32 horizontal = ((f32)col - 2.0f) * spacing *
+            sMb64BadgeCatalogInvSqrtTwo;
+        obj->oPosX = x + horizontal;
+        obj->oPosY = y + (2.0f - (f32)row) * spacing + mb64_adapter_y_offset(adapter);
+        obj->oPosZ = z - horizontal;
+        obj->oHomeX = obj->oPosX;
+        obj->oHomeY = obj->oPosY;
+        obj->oHomeZ = obj->oPosZ;
+        obj->oAction = MB64_BADGE_ACT_WAIT;
+        /* Align the catalog with its diagonal proof camera. The billboard flag
+         * below keeps every medallion face-on as the focus camera settles. */
+        obj->oFaceAngleYaw = MB64_BADGE_CATALOG_FACE_CAMERA_YAW;
+        obj->oMoveAngleYaw = MB64_BADGE_CATALOG_FACE_CAMERA_YAW;
+        obj->oBehParams2ndByte = (u8)badge;
+        obj->oBehParams = badge << 16;
+        obj->oMb64AuthoredType = MB64_OBJECT_TYPE_BADGE;
+        obj->oMb64AuthoredImbue = MB64_IMBUE_NONE;
+        obj->oImbue = MB64_IMBUE_NONE;
+        obj->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+        obj->oDrawingDistance = 20000.0f;
+        obj_scale(obj, mb64_adapter_scale(adapter) * catalogVisualScale);
+        mb64_attach_native_geo(obj, &src, adapter);
+        vec3f_set(obj->header.gfx.pos, obj->oPosX, obj->oPosY, obj->oPosZ);
+        obj->header.gfx.angle[1] = obj->oFaceAngleYaw;
+        obj_update_gfx_pos_and_angle(obj);
+        obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE | GRAPH_RENDER_BILLBOARD;
+        obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        staged++;
+    }
+    mb64_objects_set_e2e_badge_catalog_visibility();
+    return staged;
+}
+
+u32 mb64_objects_badge_catalog_drawable_count(void) {
+    u32 drawable = 0;
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eBadgeCatalog); i++) {
+        const struct Object *obj = sMb64E2eBadgeCatalog[i];
+        drawable += obj != NULL && obj->activeFlags != ACTIVE_FLAG_DEACTIVATED &&
+            obj->header.gfx.sharedChild != NULL &&
+            (obj->header.gfx.node.flags & GRAPH_RENDER_ACTIVE) != 0 &&
+            (obj->header.gfx.node.flags & GRAPH_RENDER_INVISIBLE) == 0;
+    }
+    return drawable;
+}
+
+void mb64_objects_hold_badge_catalog_for_e2e(void) {
+    const f32 catalogVisualScale = 0.5f;
+    for (u32 i = 0; i < ARRAY_COUNT(sMb64E2eBadgeCatalog); i++) {
+        struct Object *obj = sMb64E2eBadgeCatalog[i];
+        if (obj == NULL) {
+            continue;
+        }
+        obj->activeFlags |= ACTIVE_FLAG_ACTIVE;
+        obj->activeFlags &= ~(ACTIVE_FLAG_FAR_AWAY | ACTIVE_FLAG_IN_DIFFERENT_ROOM);
+        obj->oFlags |= OBJ_FLAG_ACTIVE_FROM_AFAR;
+        obj->oDrawingDistance = 20000.0f;
+        /* Equipped badges normally enter the native collect/shrink action.
+         * Freeze only these E2E receipt objects at their authored wait pose;
+         * the ordinary level badges continue using the gameplay behavior. */
+        obj->oAction = MB64_BADGE_ACT_WAIT;
+        obj->oHomeY = obj->oPosY;
+        obj->oAngleVelYaw = 0;
+        obj->oFaceAngleYaw = MB64_BADGE_CATALOG_FACE_CAMERA_YAW;
+        obj->oMoveAngleYaw = MB64_BADGE_CATALOG_FACE_CAMERA_YAW;
+        obj_scale(obj, mb64_adapter_scale(&sAdapters[MB64_OBJECT_TYPE_BADGE]) *
+            catalogVisualScale);
+        obj->header.gfx.node.flags |= GRAPH_RENDER_ACTIVE | GRAPH_RENDER_BILLBOARD;
+        obj->header.gfx.node.flags &= ~GRAPH_RENDER_INVISIBLE;
+        obj_update_gfx_pos_and_angle(obj);
+    }
+    mb64_objects_set_e2e_badge_catalog_visibility();
 }
 
 static bool mb64_e2e_compare_contains(struct Object *candidate) {

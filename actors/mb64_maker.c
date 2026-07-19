@@ -104,6 +104,8 @@ Gfx *geo_set_color_env(s32 callContext, struct GraphNode *node, void *context);
 #include "mb64_blaster/collision.inc.c"
 #include "mb64_loopingp/model.inc.c"
 #include "mb64_loopingp/collision.inc.c"
+#include "mb64_checkerboard_platform/model.inc.c"
+#include "mb64_checkerboard_platform/collision.inc.c"
 #include "mb64_metalstar/model.inc.c"
 #include "mb64_tree/model.inc.c"
 

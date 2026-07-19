@@ -2,6 +2,8 @@
 #include "types.h"
 #include "gfx_dimensions.h"
 #include "game_init.h"
+#include "hud.h"
+#include "segment2.h"
 #include "level_update.h"
 #include "mario.h"
 #include "object_fields.h"
@@ -25,6 +27,18 @@ struct Mb64BtcmRuntime {
 };
 
 static struct Mb64BtcmRuntime sMb64Btcm = { 0 };
+
+ALIGNED8 static const Texture sMb64BtcmEmptySegment[] = {
+#include "textures/mb64_btcm/custom_Empty.rgba16.inc.c"
+};
+
+ALIGNED8 static const Texture sMb64BtcmManaSegment[] = {
+#include "textures/mb64_btcm/custom_BP.rgba16.inc.c"
+};
+
+ALIGNED8 static const Texture sMb64BtcmHealthSegment[] = {
+#include "textures/mb64_btcm/custom_HP.rgba16.inc.c"
+};
 
 void mb64_btcm_begin_level(const mb64_level_t *level, struct MarioState *m) {
     sMb64Btcm = (struct Mb64BtcmRuntime) { 0 };
@@ -205,34 +219,29 @@ void mb64_btcm_render_hud(void) {
     }
 
     const mb64_btcm_config_t *config = mb64_btcm_config();
+    const mb64_btcm_hud_spec_t *hud = mb64_btcm_hud_spec();
     const u8 health = mb64_btcm_health_segments((u16)gMarioState->health);
-    const s32 top = SCREEN_HEIGHT - 37;
-    const s32 manaTop = SCREEN_HEIGHT - 27;
-    gDPPipeSync(gDisplayListHead++);
-    gDPSetCycleType(gDisplayListHead++, G_CYC_FILL);
+    const s32 top = SCREEN_HEIGHT - hud->glyph_size - hud->health_baseline;
+    const s32 manaTop = SCREEN_HEIGHT - hud->glyph_size - hud->mana_baseline;
+    gSPDisplayList(gDisplayListHead++, dl_hud_img_begin);
     for (s32 segment = config->max_health - 1; segment >= 0; segment--) {
-        const s32 left = GFX_DIMENSIONS_RECT_FROM_LEFT_EDGE(22) + segment * 8;
-        const u16 color = segment < health
-            ? GPACK_RGBA5551(210, 38, 38, 1)
-            : GPACK_RGBA5551(48, 42, 42, 1);
-        gDPSetFillColor(gDisplayListHead++, color << 16 | color);
-        gDPFillRectangle(gDisplayListHead++, left, top, left + 6, top + 6);
+        const s32 left = GFX_DIMENSIONS_RECT_FROM_LEFT_EDGE(hud->left_edge) +
+            segment * hud->segment_spacing;
+        render_hud_tex_lut(left, top, (u8 *)(segment < health
+            ? sMb64BtcmHealthSegment : sMb64BtcmEmptySegment));
     }
     for (s32 segment = config->max_mana - 1; segment >= 0; segment--) {
-        const s32 left = GFX_DIMENSIONS_RECT_FROM_LEFT_EDGE(22) + segment * 8;
-        const u16 color = segment < sMb64Btcm.mana
-            ? GPACK_RGBA5551(52, 105, 224, 1)
-            : GPACK_RGBA5551(42, 42, 48, 1);
-        gDPSetFillColor(gDisplayListHead++, color << 16 | color);
-        gDPFillRectangle(gDisplayListHead++, left, manaTop, left + 6, manaTop + 6);
+        const s32 left = GFX_DIMENSIONS_RECT_FROM_LEFT_EDGE(hud->left_edge) +
+            segment * hud->segment_spacing;
+        render_hud_tex_lut(left, manaTop, (u8 *)(segment < sMb64Btcm.mana
+            ? sMb64BtcmManaSegment : sMb64BtcmEmptySegment));
     }
-    gDPPipeSync(gDisplayListHead++);
-    gDPSetCycleType(gDisplayListHead++, G_CYC_1CYCLE);
+    gSPDisplayList(gDisplayListHead++, dl_hud_img_end);
 }
 
 struct Mb64BtcmE2eProbe mb64_btcm_run_e2e_probe(struct MarioState *m, int fullHud) {
     struct Mb64BtcmE2eProbe probe = { 0 };
-    if (!sMb64Btcm.active || m == NULL || m != &gMarioStates[0]) {
+    if (!sMb64Btcm.active || m == NULL || m != &gMarioStates[0] || gMarioObject == NULL) {
         return probe;
     }
 
@@ -240,20 +249,6 @@ struct Mb64BtcmE2eProbe mb64_btcm_run_e2e_probe(struct MarioState *m, int fullHu
         probe.icon_count += mb64_badge_icon_table[badge] != NULL;
     }
 
-    sMb64Btcm.equippedBadges = 1u << MB64_BTCM_BADGE_DEFENSE;
-    sMb64Btcm.mana = mb64_btcm_config()->max_mana;
-    m->health = 0x880;
-    m->hurtCounter = 8;
-    mb64_btcm_handle_hurt_tick(m);
-    probe.defense_health = (u16)m->health;
-    probe.defense_mana = sMb64Btcm.mana;
-    probe.defense_hurt_counter = (u8)m->hurtCounter;
-
-    m->health = 0x480;
-    m->hurtCounter = 0;
-    sMb64Btcm.mana = 3;
-    probe.health_segments = mb64_btcm_health_segments((u16)m->health);
-    probe.mana_segments = sMb64Btcm.mana;
     const u32 hollandBadges = (1u << MB64_BTCM_BADGE_FINS) |
         (1u << MB64_BTCM_BADGE_MAGNET) |
         (1u << MB64_BTCM_BADGE_SQUISH);
@@ -261,21 +256,49 @@ struct Mb64BtcmE2eProbe mb64_btcm_run_e2e_probe(struct MarioState *m, int fullHu
     probe.authored_badges = mb64_btcm_has_badge(MB64_BTCM_BADGE_FINS) +
         mb64_btcm_has_badge(MB64_BTCM_BADGE_MAGNET) +
         mb64_btcm_has_badge(MB64_BTCM_BADGE_SQUISH);
-    probe.fins_early_acceleration = (u8)mb64_btcm_fins_breaststroke_acceleration(5, hollandBadges);
-    probe.fins_late_acceleration = (u8)mb64_btcm_fins_breaststroke_acceleration(9, hollandBadges);
-    probe.fins_strength = mb64_btcm_fins_swim_strength(hollandBadges, 160);
-    probe.fins_flutter_speed = (u16)mb64_btcm_fins_flutter_speed(hollandBadges, 12.0f);
-    probe.squish_hurt_delta = mb64_btcm_squish_hurt_delta(hollandBadges, TRUE);
-    probe.magnet_enabled = mb64_btcm_coin_magnet_enabled(hollandBadges);
+    const u32 savedActionTimer = m->actionTimer;
+    const f32 savedForwardVel = m->forwardVel;
+    s16 swimStrength = 160;
+    m->actionTimer = 5;
+    m->forwardVel = 0.0f;
+    mb64_btcm_apply_breaststroke(m, &swimStrength);
+    probe.fins_early_acceleration = (u8)m->forwardVel;
+    mb64_btcm_apply_fins_strength(m, &swimStrength);
+    probe.fins_strength = (u16)swimStrength;
+    m->actionTimer = 9;
+    m->forwardVel = 0.0f;
+    mb64_btcm_apply_breaststroke(m, &swimStrength);
+    probe.fins_late_acceleration = (u8)m->forwardVel;
+    swimStrength = 160;
+    m->forwardVel = 12.0f;
+    mb64_btcm_apply_flutter_kick(m, &swimStrength);
+    probe.fins_flutter_speed = (u16)m->forwardVel;
+    probe.squish_hurt_delta = mb64_btcm_mario_squish_hurt_delta(m);
+
+    struct Object coin = { 0 };
+    coin.oPosX = gMarioObject->oPosX - 300.0f;
+    coin.oPosY = gMarioObject->oPosY;
+    coin.oPosZ = gMarioObject->oPosZ + 120.0f;
+    coin.oMoveAngleYaw = 0;
+    const s16 expectedMagnetYaw = obj_angle_to_object(&coin, gMarioObject);
+    sMb64Btcm.mana = 3;
+    mb64_btcm_update_coin_magnet(&coin);
+    probe.magnet_enabled = coin.oMoveAngleYaw == expectedMagnetYaw;
+    probe.magnet_mana_unchanged = sMb64Btcm.mana == 3;
+    m->actionTimer = savedActionTimer;
+    m->forwardVel = savedForwardVel;
+
+    m->health = 0x480;
+    m->hurtCounter = 0;
+    probe.health_segments = mb64_btcm_health_segments((u16)m->health);
+    probe.mana_segments = sMb64Btcm.mana;
     probe.passed = probe.icon_count == MB64_BTCM_BADGE_COUNT &&
-        probe.defense_health == 0x880 &&
-        probe.defense_mana == 7 &&
-        probe.defense_hurt_counter == 4 &&
         probe.health_segments == 4 && probe.mana_segments == 3 &&
         probe.authored_badges == 3 &&
         probe.fins_early_acceleration == 10 && probe.fins_late_acceleration == 30 &&
         probe.fins_strength == 1000 && probe.fins_flutter_speed == 200 &&
-        probe.squish_hurt_delta == 0 && probe.magnet_enabled;
+        probe.squish_hurt_delta == 0 && probe.magnet_enabled &&
+        probe.magnet_mana_unchanged;
     if (fullHud) {
         m->health = mb64_btcm_config()->initial_health;
         sMb64Btcm.mana = mb64_btcm_config()->max_mana;

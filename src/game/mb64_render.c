@@ -58,6 +58,13 @@ extern Gfx mat_maker_MakerMCWater[];
 extern Gfx mat_maker_MakerMCLava[];
 extern Gfx mat_maker_MakerMCFlowingLava[];
 
+/* libmb64's source renderer uses RM_TEX_EDGE_DECAL for top-material side
+ * rims. CoopDx's older GBI header does not name that custom mode, so keep the
+ * exact MB64 bit recipe inside this compatibility adapter. */
+#define MB64_RM_TEX_EDGE_DECAL(clk) \
+    (AA_EN | Z_CMP | IM_RD | CVG_DST_WRAP | ZMODE_DEC | CVG_X_ALPHA | \
+     ALPHA_CVG_SEL | GBL_c##clk(G_BL_CLR_IN, G_BL_A_IN, G_BL_CLR_MEM, G_BL_A_MEM))
+
 /* ── Coordinate constants ─────────────────────────────────────────────── */
 
 /* Vertex color for textured MB64 faces. CoopDx material display lists own the
@@ -1408,7 +1415,11 @@ static int mb64_render_emit_solid_face(struct Mb64RenderBuildContext *ctx,
             return 0;
         }
         gDPPipeSync(layer->dl++);
-        gDPSetRenderMode(layer->dl++, G_RM_AA_ZB_OPA_DECAL, G_RM_AA_ZB_OPA_DECAL2);
+        /* Match MB64's MAT_DECAL pass: the side-rim textures are cutouts whose
+         * transparent texels must reveal the authored wall material below.
+         * OPA_DECAL ignores that coverage and paints the transparent palette
+         * region across the whole wall (for grass, as a dark-green panel). */
+        gDPSetRenderMode(layer->dl++, MB64_RM_TEX_EDGE_DECAL(1), MB64_RM_TEX_EDGE_DECAL(2));
         gSPDisplayList(layer->dl++, topSide.setup);
         mb64_mesh_face_t topSideFace = *face;
         memcpy(topSideFace.tc, face->top_side_tc, sizeof(topSideFace.tc));

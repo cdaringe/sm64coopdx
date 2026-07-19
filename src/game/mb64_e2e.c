@@ -40,6 +40,7 @@
 #include "audio/external.h"
 #include "libc/stdlib.h"
 #include "mb64.h"
+#include "mb64_object_catalog.h"
 #include "mb64_object_types.h"
 #include "mb64_tile_types.h"
 #include "mb64_integration.h"
@@ -625,6 +626,8 @@ static s32 sMb64E2eCalescentBullyDeathInactive = 0;
 static s32 sMb64E2eCalescentBowlingPassed = -1;
 static struct Mb64BtcmE2eProbe sMb64E2eBtcmProbe = { 0 };
 static s32 sMb64E2eBtcmBadgeDrawable = 0;
+static s32 sMb64E2eBtcmBadgeCatalogStaged = 0;
+static s32 sMb64E2eBtcmBadgeCatalogDrawable = 0;
 static s32 sMb64E2eCalescentBowlingAuthored = 0;
 static s32 sMb64E2eCalescentBowlingControllerHidden = 0;
 static s32 sMb64E2eCalescentBowlingPathIndex = -1;
@@ -4743,7 +4746,9 @@ void mb64_e2e_write_state(void) {
             "focus_path_platform_scale_x %.3f\n"
             "focus_path_platform_scale_y %.3f\n"
             "focus_path_platform_scale_z %.3f\n"
-            "focus_path_platform_uniform_scale %d\n",
+            "focus_path_platform_uniform_scale %d\n"
+            "focus_path_platform_source_visual %d\n"
+            "focus_path_platform_source_collision %d\n",
             pathPlatformLive,
             pathPlatformLive ? (double)sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[0] : -1.0,
             pathPlatformLive ? (double)sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[1] : -1.0,
@@ -4752,7 +4757,11 @@ void mb64_e2e_write_state(void) {
                 fabsf(sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[0] -
                       sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[1]) < 0.001f &&
                 fabsf(sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[1] -
-                      sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[2]) < 0.001f);
+                      sMb64E2eFocusLivePathPlatformObject->header.gfx.scale[2]) < 0.001f,
+            pathPlatformLive && mb64_objects_platform_on_track_uses_source_visual(
+                sMb64E2eFocusLivePathPlatformObject),
+            pathPlatformLive && mb64_objects_platform_on_track_uses_source_collision(
+                sMb64E2eFocusLivePathPlatformObject));
     s32 authoredMovingWoodplats = 0;
     if (gMb64Level != NULL) {
         for (u32 i = 0; i < gMb64Level->header.object_count; i++) {
@@ -4803,7 +4812,10 @@ void mb64_e2e_write_state(void) {
             "btcm_fins_strength %u\n"
             "btcm_fins_flutter_speed %u\n"
             "btcm_squish_hurt_delta %u\n"
-            "btcm_magnet_enabled %u\n",
+            "btcm_magnet_enabled %u\n"
+            "btcm_magnet_mana_unchanged %u\n"
+            "btcm_badge_catalog_staged %d\n"
+            "btcm_badge_catalog_drawable %d\n",
             sMb64E2eBtcmProbe.passed,
             sMb64E2eBtcmBadgeDrawable,
             sMb64E2eBtcmProbe.icon_count,
@@ -4818,7 +4830,10 @@ void mb64_e2e_write_state(void) {
             sMb64E2eBtcmProbe.fins_strength,
             sMb64E2eBtcmProbe.fins_flutter_speed,
             sMb64E2eBtcmProbe.squish_hurt_delta,
-            sMb64E2eBtcmProbe.magnet_enabled);
+            sMb64E2eBtcmProbe.magnet_enabled,
+            sMb64E2eBtcmProbe.magnet_mana_unchanged,
+            sMb64E2eBtcmBadgeCatalogStaged,
+            sMb64E2eBtcmBadgeCatalogDrawable);
     fclose(fp);
     sMb64E2eForceStateWrite = false;
 }
@@ -7842,6 +7857,9 @@ static void mb64_e2e_spin_camera(void) {
     if (sMb64E2eFocusActive) {
         mb64_e2e_clear_transition();
         mb64_e2e_hold_focused_timed_box();
+        if (mb64_e2e_target_matches(sMb64E2eActiveTarget, "btcm_badge_catalog")) {
+            mb64_objects_hold_badge_catalog_for_e2e();
+        }
     }
 
     if (sMb64E2eFocusActive &&
@@ -19115,6 +19133,46 @@ static bool mb64_e2e_focus_btcm_badge_hud(const char *target) {
     return true;
 }
 
+static bool mb64_e2e_focus_btcm_badge_catalog(const char *target) {
+    if (target == NULL || strcmp(target, "btcm_badge_catalog") != 0) {
+        return false;
+    }
+
+    const mb64_obj_t *source = mb64_e2e_find_focus_object(target);
+    if (source == NULL || !mb64_btcm_is_active()) {
+        sMb64E2eBtcmProbe = (struct Mb64BtcmE2eProbe) { 0 };
+        sMb64E2eBtcmBadgeCatalogStaged = 0;
+        sMb64E2eBtcmBadgeCatalogDrawable = 0;
+        return true;
+    }
+
+    const f32 x = mb64_e2e_grid_x(source->x) + MB64_E2E_TILE_HALF_SCALE;
+    const f32 y = mb64_e2e_object_y(source->y);
+    const f32 z = mb64_e2e_grid_z(source->z) + MB64_E2E_TILE_HALF_SCALE;
+    const mb64_object_spec_t *badgeSpec =
+        mb64_object_catalog_get(MB64_OBJECT_TYPE_BADGE);
+    const f32 catalogY = y + 6000.0f;
+    const f32 focusY = catalogY + (badgeSpec != NULL ? badgeSpec->y_offset : 0.0f);
+    sMb64E2eBtcmBadgeCatalogStaged = mb64_objects_stage_badge_catalog_for_e2e(
+        x, catalogY, z, 160.0f);
+    sMb64E2eBtcmBadgeCatalogDrawable = mb64_objects_badge_catalog_drawable_count();
+    sMb64E2eBtcmProbe = mb64_btcm_run_e2e_probe(gMarioState, false);
+    sMb64E2eBtcmProbe.passed = sMb64E2eBtcmProbe.passed &&
+        sMb64E2eBtcmBadgeCatalogStaged == MB64_BTCM_BADGE_COUNT &&
+        sMb64E2eBtcmBadgeCatalogDrawable == MB64_BTCM_BADGE_COUNT;
+    vec3f_set(sMb64E2eFocusMarioPoint, x, focusY, z + 300.0f);
+    mb64_e2e_place_mario(sMb64E2eFocusMarioPoint);
+    mb64_e2e_begin_enemy_focus(target, x, focusY, z, 1400.0f, 0.0f, 1400.0f);
+    gOverrideFOV = 35.0f;
+    printf("[MB64_E2E] BTCM badge catalog passed=%u staged=%d drawable=%d icons=%u focus=(%.1f,%.1f,%.1f)\n",
+           sMb64E2eBtcmProbe.passed,
+           sMb64E2eBtcmBadgeCatalogStaged,
+           sMb64E2eBtcmBadgeCatalogDrawable,
+           sMb64E2eBtcmProbe.icon_count,
+           (double)x, (double)focusY, (double)z);
+    return true;
+}
+
 static void mb64_e2e_stage_wiggler_side_profile(struct Object *wiggler, bool defeat) {
     if (wiggler == NULL || wiggler->oWigglerSegments == NULL) {
         return;
@@ -20333,6 +20391,10 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
 
+    if (mb64_e2e_focus_btcm_badge_catalog(target)) {
+        return;
+    }
+
     if (mb64_e2e_focus_everything_bowling_ball_retirement(target)) {
         return;
     }
@@ -20509,6 +20571,46 @@ static void mb64_e2e_focus_object(void) {
         mb64_e2e_ack_focus(target);
         printf("[MB64_E2E] focused isolated animated boundary lava y=%.1f camera=(1100,900,1400)\n",
                (double)lavaY);
+        return;
+    }
+
+    if (target != NULL && strcmp(target, "everything_top_side") == 0) {
+        /* Issue #111 supplied this exact gameplay pose. Keep its Mario and
+         * camera coordinates authoritative so the regression proof cannot
+         * drift to an easier, unrelated grass block. */
+        Vec3f issueMario = { 616.597f, -8192.000f, -2088.689f };
+        Vec3f issueCameraFocus = { 616.597f, -8067.000f, -2088.689f };
+        Vec3f issueCameraOffset = { 0.000f, 325.000f, -1400.000f };
+        const mb64_tile_t *tile = mb64_e2e_find_focus_tile(target);
+        vec3f_copy(sMb64E2eFocusMarioPoint, issueMario);
+        mb64_e2e_place_mario(sMb64E2eFocusMarioPoint);
+        gMarioState->faceAngle[0] = 0;
+        gMarioState->faceAngle[1] = 41;
+        gMarioState->faceAngle[2] = 0;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.angle[0] = 0;
+            gMarioObject->header.gfx.angle[1] = 41;
+            gMarioObject->header.gfx.angle[2] = 0;
+        }
+        vec3f_copy(sMb64E2eFocusPoint, issueCameraFocus);
+        vec3f_copy(sMb64E2eFocusCameraOffset, issueCameraOffset);
+        sMb64E2eForceFocusCameraOffset = true;
+        sMb64E2eFocusMarioActive = true;
+        sMb64E2eHideMarioForFocus = false;
+        gOverrideFOV = 30.0f;
+        mb64_e2e_set_focus_tile(tile);
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused exact issue111 pose mario=(%.3f,%.3f,%.3f) camera=(%.3f,%.3f,%.3f)->(%.3f,%.3f,%.3f) tile=(%u,%u,%u)\n",
+               (double)issueMario[0], (double)issueMario[1], (double)issueMario[2],
+               (double)(issueCameraFocus[0] + issueCameraOffset[0]),
+               (double)(issueCameraFocus[1] + issueCameraOffset[1]),
+               (double)(issueCameraFocus[2] + issueCameraOffset[2]),
+               (double)issueCameraFocus[0], (double)issueCameraFocus[1],
+               (double)issueCameraFocus[2],
+               tile != NULL ? tile->x : 0, tile != NULL ? tile->y : 0,
+               tile != NULL ? tile->z : 0);
         return;
     }
 

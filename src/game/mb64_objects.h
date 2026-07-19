@@ -105,6 +105,8 @@ const Collision *mb64_objects_platform_on_track_collision(
 int mb64_objects_platform_on_track_activate(struct Object *obj, f32 *forwardVel);
 int mb64_objects_platform_on_track_speed(struct Object *obj, f32 *forwardVel);
 int mb64_objects_platform_on_track_preserve_uniform_scale(struct Object *obj);
+int mb64_objects_platform_on_track_uses_source_visual(struct Object *obj);
+int mb64_objects_platform_on_track_uses_source_collision(struct Object *obj);
 int mb64_objects_bowling_ball_should_retire(struct Object *ball,
                                             int pathReachedEnd,
                                             int hitWall);
@@ -208,6 +210,9 @@ struct Object *mb64_objects_stage_exclamation_box_for_e2e(u8 bparam, f32 x, f32 
 int mb64_objects_e2e_force_exclamation_box_content_spawn(struct Object *box);
 struct Object *mb64_objects_stage_green_coin_for_e2e(f32 x, f32 y, f32 z, s16 yaw);
 u32 mb64_objects_stage_static_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing);
+u32 mb64_objects_stage_badge_catalog_for_e2e(f32 x, f32 y, f32 z, f32 spacing);
+u32 mb64_objects_badge_catalog_drawable_count(void);
+void mb64_objects_hold_badge_catalog_for_e2e(void);
 u32 mb64_objects_fire_spitter_flame_model(struct Object *spitter, u32 fallbackModel);
 void mb64_objects_force_blue_coin_visual_for_e2e(struct Object *coin);
 void mb64_objects_force_yellow_coin_visual_for_e2e(struct Object *coin);
