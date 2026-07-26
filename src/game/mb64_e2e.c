@@ -20090,6 +20090,7 @@ static bool mb64_e2e_focus_calescent_bully_recovery(const char *target) {
         mb64_e2e_count_live_behavior(bhvSpawnedStar) +
         mb64_e2e_count_live_behavior(bhvStarSpawnCoordinates);
     sMb64E2eCalescentBullyDeathStarDelta = starsAfter - starsBefore;
+    mb64_e2e_probe_calescent_bully_ledge_drop();
     sMb64E2eCalescentBullyRecoveryPassed =
         floor != NULL && source->imbue == MB64_IMBUE_NONE &&
         sMb64E2eCalescentBullyAuthoredStars == 7 &&
@@ -20106,6 +20107,11 @@ static bool mb64_e2e_focus_calescent_bully_recovery(const char *target) {
         sMb64E2eCalescentBullyDisplacement > 200.0f &&
         sMb64E2eCalescentBullyDeathStarDelta == 0 &&
         sMb64E2eCalescentBullyDeathInactive == 1 &&
+        sMb64E2eCalescentBullyEdgeFound == 1 &&
+        sMb64E2eCalescentBullyEdgeLeftGround == 1 &&
+        sMb64E2eCalescentBullyEdgeDeathInactive == 1 &&
+        sMb64E2eCalescentBullyEdgeDrop > MB64_E2E_TILE_SCALE &&
+        sMb64E2eCalescentBullyEdgeDisplacement > MB64_E2E_TILE_HALF_SCALE &&
         sMb64E2eCalescentBullyEnteredKnockback &&
         sMb64E2eCalescentBullyExitedKnockback &&
         bully->oAction == BULLY_ACT_CHASE_MARIO &&
@@ -20119,7 +20125,7 @@ static bool mb64_e2e_focus_calescent_bully_recovery(const char *target) {
     mb64_objects_set_e2e_visibility(bully);
     mb64_e2e_begin_enemy_focus(target, bully->oPosX, bully->oPosY + 130.0f, bully->oPosZ,
                                620.0f, 300.0f, 780.0f);
-    printf("[MB64_E2E] Calescent bully parity passed=%d stars=%d imbue=%d scale=%.2f hitbox=%.1fx%.1f hurtbox=%.1fx%.1f overlap=%d/%d interact=%d speed=%.3f/%.3f rejected=%.3f displacement=%.1f deathStarDelta=%d deathInactive=%d entered=%d exited=%d action=%d counter=%d maxCounter=%d finalSpeed=%.2f anim=%d source=(%u,%u,%u)\n",
+    printf("[MB64_E2E] Calescent bully parity passed=%d stars=%d imbue=%d scale=%.2f hitbox=%.1fx%.1f hurtbox=%.1fx%.1f overlap=%d/%d interact=%d speed=%.3f/%.3f rejected=%.3f displacement=%.1f deathStarDelta=%d deathInactive=%d edge=%d left=%d edgeInactive=%d edgeDrop=%.1f edgeDisplacement=%.1f entered=%d exited=%d action=%d counter=%d maxCounter=%d finalSpeed=%.2f anim=%d source=(%u,%u,%u)\n",
            sMb64E2eCalescentBullyRecoveryPassed,
            sMb64E2eCalescentBullyAuthoredStars,
            sMb64E2eCalescentBullySourceImbue,
@@ -20137,6 +20143,11 @@ static bool mb64_e2e_focus_calescent_bully_recovery(const char *target) {
            (double)sMb64E2eCalescentBullyDisplacement,
            sMb64E2eCalescentBullyDeathStarDelta,
            sMb64E2eCalescentBullyDeathInactive,
+           sMb64E2eCalescentBullyEdgeFound,
+           sMb64E2eCalescentBullyEdgeLeftGround,
+           sMb64E2eCalescentBullyEdgeDeathInactive,
+           (double)sMb64E2eCalescentBullyEdgeDrop,
+           (double)sMb64E2eCalescentBullyEdgeDisplacement,
            sMb64E2eCalescentBullyEnteredKnockback,
            sMb64E2eCalescentBullyExitedKnockback,
            sMb64E2eCalescentBullyFinalAction,
