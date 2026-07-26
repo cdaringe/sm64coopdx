@@ -19897,7 +19897,8 @@ static bool mb64_e2e_find_exposed_bully_ledge(
             const f32 outsideFloorY = find_floor(
                 outsideX, centerFloorY + MB64_E2E_TILE_SCALE,
                 outsideZ, &outsideFloor);
-            if (outsideFloor != NULL &&
+            if (outsideFloor == NULL ||
+                outsideFloor->type != SURFACE_DEATH_PLANE ||
                 outsideFloorY >= centerFloorY - minimumExposedDrop) {
                 continue;
             }
@@ -19920,7 +19921,7 @@ static bool mb64_e2e_find_exposed_bully_ledge(
 
 static void mb64_e2e_probe_calescent_bully_ledge_drop(void) {
     enum {
-        MB64_E2E_BULLY_LEDGE_MAX_FRAMES = 240,
+        MB64_E2E_BULLY_LEDGE_MAX_FRAMES = 180,
     };
     Vec3f start;
     s16 yaw = 0;
