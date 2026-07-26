@@ -8187,6 +8187,9 @@ int mb64_objects_step_authored_bully(struct Object *obj) {
     const mb64_bully_variant_t *variant = mb64_bully_variant_for_type((u8)obj->oMb64AuthoredType);
     const mb64_bully_movement_config_t *config = mb64_bully_movement_config(variant->size_param);
     const bool wasMidair = obj->oPosY > obj->oFloorHeight + config->midair_floor_delta;
+    const f32 stepStartX = obj->oPosX;
+    const f32 stepStartZ = obj->oPosZ;
+    const f32 stepStartFloor = obj->oFloorHeight;
 
     if (obj->oAction == BULLY_ACT_BACK_UP && mb64_bully_back_up_should_end(obj->oTimer)) {
         obj->oMoveAngleYaw = obj->oFaceAngleYaw;
@@ -8200,6 +8203,35 @@ int mb64_objects_step_authored_bully(struct Object *obj) {
         ? (s16)config->knockback_steep_slope_degrees
         : (s16)config->steep_slope_degrees;
     cur_obj_move_standard(steepSlopeDegrees);
+
+    if (obj->oAction == BULLY_ACT_KNOCKBACK &&
+        config->knockback_allows_ledge_drop &&
+        !wasMidair) {
+        const f32 intendedX = stepStartX + obj->oVelX;
+        const f32 intendedZ = stepStartZ + obj->oVelZ;
+        struct Surface *intendedFloor = NULL;
+        const f32 intendedFloorY = find_floor(
+            intendedX,
+            obj->oPosY + config->wall_hitbox_radius,
+            intendedZ,
+            &intendedFloor);
+        const f32 intendedDistance = sqrtf(
+            sqr(obj->oVelX) + sqr(obj->oVelZ));
+        const f32 actualDistance = sqrtf(
+            sqr(obj->oPosX - stepStartX) + sqr(obj->oPosZ - stepStartZ));
+        const bool exposedDrop =
+            intendedFloor == NULL ||
+            intendedFloorY < stepStartFloor - config->wall_hitbox_radius;
+
+        if (exposedDrop && intendedDistance > 0.01f &&
+            actualDistance < intendedDistance * 0.5f) {
+            obj->oPosX = intendedX;
+            obj->oPosZ = intendedZ;
+            cur_obj_update_floor();
+            obj->oMoveFlags &= ~(OBJ_MOVE_MASK_ON_GROUND | OBJ_MOVE_HIT_EDGE);
+            obj->oMoveFlags |= OBJ_MOVE_LEFT_GROUND | OBJ_MOVE_IN_AIR;
+        }
+    }
 
     if ((obj->oMoveFlags & (OBJ_MOVE_HIT_EDGE | OBJ_MOVE_HIT_WALL)) &&
         obj->oAction != BULLY_ACT_KNOCKBACK &&

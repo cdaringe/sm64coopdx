@@ -623,6 +623,11 @@ static f32 sMb64E2eCalescentBullyScaledSpeed = 0.0f;
 static f32 sMb64E2eCalescentBullyDisplacement = 0.0f;
 static s32 sMb64E2eCalescentBullyDeathStarDelta = -1;
 static s32 sMb64E2eCalescentBullyDeathInactive = 0;
+static s32 sMb64E2eCalescentBullyEdgeFound = 0;
+static s32 sMb64E2eCalescentBullyEdgeLeftGround = 0;
+static s32 sMb64E2eCalescentBullyEdgeDeathInactive = 0;
+static f32 sMb64E2eCalescentBullyEdgeDrop = 0.0f;
+static f32 sMb64E2eCalescentBullyEdgeDisplacement = 0.0f;
 static s32 sMb64E2eCalescentBowlingPassed = -1;
 static struct Mb64BtcmE2eProbe sMb64E2eBtcmProbe = { 0 };
 static s32 sMb64E2eBtcmBadgeDrawable = 0;
@@ -4690,6 +4695,11 @@ void mb64_e2e_write_state(void) {
             "calescent_bully_displacement %.3f\n"
             "calescent_bully_death_star_delta %d\n"
             "calescent_bully_death_inactive %d\n"
+            "calescent_bully_edge_found %d\n"
+            "calescent_bully_edge_left_ground %d\n"
+            "calescent_bully_edge_death_inactive %d\n"
+            "calescent_bully_edge_drop %.3f\n"
+            "calescent_bully_edge_displacement %.3f\n"
             "wiggler_probe_passed %d\n"
             "wiggler_probe_body_parts %d\n"
             "wiggler_probe_drawable_body_parts %d\n"
@@ -4737,6 +4747,11 @@ void mb64_e2e_write_state(void) {
             (double)sMb64E2eCalescentBullyDisplacement,
             sMb64E2eCalescentBullyDeathStarDelta,
             sMb64E2eCalescentBullyDeathInactive,
+            sMb64E2eCalescentBullyEdgeFound,
+            sMb64E2eCalescentBullyEdgeLeftGround,
+            sMb64E2eCalescentBullyEdgeDeathInactive,
+            (double)sMb64E2eCalescentBullyEdgeDrop,
+            (double)sMb64E2eCalescentBullyEdgeDisplacement,
             sMb64E2eWigglerProbePassed,
             sMb64E2eWigglerProbeBodyParts,
             sMb64E2eWigglerProbeDrawableBodyParts,
@@ -18644,14 +18659,35 @@ static const mb64_tile_t *mb64_e2e_find_focus_tile(const char *target) {
         const mb64_tile_t *lava = mb64_e2e_find_material_patch(MB64_MAT_VANILLA_LAVA);
         return lava != NULL ? lava : mb64_e2e_find_animated_material_patch();
     }
-    if (strcmp(target, "everything_top_side") == 0 ||
-        strcmp(target, "everything_cull_marker") == 0) {
-        const u8 x = strcmp(target, "everything_top_side") == 0 ? 33 : 32;
-        const u8 z = strcmp(target, "everything_top_side") == 0 ? 24 : 25;
+    if (strcmp(target, "everything_top_side") == 0) {
+        enum {
+            EVERYTHING_TOP_SIDE_X = 33,
+            EVERYTHING_TOP_SIDE_Y = 0,
+            EVERYTHING_TOP_SIDE_Z = 24,
+        };
         for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
             const mb64_tile_t *tile = &gMb64Level->tiles[i];
-            if (tile->x == x && tile->y == 0 && tile->z == z &&
+            if (tile->x == EVERYTHING_TOP_SIDE_X &&
+                tile->y == EVERYTHING_TOP_SIDE_Y &&
+                tile->z == EVERYTHING_TOP_SIDE_Z &&
                 tile->type == TILE_TYPE_BLOCK) {
+                return tile;
+            }
+        }
+        return NULL;
+    }
+    if (strcmp(target, "everything_cull_marker") == 0) {
+        enum {
+            EVERYTHING_CULL_MARKER_X = 32,
+            EVERYTHING_CULL_MARKER_Y = 1,
+            EVERYTHING_CULL_MARKER_Z = 25,
+        };
+        for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+            const mb64_tile_t *tile = &gMb64Level->tiles[i];
+            if (tile->x == EVERYTHING_CULL_MARKER_X &&
+                tile->y == EVERYTHING_CULL_MARKER_Y &&
+                tile->z == EVERYTHING_CULL_MARKER_Z &&
+                tile->type == TILE_TYPE_CULL) {
                 return tile;
             }
         }
@@ -19814,6 +19850,124 @@ static bool mb64_e2e_focus_everything_lifecycle_reset(const char *target) {
     return true;
 }
 
+static bool mb64_e2e_find_exposed_bully_ledge(
+    Vec3f start, s16 *yaw, struct Surface **floorOut) {
+    enum {
+        MB64_E2E_BULLY_LEDGE_DIRECTION_COUNT = 4,
+    };
+    static const s8 sDirectionX[MB64_E2E_BULLY_LEDGE_DIRECTION_COUNT] = {
+        1, -1, 0, 0,
+    };
+    static const s8 sDirectionZ[MB64_E2E_BULLY_LEDGE_DIRECTION_COUNT] = {
+        0, 0, 1, -1,
+    };
+    static const s16 sDirectionYaw[MB64_E2E_BULLY_LEDGE_DIRECTION_COUNT] = {
+        0x4000, -0x4000, 0, (s16)0x8000,
+    };
+    const f32 ledgeStartInset = MB64_E2E_TILE_SCALE * 0.25f;
+    const f32 adjacentProbeDistance = MB64_E2E_TILE_SCALE;
+    const f32 minimumExposedDrop = MB64_E2E_TILE_SCALE * 2.0f;
+
+    if (gMb64Level == NULL || yaw == NULL || floorOut == NULL) {
+        return false;
+    }
+
+    for (u32 i = 0; i < gMb64Level->header.tile_count; i++) {
+        const mb64_tile_t *tile = &gMb64Level->tiles[i];
+        const f32 centerX = mb64_e2e_grid_x(tile->x) + MB64_E2E_TILE_HALF_SCALE;
+        const f32 centerZ = mb64_e2e_grid_z(tile->z) + MB64_E2E_TILE_HALF_SCALE;
+        struct Surface *centerFloor = NULL;
+        const f32 centerFloorY = find_floor(
+            centerX, mb64_e2e_grid_y(tile->y) + MB64_E2E_TILE_SCALE * 4.0f,
+            centerZ, &centerFloor);
+        if (centerFloor == NULL ||
+            centerFloor->type == SURFACE_DEATH_PLANE ||
+            centerFloor->type == SURFACE_BURNING) {
+            continue;
+        }
+
+        for (s32 direction = 0;
+             direction < MB64_E2E_BULLY_LEDGE_DIRECTION_COUNT;
+             direction++) {
+            const f32 outsideX =
+                centerX + sDirectionX[direction] * adjacentProbeDistance;
+            const f32 outsideZ =
+                centerZ + sDirectionZ[direction] * adjacentProbeDistance;
+            struct Surface *outsideFloor = NULL;
+            const f32 outsideFloorY = find_floor(
+                outsideX, centerFloorY + MB64_E2E_TILE_SCALE,
+                outsideZ, &outsideFloor);
+            if (outsideFloor != NULL &&
+                outsideFloorY >= centerFloorY - minimumExposedDrop) {
+                continue;
+            }
+
+            start[0] = centerX + sDirectionX[direction] * ledgeStartInset;
+            start[2] = centerZ + sDirectionZ[direction] * ledgeStartInset;
+            start[1] = find_floor(
+                start[0], centerFloorY + MB64_E2E_TILE_SCALE,
+                start[2], floorOut);
+            if (*floorOut == NULL ||
+                absf(start[1] - centerFloorY) > MB64_E2E_TILE_SCALE * 0.25f) {
+                continue;
+            }
+            *yaw = sDirectionYaw[direction];
+            return true;
+        }
+    }
+    return false;
+}
+
+static void mb64_e2e_probe_calescent_bully_ledge_drop(void) {
+    enum {
+        MB64_E2E_BULLY_LEDGE_MAX_FRAMES = 240,
+    };
+    Vec3f start;
+    s16 yaw = 0;
+    struct Surface *floor = NULL;
+    sMb64E2eCalescentBullyEdgeFound =
+        mb64_e2e_find_exposed_bully_ledge(start, &yaw, &floor);
+    if (!sMb64E2eCalescentBullyEdgeFound) {
+        return;
+    }
+
+    struct Object *bully = mb64_objects_stage_big_bully_variant_for_e2e(
+        MB64_OBJECT_TYPE_BIG_BULLY, start[0], start[1], start[2], yaw);
+    if (bully == NULL) {
+        sMb64E2eCalescentBullyEdgeFound = 0;
+        return;
+    }
+    bully->oFloor = floor;
+    bully->oFloorHeight = start[1];
+    bully->oMoveFlags = OBJ_MOVE_ON_GROUND;
+    bully->oAction = BULLY_ACT_KNOCKBACK;
+    bully->oMoveAngleYaw = yaw;
+    bully->oFaceAngleYaw = yaw;
+    bully->oForwardVel = mb64_bully_kick_velocity(MB64_BULLY_SIZE_BIG);
+    bully->oBullyKBTimerAndMinionKOCounter = 0;
+    bully->oInteractStatus = 0;
+
+    struct Object *previous = gCurrentObject;
+    gCurrentObject = bully;
+    for (s32 frame = 0;
+         frame < MB64_E2E_BULLY_LEDGE_MAX_FRAMES &&
+         bully->activeFlags != ACTIVE_FLAG_DEACTIVATED;
+         frame++) {
+        bhv_bully_loop();
+        if (bully->oPosY < start[1] - MB64_E2E_TILE_SCALE * 0.5f) {
+            sMb64E2eCalescentBullyEdgeLeftGround = 1;
+        }
+    }
+    gCurrentObject = previous;
+
+    const f32 dx = bully->oPosX - start[0];
+    const f32 dz = bully->oPosZ - start[2];
+    sMb64E2eCalescentBullyEdgeDisplacement = sqrtf(dx * dx + dz * dz);
+    sMb64E2eCalescentBullyEdgeDrop = start[1] - bully->oPosY;
+    sMb64E2eCalescentBullyEdgeDeathInactive =
+        bully->activeFlags == ACTIVE_FLAG_DEACTIVATED;
+}
+
 static bool mb64_e2e_focus_calescent_bully_recovery(const char *target) {
     if (target == NULL || strcmp(target, "calescent_bully_recovery") != 0) {
         return false;
@@ -20740,6 +20894,51 @@ static void mb64_e2e_focus_object(void) {
                (double)issueCameraFocus[2],
                tile != NULL ? tile->x : 0, tile != NULL ? tile->y : 0,
                tile != NULL ? tile->z : 0);
+        return;
+    }
+
+    if (target != NULL && strcmp(target, "everything_cull_marker") == 0) {
+        enum {
+            EVERYTHING_CULL_DROP_ACK_FRAMES = 48,
+        };
+        const f32 marioFarSideInset = 72.0f;
+        const mb64_tile_t *tile = mb64_e2e_find_focus_tile(target);
+        if (tile == NULL) {
+            printf("[MB64_E2E] cull marker focus failed: authored marker not found\n");
+            fflush(stdout);
+            return;
+        }
+        const f32 centerX = mb64_e2e_grid_x(tile->x) + MB64_E2E_TILE_HALF_SCALE;
+        const f32 centerZ = mb64_e2e_grid_z(tile->z) + MB64_E2E_TILE_HALF_SCALE;
+        const f32 surroundingTopY = mb64_e2e_grid_y(tile->y);
+        Vec3f dropPoint = {
+            centerX - marioFarSideInset,
+            surroundingTopY + MB64_E2E_TILE_SCALE * 1.5f,
+            centerZ - marioFarSideInset,
+        };
+
+        /* The authored cull marker removes the center top face from a 3x3
+         * square of blocks. Drop Mario through that exact opening, then frame
+         * the eight remaining top faces from a 45-degree overhead diagonal. */
+        vec3f_copy(sMb64E2eFocusMarioPoint, dropPoint);
+        vec3f_set(sMb64E2eFocusPoint,
+                  centerX,
+                  surroundingTopY - MB64_E2E_TILE_HALF_SCALE,
+                  centerZ);
+        vec3f_set(sMb64E2eFocusCameraOffset, 1100.0f, 1556.0f, 1100.0f);
+        sMb64E2eForceFocusCameraOffset = true;
+        sMb64E2eFocusMarioActive = true;
+        sMb64E2eHideMarioForFocus = false;
+        gOverrideFOV = 40.0f;
+        mb64_e2e_set_focus_tile(tile);
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_e2e_schedule_focus_ack(target, EVERYTHING_CULL_DROP_ACK_FRAMES);
+        printf("[MB64_E2E] focused authored cull opening marker=(%u,%u,%u) drop=(%.1f,%.1f,%.1f) surrounding_top=%.1f camera_45deg=(1100,1556,1100)\n",
+               tile->x, tile->y, tile->z,
+               (double)dropPoint[0], (double)dropPoint[1], (double)dropPoint[2],
+               (double)surroundingTopY);
+        fflush(stdout);
         return;
     }
 
