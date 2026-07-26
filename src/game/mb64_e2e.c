@@ -20913,6 +20913,42 @@ static void mb64_e2e_focus_object(void) {
         return;
     }
 
+    if (target != NULL && strcmp(target, "holland_fence_texture_scale") == 0) {
+        /* Issue #121 supplied this exact pose at the vertically compressed
+         * custom-theme fence. Keep the camera fixed so the lattice-to-panel
+         * proportions remain directly comparable across runs. */
+        Vec3f issueMario = { 6531.771f, -6144.000f, 574.000f };
+        Vec3f issueCameraFocus = { 6531.771f, -6019.000f, 574.000f };
+        Vec3f issueCameraOffset = { 0.000f, 325.000f, -1400.000f };
+        vec3f_copy(sMb64E2eFocusMarioPoint, issueMario);
+        mb64_e2e_place_mario(sMb64E2eFocusMarioPoint);
+        gMarioState->faceAngle[0] = 0;
+        gMarioState->faceAngle[1] = 316;
+        gMarioState->faceAngle[2] = 0;
+        if (gMarioObject != NULL) {
+            gMarioObject->header.gfx.angle[0] = 0;
+            gMarioObject->header.gfx.angle[1] = 316;
+            gMarioObject->header.gfx.angle[2] = 0;
+        }
+        vec3f_copy(sMb64E2eFocusPoint, issueCameraFocus);
+        vec3f_copy(sMb64E2eFocusCameraOffset, issueCameraOffset);
+        sMb64E2eForceFocusCameraOffset = true;
+        sMb64E2eFocusMarioActive = true;
+        sMb64E2eHideMarioForFocus = false;
+        gOverrideFOV = 30.0f;
+        sMb64E2eFocusActive = true;
+        snprintf(sMb64E2eActiveTarget, sizeof(sMb64E2eActiveTarget), "%s", target);
+        mb64_e2e_ack_focus(target);
+        printf("[MB64_E2E] focused exact issue121 fence pose mario=(%.3f,%.3f,%.3f) camera=(%.3f,%.3f,%.3f)->(%.3f,%.3f,%.3f)\n",
+               (double)issueMario[0], (double)issueMario[1], (double)issueMario[2],
+               (double)(issueCameraFocus[0] + issueCameraOffset[0]),
+               (double)(issueCameraFocus[1] + issueCameraOffset[1]),
+               (double)(issueCameraFocus[2] + issueCameraOffset[2]),
+               (double)issueCameraFocus[0], (double)issueCameraFocus[1],
+               (double)issueCameraFocus[2]);
+        return;
+    }
+
     if (target != NULL && strcmp(target, "everything_cull_marker") == 0) {
         enum {
             EVERYTHING_CULL_DROP_ACK_FRAMES = 48,
